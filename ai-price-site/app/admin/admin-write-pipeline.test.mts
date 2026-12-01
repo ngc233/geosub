@@ -57,6 +57,11 @@ test("core admin mutation modules route through executeAdminCommand", () => {
     "app/admin/settings/actions.ts",
     "app/admin/contact-tickets/actions.ts",
     "app/admin/price-observations/actions.ts",
+    "app/admin/plans/actions.ts",
+    "app/admin/navigation/actions.ts",
+    "app/admin/products/actions.ts",
+    "app/admin/articles/actions.ts",
+    "app/admin/seo/actions.ts",
   ]) {
     const source = readProjectFile(file);
     assert.match(source, /executeAdminCommand/, `${file} should use executeAdminCommand`);
