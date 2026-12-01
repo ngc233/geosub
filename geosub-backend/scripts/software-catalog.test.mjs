@@ -42,11 +42,26 @@ test("scheduler enables category-generic software App Store collection without p
   }
 });
 
-test("initial 5-product software catalog passes cross-validation against product-plan-specs.json", () => {
+test("software catalog passes cross-validation against product-plan-specs.json", () => {
   assert.doesNotThrow(() => validateSoftwareCatalog(catalog, planSpecs));
   assert.deepEqual(
     catalog.products.map((product) => product.slug),
-    ["canva", "notion", "capcut", "adobe-lightroom", "goodnotes"],
+    [
+      "canva",
+      "notion",
+      "capcut",
+      "adobe-lightroom",
+      "goodnotes",
+      "duolingo",
+      "1password",
+      "microsoft-365",
+      "todoist",
+      "notability",
+      "dropbox",
+      "grammarly",
+      "vsco",
+      "strava",
+    ],
   );
   for (const product of catalog.products) {
     const spec = planSpecs[product.slug];
@@ -85,6 +100,27 @@ test("software exact plan aliases match live IAP subscription titles and reject 
     ["goodnotes", "Goodnotes 6 Free Trial", null],
     ["goodnotes", "Goodnotes 6 One-Time Payment", null],
     ["goodnotes", "Marketplace Content", null],
+    ["duolingo", "Super Duolingo", "super"],
+    ["duolingo", "Barrel of Gems (1200)", null],
+    ["1password", "1Password Individual Monthly", "individual-monthly"],
+    ["1password", "1Password Family Annual", "family-yearly"],
+    ["1password", "1Password Teams Monthly", null],
+    ["microsoft-365", "Microsoft 365 Personal", "personal"],
+    ["microsoft-365", "Microsoft 365 Premium Monthly", "premium"],
+    ["microsoft-365", "Microsoft 365 Premium Annual", null],
+    ["todoist", "Todoist Pro - Monthly", "pro-monthly"],
+    ["todoist", "Todoist Pro - Yearly", "pro-yearly"],
+    ["notability", "Notability Plus", "plus-yearly"],
+    ["notability", "Notability Pro", "pro"],
+    ["dropbox", "Dropbox Plus - Monthly", "plus-monthly"],
+    ["dropbox", "Dropbox Plus - Annual", "plus-yearly"],
+    ["grammarly", "Monthly Plan", "monthly"],
+    ["grammarly", "Annual Plan", "yearly"],
+    ["vsco", "Monthly Plus", "plus-monthly"],
+    ["vsco", "Yearly Pro", "pro-yearly"],
+    ["vsco", "The Aesthetic Series", null],
+    ["strava", "Strava Subscription", "subscription"],
+    ["strava", "Strava Family Plan Subscription", "family-yearly"],
   ];
 
   for (const [slug, itemName, expectedPlanSlug] of cases) {
