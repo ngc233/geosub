@@ -1005,5 +1005,355 @@
         "allow_recurring_consumable_terms": true
       }
     ]
+  },
+  "duolingo": {
+    "name": "Duolingo",
+    "app_store_id": "570060128",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id570060128",
+    "plans": [
+      {
+        "slug": "super",
+        "name": "Super Duolingo",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Super Duolingo",
+          "Super Duolingo Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 2,
+        "expected_monthly_usd_max": 22
+      }
+    ]
+  },
+  "1password": {
+    "name": "1Password",
+    "app_store_id": "1511601750",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id1511601750",
+    "plans": [
+      {
+        "slug": "individual-monthly",
+        "name": "1Password Individual (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "1Password Individual Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 1.5,
+        "expected_monthly_usd_max": 12
+      },
+      {
+        "slug": "individual-yearly",
+        "name": "1Password Individual (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "1Password Individual Annual"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 15,
+        "expected_monthly_usd_max": 85
+      },
+      {
+        "slug": "family-monthly",
+        "name": "1Password Family (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "1Password Family Monthly"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 2.5,
+        "expected_monthly_usd_max": 18
+      },
+      {
+        "slug": "family-yearly",
+        "name": "1Password Family (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "1Password Family Annual"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 25,
+        "expected_monthly_usd_max": 125
+      }
+    ]
+  },
+  "microsoft-365": {
+    "name": "Microsoft 365",
+    "app_store_id": "541164041",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id541164041",
+    "plans": [
+      {
+        "slug": "basic",
+        "name": "Microsoft 365 Basic",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Microsoft 365 Basic"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 0.5,
+        "expected_monthly_usd_max": 6
+      },
+      {
+        "slug": "personal",
+        "name": "Microsoft 365 Personal",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Microsoft 365 Personal"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 3,
+        "expected_monthly_usd_max": 20
+      },
+      {
+        "slug": "family",
+        "name": "Microsoft 365 Family",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Microsoft 365 Family"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 26
+      },
+      {
+        "slug": "premium",
+        "name": "Microsoft 365 Premium",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Microsoft 365 Premium Monthly"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 6,
+        "expected_monthly_usd_max": 35
+      }
+    ]
+  },
+  "todoist": {
+    "name": "Todoist",
+    "app_store_id": "572688855",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id572688855",
+    "plans": [
+      {
+        "slug": "pro-monthly",
+        "name": "Todoist Pro (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Todoist Pro - Monthly",
+          "Todoist Pro Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 1.5,
+        "expected_monthly_usd_max": 14
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Todoist Pro (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Todoist Pro - Yearly",
+          "Todoist Pro Yearly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 15,
+        "expected_monthly_usd_max": 95
+      }
+    ]
+  },
+  "notability": {
+    "name": "Notability",
+    "app_store_id": "360593530",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id360593530",
+    "plans": [
+      {
+        "slug": "plus-yearly",
+        "name": "Notability Plus (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Notability Plus"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 6,
+        "expected_monthly_usd_max": 35
+      },
+      {
+        "slug": "pro",
+        "name": "Notability Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Notability Pro"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 5,
+        "expected_monthly_usd_max": 35
+      }
+    ]
+  },
+  "dropbox": {
+    "name": "Dropbox",
+    "app_store_id": "327630330",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id327630330",
+    "plans": [
+      {
+        "slug": "plus-monthly",
+        "name": "Dropbox Plus (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Dropbox Plus - Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 22
+      },
+      {
+        "slug": "plus-yearly",
+        "name": "Dropbox Plus (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Dropbox Plus - Annual"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 40,
+        "expected_monthly_usd_max": 190
+      },
+      {
+        "slug": "professional-monthly",
+        "name": "Dropbox Professional (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Dropbox Professional - Monthly"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 35
+      },
+      {
+        "slug": "family-monthly",
+        "name": "Dropbox Family (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Dropbox Family - Monthly"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 35
+      }
+    ]
+  },
+  "grammarly": {
+    "name": "Grammarly",
+    "app_store_id": "1158877342",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id1158877342",
+    "plans": [
+      {
+        "slug": "monthly",
+        "name": "Grammarly Monthly",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Monthly Plan"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 45
+      },
+      {
+        "slug": "yearly",
+        "name": "Grammarly Annual",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Annual Plan"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 40,
+        "expected_monthly_usd_max": 220
+      }
+    ]
+  },
+  "vsco": {
+    "name": "VSCO",
+    "app_store_id": "588013838",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id588013838",
+    "plans": [
+      {
+        "slug": "plus-monthly",
+        "name": "VSCO Plus (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Monthly Plus"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 2,
+        "expected_monthly_usd_max": 18
+      },
+      {
+        "slug": "plus-yearly",
+        "name": "VSCO Plus (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Yearly Plus"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 10,
+        "expected_monthly_usd_max": 65
+      },
+      {
+        "slug": "pro-monthly",
+        "name": "VSCO Pro (Monthly)",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Monthly Pro"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 25
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "VSCO Pro (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Yearly Pro"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 20,
+        "expected_monthly_usd_max": 110
+      }
+    ]
+  },
+  "strava": {
+    "name": "Strava",
+    "app_store_id": "426826309",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id426826309",
+    "plans": [
+      {
+        "slug": "subscription",
+        "name": "Strava Subscription",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Strava Subscription"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 3,
+        "expected_monthly_usd_max": 22
+      },
+      {
+        "slug": "family-yearly",
+        "name": "Strava Family (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Strava Family Plan Subscription"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 40,
+        "expected_monthly_usd_max": 210
+      }
+    ]
   }
 }

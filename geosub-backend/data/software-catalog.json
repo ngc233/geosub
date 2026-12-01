@@ -2,7 +2,7 @@
   "version": 1,
   "category": "software",
   "catalog_source": "software-catalog",
-  "scope": "Generic App Store software subscription catalog (initial 5-product pilot)",
+  "scope": "Generic App Store software subscription catalog (14 products: Batch 1 + Batch 2)",
   "products": [
     {
       "slug": "canva",
@@ -141,6 +141,300 @@
           "name": "Goodnotes AI Pass",
           "billing_cycle": "monthly",
           "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "duolingo",
+      "name": "Duolingo",
+      "category": "software",
+      "provider": "Duolingo, Inc",
+      "description": "Compare Super Duolingo regional App Store subscription prices.",
+      "official_url": "https://www.duolingo.com/super",
+      "sort_order": 660,
+      "app_store": {
+        "id": "570060128",
+        "bundle_id": "com.duolingo.DuolingoMobile",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "super",
+          "name": "Super Duolingo",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        }
+      ]
+    },
+    {
+      "slug": "1password",
+      "name": "1Password",
+      "category": "software",
+      "provider": "AgileBits Inc.",
+      "description": "Compare 1Password Individual and Family regional App Store subscription prices.",
+      "official_url": "https://1password.com/pricing",
+      "sort_order": 670,
+      "app_store": {
+        "id": "1511601750",
+        "bundle_id": "com.1password.1password",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "individual-monthly",
+          "name": "1Password Individual (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "individual-yearly",
+          "name": "1Password Individual (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        },
+        {
+          "slug": "family-monthly",
+          "name": "1Password Family (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "family-yearly",
+          "name": "1Password Family (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        }
+      ]
+    },
+    {
+      "slug": "microsoft-365",
+      "name": "Microsoft 365",
+      "category": "software",
+      "provider": "Microsoft Corporation",
+      "description": "Compare Microsoft 365 Basic, Personal, Family, and Premium regional App Store subscription prices.",
+      "official_url": "https://www.microsoft.com/microsoft-365/buy/compare-all-microsoft-365-products",
+      "sort_order": 680,
+      "app_store": {
+        "id": "541164041",
+        "bundle_id": "com.microsoft.officemobile",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "basic",
+          "name": "Microsoft 365 Basic",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "personal",
+          "name": "Microsoft 365 Personal",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "family",
+          "name": "Microsoft 365 Family",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "premium",
+          "name": "Microsoft 365 Premium",
+          "billing_cycle": "monthly",
+          "sort_order": 40
+        }
+      ]
+    },
+    {
+      "slug": "todoist",
+      "name": "Todoist",
+      "category": "software",
+      "provider": "Todoist Inc.",
+      "description": "Compare Todoist Pro monthly and yearly regional App Store subscription prices.",
+      "official_url": "https://todoist.com/pricing",
+      "sort_order": 690,
+      "app_store": {
+        "id": "572688855",
+        "bundle_id": "com.todoist.ios",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro-monthly",
+          "name": "Todoist Pro (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Todoist Pro (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "notability",
+      "name": "Notability",
+      "category": "software",
+      "provider": "Ginger Labs, Inc.",
+      "description": "Compare Notability Plus and Pro regional App Store subscription prices.",
+      "official_url": "https://notability.com/",
+      "sort_order": 700,
+      "app_store": {
+        "id": "360593530",
+        "bundle_id": "com.gingerlabs.Notability",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "plus-yearly",
+          "name": "Notability Plus (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro",
+          "name": "Notability Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "dropbox",
+      "name": "Dropbox",
+      "category": "software",
+      "provider": "Dropbox, Inc.",
+      "description": "Compare Dropbox Plus, Professional, and Family regional App Store subscription prices.",
+      "official_url": "https://www.dropbox.com/plans",
+      "sort_order": 710,
+      "app_store": {
+        "id": "327630330",
+        "bundle_id": "com.getdropbox.Dropbox",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "plus-monthly",
+          "name": "Dropbox Plus (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "plus-yearly",
+          "name": "Dropbox Plus (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        },
+        {
+          "slug": "professional-monthly",
+          "name": "Dropbox Professional (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "family-monthly",
+          "name": "Dropbox Family (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 40
+        }
+      ]
+    },
+    {
+      "slug": "grammarly",
+      "name": "Grammarly",
+      "category": "software",
+      "provider": "Superhuman Platform Inc",
+      "description": "Compare Grammarly Pro monthly and annual regional App Store subscription prices.",
+      "official_url": "https://www.grammarly.com/plans",
+      "sort_order": 720,
+      "app_store": {
+        "id": "1158877342",
+        "bundle_id": "com.grammarly.keyboard",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "monthly",
+          "name": "Grammarly Monthly",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "yearly",
+          "name": "Grammarly Annual",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "vsco",
+      "name": "VSCO",
+      "category": "software",
+      "provider": "Visual Supply Company",
+      "description": "Compare VSCO Plus and Pro regional App Store subscription prices.",
+      "official_url": "https://www.vsco.co/pricing",
+      "sort_order": 730,
+      "app_store": {
+        "id": "588013838",
+        "bundle_id": "co.visualsupply.cam",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "plus-monthly",
+          "name": "VSCO Plus (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "plus-yearly",
+          "name": "VSCO Plus (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        },
+        {
+          "slug": "pro-monthly",
+          "name": "VSCO Pro (Monthly)",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "VSCO Pro (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        }
+      ]
+    },
+    {
+      "slug": "strava",
+      "name": "Strava",
+      "category": "software",
+      "provider": "Strava Inc.",
+      "description": "Compare Strava Individual and Family regional App Store subscription prices.",
+      "official_url": "https://www.strava.com/subscribe",
+      "sort_order": 740,
+      "app_store": {
+        "id": "426826309",
+        "bundle_id": "com.strava.stravaride",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "subscription",
+          "name": "Strava Subscription",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "family-yearly",
+          "name": "Strava Family (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
         }
       ]
     }
