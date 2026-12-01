@@ -1,3 +1,4 @@
+import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 import {
   adminRouteJson,
   adminRouteRedirect,
@@ -5,7 +6,11 @@ import {
   logAdminRouteError,
   requestWantsJson,
 } from "../../../../lib/admin-route-guard";
-import { queueBatchAppStoreCollections } from "../../review/collection-runner";
+import { buildCollectionRedirectPath } from "../../review/collection-status";
+import {
+  queueAndRunAppStoreCollection,
+  queueBatchAppStoreCollections,
+} from "../../review/collection-runner";
 import { normalizeBatchProductSlugs } from "../batch-collection";
 
 export async function POST(request: Request) {
@@ -18,8 +23,64 @@ export async function POST(request: Request) {
   if (!guard.ok) return guard.response;
 
   const formData = await request.formData();
-  const productSlugs = normalizeBatchProductSlugs(formData.getAll("productSlugs"));
   const wantsJson = requestWantsJson(request);
+  const singleProductSlug = String(formData.get("productSlug") ?? "").trim();
+
+  // Single-product dispatch (canonical control-plane entry; /admin/review/collect stays as legacy alias)
+  if (singleProductSlug || (formData.has("productSlug") && !formData.has("productSlugs"))) {
+    let redirectPath: string;
+    let ok = true;
+    let queuedCount = 0;
+    let runStatus = "failed";
+    let requestId: string | undefined;
+
+    try {
+      const result = await queueAndRunAppStoreCollection(singleProductSlug);
+      queuedCount = result.queuedCount;
+      runStatus = result.runStatus;
+      redirectPath = buildCollectionRedirectPath(result, singleProductSlug);
+    } catch (error) {
+      ok = false;
+      requestId = logAdminRouteError("/admin/pipeline/collect", error, {
+        actorId: guard.admin.id,
+        target: singleProductSlug || null,
+      });
+      redirectPath = buildCollectionRedirectPath(
+        {
+          queuedCount: 0,
+          runStatus: "failed",
+        },
+        singleProductSlug,
+      );
+    }
+
+    if (formData.get("returnTo")) {
+      const url = new URL(redirectPath, "http://admin.local");
+      url.searchParams.set(
+        "returnTo",
+        safeAdminReturnTo(formData.get("returnTo"), "/admin/pipeline"),
+      );
+      redirectPath = url.pathname + url.search + url.hash;
+    }
+
+    if (wantsJson) {
+      return adminRouteJson(
+        {
+          ok,
+          redirectPath,
+          queuedCount,
+          runStatus,
+          ...(requestId ? { requestId } : {}),
+        },
+        { status: ok ? 200 : 500 },
+      );
+    }
+
+    return adminRouteRedirect(redirectPath, 303);
+  }
+
+  // Batch product dispatch
+  const productSlugs = normalizeBatchProductSlugs(formData.getAll("productSlugs"));
 
   if (productSlugs.length === 0) {
     const payload = {

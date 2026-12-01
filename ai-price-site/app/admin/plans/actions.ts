@@ -4,7 +4,7 @@ import { BillingCycle, PublishStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { AdminSaveConflict, adminRecordVersion, assertAdminVersion, attemptAdminSave } from "../../../lib/admin-save";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 import { invalidatePublicPricing } from "../../../lib/public-pricing-cache-actions";
 
 const cycles = new Set<string>(Object.values(BillingCycle));

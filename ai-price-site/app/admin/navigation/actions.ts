@@ -4,7 +4,7 @@ import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "../../../lib/admin-auth";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 import { getDefaultNavigationItems } from "../../../lib/navigation-defaults";
 import { getNavigationLinkHealth } from "../../../lib/navigation-health";
 import {

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { fetchAdminExternalJson } from "../../../lib/admin-external-fetch";
 import { fetchOfficialSiteIcon } from "../../../lib/official-site-logo";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 import { invalidatePublicPricing } from "../../../lib/public-pricing-cache-actions";
 import { cacheRemoteProductLogo } from "../../../lib/product-logo-storage";
 

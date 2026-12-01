@@ -9,7 +9,7 @@ import { invalidateAdminSeoReadModels } from "../../../lib/admin-read-model-cach
 import { linkSearchOpportunity } from "../../../lib/admin-search-opportunities";
 import { getArticleSeoDraft } from "../../../lib/article-seo-draft";
 import { estimateReadingTime, normalizeArticleSlug } from "../../../lib/articles";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 
 import { attemptAdminSave, assertAdminVersion, adminRecordVersion, AdminSaveConflict } from "../../../lib/admin-save";
 

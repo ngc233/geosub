@@ -6,7 +6,7 @@ import { fetchAdminExternalJson } from "../../../lib/admin-external-fetch";
 import { invalidateAdminCatalogReadModels } from "../../../lib/admin-read-model-cache";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { linkSearchOpportunity } from "../../../lib/admin-search-opportunities";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 import { buildDiscoveryReviewRedirectPath } from "./discovery-redirect";
 
 export type DiscoveryActionState = {

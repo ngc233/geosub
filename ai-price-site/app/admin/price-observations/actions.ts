@@ -1,66 +1,104 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import {
+  AdminCommandInputError,
+  executeAdminCommand,
+} from "../../../lib/admin-command";
 import {
   approvePriceObservation,
   ignorePriceObservation,
   rejectPriceObservation,
 } from "../../../lib/admin-price-review";
-import { requireAdmin } from "../../../lib/admin-auth";
-import { invalidateAdminPricingReadModels } from "../../../lib/admin-read-model-cache";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma } from "../../../lib/prisma";
 import { invalidatePublicPricing } from "../../../lib/public-pricing-cache-actions";
 
-function getObservationId(formData: FormData) {
+function parseObservationId(raw: unknown) {
+  const formData = raw as FormData;
   const id = String(formData.get("id") ?? "").trim();
 
   if (!id) {
-    throw new Error("Missing observation id.");
+    throw new AdminCommandInputError("Missing observation id.");
   }
 
   return id;
 }
 
-async function getObservationProductSlug(id: string) {
-  const observation = await prisma.priceObservation.findUnique({
-    where: { id },
-    select: { product: { select: { slug: true } } },
-  });
-
-  return observation?.product.slug ?? null;
-}
-
 export async function approveObservation(formData: FormData) {
-  const admin = await requireAdmin("manage");
-  const id = getObservationId(formData);
-  const productSlug = await getObservationProductSlug(id);
+  const result = await executeAdminCommand({
+    name: "price_observations.approve",
+    capability: "manage",
+    input: formData,
+    parseInput: parseObservationId,
+    transactional: false,
+    db: adminPrisma,
+    execute: async ({ admin, input: id }) => {
+      const observation = await adminPrisma.priceObservation.findUnique({
+        where: { id },
+        select: { product: { select: { slug: true } } },
+      });
 
-  await approvePriceObservation(id, {
-    actorId: admin.id,
-    note: "Approved from admin review page",
+      await approvePriceObservation(id, {
+        actorId: admin.id,
+        note: "Approved from admin review page",
+      });
+
+      return { productSlug: observation?.product.slug ?? null };
+    },
+    afterCommit: ({ data }) => {
+      invalidatePublicPricing(data.productSlug);
+    },
+    invalidate: ["pricing"],
+    revalidatePaths: [
+      "/admin/price-observations",
+      "/admin/review",
+      "/admin/pipeline",
+      "/admin/affordability",
+    ],
   });
-  invalidatePublicPricing(productSlug);
 
-  revalidatePath("/admin/price-observations");
-  revalidatePath("/admin/affordability");
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
 }
 
 export async function ignoreObservation(formData: FormData) {
-  const admin = await requireAdmin("manage");
-  const id = getObservationId(formData);
+  const result = await executeAdminCommand({
+    name: "price_observations.ignore",
+    capability: "manage",
+    input: formData,
+    parseInput: parseObservationId,
+    transactional: false,
+    db: adminPrisma,
+    execute: async ({ admin, input: id }) => {
+      await ignorePriceObservation(id, "Ignored from admin review page", admin.id);
+      return { id };
+    },
+    invalidate: ["pricing"],
+    revalidatePaths: ["/admin/price-observations", "/admin/review", "/admin/pipeline"],
+  });
 
-  await ignorePriceObservation(id, "Ignored from admin review page", admin.id);
-  invalidateAdminPricingReadModels();
-
-  revalidatePath("/admin/price-observations");
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
 }
 
 export async function rejectObservation(formData: FormData) {
-  const admin = await requireAdmin("manage");
-  const id = getObservationId(formData);
+  const result = await executeAdminCommand({
+    name: "price_observations.reject",
+    capability: "manage",
+    input: formData,
+    parseInput: parseObservationId,
+    transactional: false,
+    db: adminPrisma,
+    execute: async ({ admin, input: id }) => {
+      await rejectPriceObservation(id, "Rejected from admin review page", admin.id);
+      return { id };
+    },
+    invalidate: ["pricing"],
+    revalidatePaths: ["/admin/price-observations", "/admin/review", "/admin/pipeline"],
+  });
 
-  await rejectPriceObservation(id, "Rejected from admin review page", admin.id);
-  invalidateAdminPricingReadModels();
-
-  revalidatePath("/admin/price-observations");
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
 }

@@ -23,7 +23,7 @@ import {
 import type {
   SearchConversionBlockerCode,
 } from "../../../lib/search-conversion-diagnostics";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 import {
   getAuthorityCoverageTaskRecords,
   isAuthorityCoverageTaskStatus,

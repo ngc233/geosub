@@ -7,7 +7,7 @@ import { adminButtonClassName } from "@/components/admin/AdminButton";
 import { safeAdminHref, safeAdminReturnTo } from "@/lib/admin-workflow-context";
 
 type Props={productSlug?:string;buttonLabel?:string;pendingLabel?:string;disabled?:boolean;submitUrl?:string};
-export default function ManualCollectionProgressForm({productSlug,buttonLabel="立即补采并审核",pendingLabel="正在提交请求",disabled=false,submitUrl="/admin/review/collect"}:Props){
+export default function ManualCollectionProgressForm({productSlug,buttonLabel="立即补采并审核",pendingLabel="正在提交请求",disabled=false,submitUrl="/admin/pipeline/collect"}:Props){
  const router=useRouter();
  const inFlight=useRef(false);
  const [pending,setPending]=useState(false);
