@@ -5,7 +5,8 @@ import { withAdminReturnTo, adminListLocation, parseAdminProductFilter } from "@
 import AdminFilterBar from "@/components/admin/AdminFilterBar";
 import { AdminButton, AdminLinkButton, adminButtonClassName } from "@/components/admin/AdminButton";
 import AdminPagination from "@/components/admin/AdminPagination";
-import { createAdminListView } from "@/lib/admin-list-params";
+import { buildAdminListHref } from "@/lib/admin-list-params";
+import { resolveSqlPagination } from "@/lib/admin-product-summary-model";
 import { AdminActionForm } from "@/components/admin/AdminPermissions";
 import AdminLink from "@/components/admin/AdminLink";
 import { AdminCard, AdminPageHeader } from "@/components/admin/AdminCard";
@@ -66,32 +67,57 @@ export default function CollectorJobsView({
   const clearHref = embedded ? "/admin/pipeline?tab=runs" : basePath;
   const filter = parseAdminProductFilter(effectiveParams);
   const productGroups = groupCollectorJobs(jobs);
-  const activeCount = jobs.filter((job) => job.status === "active").length;
+  const totalProductCount = jobs[0]?.total_product_count ?? productGroups.length;
+  const activeCount =
+    jobs[0]?.total_active_job_count ??
+    jobs.filter((job) => job.status === "active").length;
+  const totalRunCount = runs[0]?.total_run_count ?? runs.length;
+  const totalCheckCount =
+    availabilityChecks[0]?.total_check_count ?? availabilityChecks.length;
   const runningProductCount = productGroups.filter((group) => group.hasRunningJob).length;
   const queuedProductCount = productGroups.filter((group) => group.hasQueuedJob).length;
   const failedProductCount = productGroups.filter((group) => group.hasFailedJob).length;
 
-  const list = createAdminListView(productGroups, {
-    basePath,
-    params: effectiveParams,
+  const productPagination = resolveSqlPagination({
+    rawPage: effectiveParams.page,
+    total: totalProductCount,
     pageSize: 10,
-    pageParam: "page",
-    id: "collector-products",
   });
-  const runList = createAdminListView(runs, {
-    basePath,
-    params: effectiveParams,
+  const runPagination = resolveSqlPagination({
+    rawPage: effectiveParams.runPage,
+    total: totalRunCount,
     pageSize: 25,
-    pageParam: "runPage",
-    id: "collector-runs",
   });
-  const checkList = createAdminListView(availabilityChecks, {
-    basePath,
-    params: effectiveParams,
+  const checkPagination = resolveSqlPagination({
+    rawPage: effectiveParams.checkPage,
+    total: totalCheckCount,
     pageSize: 25,
-    pageParam: "checkPage",
-    id: "collector-checks",
   });
+
+  const list = {
+    items: productGroups,
+    pagination: {
+      ...productPagination,
+      pageHref: (page: number) =>
+        `${buildAdminListHref(basePath, effectiveParams, { page, pageParam: "page" })}#collector-products`,
+    },
+  };
+  const runList = {
+    items: runs,
+    pagination: {
+      ...runPagination,
+      pageHref: (page: number) =>
+        `${buildAdminListHref(basePath, effectiveParams, { page, pageParam: "runPage" })}#collector-runs`,
+    },
+  };
+  const checkList = {
+    items: availabilityChecks,
+    pagination: {
+      ...checkPagination,
+      pageHref: (page: number) =>
+        `${buildAdminListHref(basePath, effectiveParams, { page, pageParam: "checkPage" })}#collector-checks`,
+    },
+  };
 
   return (
     <div className="space-y-6">
@@ -106,7 +132,7 @@ export default function CollectorJobsView({
       <div className="grid grid-cols-2 divide-y divide-admin-border rounded-admin-card border border-admin-border bg-admin-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         <div className="px-4 py-3">
           <div className="text-xs font-medium text-admin-text-muted">配置任务产品</div>
-          <div className="mt-1 text-xl font-semibold tabular-nums text-admin-text">{productGroups.length}</div>
+          <div className="mt-1 text-xl font-semibold tabular-nums text-admin-text">{totalProductCount}</div>
         </div>
         <div className="px-4 py-3">
           <div className="text-xs font-medium text-admin-text-muted">运行中</div>

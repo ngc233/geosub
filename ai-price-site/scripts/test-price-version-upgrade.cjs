@@ -30,15 +30,19 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "5ff21bec715f1c49fdf68742b692d5f7ba252bf7a87d67ea6dbb130a30c09ca6"
+    "candidate": "4256bdd2e848b2c9ba4fd7f6a719bc149198418d993cad2d254db44ffb5b0107"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
-    "candidate": "79a1c73e90924b368eeda9f4bfd0e6ebe9cd5b1b598c8981092a0938c5f5ddfe"
+    "candidate": "1ba7915d9ac93cb1410e27b822bc385659d3d7e231b90139421631d7ecf51d5c"
+  },
+  "ai-price-site/lib/pricing-detail-adapter.ts": {
+    "retained": "37e866260b652da563b5d24da1bede95c791ef08158c1d7b594d3bff3f9c946b",
+    "candidate": "3255acc81e9529c8f57bb67492fec3ecddf0ab177d6659cf0dc4a582f05b86ff"
   },
   "ai-price-site/components/ProductCanvasOverview.tsx": {
     "retained": null,
-    "candidate": "fdc4fdbd66c7346e6c46f86d1f96b030ef754da9f4c97487552baaa1ef0976aa"
+    "candidate": "4cdd5e1cdadc667d808dc17708d61bae130de5d82c70d43f15c52ac3e77a4f7f"
   },
   "ai-price-site/components/ProductCanvasPricing.tsx": {
     "retained": null,
@@ -46,7 +50,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/product-canvas.ts": {
     "retained": null,
-    "candidate": "56fb053cf7a02b1a73cb839b42ef560925d093438ff329b85cf00cb98de93cdc"
+    "candidate": "def71531671b6bb2ebf1a5504336fdf13707001f37212688abad1ad94249aeef"
   },
   "ai-price-site/lib/product-canvas-order.ts": {
     "retained": null,
@@ -54,15 +58,15 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPage.tsx": {
     "retained": null,
-    "candidate": "228850c2d06ba22d60a1ea355f877a5b90d9300427a454118998969a341f4559"
+    "candidate": "d5aedfbbcea70aac6864847b52be1a764649b5ffde0849114e4ed61e14c9713d"
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,
-    "candidate": "873e6e35cd8e27cde366669aa933fed9e67c8ae3e6a120e73a6fd3a525966491"
+    "candidate": "cd7a4611d15b66cd78c64fcf3cb7581c6f5f9196902272a623e040507ae5b51c"
   },
   "ai-price-site/lib/plan-canvas.ts": {
     "retained": null,
-    "candidate": "b92c9ebb031210a8c1ff9e377a6cafb2dbe9181e3a0500dc2730de24600dc959"
+    "candidate": "08f719c902d649c0fedefd377615db2fccb37cec35e8afc8f81a9ecfb327394e"
   }
 };
 const url = new URL(process.env.GEOSUB_VERSION_UPGRADE_DATABASE_URL);
@@ -237,7 +241,7 @@ async function main() {
     assert.deepEqual(after.sql.filter(row => !beforeRegistry.sql.some(oldRow => oldRow.id === row.id))
       .map(row => row.filename), [
         "sql/schema/060_formal_price_versions.sql", "sql/schema/061_app_store_review_isolation.sql",
-        "sql/schema/062_game_offers.sql",
+        "sql/schema/062_game_offers.sql", "sql/schema/063_software_auto_publication_gate.sql",
       ]);
     assert.deepEqual(after.prisma.filter(row => !beforeRegistry.prisma.some(oldRow => oldRow.id === row.id))
       .map(row => row.migration_name), [

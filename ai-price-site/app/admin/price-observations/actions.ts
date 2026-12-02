@@ -12,15 +12,24 @@ import {
 import { adminPrisma } from "../../../lib/prisma";
 import { invalidatePublicPricing } from "../../../lib/public-pricing-cache-actions";
 
-function parseObservationId(raw: unknown) {
+function parseObservationId(raw: unknown): string {
   const formData = raw as FormData;
   const id = String(formData.get("id") ?? "").trim();
 
   if (!id) {
-    throw new AdminCommandInputError("Missing observation id.");
+    throw new AdminCommandInputError("缺少价格观测记录 ID，无法执行审核操作。");
   }
 
   return id;
+}
+
+async function getObservationProductSlug(id: string) {
+  const observation = await adminPrisma.priceObservation.findUnique({
+    where: { id },
+    select: { product: { select: { slug: true } } },
+  });
+
+  return observation?.product.slug ?? null;
 }
 
 export async function approveObservation(formData: FormData) {
@@ -32,20 +41,12 @@ export async function approveObservation(formData: FormData) {
     transactional: false,
     db: adminPrisma,
     execute: async ({ admin, input: id }) => {
-      const observation = await adminPrisma.priceObservation.findUnique({
-        where: { id },
-        select: { product: { select: { slug: true } } },
-      });
-
+      const productSlug = await getObservationProductSlug(id);
       await approvePriceObservation(id, {
         actorId: admin.id,
         note: "Approved from admin review page",
       });
-
-      return { productSlug: observation?.product.slug ?? null };
-    },
-    afterCommit: ({ data }) => {
-      invalidatePublicPricing(data.productSlug);
+      return { productSlug };
     },
     invalidate: ["pricing"],
     revalidatePaths: [
@@ -54,10 +55,13 @@ export async function approveObservation(formData: FormData) {
       "/admin/pipeline",
       "/admin/affordability",
     ],
+    afterCommit: ({ data: { productSlug } }) => {
+      invalidatePublicPricing(productSlug);
+    },
   });
 
   if (!result.ok) {
-    throw new Error(result.message);
+    return { ok: false, error: result.message };
   }
 }
 
@@ -78,7 +82,7 @@ export async function ignoreObservation(formData: FormData) {
   });
 
   if (!result.ok) {
-    throw new Error(result.message);
+    return { ok: false, error: result.message };
   }
 }
 
@@ -99,6 +103,6 @@ export async function rejectObservation(formData: FormData) {
   });
 
   if (!result.ok) {
-    throw new Error(result.message);
+    return { ok: false, error: result.message };
   }
 }

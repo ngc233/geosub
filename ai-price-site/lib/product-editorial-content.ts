@@ -175,6 +175,20 @@ const editorialContent: Record<
             "包含 Plus 的主要能力，并扩大 Gemini、Flow、AI Studio 与 NotebookLM 的额度，同时提供更大的云存储。",
           sourceUrl: "https://one.google.com/about/google-ai-plans/",
         },
+        "pro-10tb": {
+          bestFor:
+            "需要 Google AI Pro 权益，同时对 Google One 大容量云存储（10 TB）有强需求的个人或家庭共享用户。",
+          difference:
+            "AI 能力与标准 Pro 处于同一档位，但将配套的 Google One 云存储扩展至 10 TB，适合同时需要大容量云盘与 AI 工具的用户。",
+          sourceUrl: "https://one.google.com/about/google-ai-plans/",
+        },
+        "ultra-20tb": {
+          bestFor:
+            "需要高于 Pro 的模型与生成额度（5x 档）以及 20 TB 云存储，但预算低于顶配 30 TB 档的重度用户。",
+          difference:
+            "介于 Pro 与顶配 Ultra（20x / 30 TB）之间的 Ultra 档位，提供更高模型额度与 20 TB 云存储，具体地区权益以官方账号页为准。",
+          sourceUrl: "https://one.google.com/about/google-ai-plans/",
+        },
         ultra: {
           bestFor:
             "需要 Google AI 最高模型额度、Deep Think 等高级能力和大容量云存储的重度专业用户。",
@@ -529,6 +543,20 @@ const editorialContent: Record<
             "Frequent users of Gemini research, Google apps and generative tools who need expanded capacity.",
           difference:
             "Includes the main Plus benefits with higher Gemini, Flow, AI Studio and NotebookLM limits and more cloud storage.",
+          sourceUrl: "https://one.google.com/about/google-ai-plans/",
+        },
+        "pro-10tb": {
+          bestFor:
+            "Users who want Google AI Pro capabilities combined with 10 TB of shared Google One cloud storage.",
+          difference:
+            "Pairs Google AI Pro benefits with an expanded 10 TB Google One storage tier compared with standard Pro.",
+          sourceUrl: "https://one.google.com/about/google-ai-plans/",
+        },
+        "ultra-20tb": {
+          bestFor:
+            "Power users seeking Ultra-tier AI limits (5x tier) and 20 TB cloud storage at a lower price than the top 30 TB tier.",
+          difference:
+            "Sits between Pro and top-tier Ultra (20x / 30 TB), offering expanded Ultra model limits with 20 TB storage; exact perks vary by region.",
           sourceUrl: "https://one.google.com/about/google-ai-plans/",
         },
         ultra: {

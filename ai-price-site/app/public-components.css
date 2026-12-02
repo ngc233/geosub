@@ -740,11 +740,11 @@
 .gs-public-unified .gs-plan-page p { line-height: var(--gs-body-line-height); }
 .gs-public-unified .gs-plan-breadcrumb, .gs-public-unified .gs-plan-freshness { display: flex; flex-wrap: wrap; gap: var(--gs-space-12); align-items: center; font-size: var(--gs-home-meta-size); color: var(--gs-text-muted); }
 .gs-public-unified .gs-plan-intro { display: flex; flex-direction: column; gap: var(--gs-space-10); }
-.gs-public-unified .gs-plan-title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--gs-space-12) var(--gs-space-20); }
+.gs-public-unified .gs-plan-title-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gs-space-12); }
 .gs-public-unified .gs-plan-title-block { display: flex; flex-direction: column; gap: var(--gs-space-6); min-width: 0; }
 .gs-public-unified .gs-plan-title-block > p { color: var(--gs-text-muted); font-size: var(--gs-home-meta-size); margin: 0; }
 .gs-public-unified .gs-plan-intro .gs-plan-description { color: var(--gs-text-secondary); font-size: var(--gs-body-compact-size); max-width: var(--gs-article-max-width); margin: 0; }
-.gs-public-unified .gs-plan-keycaps { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-4); padding: var(--gs-space-4); background: var(--gs-subtle); border: var(--gs-border-width) solid var(--gs-border); border-radius: var(--gs-radius-control); max-width: 100%; align-self: center; }
+.gs-public-unified .gs-plan-keycaps { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-4); padding: var(--gs-space-4); background: var(--gs-subtle); border: var(--gs-border-width) solid var(--gs-border); border-radius: var(--gs-radius-control); max-width: 100%; align-self: flex-start; }
 .gs-public-unified .gs-plan-keycap-divider { width: var(--gs-border-width); height: var(--gs-space-16); background: var(--gs-border-strong); margin-inline: var(--gs-space-4); flex-shrink: 0; }
 .gs-public-unified .gs-plan-keycap-divider:has(+ [aria-current="page"]) { opacity: 0; }
 .gs-public-unified .gs-plan-keycap { display: inline-flex; align-items: center; justify-content: center; gap: var(--gs-space-6); min-height: var(--gs-space-36); padding: 0 var(--gs-space-12); border-radius: var(--gs-radius-segment); border: var(--gs-border-width) solid transparent; font-size: var(--gs-metadata-size); font-weight: var(--gs-weight-emphasis); color: var(--gs-text-secondary); text-decoration: none; white-space: nowrap; }

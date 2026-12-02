@@ -6,11 +6,20 @@ import type { PlanAffordabilityRow } from "./affordability.ts";
 export function usesPlanCanvas(locale: string, canonicalPath: string) {
   const path = canonicalPath.split(/[?#]/)[0].replace(/\/+$/, "");
   if (locale === "zh") {
-    return /^\/zh\/(ai-pricing|streaming-pricing)\/[^/]+\/[^/]+$/.test(path)
+    return /^\/zh\/(ai-pricing|streaming-pricing|software-pricing)\/[^/]+\/[^/]+$/.test(path)
       && path !== "/zh/ai-pricing/chatgpt/plus";
   }
-  if (locale === "en") {
-    return /^\/en\/(ai-pricing|streaming-pricing)\/[^/]+\/[^/]+$/.test(path);
+  if (
+    locale === "en" ||
+    locale === "zh-tw" ||
+    locale === "ja" ||
+    locale === "ko" ||
+    locale === "es"
+  ) {
+    return (
+      path.startsWith(`/${locale}/`) &&
+      /^\/(?:en|zh-tw|ja|ko|es)\/(ai-pricing|streaming-pricing|software-pricing)\/[^/]+\/[^/]+$/.test(path)
+    );
   }
   return false;
 }

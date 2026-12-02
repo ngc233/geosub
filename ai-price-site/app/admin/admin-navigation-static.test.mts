@@ -114,7 +114,12 @@ test("admin sidebar exposes only operational modules", () => {
 test("product pipeline is the single lifecycle entry while specialist pages remain reachable", () => {
   const navConfig = readProjectFile("components/admin/admin-nav-config.ts");
   const steps = readProjectFile("components/admin/AdminPipelineSteps.tsx");
-  const pipeline = readProjectFile("app/admin/pipeline/page.tsx");
+  const pipeline = [
+    "app/admin/pipeline/page.tsx",
+    "app/admin/pipeline/model.ts",
+    "app/admin/pipeline/queries.ts",
+    "lib/admin-product-summary-read-model.ts",
+  ].map(readProjectFile).join("\n");
   const growth = readProjectFile("lib/admin-pipeline-growth.ts");
 
   assert.match(navConfig, /label: "价格运维",[\s\S]*?href: "\/admin\/pipeline"/);
@@ -572,7 +577,10 @@ test("all admin asset views share one four-level operational status model", () =
   ].join("\n");
   const planPage = readProjectFile("app/admin/plans/page.tsx");
   const pricePage = readProjectFile("app/admin/prices/page.tsx");
-  const pipelinePage = readProjectFile("app/admin/pipeline/page.tsx");
+  const pipelinePage = [
+    "app/admin/pipeline/page.tsx",
+    "app/admin/pipeline/model.ts",
+  ].map(readProjectFile).join("\n");
   const qualityModel = readProjectFile("app/admin/data-quality/model.ts");
   const qualityOverview = readProjectFile("app/admin/data-quality/DataQualityOverview.tsx");
 

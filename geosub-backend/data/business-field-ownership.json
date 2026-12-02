@@ -675,7 +675,7 @@
     },
     "seo_admin": {
       "path": "ai-price-site/app/admin/seo/actions.ts",
-      "anchor": "requireAdmin"
+      "anchor": "executeAdminCommand"
     },
     "article_admin": {
       "path": "ai-price-site/app/admin/articles/actions.ts",
@@ -1053,13 +1053,6 @@
       ]
     },
     {
-      "path": "ai-price-site/app/admin/seo/actions.ts",
-      "classification": "admin_action",
-      "tables": [
-        "audit_logs"
-      ]
-    },
-    {
       "path": "ai-price-site/lib/admin-auth.ts",
       "classification": "runtime_service",
       "tables": [
@@ -1191,6 +1184,14 @@
       ]
     },
     {
+      "path": "geosub-backend/scripts/collect-app-store-prices.mjs",
+      "classification": "controlled_script",
+      "tables": [
+        "price_observations",
+        "price_sources"
+      ]
+    },
+    {
       "path": "geosub-backend/scripts/collect-app-store-prices.ps1",
       "classification": "controlled_script",
       "tables": [
@@ -1241,6 +1242,16 @@
     },
     {
       "path": "geosub-backend/scripts/generate-catalog-expansion-sql.cjs",
+      "classification": "controlled_script",
+      "tables": [
+        "collector_jobs",
+        "plans",
+        "product_source_profiles",
+        "products"
+      ]
+    },
+    {
+      "path": "geosub-backend/scripts/generate-software-catalog-sql.mjs",
       "classification": "controlled_script",
       "tables": [
         "collector_jobs",
@@ -1735,6 +1746,14 @@
       "classification": "schema_or_function_definition",
       "tables": [
         "price_observations"
+      ]
+    },
+    {
+      "path": "geosub-backend/sql/schema/063_software_auto_publication_gate.sql",
+      "classification": "schema_or_function_definition",
+      "tables": [
+        "plans",
+        "products"
       ]
     }
   ],

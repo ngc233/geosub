@@ -73,7 +73,11 @@ export default function PlanCanvasPage({
       : getChinesePlanDisplayName(product.name, plan.name);
   const name = getPlanTabLabel(product.name, displayPlanName);
   const updated = formatPublicDate(plan.freshness?.priceCollectedAt, new Date(), locale);
-  const categoryKey = basePath.includes("streaming-pricing") ? "streaming" : "ai";
+  const categoryKey = basePath.includes("streaming-pricing")
+    ? "streaming"
+    : basePath.includes("software-pricing")
+      ? "software"
+      : "ai";
   const overviewHref = getPricingDetailPath(locale, categoryKey, product.slug);
   const editorialLead = editorial?.content.plan.difference
     .trim()

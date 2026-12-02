@@ -134,7 +134,9 @@ export type PricingDetailPageProps = {
 
 
 function toDbProductCategory(category: string) {
-  return category === "streaming" ? ProductCategory.STREAMING : ProductCategory.AI;
+  if (category === "streaming") return ProductCategory.STREAMING;
+  if (category === "software") return ProductCategory.SOFTWARE;
+  return ProductCategory.AI;
 }
 
 async function getProductNavItems(category: string) {
@@ -170,7 +172,12 @@ async function getProductNavItems(category: string) {
     return products.map((product) => ({
       slug: product.slug,
       name: product.name,
-      category: product.category === ProductCategory.STREAMING ? "streaming" as const : "ai" as const,
+      category:
+        product.category === ProductCategory.STREAMING
+          ? ("streaming" as const)
+          : product.category === ProductCategory.SOFTWARE
+            ? ("software" as const)
+            : ("ai" as const),
       logoUrl: product.logoUrl,
       officialUrl: product.officialUrl,
     }));
@@ -983,7 +990,7 @@ function CountryAnalysisLinks({
 }: {
   locale: SiteLocale;
   productSlug: string;
-  category: "ai" | "streaming";
+  category: "ai" | "streaming" | "software";
   concise?: boolean;
   canvas?: boolean;
 }) {
@@ -1109,7 +1116,7 @@ export default async function PricingDetailPage({
   contentPreview,
 }: PricingDetailPageProps & {
   locale: SiteLocale;
-  routeCategory: "ai" | "streaming";
+  routeCategory: "ai" | "streaming" | "software";
   contentPreview?: OverviewContent | null;
 }) {
   const { slug, plan: routePlanSlug } = await params;

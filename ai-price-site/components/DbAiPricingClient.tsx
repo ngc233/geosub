@@ -66,6 +66,11 @@ export default function DbAiPricingClient({
         label: copy.streamingLabel,
         desc: copy.streamingDescription,
       },
+      {
+        key: "software" as DbPricingCategory,
+        label: copy.softwareLabel,
+        desc: copy.softwareDescription,
+      },
     ],
     [copy],
   );
@@ -99,9 +104,11 @@ export default function DbAiPricingClient({
   useEffect(() => {
     if (!showCategoryHeader) return;
     const onPopState = () => {
-      const next: DbPricingCategory = window.location.pathname.includes("streaming-pricing")
-        ? "streaming"
-        : "ai";
+      const next: DbPricingCategory = window.location.pathname.includes("software-pricing")
+        ? "software"
+        : window.location.pathname.includes("streaming-pricing")
+          ? "streaming"
+          : "ai";
       if (selectedRef.current === next) return;
       selectedRef.current = next;
       setSelectedCategory(next);
@@ -119,7 +126,13 @@ export default function DbAiPricingClient({
 
   const chooseCategory = useCallback(
     (value: string) => {
-      const next = (value === "streaming" ? "streaming" : "ai") as DbPricingCategory;
+      const next = (
+        value === "streaming"
+          ? "streaming"
+          : value === "software"
+            ? "software"
+            : "ai"
+      ) as DbPricingCategory;
       if (next === activeCategory) return;
       setSelectedCategory(next);
       setSwitchCycle((cycle) => (cycle === 0 ? 1 : 0));
