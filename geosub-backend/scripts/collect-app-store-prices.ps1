@@ -1401,7 +1401,7 @@ function Ensure-Plan {
     Invoke-Psql @"
 UPDATE plans
 SET
-  name = $(Quote-SqlString $planName),
+  name = CASE WHEN NULLIF(BTRIM(name), '') IS NULL THEN $(Quote-SqlString $planName) ELSE name END,
   billing_cycle = $(Quote-SqlString $billingCycle)::billing_cycle,
   status = $(Quote-SqlString $publishStatus)::publish_status,
   sort_order = $effectiveSortOrder,
@@ -1409,7 +1409,9 @@ SET
 WHERE id = $(Quote-SqlString $plan.id)::uuid;
 "@
 
-    $plan.name = $planName
+    if ([string]::IsNullOrWhiteSpace([string]$plan.name)) {
+      $plan.name = $planName
+    }
     $plan.sort_order = $effectiveSortOrder
     return $plan
   }

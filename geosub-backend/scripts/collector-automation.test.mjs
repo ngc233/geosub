@@ -72,6 +72,7 @@ test("ps1 collector and runner include unmatched discovery and cold-start accele
   assert.match(ps1Collector, /unmatched_plan_candidates/);
   assert.match(ps1Collector, /runnerUpIsDistinctCycle/);
   assert.match(ps1Collector, /INTERVAL '3 hours'/);
+  assert.match(ps1Collector, /CASE WHEN NULLIF\(BTRIM\(name\), ''\) IS NULL/);
   assert.match(ps1Runner, /ColdStartWaitingGroups/);
   assert.match(ps1Runner, /cold_start_accelerated/);
 });
