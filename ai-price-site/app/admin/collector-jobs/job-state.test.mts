@@ -210,7 +210,7 @@ test("collector dashboard prefers persisted outcomes and shows a product summary
   assert.match(page, /review_outcome,observed_count/);
   assert.match(page, /latest_pending_stability_count/);
   assert.match(page, /latest_has_review_outcome/);
-  assert.match(page, /本轮检查/);
+  assert.match(page, /最近采集/);
   assert.match(page, /下次计划/);
   assert.match(page, /已到期，等待执行器/);
   assert.match(timelineComponent, /自动通过/);

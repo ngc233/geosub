@@ -170,8 +170,8 @@ test("getCurrentAdmin deduplicates database lookups via react.cache within a req
         throw new Error(`redirect:${url}`);
       },
     },
-    "./prisma": {
-      prisma: {
+    "./prisma": (() => {
+      const fakePrisma = {
         adminSession: {
           findUnique: async () => {
             findUniqueCalls += 1;
@@ -182,8 +182,9 @@ test("getCurrentAdmin deduplicates database lookups via react.cache within a req
             };
           },
         },
-      },
-    },
+      };
+      return { prisma: fakePrisma, adminPrisma: fakePrisma };
+    })(),
   };
 
   vm.runInNewContext("(function(require,module,exports){" + authCode + "\n})")(

@@ -5,7 +5,7 @@ import {
   logAdminRouteError,
   requestWantsJson,
 } from "../../../../lib/admin-route-guard";
-import { prisma } from "../../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../../lib/prisma";
 import { getProductSeoQualityAudit } from "../../../../lib/product-seo-quality-data";
 import { buildAuthorityCoverageQueue } from "../../../../lib/search-authority-coverage";
 import { startAuthorityCoverageTask } from "../../../../lib/admin-authority-coverage-tasks";

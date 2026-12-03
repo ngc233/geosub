@@ -39,6 +39,7 @@ export async function approveObservation(formData: FormData) {
     input: formData,
     parseInput: parseObservationId,
     transactional: false,
+    db: adminPrisma,
     execute: async ({ admin, input: id }) => {
       const productSlug = await getObservationProductSlug(id);
       await approvePriceObservation(id, {
@@ -48,7 +49,12 @@ export async function approveObservation(formData: FormData) {
       return { productSlug };
     },
     invalidate: ["pricing"],
-    revalidatePaths: ["/admin/price-observations", "/admin/affordability"],
+    revalidatePaths: [
+      "/admin/price-observations",
+      "/admin/review",
+      "/admin/pipeline",
+      "/admin/affordability",
+    ],
     afterCommit: ({ data: { productSlug } }) => {
       invalidatePublicPricing(productSlug);
     },
@@ -66,12 +72,13 @@ export async function ignoreObservation(formData: FormData) {
     input: formData,
     parseInput: parseObservationId,
     transactional: false,
+    db: adminPrisma,
     execute: async ({ admin, input: id }) => {
       await ignorePriceObservation(id, "Ignored from admin review page", admin.id);
       return { id };
     },
     invalidate: ["pricing"],
-    revalidatePaths: ["/admin/price-observations"],
+    revalidatePaths: ["/admin/price-observations", "/admin/review", "/admin/pipeline"],
   });
 
   if (!result.ok) {
@@ -86,12 +93,13 @@ export async function rejectObservation(formData: FormData) {
     input: formData,
     parseInput: parseObservationId,
     transactional: false,
+    db: adminPrisma,
     execute: async ({ admin, input: id }) => {
       await rejectPriceObservation(id, "Rejected from admin review page", admin.id);
       return { id };
     },
     invalidate: ["pricing"],
-    revalidatePaths: ["/admin/price-observations"],
+    revalidatePaths: ["/admin/price-observations", "/admin/review", "/admin/pipeline"],
   });
 
   if (!result.ok) {

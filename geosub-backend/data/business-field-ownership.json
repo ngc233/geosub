@@ -679,11 +679,11 @@
     },
     "article_admin": {
       "path": "ai-price-site/app/admin/articles/actions.ts",
-      "anchor": "requireAdmin"
+      "anchor": "executeAdminCommand"
     },
     "settings_admin": {
       "path": "ai-price-site/app/admin/settings/actions.ts",
-      "anchor": "requireAdmin"
+      "anchor": "executeAdminCommand"
     },
     "job_admin": {
       "path": "ai-price-site/app/admin/collector-jobs/actions.ts",
@@ -967,24 +967,10 @@
   ],
   "literalWriteSurfaces": [
     {
-      "path": "ai-price-site/app/admin/articles/actions.ts",
-      "classification": "admin_action",
-      "tables": [
-        "audit_logs"
-      ]
-    },
-    {
       "path": "ai-price-site/app/admin/collector-jobs/actions.ts",
       "classification": "admin_action",
       "tables": [
         "collector_jobs"
-      ]
-    },
-    {
-      "path": "ai-price-site/app/admin/contact-tickets/actions.ts",
-      "classification": "admin_action",
-      "tables": [
-        "audit_logs"
       ]
     },
     {
@@ -1008,7 +994,6 @@
       "path": "ai-price-site/app/admin/plans/actions.ts",
       "classification": "admin_action",
       "tables": [
-        "audit_logs",
         "plans"
       ]
     },

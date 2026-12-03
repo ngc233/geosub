@@ -3,14 +3,14 @@ import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 
 import { type Prisma, ProductCategory, PublishStatus, StructuredDataType } from "@prisma/client";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "../../../lib/admin-auth";
+import { AdminCommandInputError, executeAdminCommand } from "../../../lib/admin-command";
 import { fetchAdminExternalJson } from "../../../lib/admin-external-fetch";
 import { fetchOfficialSiteIcon } from "../../../lib/official-site-logo";
-import { prisma } from "../../../lib/prisma";
+import { adminPrisma as prisma } from "../../../lib/prisma";
 import { invalidatePublicPricing } from "../../../lib/public-pricing-cache-actions";
 import { cacheRemoteProductLogo } from "../../../lib/product-logo-storage";
 
-import { attemptAdminSave, assertAdminVersion, adminRecordVersion, AdminSaveConflict } from "../../../lib/admin-save";
+import { assertAdminVersion, adminRecordVersion, AdminSaveConflict } from "../../../lib/admin-save";
 
 function cleanText(value: FormDataEntryValue | null) {
   return String(value || "").trim();
@@ -313,145 +313,249 @@ async function configureAppStoreSourceForProduct({
 }
 
 export async function createProductAction(formData: FormData) {
-  const admin = await requireAdmin("manage");
-  const name = cleanText(formData.get("name"));
-  const slug = normalizeSlug(cleanText(formData.get("slug")));
-  if (!name || !slug) return {error:"请填写名称和网址标识，输入仍保留。"};
-  if (await prisma.product.findUnique({where:{slug}})) return {error:"网址标识已存在，请更换后保存。"};
-  // Network discovery is optional and stays outside the database transaction.
-  const appStoreApp = await findAppStoreApp(name).catch(() => null);
-  const officialUrl = cleanOptionalText(formData.get("officialUrl")) || appStoreApp?.sellerUrl || null;
-  const logoUrl = cleanOptionalText(formData.get("logoUrl"));
-  const candidate = logoUrl || await fetchOfficialSiteIcon(officialUrl).catch(() => null) || appStoreApp?.artworkUrl || null;
-  const result = await attemptAdminSave(prisma, async (db) => {
-    const product = await db.product.create({data:{
-      name, slug, category:parseCategory(formData.get("category")), status:parseStatus(formData.get("status")),
-      provider:cleanOptionalText(formData.get("provider")), logoUrl, officialUrl,
-      description:cleanOptionalText(formData.get("description")), featured:formData.get("featured")==="on",
-      sortOrder:parseSortOrder(formData.get("sortOrder")),
-    }});
-    await db.auditLog.create({data:{actorId:admin.id,action:"create",targetType:"product",targetId:product.id,
-      newValue:{id:product.id,name:product.name,slug:product.slug,category:product.category,status:product.status},
-      note:"Created product from GeoSub Admin."}});
-    if (appStoreApp) {
-      const rows = await configureAppStoreSourceForProduct({productId:product.id,productName:product.name,
-        productCategory:product.category,provider:product.provider,appStoreUrl:appStoreApp.appStoreUrl,
-        appStoreId:appStoreApp.appStoreId}, db);
-      await db.auditLog.create({data:{actorId:admin.id,action:"auto_configure",targetType:"product_app_store_source",
-        targetId:rows[0]?.source_id || product.id,newValue:{productId:product.id,appStoreId:appStoreApp.appStoreId,
-          appStoreUrl:appStoreApp.appStoreUrl,logoUsage:"diagnostic-only-not-public"},
-        note:"Automatically configured App Store source from product onboarding."}});
-    }
-    return product;
+  let discovered: {
+    appStoreApp: Awaited<ReturnType<typeof findAppStoreApp>>;
+    officialUrl: string | null;
+    candidateLogo: string | null;
+  } = {
+    appStoreApp: null,
+    officialUrl: null,
+    candidateLogo: null,
+  };
+
+  const result = await executeAdminCommand({
+    name: "product.create",
+    capability: "manage",
+    input: formData,
+    parseInput: (raw) => {
+      const fd = raw as FormData;
+      const name = cleanText(fd.get("name"));
+      const slug = normalizeSlug(cleanText(fd.get("slug")));
+      if (!name || !slug) {
+        throw new AdminCommandInputError("请填写名称和网址标识，输入仍保留。");
+      }
+      return {
+        name,
+        slug,
+        category: parseCategory(fd.get("category")),
+        status: parseStatus(fd.get("status")),
+        provider: cleanOptionalText(fd.get("provider")),
+        logoUrl: cleanOptionalText(fd.get("logoUrl")),
+        officialUrl: cleanOptionalText(fd.get("officialUrl")),
+        description: cleanOptionalText(fd.get("description")),
+        featured: fd.get("featured") === "on",
+        sortOrder: parseSortOrder(fd.get("sortOrder")),
+        returnTo: safeAdminReturnTo(fd.get("returnTo"), "/admin/products"),
+      };
+    },
+    preflight: async ({ input, db }) => {
+      if (await db.product.findUnique({ where: { slug: input.slug } })) {
+        throw new AdminCommandInputError("网址标识已存在，请更换后保存。");
+      }
+      // Network discovery is optional and stays outside the database transaction.
+      const appStoreApp = await findAppStoreApp(input.name).catch(() => null);
+      const officialUrl = input.officialUrl || appStoreApp?.sellerUrl || null;
+      const candidateLogo =
+        input.logoUrl ||
+        (await fetchOfficialSiteIcon(officialUrl).catch(() => null)) ||
+        appStoreApp?.artworkUrl ||
+        null;
+      discovered = { appStoreApp, officialUrl, candidateLogo };
+    },
+    execute: async ({ admin, input, tx }) => {
+      const product = await tx.product.create({
+        data: {
+          name: input.name,
+          slug: input.slug,
+          category: input.category,
+          status: input.status,
+          provider: input.provider,
+          logoUrl: input.logoUrl,
+          officialUrl: discovered.officialUrl,
+          description: input.description,
+          featured: input.featured,
+          sortOrder: input.sortOrder,
+        },
+      });
+      if (discovered.appStoreApp) {
+        const rows = await configureAppStoreSourceForProduct(
+          {
+            productId: product.id,
+            productName: product.name,
+            productCategory: product.category,
+            provider: product.provider,
+            appStoreUrl: discovered.appStoreApp.appStoreUrl,
+            appStoreId: discovered.appStoreApp.appStoreId,
+          },
+          tx,
+        );
+        await tx.auditLog.create({
+          data: {
+            actorId: admin.id,
+            action: "auto_configure",
+            targetType: "product_app_store_source",
+            targetId: rows[0]?.source_id || product.id,
+            newValue: {
+              productId: product.id,
+              appStoreId: discovered.appStoreApp.appStoreId,
+              appStoreUrl: discovered.appStoreApp.appStoreUrl,
+              logoUsage: "diagnostic-only-not-public",
+            },
+            note: "Automatically configured App Store source from product onboarding.",
+          },
+        });
+      }
+      return {
+        product,
+        returnTo: input.returnTo,
+        appStoreFound: Boolean(discovered.appStoreApp),
+      };
+    },
+    audit: ({ data }) => ({
+      action: "create",
+      targetType: "product",
+      targetId: data.product.id,
+      newValue: {
+        id: data.product.id,
+        name: data.product.name,
+        slug: data.product.slug,
+        category: data.product.category,
+        status: data.product.status,
+      },
+      note: "Created product from GeoSub Admin.",
+    }),
+    invalidate: ["catalog"],
+    afterCommit: async ({ data }) => {
+      if (discovered.candidateLogo) {
+        await cacheRemoteProductLogo({
+          productSlug: data.product.slug,
+          sourceUrl: discovered.candidateLogo,
+        }).catch(() => null);
+      }
+      invalidatePublicPricing(data.product.slug);
+    },
   });
-  if (!result.ok) return {error:result.error};
-  const product=result.value;
-  if(candidate) await cacheRemoteProductLogo({productSlug:product.slug,sourceUrl:candidate}).catch(()=>null);
-  invalidatePublicPricing(product.slug);
-  return {redirectTo:`/admin/products/${product.id}/edit?created=1&appStoreAuto=${
-    appStoreApp ? "found" : "not-found"
-  }&returnTo=${encodeURIComponent(safeAdminReturnTo(formData.get("returnTo"),"/admin/products"))}`};
+
+  if (!result.ok) return { error: result.message };
+  return {
+    redirectTo: `/admin/products/${result.data.product.id}/edit?created=1&appStoreAuto=${
+      result.data.appStoreFound ? "found" : "not-found"
+    }&returnTo=${encodeURIComponent(result.data.returnTo)}`,
+  };
 }
 
 export async function updateProductAction(formData: FormData) {
-  const admin = await requireAdmin("manage");
-
-  const id = cleanText(formData.get("id"));
-  const name = cleanText(formData.get("name"));
-  const slug = normalizeSlug(cleanText(formData.get("slug")));
-  const category = parseCategory(formData.get("category"));
-  const status = parseStatus(formData.get("status"));
-
-  if (!id || !name || !slug) {
-    return { error: "请填写名称和网址标识。输入仍保留。" };
-  }
-
-  const result = await attemptAdminSave(prisma, async (prisma) => {
-    await prisma.$queryRaw`SELECT id FROM products WHERE id = ${id}::uuid FOR UPDATE`;
-  const current = await prisma.product.findUnique({
-    where: {
-      id,
+  const result = await executeAdminCommand({
+    name: "product.update",
+    capability: "manage",
+    input: formData,
+    parseInput: (raw) => {
+      const fd = raw as FormData;
+      const id = cleanText(fd.get("id"));
+      const name = cleanText(fd.get("name"));
+      const slug = normalizeSlug(cleanText(fd.get("slug")));
+      if (!id || !name || !slug) {
+        throw new AdminCommandInputError("请填写名称和网址标识。输入仍保留。");
+      }
+      return {
+        id,
+        name,
+        slug,
+        category: parseCategory(fd.get("category")),
+        status: parseStatus(fd.get("status")),
+        provider: cleanOptionalText(fd.get("provider")),
+        logoUrl: cleanOptionalText(fd.get("logoUrl")),
+        description: cleanOptionalText(fd.get("description")),
+        officialUrl: cleanOptionalText(fd.get("officialUrl")),
+        featured: fd.get("featured") === "on",
+        sortOrder: parseSortOrder(fd.get("sortOrder")),
+        recordVersion: fd.get("recordVersion"),
+        returnTo: safeAdminReturnTo(fd.get("returnTo"), "/admin/products"),
+      };
     },
-  });
+    execute: async ({ input, tx }) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.id}::uuid FOR UPDATE`;
+      const current = await tx.product.findUnique({
+        where: { id: input.id },
+      });
 
-  if (!current) {
-    throw new AdminSaveConflict("产品已不存在，请保留输入并返回列表核对。");
-  }
+      if (!current) {
+        throw new AdminSaveConflict("产品已不存在，请保留输入并返回列表核对。");
+      }
 
-  assertAdminVersion(current, formData.get("recordVersion"));
+      assertAdminVersion(current, input.recordVersion);
 
-  const slugOwner = await prisma.product.findUnique({
-    where: {
-      slug,
+      const slugOwner = await tx.product.findUnique({
+        where: { slug: input.slug },
+      });
+
+      if (slugOwner && slugOwner.id !== input.id) {
+        throw new AdminSaveConflict("网址标识已存在，请更换后保存。");
+      }
+
+      const updated = await tx.product.update({
+        where: { id: input.id },
+        data: {
+          name: input.name,
+          slug: input.slug,
+          category: input.category,
+          provider: input.provider,
+          logoUrl: input.logoUrl,
+          description: input.description,
+          officialUrl: input.officialUrl,
+          status: input.status,
+          featured: input.featured,
+          sortOrder: input.sortOrder,
+        },
+      });
+
+      return { current, updated, returnTo: input.returnTo };
     },
-  });
-
-  if (slugOwner && slugOwner.id !== id) {
-    throw new AdminSaveConflict("网址标识已存在，请更换后保存。");
-  }
-
-  const updated = await prisma.product.update({
-    where: {
-      id,
-    },
-    data: {
-      name,
-      slug,
-      category,
-      provider: cleanOptionalText(formData.get("provider")),
-      logoUrl: cleanOptionalText(formData.get("logoUrl")),
-      description: cleanOptionalText(formData.get("description")),
-      officialUrl: cleanOptionalText(formData.get("officialUrl")),
-      status,
-      featured: formData.get("featured") === "on",
-      sortOrder: parseSortOrder(formData.get("sortOrder")),
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      actorId: admin.id,
+    audit: ({ data }) => ({
       action: "update",
       targetType: "product",
-      targetId: updated.id,
+      targetId: data.updated.id,
       oldValue: {
-        id: current.id,
-        name: current.name,
-        slug: current.slug,
-        category: current.category,
-        status: current.status,
-        featured: current.featured,
-        sortOrder: current.sortOrder,
+        id: data.current.id,
+        name: data.current.name,
+        slug: data.current.slug,
+        category: data.current.category,
+        status: data.current.status,
+        featured: data.current.featured,
+        sortOrder: data.current.sortOrder,
       },
       newValue: {
-        id: updated.id,
-        name: updated.name,
-        slug: updated.slug,
-        category: updated.category,
-        status: updated.status,
-        featured: updated.featured,
-        sortOrder: updated.sortOrder,
+        id: data.updated.id,
+        name: data.updated.name,
+        slug: data.updated.slug,
+        category: data.updated.category,
+        status: data.updated.status,
+        featured: data.updated.featured,
+        sortOrder: data.updated.sortOrder,
       },
       note: "Updated product from GeoSub Admin.",
+    }),
+    invalidate: ["catalog"],
+    afterCommit: async ({ data }) => {
+      if (data.updated.logoUrl) {
+        await cacheRemoteProductLogo({
+          productSlug: data.updated.slug,
+          sourceUrl: data.updated.logoUrl,
+        }).catch(() => null);
+      }
+      invalidatePublicPricing(data.current.slug);
+      if (data.updated.slug !== data.current.slug) {
+        invalidatePublicPricing(data.updated.slug);
+      }
     },
   });
 
-    return { current, updated };
-  });
-  if (!result.ok) return { error: result.error };
-  const { current, updated } = result.value;
-  if (updated.logoUrl) {
-    await cacheRemoteProductLogo({
-      productSlug: updated.slug,
-      sourceUrl: updated.logoUrl,
-    }).catch(() => null);
-  }
-
-  invalidatePublicPricing(current.slug);
-  if (updated.slug !== current.slug) {
-    invalidatePublicPricing(updated.slug);
-  }
-  return {recordVersion:adminRecordVersion(updated),message:"产品已保存。",redirectTo:safeAdminReturnTo(formData.get("returnTo"),"/admin/products")};
+  if (!result.ok) return { error: result.message };
+  return {
+    recordVersion: adminRecordVersion(result.data.updated),
+    message: "产品已保存。",
+    redirectTo: result.data.returnTo,
+  };
 }
 
 function extractAppStoreId(value: string | null) {
@@ -462,255 +566,327 @@ function extractAppStoreId(value: string | null) {
 }
 
 export async function saveProductAppStoreSourceAction(formData: FormData) {
-  const admin = await requireAdmin("manage");
+  const result = await executeAdminCommand({
+    name: "product.save_app_store_source",
+    capability: "manage",
+    input: formData,
+    parseInput: (raw) => {
+      const fd = raw as FormData;
+      const productId = cleanText(fd.get("productId"));
+      const appStoreUrl = cleanOptionalText(fd.get("appStoreUrl"));
+      const appStoreId =
+        cleanOptionalText(fd.get("appStoreId")) || extractAppStoreId(appStoreUrl);
 
-  const productId = cleanText(formData.get("productId"));
-  const appStoreUrl = cleanOptionalText(formData.get("appStoreUrl"));
-  const appStoreId =
-    cleanOptionalText(formData.get("appStoreId")) || extractAppStoreId(appStoreUrl);
-
-  if (!productId) {
-    return {error: "缺少产品信息，请重新打开页面。"};
-  }
-
-  if (!appStoreUrl || !appStoreId) {
-    return {error: "请填写有效的 App Store 地址和 App ID，输入仍保留。"};
-  }
-
-  const result = await attemptAdminSave(prisma, async (prisma) => {
-  await prisma.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
-  const product = await prisma.product.findUnique({
-    where: {
-      id: productId,
-    },
-  });
-
-  if (!product) {
-    throw new AdminSaveConflict("产品已不存在，请重新核对。");
-  }
-
-  assertAdminVersion(product, formData.get("recordVersion"));
-  const rows = await configureAppStoreSourceForProduct({
-    productId: product.id,
-    productName: product.name,
-    productCategory: product.category,
-    provider: product.provider,
-    appStoreUrl,
-    appStoreId,
-  }, prisma);
-
-  await prisma.auditLog.create({
-    data: {
-      actorId: admin.id,
-      action: "upsert",
-      targetType: "product_app_store_source",
-      targetId: rows[0]?.source_id || product.id,
-      newValue: {
-        productId: product.id,
+      if (!productId) {
+        throw new AdminCommandInputError("缺少产品信息，请重新打开页面。");
+      }
+      if (!appStoreUrl || !appStoreId) {
+        throw new AdminCommandInputError(
+          "请填写有效的 App Store 地址和 App ID，输入仍保留。",
+        );
+      }
+      return {
+        productId,
         appStoreUrl,
         appStoreId,
+        recordVersion: fd.get("recordVersion"),
+      };
+    },
+    execute: async ({ input, tx }) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+      const product = await tx.product.findUnique({
+        where: { id: input.productId },
+      });
+
+      if (!product) {
+        throw new AdminSaveConflict("产品已不存在，请重新核对。");
+      }
+
+      assertAdminVersion(product, input.recordVersion);
+      const rows = await configureAppStoreSourceForProduct(
+        {
+          productId: product.id,
+          productName: product.name,
+          productCategory: product.category,
+          provider: product.provider,
+          appStoreUrl: input.appStoreUrl,
+          appStoreId: input.appStoreId,
+        },
+        tx,
+      );
+
+      await tx.product.update({
+        where: { id: input.productId },
+        data: { updatedAt: new Date() },
+      });
+      return {
+        product,
+        sourceId: rows[0]?.source_id || product.id,
+      };
+    },
+    audit: ({ input, data }) => ({
+      action: "upsert",
+      targetType: "product_app_store_source",
+      targetId: data.sourceId,
+      newValue: {
+        productId: data.product.id,
+        appStoreUrl: input.appStoreUrl,
+        appStoreId: input.appStoreId,
       },
       note: "Configured App Store source and collector job from product edit page.",
-    },
+    }),
+    invalidate: ["catalog", "pricing"],
   });
 
-  await prisma.product.update({where:{id:productId},data:{updatedAt:new Date()}});
-  return product;
-  });
-  if (!result.ok) return {error:result.error};
-  redirect(`/admin/products/${result.value.id}/edit?sourceSaved=1`);
+  if (!result.ok) return { error: result.message };
+  redirect(`/admin/products/${result.data.product.id}/edit?sourceSaved=1`);
 }
 
 export async function syncProductOfficialLogoAction(formData: FormData) {
-  const admin = await requireAdmin("manage");
+  let prepared: {
+    productId: string;
+    oldLogoUrl: string | null;
+    productOfficialUrl: string | null;
+    officialUrl: string | null;
+    selectedLogoUrl: string;
+    logoSource: string;
+    officialSiteLogo: string | null;
+    appStoreId: string | null;
+    appStoreLogo: Awaited<ReturnType<typeof lookupAppStoreArtwork>>;
+    cachedFileName: string;
+    cachedChecksum: string;
+  } | null = null;
 
-  const productId = cleanText(formData.get("productId"));
-  const formAppStoreId = cleanOptionalText(formData.get("appStoreId"));
-
-  if (!productId) {
-    return {error:"缺少产品信息，请重新打开页面。"};
-  }
-
-  const product = await prisma.product.findUnique({
-    where: {
-      id: productId,
+  const result = await executeAdminCommand({
+    name: "product.sync_official_logo",
+    capability: "manage",
+    input: formData,
+    parseInput: (raw) => {
+      const fd = raw as FormData;
+      const productId = cleanText(fd.get("productId"));
+      if (!productId) {
+        throw new AdminCommandInputError("缺少产品信息，请重新打开页面。");
+      }
+      return {
+        productId,
+        formAppStoreId: cleanOptionalText(fd.get("appStoreId")),
+        recordVersion: fd.get("recordVersion"),
+      };
     },
-  });
+    preflight: async ({ input, db }) => {
+      const product = await db.product.findUnique({
+        where: { id: input.productId },
+      });
 
-  if (!product) {
-    return {error:"产品已不存在，请重新核对。"};
-  }
+      if (!product) {
+        throw new AdminCommandInputError("产品已不存在，请重新核对。");
+      }
 
-  if (adminRecordVersion(product) !== String(formData.get("recordVersion") || "")) return {error:"产品已被修改，请重新打开页面核对。"};
-  const appStoreRows = await prisma.$queryRaw<Array<{
-    app_store_id: string | null;
-    app_store_url: string | null;
-  }>>`
-    SELECT
-      job.job_config ->> 'app_store_id' AS app_store_id,
-      source.base_url AS app_store_url
-    FROM collector_jobs job
-    JOIN price_sources source ON source.id = job.source_id
-    WHERE job.product_id = ${product.id}::uuid
-      AND COALESCE(
-        job.job_config ->> 'collector_kind',
-        source.type::text,
-        'unknown'
-      ) = 'app_store'
-      AND job.status <> 'archived'
-    ORDER BY job.updated_at DESC, job.created_at DESC
-    LIMIT 1
-  `;
-  const storedAppStoreId =
-    appStoreRows[0]?.app_store_id || extractAppStoreId(appStoreRows[0]?.app_store_url || null);
-  const appStoreId = formAppStoreId || storedAppStoreId;
-  const appStoreLogo = appStoreId
-    ? await lookupAppStoreArtwork(appStoreId).catch(() => null)
-    : null;
-  const officialUrl = product.officialUrl || appStoreLogo?.sellerUrl || null;
-  const officialSiteLogo = await fetchOfficialSiteIcon(officialUrl).catch(() => null);
-  const selectedLogoUrl = officialSiteLogo || appStoreLogo?.logoUrl || null;
-  const logoSource = officialSiteLogo
-    ? "official-site-diagnostic"
-    : "app-store-restricted-diagnostic";
+      if (adminRecordVersion(product) !== String(input.recordVersion || "")) {
+        throw new AdminSaveConflict("产品已被修改，请重新打开页面核对。");
+      }
 
-  if (!selectedLogoUrl) {
-    return {error:"未找到可核验的候选图标，未更改产品资料。"};
-  }
+      const appStoreRows = await db.$queryRaw<
+        Array<{
+          app_store_id: string | null;
+          app_store_url: string | null;
+        }>
+      >`
+        SELECT
+          job.job_config ->> 'app_store_id' AS app_store_id,
+          source.base_url AS app_store_url
+        FROM collector_jobs job
+        JOIN price_sources source ON source.id = job.source_id
+        WHERE job.product_id = ${product.id}::uuid
+          AND COALESCE(
+            job.job_config ->> 'collector_kind',
+            source.type::text,
+            'unknown'
+          ) = 'app_store'
+          AND job.status <> 'archived'
+        ORDER BY job.updated_at DESC, job.created_at DESC
+        LIMIT 1
+      `;
+      const storedAppStoreId =
+        appStoreRows[0]?.app_store_id ||
+        extractAppStoreId(appStoreRows[0]?.app_store_url || null);
+      const appStoreId = input.formAppStoreId || storedAppStoreId;
+      const appStoreLogo = appStoreId
+        ? await lookupAppStoreArtwork(appStoreId).catch(() => null)
+        : null;
+      const officialUrl = product.officialUrl || appStoreLogo?.sellerUrl || null;
+      const officialSiteLogo = await fetchOfficialSiteIcon(officialUrl).catch(
+        () => null,
+      );
+      const selectedLogoUrl = officialSiteLogo || appStoreLogo?.logoUrl || null;
+      const logoSource = officialSiteLogo
+        ? "official-site-diagnostic"
+        : "app-store-restricted-diagnostic";
 
-  const cachedOfficialSiteLogo = await cacheRemoteProductLogo({
-    productSlug: product.slug,
-    sourceUrl: selectedLogoUrl,
-  }).catch(() => null);
+      if (!selectedLogoUrl) {
+        throw new AdminCommandInputError(
+          "未找到可核验的候选图标，未更改产品资料。",
+        );
+      }
 
-  if (!cachedOfficialSiteLogo) {
-    return {error:"候选图标下载失败，请稍后重试。"};
-  }
+      const cachedOfficialSiteLogo = await cacheRemoteProductLogo({
+        productSlug: product.slug,
+        sourceUrl: selectedLogoUrl,
+      }).catch(() => null);
 
-  const result = await attemptAdminSave(prisma, async (prisma) => {
-  await prisma.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
-  const current = await prisma.product.findUnique({where:{id:productId}});
-  assertAdminVersion(current, formData.get("recordVersion"));
-  if (!product.officialUrl && officialUrl) {
-    await prisma.product.update({
-      where: { id: product.id },
-      data: { officialUrl },
-    });
-  }
+      if (!cachedOfficialSiteLogo) {
+        throw new AdminCommandInputError("候选图标下载失败，请稍后重试。");
+      }
 
-  await prisma.auditLog.create({
-    data: {
-      actorId: admin.id,
-      action: "sync",
-      targetType: "product_logo",
-      targetId: product.id,
-      oldValue: {
-        logoUrl: product.logoUrl,
-      },
-      newValue: {
-        logoCandidateUrl: selectedLogoUrl,
+      prepared = {
+        productId: product.id,
+        oldLogoUrl: product.logoUrl,
+        productOfficialUrl: product.officialUrl,
+        officialUrl,
+        selectedLogoUrl,
         logoSource,
-        logoUsage: "diagnostic-only-not-public",
+        officialSiteLogo,
+        appStoreId,
+        appStoreLogo,
         cachedFileName: cachedOfficialSiteLogo.fileName,
         cachedChecksum: cachedOfficialSiteLogo.checksum,
-        appStoreId,
-        officialUrl,
-        appName: appStoreLogo?.appName || null,
-        sellerName: appStoreLogo?.sellerName || null,
+      };
+    },
+    execute: async ({ input, tx }) => {
+      const ctx = prepared!;
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+      const current = await tx.product.findUnique({
+        where: { id: input.productId },
+      });
+      assertAdminVersion(current, input.recordVersion);
+      if (!ctx.productOfficialUrl && ctx.officialUrl) {
+        await tx.product.update({
+          where: { id: ctx.productId },
+          data: { officialUrl: ctx.officialUrl },
+        });
+      }
+      return ctx;
+    },
+    audit: ({ data }) => ({
+      action: "sync",
+      targetType: "product_logo",
+      targetId: data.productId,
+      oldValue: {
+        logoUrl: data.oldLogoUrl,
       },
-      note: officialSiteLogo
+      newValue: {
+        logoCandidateUrl: data.selectedLogoUrl,
+        logoSource: data.logoSource,
+        logoUsage: "diagnostic-only-not-public",
+        cachedFileName: data.cachedFileName,
+        cachedChecksum: data.cachedChecksum,
+        appStoreId: data.appStoreId,
+        officialUrl: data.officialUrl,
+        appName: data.appStoreLogo?.appName || null,
+        sellerName: data.appStoreLogo?.sellerName || null,
+      },
+      note: data.officialSiteLogo
         ? "Cached a high-confidence official website icon for rights review; it was not published."
         : "Cached App Store artwork as restricted diagnostic evidence; it was not published.",
-    },
+    }),
+    invalidate: ["catalog"],
   });
 
-  return product;
-  });
-  if (!result.ok) return {error:result.error};
-  redirect(
-    `/admin/products/${product.id}/edit?logoSynced=diagnostic`,
-  );
+  if (!result.ok) return { error: result.message };
+  redirect(`/admin/products/${result.data.productId}/edit?logoSynced=diagnostic`);
 }
 
 export async function saveProductSeoAction(formData: FormData) {
-  const admin = await requireAdmin("manage");
-
-  const productId = cleanText(formData.get("productId"));
-  const title = cleanText(formData.get("title"));
-
-  if (!productId || !title) {
-    return { error: "请填写 SEO 标题。输入仍保留。" };
-  }
-
-  const result = await attemptAdminSave(prisma, async (prisma) => {
-    await prisma.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
-  const product = await prisma.product.findUnique({
-    where: {
-      id: productId,
+  const result = await executeAdminCommand({
+    name: "product.save_seo",
+    capability: "manage",
+    input: formData,
+    parseInput: (raw) => {
+      const fd = raw as FormData;
+      const productId = cleanText(fd.get("productId"));
+      const title = cleanText(fd.get("title"));
+      if (!productId || !title) {
+        throw new AdminCommandInputError("请填写 SEO 标题。输入仍保留。");
+      }
+      return {
+        productId,
+        title,
+        description: cleanOptionalText(fd.get("description")),
+        h1: cleanOptionalText(fd.get("h1")),
+        canonicalUrl: cleanOptionalText(fd.get("canonicalUrl")),
+        schemaType: parseStructuredDataType(fd.get("schemaType")),
+        status: parseStatus(fd.get("status")),
+        recordVersion: String(fd.get("recordVersion") || ""),
+      };
     },
-  });
-
-  if (!product) {
-    throw new AdminSaveConflict("产品已不存在，请保留输入后返回列表核对。");
-  }
-
-  const existing = await prisma.seoMeta.findFirst({
-    where: {
-      productId,
-      planId: null,
-      articleId: null,
-      categoryId: null,
-      locale: "ZH",
-    },
-  });
-
-  if (String(formData.get("recordVersion") || "") !== adminRecordVersion(existing)) throw new AdminSaveConflict("SEO 信息已被修改，本次输入仍保留，请在新标签页核对最新版本。");
-
-  const data = {
-    productId,
-    planId: null,
-    articleId: null,
-    categoryId: null,
-    locale: "ZH" as const,
-    title,
-    description: cleanOptionalText(formData.get("description")),
-    h1: cleanOptionalText(formData.get("h1")),
-    canonicalUrl: cleanOptionalText(formData.get("canonicalUrl")),
-    schemaType: parseStructuredDataType(formData.get("schemaType")),
-    status: parseStatus(formData.get("status")),
-  };
-
-  const seo = existing
-    ? await prisma.seoMeta.update({
-        where: {
-          id: existing.id,
-        },
-        data,
-      })
-    : await prisma.seoMeta.create({
-        data,
+    execute: async ({ input, tx }) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+      const product = await tx.product.findUnique({
+        where: { id: input.productId },
       });
 
-  await prisma.auditLog.create({
-    data: {
-      actorId: admin.id,
-      action: existing ? "update" : "create",
+      if (!product) {
+        throw new AdminSaveConflict("产品已不存在，请保留输入后返回列表核对。");
+      }
+
+      const existing = await tx.seoMeta.findFirst({
+        where: {
+          productId: input.productId,
+          planId: null,
+          articleId: null,
+          categoryId: null,
+          locale: "ZH",
+        },
+      });
+
+      if (input.recordVersion !== adminRecordVersion(existing)) {
+        throw new AdminSaveConflict(
+          "SEO 信息已被修改，本次输入仍保留，请在新标签页核对最新版本。",
+        );
+      }
+
+      const data = {
+        productId: input.productId,
+        planId: null,
+        articleId: null,
+        categoryId: null,
+        locale: "ZH" as const,
+        title: input.title,
+        description: input.description,
+        h1: input.h1,
+        canonicalUrl: input.canonicalUrl,
+        schemaType: input.schemaType,
+        status: input.status,
+      };
+
+      const seo = existing
+        ? await tx.seoMeta.update({
+            where: { id: existing.id },
+            data,
+          })
+        : await tx.seoMeta.create({
+            data,
+          });
+
+      return { product, seo, existed: Boolean(existing) };
+    },
+    audit: ({ input, data }) => ({
+      action: data.existed ? "update" : "create",
       targetType: "product_seo",
-      targetId: seo.id,
+      targetId: data.seo.id,
       newValue: {
-        productId,
-        title: seo.title,
-        status: seo.status,
+        productId: input.productId,
+        title: data.seo.title,
+        status: data.seo.status,
       },
       note: "Saved product SEO metadata from product edit page.",
+    }),
+    invalidate: ["catalog", "seo"],
+    afterCommit: ({ data }) => {
+      invalidatePublicPricing(data.product.slug);
     },
   });
 
-    return {product, seo};
-  });
-  if (!result.ok) return { error: result.error };
-  const {product, seo} = result.value;
-
-  invalidatePublicPricing(product.slug);
-  return { recordVersion: adminRecordVersion(seo) };
+  if (!result.ok) return { error: result.message };
+  return { recordVersion: adminRecordVersion(result.data.seo) };
 }

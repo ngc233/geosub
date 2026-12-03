@@ -7,7 +7,7 @@ import { adminButtonClassName } from "@/components/admin/AdminButton";
 import { safeAdminHref, safeAdminReturnTo } from "@/lib/admin-workflow-context";
 
 type Props={productSlug?:string;buttonLabel?:string;pendingLabel?:string;disabled?:boolean;submitUrl?:string};
-export default function ManualCollectionProgressForm({productSlug,buttonLabel="立即补采并审核",pendingLabel="正在提交请求",disabled=false,submitUrl="/admin/review/collect"}:Props){
+export default function ManualCollectionProgressForm({productSlug,buttonLabel="立即补采并审核",pendingLabel="正在提交请求",disabled=false,submitUrl="/admin/pipeline/collect"}:Props){
  const router=useRouter();
  const inFlight=useRef(false);
  const [pending,setPending]=useState(false);
@@ -23,7 +23,7 @@ export default function ManualCollectionProgressForm({productSlug,buttonLabel="�
      const payload=await response.json().catch(()=>null) as {ok?:boolean;redirectPath?:string;message?:string}|null;
      if(!response.ok||payload?.ok!==true)throw new Error(payload?.message||"未能确认采集请求。请先查看运行记录，再决定是否重试。");
      acknowledged=true;
-     router.push(safeAdminHref(payload.redirectPath,`/admin/review?q=${encodeURIComponent(productSlug||"")}`));
+     router.push(safeAdminHref(payload.redirectPath,`/admin/pipeline?tab=runs&product=${encodeURIComponent(productSlug||"")}`));
    }catch(err){setError(err instanceof Error?err.message:"暂时无法确认请求结果，请先查看运行记录。");}
    finally{if(!acknowledged){inFlight.current=false;setPending(false);}}
  }}>

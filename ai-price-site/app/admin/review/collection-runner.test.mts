@@ -41,16 +41,19 @@ function loadRunner(
       };
       if (name === "@prisma/client") return { Prisma: { join: (values: string[]) => values.join(",") } };
       if (name === "next/cache") return { revalidatePath() {} };
-      if (name.endsWith("/prisma")) return { prisma: {
-        async $queryRaw(strings: TemplateStringsArray) {
-          const sql = strings.join("?");
-          queries.push(sql);
-          if (sql.includes("app_store_job_count")) return [{ product_id: "product", app_store_job_count: 1 }];
-          if (sql.includes("ranked_jobs")) return [{ job_id: "job" }];
-          if (sql.includes("should_start")) return [{ run_id: "run", should_start: !existing }];
-          return [];
-        },
-      } };
+      if (name.endsWith("/prisma")) {
+        const fakePrisma = {
+          async $queryRaw(strings: TemplateStringsArray) {
+            const sql = strings.join("?");
+            queries.push(sql);
+            if (sql.includes("app_store_job_count")) return [{ product_id: "product", app_store_job_count: 1 }];
+            if (sql.includes("ranked_jobs")) return [{ job_id: "job" }];
+            if (sql.includes("should_start")) return [{ run_id: "run", should_start: !existing }];
+            return [];
+          },
+        };
+        return { prisma: fakePrisma, adminPrisma: fakePrisma };
+      }
       if (name.endsWith("/public-pricing-cache-actions")) return {
         invalidatePublicPricing() { throw new Error("updateTag is only allowed in Server Actions"); },
         invalidatePublicPricingFromRoute: (slug: string) => invalidated.push(slug),

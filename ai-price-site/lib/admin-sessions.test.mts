@@ -196,7 +196,7 @@ function loadAdminAuthForSessions({
         throw new Error(`redirect:${url}`);
       },
     },
-    "./prisma": { prisma: prismaMock },
+    "./prisma": { prisma: prismaMock, adminPrisma: prismaMock },
   };
 
   new Function("require", "module", "exports", authCode)(
