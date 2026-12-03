@@ -32,7 +32,7 @@ test("collection workspace keeps the default flow understandable", () => {
   const runs = readReviewFile("CollectionRunHistorySection.tsx");
 
   assert.match(overview, /异常审核/);
-  assert.match(overview, /稳定价格通过验证后自动写入正式库/);
+  assert.match(overview, /稳定价格自动入库/);
   assert.doesNotMatch(overview, /<ManualCollectionProgressForm/);
   assert.match(pending, /待审异常/);
   assert.match(pending, /修正后补采/);

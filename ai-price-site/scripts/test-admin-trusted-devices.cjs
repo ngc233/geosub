@@ -46,9 +46,9 @@ function browser() {
       const prisma = { ...tx, $transaction: (work) => typeof work === 'function' ? work(tx) : Promise.all(work) };
       const permissions = load(path.resolve('lib/admin-permissions.ts'), {});
       const proxyPolicy = load(path.resolve('lib/admin-proxy-policy.ts'), {});
-      const auth = load(path.resolve('lib/admin-auth.ts'), { 'server-only': {}, 'next/headers': nextHeaders, 'next/navigation': navigation, './prisma': { prisma }, './admin-permissions': permissions, './admin-proxy-policy': proxyPolicy });
+      const auth = load(path.resolve('lib/admin-auth.ts'), { 'server-only': {}, 'next/headers': nextHeaders, 'next/navigation': navigation, './prisma': { prisma, adminPrisma: prisma }, './admin-permissions': permissions, './admin-proxy-policy': proxyPolicy });
       const clientIp = load(path.resolve('lib/client-ip.ts'), {});
-      const actions = load(path.resolve('app/admin-login/actions.ts'), { 'next/headers': nextHeaders, 'next/navigation': navigation, '../../lib/prisma': { prisma }, '../../lib/admin-auth': auth, '../../lib/client-ip': clientIp });
+      const actions = load(path.resolve('app/admin-login/actions.ts'), { 'next/headers': nextHeaders, 'next/navigation': navigation, '../../lib/prisma': { prisma, adminPrisma: prisma }, '../../lib/admin-auth': auth, '../../lib/client-ip': clientIp });
 
       async function login(who, ip, email, password) {
         request.store = who.store; request.ip = ip;
