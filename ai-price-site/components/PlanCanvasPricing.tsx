@@ -289,6 +289,7 @@ export default function PlanCanvasPricing({
   rates,
   rateDates,
   afterCards,
+  afterSummary,
   locale = "zh",
 }: {
   plan: ProductPlan;
@@ -296,6 +297,7 @@ export default function PlanCanvasPricing({
   rates: Record<string, number>;
   rateDates: Record<string, string | null>;
   afterCards?: ReactNode;
+  afterSummary?: ReactNode;
   locale?: CanvasLocale;
 }) {
   usePageDisplayRates(rates);
@@ -529,6 +531,8 @@ export default function PlanCanvasPricing({
           </section>
         )}
       </div>
+
+      {afterSummary}
 
       <section className="gs-plan-regions" data-price-font={priceFont} aria-labelledby="plan-regions-title">
         <div className="gs-plan-region-heading">

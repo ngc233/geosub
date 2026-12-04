@@ -18,6 +18,12 @@ export function isChineseOnlyGamePath(pathname: string) {
 
 const unifiedGuideSubpaths = new Set<string>(indexableStaticGuidePaths);
 
+const chineseOnlyGuidePaths = new Set([
+  "/guides/claude-ban-ip",
+  "/guides/chatgpt-downgrade",
+  "/guides/cross-region-ip",
+]);
+
 export function getLanguageSwitchHref(
   pathname: string,
   nextLocale: SiteLocale,
@@ -42,8 +48,15 @@ export function getLanguageSwitchHref(
     return withSiteLocale("/", nextLocale);
   }
 
+  if (relativePath === "/ip-check" && nextLocale !== "zh" && nextLocale !== "en") {
+    return withSiteLocale("/", nextLocale);
+  }
+
   if (relativePath.startsWith("/guides/")) {
     if (isRetiredPublicPath(relativePath)) {
+      return withSiteLocale("/guides", nextLocale);
+    }
+    if (chineseOnlyGuidePaths.has(relativePath) && nextLocale !== "zh") {
       return withSiteLocale("/guides", nextLocale);
     }
     if (unifiedGuideSubpaths.has(relativePath)) {

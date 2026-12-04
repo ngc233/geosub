@@ -29,6 +29,7 @@ export const launchedMirroredStaticPaths = new Set([
   ...indexableStaticGuidePaths,
   "/privacy",
   "/streaming-pricing",
+  "/ip-check",
   "/tools/currency-converter",
   "/terms",
 ]);

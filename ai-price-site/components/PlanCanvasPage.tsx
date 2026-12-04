@@ -15,6 +15,7 @@ import { getPricingDetailPath, getPricingPlanPath } from "../lib/pricing-routes"
 import { formatPublicDate } from "../lib/public-date";
 import { canvasIntlLocale, canvasUiCopy, type CanvasLocale } from "../lib/canvas-ui-copy";
 import PublicIcon from "./PublicIcon";
+import IpCheckPromoBanner from "./IpCheckPromoBanner";
 import TrackedLink from "./analytics/TrackedLink";
 import PlanCanvasPricing, { PlanKeycapSwitcher, PlanWorkRows } from "./PlanCanvasPricing";
 
@@ -198,6 +199,12 @@ export default function PlanCanvasPage({
             rateDates={Object.fromEntries(
               Object.entries(rates).map(([code, rate]) => [code, rate.rateDate]),
             )}
+            afterSummary={
+              (locale === "zh" || locale === "en") &&
+              (categoryKey === "ai" || categoryKey === "streaming") ? (
+                <IpCheckPromoBanner locale={locale} />
+              ) : null
+            }
           />
 
           {editorial && (

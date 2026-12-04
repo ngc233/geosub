@@ -25,6 +25,7 @@ import ProductSidebar from "./ProductSidebar";
 import ProductPlanOverview from "./ProductPlanOverview";
 import ProductCanvasOverview from "./ProductCanvasOverview";
 import PlanCanvasPage from "./PlanCanvasPage";
+import IpCheckPromoBanner from "./IpCheckPromoBanner";
 import { usesPlanCanvas } from "../lib/plan-canvas";
 import { englishPlanCanvasPath } from "../lib/public-style-rollout";
 import PlanDecisionGuidance from "./PlanDecisionGuidance";
@@ -1608,6 +1609,13 @@ export default async function PricingDetailPage({
               locale={locale}
               englishCanvas={englishCanvas}
             />
+            {(locale === "zh" || locale === "en") &&
+              (product.category === "ai" || product.category === "streaming") && (
+                <IpCheckPromoBanner
+                  locale={locale === "en" ? "en" : "zh"}
+                  legacy={!englishCanvas}
+                />
+              )}
 
             <CountryAnalysisLinks
               locale={locale}
