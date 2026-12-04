@@ -52,7 +52,7 @@ async function verifyContentOrigin(db, origin, {production = false, http = fetch
       const row=await readTarget(tx,target);
       if (!row.state?.version) continue;
       if (row.fence?.admission!=='closed') throw Error('Content origin gate requires closed admission');
-      const response=await http(url.origin+target.path,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Cache-Control':'no-cache'}});
+      const response=await http(url.origin+target.path,{redirect:'error',signal:AbortSignal.timeout(25000),headers:{'Cache-Control':'no-cache'}});
       if (response.status!==200 || !response.body) throw Error('Content origin HTTP rejected');
       const reader=response.body.getReader(),chunks=[];let bytes=0;
       try {while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>2_000_000)throw Error('Content origin body too large');chunks.push(Buffer.from(value));}}finally{await reader.cancel();}
@@ -72,7 +72,7 @@ async function verifyContentOrigin(db, origin, {production = false, http = fetch
       result.push({id:target.id,version,generation,...(factsHash?{factsHash}:{})});
     }
     return {verified:true,scope:production?'production-origin-identity':'local-origin-identity',publicCdnVerified:false,targets:result};
-  },{timeout:40000});
+  },{timeout:60000});
 }
 function requireRollbackRows(rows, plan) {
   for (const row of rows) {
