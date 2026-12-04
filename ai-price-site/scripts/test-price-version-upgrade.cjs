@@ -23,6 +23,10 @@ const controllerChanges = {
     retained: "f26003d4a85c44b5052e9d3d7f3b76655fd4c0c5f16dad225ffce78fd328bab0",
     candidate: "62c461fc28f0e7bd65966d6b1bd3c35cbfeb6193d6cde9a09e83cdd0fbe5dd76",
   },
+  "geosub-backend/deploy/linux-arm64/content-release-fence.cjs": {
+    retained: "fc5ac7a283490ea7ec7b2427dfd244c2b81175c49ca4165f748a60ec1d79a8d6",
+    candidate: "4d3beb563c360932ae79f18c86319b1fa63c5a9e4e04474cd7d76d123e0d77d2",
+  },
 };
 // V4/V5 approved Chinese-only entries and their fingerprinted dependencies.
 // Pin additions as absent in the retained build and exact bytes in the candidate;
