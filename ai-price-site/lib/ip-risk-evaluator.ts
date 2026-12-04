@@ -83,7 +83,7 @@ const KNOWN_DATACENTER_ASNS = new Set([
   "AS197540", // netcup
 ]);
 
-const DATACENTER_KEYWORDS = [
+const PUBLIC_CLOUD_DATACENTER_KEYWORDS = [
   "amazon",
   "aws",
   "google cloud",
@@ -110,14 +110,6 @@ const DATACENTER_KEYWORDS = [
   "bandwagon",
   "it7 networks",
   "racknerd",
-  "server",
-  "hosting",
-  "datacenter",
-  "data center",
-  "cloud",
-  "vps",
-  "colocation",
-  "dedicated",
   "leaseweb",
   "quadranet",
   "psychz",
@@ -130,6 +122,17 @@ const DATACENTER_KEYWORDS = [
   "lightsail",
   "fastly",
   "cdn77",
+];
+
+const GENERIC_HOSTING_KEYWORDS = [
+  "server",
+  "hosting",
+  "datacenter",
+  "data center",
+  "cloud",
+  "vps",
+  "colocation",
+  "dedicated",
 ];
 
 const COMMERCIAL_HOSTING_KEYWORDS = [
@@ -292,14 +295,20 @@ export function evaluateIpRisk(
   const combinedOrg = `${record.org ?? ""} ${record.isp ?? ""}`.toLowerCase();
 
   const isKnownDatacenterAsn = normalizedAsn ? KNOWN_DATACENTER_ASNS.has(normalizedAsn) : false;
-  const hasDatacenterKeyword = matchesKeyword(combinedOrg, DATACENTER_KEYWORDS);
+  const hasPublicCloudKeyword = matchesKeyword(combinedOrg, PUBLIC_CLOUD_DATACENTER_KEYWORDS);
+  const hasGenericHostingKeyword = matchesKeyword(combinedOrg, GENERIC_HOSTING_KEYWORDS);
   const hasCommercialKeyword = matchesKeyword(combinedOrg, COMMERCIAL_HOSTING_KEYWORDS);
   const hasResidentialKeyword = matchesKeyword(combinedOrg, RESIDENTIAL_ISP_KEYWORDS);
 
   let networkType: IpNetworkType = "native_isp";
-  if (record.isHosting === true || isKnownDatacenterAsn || hasDatacenterKeyword) {
+  if (isKnownDatacenterAsn || hasPublicCloudKeyword) {
     networkType = "datacenter";
-  } else if (record.isProxy === true || hasCommercialKeyword) {
+  } else if (
+    record.isHosting === true ||
+    record.isProxy === true ||
+    hasGenericHostingKeyword ||
+    hasCommercialKeyword
+  ) {
     networkType = "commercial_hosting";
   } else if (record.isMobile === true || hasResidentialKeyword) {
     networkType = "residential";
@@ -315,12 +324,16 @@ export function evaluateIpRisk(
 
   if (networkType === "datacenter") {
     riskScore += 55;
-    signalsZh.push("ASN 归属为常见数据中心/云机房段，公共出口复用度通常较高");
-    signalsEn.push("ASN belongs to a datacenter/cloud range with typically high shared reuse");
+    signalsZh.push("ASN 归属为常见公有云/高复用数据中心段，公共出口复用度通常较高");
+    signalsEn.push("ASN belongs to a major public cloud or high-contention datacenter range");
   } else if (networkType === "commercial_hosting") {
-    riskScore += 35;
-    signalsZh.push("ASN 带有商业托管或中转网络特征，存在一定多人复用概率");
-    signalsEn.push("ASN exhibits commercial hosting or transit traits with moderate reuse risk");
+    riskScore += 20;
+    signalsZh.push(
+      "归属非公有云大厂的商业托管/独立机房段，未命中常见高滥用公有云 ASN，实际风控表现取决于共享人数",
+    );
+    signalsEn.push(
+      "Belongs to an independent commercial hosting range outside major public clouds; stability depends on shared user count",
+    );
   } else if (networkType === "residential") {
     riskScore -= 5;
     signalsZh.push("归属运营商具备常见宽带/移动原生特征");
@@ -332,7 +345,7 @@ export function evaluateIpRisk(
   }
 
   if (record.isProxy === true) {
-    riskScore += 20;
+    riskScore += 30;
     signalsZh.push("上游情报标记该 IP 存在代理/公共出口转发特征");
     signalsEn.push("Upstream intelligence flags this IP as a proxy or shared relay exit");
   }
@@ -358,8 +371,8 @@ export function evaluateIpRisk(
   }
 
   const networkTypeLabels: Record<IpNetworkType, { zh: string; en: string }> = {
-    datacenter: { zh: "数据中心机房 IP", en: "Datacenter / Cloud IP" },
-    commercial_hosting: { zh: "商业托管 / 中转 IP", en: "Commercial Hosting / Transit" },
+    datacenter: { zh: "公有云 / 共享机房 IP", en: "Public Cloud / Datacenter IP" },
+    commercial_hosting: { zh: "商业托管 / 独立机房 IP", en: "Commercial Hosting / Independent DC" },
     native_isp: { zh: "ISP 原生网络", en: "Native ISP Network" },
     residential: { zh: "住宅 / 宽带特征 IP", en: "Residential / Carrier IP" },
     unknown: { zh: "未识别类型", en: "Unclassified" },
@@ -378,20 +391,20 @@ export function evaluateIpRisk(
         "This exit does not match high-contention public datacenter ranges. Keep your region consistent and avoid frequent country switching.",
     },
     medium: {
-      labelZh: "中等风险 · 存在风控隐患",
-      labelEn: "Medium Risk · Moderate Exposure",
+      labelZh: "中等风险 · 商业托管或时区差异",
+      labelEn: "Medium Risk · Hosting or Timezone Signal",
       summaryZh:
-        "当前出口带有商业托管特征或存在时区不一致等信号，高峰期可能触发 ChatGPT 验证码、响应降级或支付风控复核。建议校准时区或改用更低复用的原生出口。",
+        "当前出口属于非公有云大厂的商业托管段，或存在浏览器时区与出口地区不一致。若未检出公共代理标记，实际稳定性主要取决于同 IP 共享人数（是否少人/独享）以及时区是否对齐。",
       summaryEn:
-        "Commercial hosting signals or timezone mismatch detected. You may encounter extra captchas, response degradation, or billing checks.",
+        "Independent commercial hosting range or browser/IP timezone mismatch detected. When not flagged as a public proxy, stability mainly depends on low shared user count and aligned timezone.",
     },
     high: {
-      labelZh: "高风险 · 机房复用度高",
-      labelEn: "High Risk · High Datacenter Reuse",
+      labelZh: "高风险 · 公有云机房或代理标记",
+      labelEn: "High Risk · Public Cloud or Flagged Proxy",
       summaryZh:
-        "当前出口属于典型数据中心/高复用公共机房段，极易被 Claude、ChatGPT 与支付网关识别为高风险环境，进而引发降智、强制验证、绑卡失败或账号受限。",
+        "当前出口命中常见公有云高复用机房段或上游代理转发标记，较易被 Claude、ChatGPT 与支付网关识别为高风险环境，进而引发降智、强制验证、绑卡失败或账号受限。",
       summaryEn:
-        "This IP belongs to a heavily reused datacenter or flagged relay range, which frequently triggers AI quality throttling, payment blocks, or account restrictions.",
+        "This IP matches a heavily reused public cloud range or upstream proxy flag, which frequently triggers AI quality throttling, payment blocks, or account restrictions.",
     },
   };
 
