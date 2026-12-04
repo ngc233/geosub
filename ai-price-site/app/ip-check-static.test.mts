@@ -46,6 +46,40 @@ test("evaluateIpRisk classifies public datacenter ASN as high risk", () => {
   assert.equal(result.scenarios[0].status, "warning");
 });
 
+test("evaluateIpRisk classifies independent commercial hosting without proxy flag as medium risk", () => {
+  const record: IpIntelligenceRecord = {
+    ip: "206.187.196.61",
+    ipVersion: "IPv4",
+    country: "United States",
+    countryCode: "US",
+    city: "Los Angeles",
+    timezone: "America/Los_Angeles",
+    asn: "AS402506",
+    org: "Skyvoro Inc",
+    isp: "Zenixcloud Inc",
+    isHosting: true,
+    isProxy: false,
+    isMobile: false,
+    source: "ip-api",
+    intelligenceAvailable: true,
+  };
+
+  const matched = evaluateIpRisk(record, "America/Los_Angeles");
+  assert.equal(matched.networkType, "commercial_hosting");
+  assert.equal(matched.riskLevel, "medium");
+  assert.equal(matched.timezoneConsistent, true);
+  assert.equal(matched.scenarios[0].status, "caution");
+
+  const mismatched = evaluateIpRisk(record, "Asia/Shanghai");
+  assert.equal(mismatched.networkType, "commercial_hosting");
+  assert.equal(mismatched.riskLevel, "medium");
+  assert.equal(mismatched.timezoneConsistent, false);
+  assert.equal(mismatched.scenarios[1].status, "warning");
+
+  const flaggedProxy = evaluateIpRisk({ ...record, isProxy: true }, "America/Los_Angeles");
+  assert.equal(flaggedProxy.riskLevel, "high");
+});
+
 test("evaluateIpRisk classifies residential ISP with matching timezone as low risk", () => {
   const record: IpIntelligenceRecord = {
     ip: "73.15.20.11",
