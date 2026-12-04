@@ -195,12 +195,12 @@ test("SEO indexing policy keeps accessible locales separate from promoted locale
 
   assert.deepEqual(seoIndexableLocales, ["zh", "en"]);
   assert.deepEqual(seoSitemapBudgets, {
-    total: 192,
-    productPlanPages: 130,
+    total: 500,
+    productPlanPages: 300,
     countryPages: 6,
-    countryHubPages: 10,
-    guideDetailPages: 24,
-    currencyPairPages: 16,
+    countryHubPages: 30,
+    guideDetailPages: 100,
+    currencyPairPages: 30,
   });
   assert.ok(literalPaths.length > 0);
   assert.ok(literalPaths.length <= 20);

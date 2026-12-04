@@ -98,13 +98,13 @@ test('sitemap gate accepts complete small and pipe-sized XML with sentinels at a
   }
 });
 
-test('sitemap gate retains the exact 80 through 192 URL budget', t => {
-  for (const [count, accepted] of [[79, false], [80, true], [192, true], [193, false]]) {
+test('sitemap gate retains the exact 80 through 500 URL budget', t => {
+  for (const [count, accepted] of [[79, false], [80, true], [196, true], [500, true], [501, false]]) {
     const result = runSitemapGate(t, sitemapXml({ count }));
     assert.equal(result.status, accepted ? 0 : 1, result.stdout);
     assert.ok(result.stdout.includes(accepted
-      ? `OK public sitemap URL budget: ${count} (80-192)`
-      : `FAIL public sitemap URL count outside release range: ${count} (80-192)`));
+      ? `OK public sitemap URL budget: ${count} (80-500)`
+      : `FAIL public sitemap URL count outside release range: ${count} (80-500)`));
   }
 });
 

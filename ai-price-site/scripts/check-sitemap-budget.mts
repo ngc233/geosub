@@ -7,6 +7,7 @@ import { Locale, ProductCategory, PublishStatus } from "@prisma/client";
 import { getCountryHub } from "../lib/country-hubs-data.ts";
 import { getIndexableCountryHubPaths } from "../lib/country-hub-indexing.ts";
 import { getFeaturedCurrencyPairs } from "../lib/currency-pairs.ts";
+import { getIpCheckAndGuideRoutes } from "../lib/ip-guides-content.ts";
 import { getPlanEditorialIndexingStatus } from "../lib/product-editorial-content.ts";
 import {
   getPlanSitemapDecision,
@@ -200,6 +201,9 @@ const converterPaths = seoIndexableLocales.flatMap((locale) => [
 const countryPagePaths = getIndexApprovedCountryPagePilots().flatMap((pilot) =>
   seoIndexableLocales.map((locale) => getCountryPagePilotPath(pilot, locale)),
 );
+const ipAndGuidePaths = getIpCheckAndGuideRoutes(
+  seoIndexableLocales.map((locale) => localePath(locale)),
+).map((entry) => entry.path);
 const [productPlanPages, articlePaths, countryHubPaths] = await Promise.all([
   getProductPaths(),
   getArticlePaths(new Date()),
@@ -209,6 +213,7 @@ const rawPaths = [
   ...literalPaths,
   ...staticGuidePaths,
   ...converterPaths,
+  ...ipAndGuidePaths,
   ...productPlanPages,
   ...countryPagePaths,
   ...countryHubPaths,
