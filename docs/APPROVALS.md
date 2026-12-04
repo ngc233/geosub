@@ -87,3 +87,11 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - 验收：使用该账号实际读取目标表，验证 INSERT/UPDATE/DELETE 均失败、未授权的 `collector_jobs` 仍不可读；同时核对目标表无任何非 SELECT 权限。验证使用只读事务、零行写入语句及回滚，不改变正式数据。
 - 数据边界：报错文本在服务器先去除 URL 查询参数、令牌、密钥、Cookie、邮箱和 IP，再分类汇总；只带回失败原因类别、条数及涉及的产品/地区，不带回原始日志或原始载荷。
 - 本条登记按受保护文件规则独立提交。权限验证和诊断结果与 2.27.1 功能修复分开汇报。本次批准不授权其他生产变更、采集、回填、部署或扩大访问范围。
+
+### 2026-12-05 Sitemap 预算上调至 500（192 → 500）
+
+2026-12-05 产品负责人结合 Google Search Console 与 Bing Webmaster Tools 巡检结果，明确批准将 Sitemap 总预算由 `192` 上调至 `500`（`productPlanPages=300`、`countryPages=6`、`countryHubPages=30`、`guideDetailPages=100`、`currencyPairPages=30`），在既有 191 条生产基线上放行 `2.43.0` 新增的 5 个页面。
+
+- 来源：产品负责人在本轮开发会话中的明确批准（先确认 `500`，审核执行方案后答复「开干」）。
+- 放行范围：仅恢复具名的 5 个已上线页面（`/zh/ip-check`、`/en/ip-check`、`/zh/guides/claude-ban-ip`、`/zh/guides/chatgpt-downgrade`、`/zh/guides/cross-region-ip`），合计 196 条；不放开 10 个 staged 语言的 `noindex` 限制，不改变产品质量门禁、X Premium 待审状态或 LKG 校验规则。
+- 实施与发布约束：本 PR（PR 1）仅包含受保护政策文档更新，不改动代码或线上状态；代码、回归测试、发布门禁与 `2.43.1` 版本通过后续 PR 2 完成；生产前置回退至 `2.42.0`（窗口内上述 5 页会短暂下线）、升级 `2.43.1` 及 Bing IndexNow 推送均需分别取得产品负责人明确批准。
