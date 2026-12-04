@@ -733,6 +733,9 @@ export default function Header({
     && pathname !== "/zh/ai-pricing/chatgpt/plus" ? [
       { href: "/countries", name: discoveryLabels.countries, match: ["/countries"] },
       { href: "/price-history", name: discoveryLabels.history, match: ["/price-history"] },
+      ...(currentLocaleCode === "zh" || currentLocaleCode === "en"
+        ? [{ href: "/ip-check", name: currentLocaleCode === "zh" ? "IP 检测" : "IP Check", match: ["/ip-check"] }]
+        : []),
     ].filter(item => !baseNavItems.some(existing => stripSiteLocale(existing.href) === item.href)) : [];
   const gamePath = "/games";
   const gameEntry: NavItem[] = showGameNavigation && isUnifiedPublicLocale(currentLocaleCode) && unified

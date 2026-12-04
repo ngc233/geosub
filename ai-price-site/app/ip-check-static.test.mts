@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  evaluateIpRisk,
+  detectIpVersion,
+  normalizeAsn,
+  type IpIntelligenceRecord,
+} from "../lib/ip-risk-evaluator.ts";
+import {
+  DEFAULT_IP_PARTNER_URL,
+  getIpPartnerRecommendation,
+  getIpPartnerUrl,
+} from "../lib/partner-links.ts";
+import { getLanguageSwitchHref } from "../lib/language-switch-route.ts";
+import { IP_GUIDE_SLUGS, IP_GUIDES } from "../lib/ip-guides-content.ts";
+
+const appDir = dirname(fileURLToPath(import.meta.url));
+const siteDir = resolve(appDir, "..");
+
+test("evaluateIpRisk classifies public datacenter ASN as high risk", () => {
+  const record: IpIntelligenceRecord = {
+    ip: "143.198.10.20",
+    ipVersion: "IPv4",
+    country: "United States",
+    countryCode: "US",
+    city: "San Francisco",
+    timezone: "America/Los_Angeles",
+    asn: "AS14061",
+    org: "DigitalOcean, LLC",
+    isp: "DigitalOcean, LLC",
+    isHosting: true,
+    isProxy: false,
+    isMobile: false,
+    source: "ip-api",
+    intelligenceAvailable: true,
+  };
+
+  const result = evaluateIpRisk(record, "America/Los_Angeles");
+  assert.equal(result.networkType, "datacenter");
+  assert.equal(result.riskLevel, "high");
+  assert.equal(result.timezoneConsistent, true);
+  assert.equal(result.scenarios.length, 3);
+  assert.equal(result.scenarios[0].status, "warning");
+});
+
+test("evaluateIpRisk classifies residential ISP with matching timezone as low risk", () => {
+  const record: IpIntelligenceRecord = {
+    ip: "73.15.20.11",
+    ipVersion: "IPv4",
+    country: "United States",
+    countryCode: "US",
+    city: "Seattle",
+    timezone: "America/Los_Angeles",
+    asn: "AS7922",
+    org: "Comcast Cable Communications, LLC",
+    isp: "Comcast Cable",
+    isHosting: false,
+    isProxy: false,
+    isMobile: false,
+    source: "ip-api",
+    intelligenceAvailable: true,
+  };
+
+  const result = evaluateIpRisk(record, "America/Los_Angeles");
+  assert.equal(result.networkType, "residential");
+  assert.equal(result.riskLevel, "low");
+  assert.equal(result.timezoneConsistent, true);
+  assert.equal(result.scenarios[0].status, "good");
+});
+
+test("evaluateIpRisk flags timezone mismatch on native ISP as elevated risk", () => {
+  const record: IpIntelligenceRecord = {
+    ip: "73.15.20.11",
+    ipVersion: "IPv4",
+    country: "United States",
+    countryCode: "US",
+    city: "Seattle",
+    timezone: "America/Los_Angeles",
+    asn: "AS20940",
+    org: "Example Regional Telecom",
+    isp: "Example Regional Telecom",
+    isHosting: false,
+    isProxy: false,
+    isMobile: false,
+    source: "ipwho.is",
+    intelligenceAvailable: true,
+  };
+
+  const result = evaluateIpRisk(record, "Asia/Shanghai");
+  assert.equal(result.timezoneConsistent, false);
+  assert.equal(result.riskLevel, "medium");
+  assert.equal(result.scenarios[1].status, "warning");
+});
+
+test("evaluateIpRisk degrades honestly when upstream intelligence is unavailable", () => {
+  const record: IpIntelligenceRecord = {
+    ip: "203.0.113.5",
+    ipVersion: "IPv4",
+    country: "US",
+    countryCode: "US",
+    city: null,
+    timezone: null,
+    asn: null,
+    org: null,
+    isp: null,
+    isHosting: null,
+    isProxy: null,
+    isMobile: null,
+    source: "headers-fallback",
+    intelligenceAvailable: false,
+  };
+
+  const result = evaluateIpRisk(record, "America/Los_Angeles");
+  assert.equal(result.networkType, "unknown");
+  assert.equal(result.riskLevel, "unknown");
+  assert.equal(result.score, null);
+  assert.ok(result.scenarios.every((s) => s.status === "unknown"));
+});
+
+test("helper functions detect IPv4/IPv6 and normalize ASN", () => {
+  assert.equal(detectIpVersion("8.8.8.8"), "IPv4");
+  assert.equal(detectIpVersion("2001:4860:4860::8888"), "IPv6");
+  assert.equal(detectIpVersion("invalid"), "unknown");
+  assert.equal(normalizeAsn("AS14061 DigitalOcean, LLC"), "AS14061");
+  assert.equal(normalizeAsn("15169"), "AS15169");
+  assert.equal(normalizeAsn(null), null);
+});
+
+test("partner link defaults to geosub5 coupon and supports env override", () => {
+  const original = process.env.NEXT_PUBLIC_IP_PARTNER_URL;
+  try {
+    delete process.env.NEXT_PUBLIC_IP_PARTNER_URL;
+    assert.equal(getIpPartnerUrl(), DEFAULT_IP_PARTNER_URL);
+    assert.match(getIpPartnerRecommendation().url, /coupon=geosub5/);
+
+    process.env.NEXT_PUBLIC_IP_PARTNER_URL = "https://example.com/?coupon=geosub5";
+    assert.equal(getIpPartnerUrl(), "https://example.com/?coupon=geosub5");
+
+    process.env.NEXT_PUBLIC_IP_PARTNER_URL = "javascript:alert(1)";
+    assert.equal(getIpPartnerUrl(), DEFAULT_IP_PARTNER_URL);
+  } finally {
+    if (original === undefined) {
+      delete process.env.NEXT_PUBLIC_IP_PARTNER_URL;
+    } else {
+      process.env.NEXT_PUBLIC_IP_PARTNER_URL = original;
+    }
+  }
+});
+
+test("language switch handles /ip-check and Chinese-only IP guides without 404s", () => {
+  assert.equal(getLanguageSwitchHref("/zh/ip-check", "en"), "/en/ip-check");
+  assert.equal(getLanguageSwitchHref("/en/ip-check", "zh"), "/zh/ip-check");
+  assert.equal(getLanguageSwitchHref("/zh/ip-check", "ja"), "/ja");
+  assert.equal(getLanguageSwitchHref("/zh/guides/claude-ban-ip", "en"), "/en/guides");
+  assert.equal(getLanguageSwitchHref("/zh/guides/chatgpt-downgrade", "ja"), "/ja/guides");
+  assert.equal(getLanguageSwitchHref("/zh/guides/cross-region-ip", "zh"), "/zh/guides/cross-region-ip");
+});
+
+test("all new IP check and guide modules obey strict compliance wording", () => {
+  const forbiddenTerms = ["翻墙", "梯子", "机场", "VPN 推荐", "VPN推荐"];
+  const filesToCheck = [
+    resolve(siteDir, "lib", "partner-links.ts"),
+    resolve(siteDir, "lib", "ip-risk-evaluator.ts"),
+    resolve(siteDir, "lib", "ip-guides-content.ts"),
+    resolve(siteDir, "components", "IpCheckPage.tsx"),
+    resolve(siteDir, "components", "IpCheckClient.tsx"),
+    resolve(siteDir, "components", "IpGuidePage.tsx"),
+    resolve(siteDir, "components", "IpCheckPromoBanner.tsx"),
+  ];
+
+  for (const file of filesToCheck) {
+    const source = readFileSync(file, "utf8");
+    for (const term of forbiddenTerms) {
+      assert.equal(
+        source.includes(term),
+        false,
+        `Forbidden term "${term}" found in ${file}`,
+      );
+    }
+  }
+
+  assert.equal(IP_GUIDE_SLUGS.length, 3);
+  for (const slug of IP_GUIDE_SLUGS) {
+    assert.ok(IP_GUIDES[slug].sections.some((s) => Boolean(s.table)));
+    assert.ok(IP_GUIDES[slug].faqs.length >= 3);
+  }
+});

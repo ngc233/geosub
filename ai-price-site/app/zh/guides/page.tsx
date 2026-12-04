@@ -14,6 +14,7 @@ import {
   buildFoundationalGuideSteps,
   getGuideHubCopy,
 } from "../../../lib/guide-hub-copy";
+import { getAllIpGuideCards } from "../../../lib/ip-guides-content";
 
 export const metadata: Metadata = {
   title: "数字订阅价格、支付与账号指南",
@@ -41,15 +42,20 @@ export default async function GuidesPage() {
   const zhCategoryName = (name?: string | null) =>
     !name ? undefined : /^guides?$/i.test(name.trim()) ? "订阅指南" : name;
 
-  const cards = editorialArticles.map((article) => ({
-    href: `/zh/guides/${article.slug}`,
-    title: article.title,
-    description: article.excerpt,
-    category:
-      zhCategoryName(article.category?.name) || getArticleTypeLabel(article.articleType, "zh"),
-    date: formatArticleDate(article.publishedAt, "zh"),
-    minutes: article.readingTime,
-  }));
+  const staticIpGuides = getAllIpGuideCards();
+  const cmsSlugs = new Set(editorialArticles.map((article) => `/zh/guides/${article.slug}`));
+  const cards = [
+    ...staticIpGuides.filter((item) => !cmsSlugs.has(item.href)),
+    ...editorialArticles.map((article) => ({
+      href: `/zh/guides/${article.slug}`,
+      title: article.title,
+      description: article.excerpt,
+      category:
+        zhCategoryName(article.category?.name) || getArticleTypeLabel(article.articleType, "zh"),
+      date: formatArticleDate(article.publishedAt, "zh"),
+      minutes: article.readingTime,
+    })),
+  ];
 
   const hasTaxonomy = categories.length > 0 || tags.length > 0;
 
