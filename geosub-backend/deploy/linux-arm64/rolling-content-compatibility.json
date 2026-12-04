@@ -28743,6 +28743,65 @@
       ],
       "reason": "2.42.0 admin redesign and command pipeline preserves reviewed reader and target scope for rollback to deployed 2.41.2 (65cc1f77).",
       "evidence": "Retained-file comparison between 65cc1f77 (2.41.2) and 94c5e784 (2.42.0): only VERSION changed; managed-content readers, store, registry, canvas renderers, and fact tokens are byte-identical."
+    },
+    {
+      "format": 2,
+      "from": "685404aa00865b0063460a5ae8e75d406da493c6cd48f600a27cbea914772a64",
+      "to": "a07c6ea629e266d0d87a6e3c2cc7b2d59a7661cc87f4bacad6d004f4716a7d3d",
+      "retainedCommit": "b0ef7899a91ac1044b0af0ba958a2794a16fc5be",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": true
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "reason": "2.43.0 candidate preserves reviewed reader and target scope for rollback to deployed 2.42.0 (b0ef7899).",
+      "evidence": "Retained-file comparison between b0ef7899 (2.42.0) and 2.43.0: managed-content readers, store, registry, and fact tokens unchanged; pricing canvas adds read-only IP check prompt banner."
     }
   ]
 }
