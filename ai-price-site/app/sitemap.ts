@@ -17,7 +17,7 @@ import {
   siteLocaleDefinitions,
 } from "../lib/site-locale";
 import { getFeaturedCurrencyPairs } from "../lib/currency-pairs";
-import { IP_GUIDE_SLUGS } from "../lib/ip-guides-content";
+import { getIpCheckAndGuideRoutes } from "../lib/ip-guides-content";
 import {
   isPlanSitemapPromotedProduct,
   seoIndexableLocales,
@@ -416,15 +416,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         locale === "zh" ? 0.72 : locale === "en" ? 0.68 : 0.58,
       ),
     ),
-    ...seoIndexableLocales.map((locale) =>
-      route(
-        `/${siteLocaleDefinitions[locale].path}/ip-check`,
-        "weekly",
-        locale === "zh" ? 0.76 : 0.68,
-      ),
-    ),
-    ...IP_GUIDE_SLUGS.map((slug) =>
-      route(`/zh/guides/${slug}`, "monthly", 0.72),
+    ...getIpCheckAndGuideRoutes(
+      seoIndexableLocales.map((locale) => siteLocaleDefinitions[locale].path),
+    ).map((entry) =>
+      route(entry.path, entry.changeFrequency, entry.priority),
     ),
     ...seoIndexableLocales.flatMap((locale) =>
       getFeaturedCurrencyPairs(locale).map((pair) =>

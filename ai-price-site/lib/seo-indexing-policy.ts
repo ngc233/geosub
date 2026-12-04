@@ -6,12 +6,12 @@ export const seoIndexableLocales = ["zh", "en"] as const satisfies readonly Site
 export const seoIndexableLocaleBudget = 2;
 
 export const seoSitemapBudgets = {
-  total: 192,
-  productPlanPages: 130,
+  total: 500,
+  productPlanPages: 300,
   countryPages: 6,
-  countryHubPages: 10,
-  guideDetailPages: 24,
-  currencyPairPages: 16,
+  countryHubPages: 30,
+  guideDetailPages: 100,
+  currencyPairPages: 30,
 } as const;
 
 // Product overviews can be indexable while plan URLs are promoted in stages.

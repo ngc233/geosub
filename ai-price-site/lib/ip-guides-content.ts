@@ -421,3 +421,19 @@ export function getAllIpGuideCards() {
     };
   });
 }
+
+export function getIpCheckAndGuideRoutes(
+  locales: readonly string[] = ["zh", "en"],
+): Array<{ path: string; changeFrequency: "weekly" | "monthly"; priority: number }> {
+  const toolRoutes = locales.map((localePath) => ({
+    path: `/${localePath}/ip-check`,
+    changeFrequency: "weekly" as const,
+    priority: localePath === "zh" ? 0.76 : 0.68,
+  }));
+  const guideRoutes = IP_GUIDE_SLUGS.map((slug) => ({
+    path: `/zh/guides/${slug}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.72,
+  }));
+  return [...toolRoutes, ...guideRoutes];
+}
