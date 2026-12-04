@@ -674,8 +674,8 @@ if command -v curl >/dev/null 2>&1; then
     sitemap_route_failures="$(
       printf '%s\n' "$probe_urls" |
         sed '/^[[:space:]]*$/d' |
-        xargs -r -n 1 -P 8 sh -c '
-          status="$(curl -sS --retry 2 --retry-all-errors --retry-delay 1 --max-time 15 -o /dev/null -w "%{http_code}" "$1" || true)"
+        xargs -r -n 1 -P 4 sh -c '
+          status="$(curl -sS --retry 2 --retry-all-errors --retry-delay 1 --max-time 25 -o /dev/null -w "%{http_code}" "$1" || true)"
           if [ "$status" != "200" ]; then
             printf "%s %s\n" "${status:-000}" "$1"
           fi
