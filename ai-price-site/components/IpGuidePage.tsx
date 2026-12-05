@@ -5,6 +5,7 @@ import "../app/public-ip-check.css";
 import GuideArticle from "./GuideArticle";
 import { PublicDisclosure } from "./PublicControls";
 import PublicIcon from "./PublicIcon";
+import PartnerTrackedLink from "./PartnerTrackedLink";
 import { getIpGuideDefinition, type IpGuideSlug } from "../lib/ip-guides-content";
 import { serializeJsonLd } from "../lib/json-ld";
 import { getIpPartnerRecommendation } from "../lib/partner-links";
@@ -214,8 +215,11 @@ export default function IpGuidePage({ slug }: { slug: IpGuideSlug }) {
               </p>
               <p>{partner.summaryZh}</p>
               <div className="pt-1">
-                <a
+                <PartnerTrackedLink
                   href={partner.url}
+                  placement="ip_guide_card"
+                  buttonKey="ip_guide_partner_cta"
+                  eventName="IP Partner Click (Guide Card)"
                   target="_blank"
                   rel="sponsored noopener noreferrer"
                   data-gs-ui="button"
@@ -223,7 +227,7 @@ export default function IpGuidePage({ slug }: { slug: IpGuideSlug }) {
                 >
                   <span>{partner.ctaZh}</span>
                   <PublicIcon name="ExternalLink" size={16} />
-                </a>
+                </PartnerTrackedLink>
               </div>
             </aside>
           </section>
