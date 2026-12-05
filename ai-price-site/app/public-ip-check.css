@@ -1,6 +1,8 @@
 /* Minimal layout-only styles for IP Purity Check; all buttons, cards, tags, disclosures & tutorial cards reuse GeoSub's shared data-gs-ui / PublicControls primitives. */
 
 .gs-public-unified.gs-ip-scope {
+  --gs-ip-info: #1D4ED8;
+  --gs-ip-bar-info: #2563EB;
   --gs-ip-warn: #B45309;
   --gs-ip-bar-warn: #D97706;
   background: var(--gs-page);
@@ -10,6 +12,8 @@
 
 @media (prefers-color-scheme: dark) {
   .gs-public-unified.gs-ip-scope {
+    --gs-ip-info: #60A5FA;
+    --gs-ip-bar-info: #3B82F6;
     --gs-ip-warn: #FBBF24;
     --gs-ip-bar-warn: #F59E0B;
   }
@@ -138,6 +142,10 @@
   background: var(--gs-bar-low);
 }
 
+.gs-public-unified .gs-ip-verdict[data-level="moderate_low"]::before {
+  background: var(--gs-ip-bar-info);
+}
+
 .gs-public-unified .gs-ip-verdict[data-level="medium"]::before {
   background: var(--gs-ip-bar-warn);
 }
@@ -224,6 +232,7 @@
 }
 
 .gs-public-unified .gs-ip-meta-value[data-tone="low"] { color: var(--gs-low); }
+.gs-public-unified .gs-ip-meta-value[data-tone="info"] { color: var(--gs-ip-info); }
 .gs-public-unified .gs-ip-meta-value[data-tone="medium"] { color: var(--gs-ip-warn); }
 .gs-public-unified .gs-ip-meta-value[data-tone="high"] { color: var(--gs-high); }
 
@@ -258,6 +267,7 @@
 }
 
 .gs-public-unified .gs-ip-scenario-status[data-status="good"] { color: var(--gs-low); }
+.gs-public-unified .gs-ip-scenario-status[data-status="info"] { color: var(--gs-ip-info); }
 .gs-public-unified .gs-ip-scenario-status[data-status="caution"] { color: var(--gs-ip-warn); }
 .gs-public-unified .gs-ip-scenario-status[data-status="warning"] { color: var(--gs-high); }
 .gs-public-unified .gs-ip-scenario-status[data-status="unknown"] { color: var(--gs-text-muted); }

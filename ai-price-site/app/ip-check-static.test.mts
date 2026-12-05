@@ -24,7 +24,7 @@ import {
 const appDir = dirname(fileURLToPath(import.meta.url));
 const siteDir = resolve(appDir, "..");
 
-test("evaluateIpRisk classifies public datacenter ASN as high risk", () => {
+test("evaluateIpRisk classifies public cloud datacenter without proxy flag as medium risk and proxy-flagged IP as high risk", () => {
   const record: IpIntelligenceRecord = {
     ip: "143.198.10.20",
     ipVersion: "IPv4",
@@ -44,13 +44,17 @@ test("evaluateIpRisk classifies public datacenter ASN as high risk", () => {
 
   const result = evaluateIpRisk(record, "America/Los_Angeles");
   assert.equal(result.networkType, "datacenter");
-  assert.equal(result.riskLevel, "high");
+  assert.equal(result.riskLevel, "medium");
   assert.equal(result.timezoneConsistent, true);
   assert.equal(result.scenarios.length, 3);
-  assert.equal(result.scenarios[0].status, "warning");
+  assert.equal(result.scenarios[0].status, "caution");
+
+  const proxyResult = evaluateIpRisk({ ...record, isProxy: true }, "America/Los_Angeles");
+  assert.equal(proxyResult.riskLevel, "high");
+  assert.equal(proxyResult.scenarios[0].status, "warning");
 });
 
-test("evaluateIpRisk classifies independent commercial hosting without proxy flag as medium risk", () => {
+test("evaluateIpRisk classifies clean independent hosting without proxy flag as moderate_low (4-tier model)", () => {
   const record: IpIntelligenceRecord = {
     ip: "206.187.196.61",
     ipVersion: "IPv4",
@@ -70,9 +74,15 @@ test("evaluateIpRisk classifies independent commercial hosting without proxy fla
 
   const matched = evaluateIpRisk(record, "America/Los_Angeles");
   assert.equal(matched.networkType, "commercial_hosting");
-  assert.equal(matched.riskLevel, "medium");
+  assert.equal(matched.riskLevel, "moderate_low");
   assert.equal(matched.timezoneConsistent, true);
-  assert.equal(matched.scenarios[0].status, "caution");
+  assert.equal(matched.scenarios[0].status, "info");
+  assert.equal(matched.scenarios[0].labelZh, "可用（看同机人数）");
+  assert.match(matched.summaryZh, /1–3 人/);
+
+  const customQuery = evaluateIpRisk(record, null);
+  assert.equal(customQuery.riskLevel, "moderate_low");
+  assert.equal(customQuery.timezoneConsistent, null);
 
   const mismatched = evaluateIpRisk(record, "Asia/Shanghai");
   assert.equal(mismatched.networkType, "commercial_hosting");
@@ -82,6 +92,7 @@ test("evaluateIpRisk classifies independent commercial hosting without proxy fla
 
   const flaggedProxy = evaluateIpRisk({ ...record, isProxy: true }, "America/Los_Angeles");
   assert.equal(flaggedProxy.riskLevel, "high");
+  assert.equal(flaggedProxy.scenarios[0].status, "warning");
 });
 
 test("evaluateIpRisk classifies residential ISP with matching timezone as low risk", () => {
