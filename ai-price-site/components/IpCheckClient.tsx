@@ -278,8 +278,8 @@ export default function IpCheckClient({
               >
                 <span>
                   {isEn
-                    ? "Switch to a low-contention native IP (¥5 off)"
-                    : "换用低复用美区原生 IP（立减 ¥5）"}
+                    ? "Switch to a Los Angeles native VPN (¥5 off)"
+                    : "换用洛杉矶原生 VPN（立减 ¥5）"}
                 </span>
                 <PublicIcon name="ExternalLink" size={16} />
               </PartnerTrackedLink>
@@ -343,11 +343,11 @@ export default function IpCheckClient({
           <strong id="ip-partner-heading">
             {isElevated
               ? isEn
-                ? "Elevated risk detected? Switch to a low-contention native IP"
-                : "当前出口风险偏高？换用少人共享原生 IP 更稳"
+                ? "Elevated risk detected? Switch to a low-contention US VPN"
+                : "当前出口风险偏高？换用少人共享美区 VPN 更稳"
               : isEn
-                ? "Need a stable low-contention US native exit?"
-                : "需要更稳的美区原生低复用出口？"}
+                ? "Need a stable low-contention Los Angeles VPN?"
+                : "需要更稳的洛杉矶原生低复用 VPN？"}
           </strong>
           <span>{isEn ? partner.badgeEn : partner.badgeZh}</span>
         </div>
@@ -362,7 +362,7 @@ export default function IpCheckClient({
           data-gs-ui="button"
           className="gs-ip-accent-btn"
         >
-          <span>{isEn ? "Get Native IP (¥5 Off)" : "立即获取（立减 ¥5）"}</span>
+          <span>{isEn ? "Get US VPN (¥5 Off)" : "获取美区 VPN（立减 ¥5）"}</span>
           <PublicIcon name="ExternalLink" size={16} />
         </PartnerTrackedLink>
       </aside>
