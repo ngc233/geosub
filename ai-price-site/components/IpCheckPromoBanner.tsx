@@ -20,13 +20,13 @@ export default function IpCheckPromoBanner({
     <aside
       data-gs-ui={legacy ? undefined : "card"}
       className={legacy ? "gs-ip-pricing-strip-legacy" : "gs-ip-pricing-strip"}
-      aria-label={isEn ? "Network purity & native exit notice" : "出口纯净度与美区原生出口提示"}
+      aria-label={isEn ? "US native VPN & IP check notice" : "美区原生 VPN 与 IP 自检提示"}
     >
       <div className="gs-ip-pricing-strip-copy">
         <strong>
           {isEn
-            ? "Avoid card declines & AI throttling before subscribing"
-            : "跨区订阅 / 登录 AI 防锁卡降智"}
+            ? "Need a clean US VPN for ChatGPT, Claude & US billing?"
+            : "稳用 ChatGPT / Claude & 美区订阅？配个干净的美区 VPN"}
         </strong>
         <span>{isEn ? partner.badgeEn : partner.badgeZh}</span>
       </div>
@@ -53,7 +53,7 @@ export default function IpCheckPromoBanner({
           data-gs-ui={legacy ? undefined : "button"}
           className={legacy ? "gs-ip-legacy-accent-btn" : "gs-ip-accent-btn gs-ip-strip-btn"}
         >
-          <span>{isEn ? "Native IP (¥5 Off)" : "原生出口 ¥5 券"}</span>
+          <span>{isEn ? "Get US VPN (¥5 Off)" : "获取美区 VPN（立减 ¥5）"}</span>
           <PublicIcon name="ExternalLink" size={16} />
         </PartnerTrackedLink>
       </div>

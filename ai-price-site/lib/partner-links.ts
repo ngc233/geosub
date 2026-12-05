@@ -38,13 +38,13 @@ export function getIpPartnerRecommendation(): IpPartnerRecommendation {
     name: "泡泡银河",
     url: getIpPartnerUrl(),
     couponCode: IP_PARTNER_COUPON_CODE,
-    badgeZh: "合作推荐 · 3 人上限不超售 / 单人独享 / 美区原生纯净 IP，通过 GeoSub 链接立减 ¥5",
-    badgeEn: "Partner · Max 3 users per exit or dedicated US native IP — save ¥5 via GeoSub",
+    badgeZh: "合作推荐 · 泡泡银河洛杉矶原生 VPN（3 人上限不超售 / 可选独享，GeoSub 链接立减 ¥5）",
+    badgeEn: "Partner · Los Angeles native VPN (max 3 users or dedicated) — save ¥5 via GeoSub",
     summaryZh:
-      "泡泡银河提供低复用独立出口（3 人上限不超售 / 单人独享美区原生纯净 IP），适合对 Claude、ChatGPT 稳定性与跨区订阅支付风控敏感的用户。",
+      "泡泡银河提供洛杉矶原生低复用 VPN 节点（3 人上限不超售 / 单人独享），适合对 Claude、ChatGPT 稳定性与美区订阅支付风控敏感的用户。",
     summaryEn:
-      "Offers low-contention exits (capped at 3 users or dedicated US native IPs) for users who need a stable network environment for Claude, ChatGPT, and cross-region billing.",
-    ctaZh: "了解低复用原生出口方案（立减 ¥5）",
-    ctaEn: "View Low-Contention Native IP Plans (¥5 Off)",
+      "Offers low-contention Los Angeles native VPN nodes (capped at 3 users or dedicated) for users who need a stable US network for Claude, ChatGPT, and US billing.",
+    ctaZh: "获取洛杉矶原生 VPN（立减 ¥5）",
+    ctaEn: "Get Los Angeles Native VPN (¥5 Off)",
   };
 }
