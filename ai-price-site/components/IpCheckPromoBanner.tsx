@@ -1,6 +1,8 @@
-import Link from "next/link";
 import "../app/public-ip-check.css";
 import PublicIcon from "./PublicIcon";
+import PartnerTrackedLink from "./PartnerTrackedLink";
+import TrackedLink from "./analytics/TrackedLink";
+import { ANALYTICS_EVENTS } from "../lib/analytics-events";
 import { getIpPartnerRecommendation } from "../lib/partner-links";
 
 export default function IpCheckPromoBanner({
@@ -29,15 +31,23 @@ export default function IpCheckPromoBanner({
         <span>{isEn ? partner.badgeEn : partner.badgeZh}</span>
       </div>
       <div className="gs-ip-pricing-strip-actions">
-        <Link
+        <TrackedLink
           href={ipCheckHref}
+          eventKey={ANALYTICS_EVENTS.CLICK_INTERNAL_LINK}
+          eventName="IP Check Banner Internal Link"
+          buttonKey="pricing_banner_ip_check"
+          placement="pricing_card_banner"
+          source="ip_check_promo_banner"
           data-gs-ui={legacy ? undefined : "button"}
           className={legacy ? "gs-ip-legacy-ghost-btn" : "gs-ip-strip-btn"}
         >
           <span>{isEn ? "Check IP" : "自检 IP"}</span>
-        </Link>
-        <a
+        </TrackedLink>
+        <PartnerTrackedLink
           href={partner.url}
+          placement="pricing_card_banner"
+          buttonKey="pricing_banner_partner_cta"
+          eventName="IP Partner Click (Pricing Banner)"
           target="_blank"
           rel="sponsored noopener noreferrer"
           data-gs-ui={legacy ? undefined : "button"}
@@ -45,7 +55,7 @@ export default function IpCheckPromoBanner({
         >
           <span>{isEn ? "Native IP (¥5 Off)" : "原生出口 ¥5 券"}</span>
           <PublicIcon name="ExternalLink" size={16} />
-        </a>
+        </PartnerTrackedLink>
       </div>
     </aside>
   );

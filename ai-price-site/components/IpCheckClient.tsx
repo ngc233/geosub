@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import PublicIcon from "./PublicIcon";
+import PartnerTrackedLink from "./PartnerTrackedLink";
 import type { IpIntelligenceRecord, IpRiskAssessment } from "../lib/ip-risk-evaluator";
 import type { IpPartnerRecommendation } from "../lib/partner-links";
 
@@ -266,8 +267,11 @@ export default function IpCheckClient({
           </p>
           {!loading && !error && isElevated && (
             <div className="gs-ip-verdict-action">
-              <a
+              <PartnerTrackedLink
                 href={partner.url}
+                placement="ip_check_verdict"
+                buttonKey="ip_check_verdict_partner_cta"
+                eventName="IP Partner Click (Verdict Box)"
                 target="_blank"
                 rel="sponsored noopener noreferrer"
                 className="gs-ip-verdict-link"
@@ -278,7 +282,7 @@ export default function IpCheckClient({
                     : "换用低复用美区原生 IP（立减 ¥5）"}
                 </span>
                 <PublicIcon name="ExternalLink" size={16} />
-              </a>
+              </PartnerTrackedLink>
             </div>
           )}
         </div>
@@ -348,8 +352,11 @@ export default function IpCheckClient({
           <span>{isEn ? partner.badgeEn : partner.badgeZh}</span>
         </div>
 
-        <a
+        <PartnerTrackedLink
           href={partner.url}
+          placement="ip_check_bottom"
+          buttonKey="ip_check_bottom_partner_cta"
+          eventName="IP Partner Click (Bottom Card)"
           target="_blank"
           rel="sponsored noopener noreferrer"
           data-gs-ui="button"
@@ -357,7 +364,7 @@ export default function IpCheckClient({
         >
           <span>{isEn ? "Get Native IP (¥5 Off)" : "立即获取（立减 ¥5）"}</span>
           <PublicIcon name="ExternalLink" size={16} />
-        </a>
+        </PartnerTrackedLink>
       </aside>
     </div>
   );
