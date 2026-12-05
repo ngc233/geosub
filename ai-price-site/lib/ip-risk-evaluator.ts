@@ -5,7 +5,7 @@ export type IpNetworkType =
   | "residential"
   | "unknown";
 
-export type IpRiskLevel = "low" | "medium" | "high" | "unknown";
+export type IpRiskLevel = "low" | "moderate_low" | "medium" | "high" | "unknown";
 
 export type IpVersion = "IPv4" | "IPv6" | "unknown";
 
@@ -31,7 +31,7 @@ export interface ScenarioHint {
   id: "ai" | "payment" | "streaming";
   titleZh: string;
   titleEn: string;
-  status: "good" | "caution" | "warning" | "unknown";
+  status: "good" | "info" | "caution" | "warning" | "unknown";
   labelZh: string;
   labelEn: string;
   detailZh: string;
@@ -323,31 +323,31 @@ export function evaluateIpRisk(
   const signalsEn: string[] = [];
 
   if (networkType === "datacenter") {
-    riskScore += 55;
-    signalsZh.push("ASN 归属为常见公有云/高复用数据中心段，公共出口复用度通常较高");
-    signalsEn.push("ASN belongs to a major public cloud or high-contention datacenter range");
+    riskScore += 35;
+    signalsZh.push("ASN 归属为公有云大厂数据中心段（如 AWS/GCP/DO/Vultr 等），常见共享复用风险");
+    signalsEn.push("ASN belongs to a major public cloud datacenter range (e.g. AWS/GCP/DO/Vultr)");
   } else if (networkType === "commercial_hosting") {
-    riskScore += 20;
+    riskScore += 15;
     signalsZh.push(
-      "归属非公有云大厂的商业托管/独立机房段，未命中常见高滥用公有云 ASN，实际风控表现取决于共享人数",
+      "未命中代理黑名单，属于非公有云大厂的干净独立机房段，稳定性主要取决于同机共享人数",
     );
     signalsEn.push(
-      "Belongs to an independent commercial hosting range outside major public clouds; stability depends on shared user count",
+      "Clean independent hosting range outside major public clouds with no proxy flag; stability depends on shared user count",
     );
   } else if (networkType === "residential") {
     riskScore -= 5;
-    signalsZh.push("归属运营商具备常见宽带/移动原生特征");
-    signalsEn.push("Provider matches typical residential broadband or mobile carrier traits");
+    signalsZh.push("归属运营商具备原生住宅宽带/移动网络特征");
+    signalsEn.push("Provider matches residential broadband or mobile carrier traits");
   } else if (networkType === "native_isp") {
-    riskScore += 5;
-    signalsZh.push("未命中常见公有云机房特征，偏向常规 ISP 归属");
-    signalsEn.push("Does not match common public cloud ranges; appears to be a standard ISP");
+    riskScore += 0;
+    signalsZh.push("未命中机房与代理黑名单，偏向常规原生 ISP 归属");
+    signalsEn.push("No datacenter or proxy flags detected; appears to be a standard native ISP");
   }
 
   if (record.isProxy === true) {
-    riskScore += 30;
-    signalsZh.push("上游情报标记该 IP 存在代理/公共出口转发特征");
-    signalsEn.push("Upstream intelligence flags this IP as a proxy or shared relay exit");
+    riskScore += 55;
+    signalsZh.push("上游情报直接命中代理 / 公共转发黑名单标记");
+    signalsEn.push("Upstream intelligence directly flags this IP as a proxy or relay exit");
   }
 
   if (timezoneConsistent === false) {
@@ -362,19 +362,21 @@ export function evaluateIpRisk(
   const clampedScore = Math.max(5, Math.min(98, riskScore));
 
   let riskLevel: IpRiskLevel;
-  if (clampedScore >= 70) {
+  if (record.isProxy === true) {
     riskLevel = "high";
-  } else if (clampedScore >= 40) {
+  } else if (networkType === "datacenter" || timezoneConsistent === false) {
     riskLevel = "medium";
+  } else if (networkType === "commercial_hosting") {
+    riskLevel = "moderate_low";
   } else {
     riskLevel = "low";
   }
 
   const networkTypeLabels: Record<IpNetworkType, { zh: string; en: string }> = {
-    datacenter: { zh: "公有云 / 共享机房 IP", en: "Public Cloud / Datacenter IP" },
-    commercial_hosting: { zh: "商业托管 / 独立机房 IP", en: "Commercial Hosting / Independent DC" },
-    native_isp: { zh: "ISP 原生网络", en: "Native ISP Network" },
-    residential: { zh: "住宅 / 宽带特征 IP", en: "Residential / Carrier IP" },
+    datacenter: { zh: "公有云机房 IP", en: "Public Cloud Datacenter IP" },
+    commercial_hosting: { zh: "干净独立机房 IP", en: "Clean Independent Hosting IP" },
+    native_isp: { zh: "原生 ISP 网络", en: "Native ISP Network" },
+    residential: { zh: "住宅 / 家宽 ISP", en: "Residential / Home ISP" },
     unknown: { zh: "未识别类型", en: "Unclassified" },
   };
 
@@ -383,28 +385,36 @@ export function evaluateIpRisk(
     { labelZh: string; labelEn: string; summaryZh: string; summaryEn: string }
   > = {
     low: {
-      labelZh: "低风险 · 环境较纯净",
-      labelEn: "Low Risk · Clean Profile",
+      labelZh: "极低风险 · 住宅 / 家宽 ISP",
+      labelEn: "Very Low Risk · Residential / Native ISP",
       summaryZh:
-        "当前出口未命中高复用公有云机房特征，整体环境相对稳定。日常使用海外 AI 与流媒体时，只需保持地区固定、避免频繁跨国切换即可。",
+        "当前出口属于原生家宽或常规 ISP 网络，未命中机房与代理黑名单，整体环境纯净稳定。日常使用海外 AI 与流媒体时，保持地区固定即可。",
       summaryEn:
-        "This exit does not match high-contention public datacenter ranges. Keep your region consistent and avoid frequent country switching.",
+        "This exit matches a residential or standard native ISP with no datacenter or proxy flags. Keep your login region consistent.",
+    },
+    moderate_low: {
+      labelZh: "较低风险 · 干净独立机房",
+      labelEn: "Low-Moderate Risk · Clean Independent Hosting",
+      summaryZh:
+        "当前 IP 未命中代理黑名单，且不属于 AWS/DO/Vultr 等公有云重灾区；日常使用 Claude / ChatGPT 稳定性主要取决于同机共享人数（1–3 人少人共享或独享较稳）。",
+      summaryEn:
+        "No proxy blacklist flags and outside major public cloud ranges. Daily Claude / ChatGPT stability mainly depends on how few users share the same IP (1–3 users or dedicated is generally steady).",
     },
     medium: {
-      labelZh: "中等风险 · 商业托管或时区差异",
-      labelEn: "Medium Risk · Hosting or Timezone Signal",
+      labelZh: "中等风险 · 公有云机房或时区不匹配",
+      labelEn: "Medium Risk · Public Cloud or Timezone Mismatch",
       summaryZh:
-        "当前出口属于非公有云大厂的商业托管段，或存在浏览器时区与出口地区不一致。若未检出公共代理标记，实际稳定性主要取决于同 IP 共享人数（是否少人/独享）以及时区是否对齐。",
+        "当前出口命中常见公有云大厂段（如 AWS/GCP/DO/Vultr 等）或浏览器时区与出口地区不匹配，可能偶发人机校验、ChatGPT 降智或支付风控复核。建议校准时区或换用低复用独立原生出口。",
       summaryEn:
-        "Independent commercial hosting range or browser/IP timezone mismatch detected. When not flagged as a public proxy, stability mainly depends on low shared user count and aligned timezone.",
+        "Matches a major public cloud datacenter range or has a browser/IP timezone mismatch. Occasional captchas, throttling, or billing checks may occur.",
     },
     high: {
-      labelZh: "高风险 · 公有云机房或代理标记",
-      labelEn: "High Risk · Public Cloud or Flagged Proxy",
+      labelZh: "高风险 · 命中代理 / 滥用黑名单",
+      labelEn: "High Risk · Proxy / Abuse Flagged",
       summaryZh:
-        "当前出口命中常见公有云高复用机房段或上游代理转发标记，较易被 Claude、ChatGPT 与支付网关识别为高风险环境，进而引发降智、强制验证、绑卡失败或账号受限。",
+        "当前出口直接命中上游代理 / 公共转发或滥用黑名单标记，极易被 Claude、ChatGPT 与支付网关识别为高风险环境，进而引发降智、强制验证、绑卡失败或账号受限。",
       summaryEn:
-        "This IP matches a heavily reused public cloud range or upstream proxy flag, which frequently triggers AI quality throttling, payment blocks, or account restrictions.",
+        "This IP directly matches an upstream proxy, public relay, or abuse flag, which frequently triggers AI quality throttling, payment blocks, or account restrictions.",
     },
   };
 
@@ -413,31 +423,46 @@ export function evaluateIpRisk(
       id: "ai",
       titleZh: "ChatGPT / Claude 防降智与封号",
       titleEn: "ChatGPT / Claude Account Stability",
-      status: riskLevel === "high" ? "warning" : riskLevel === "medium" ? "caution" : "good",
+      status:
+        riskLevel === "high"
+          ? "warning"
+          : riskLevel === "medium"
+            ? "caution"
+            : riskLevel === "moderate_low"
+              ? "info"
+              : "good",
       labelZh:
         riskLevel === "high"
           ? "高风控概率"
           : riskLevel === "medium"
             ? "需留意验证"
-            : "适配较好",
+            : riskLevel === "moderate_low"
+              ? "可用（看同机人数）"
+              : "适配较好",
       labelEn:
         riskLevel === "high"
           ? "High Risk"
           : riskLevel === "medium"
             ? "Caution"
-            : "Favorable",
+            : riskLevel === "moderate_low"
+              ? "Usable (Check Sharing)"
+              : "Favorable",
       detailZh:
         riskLevel === "high"
-          ? "数据中心共享 IP 容易触发 Claude 账号封禁复核及 ChatGPT 降智（高频验证码、无法联网/降级为轻量模型）。"
+          ? "命中代理或滥用黑名单的共享出口极易触发 Claude 账号封禁复核及 ChatGPT 降智（高频验证码、无法联网/降级为轻量模型）。"
           : riskLevel === "medium"
-            ? "可能偶发人机校验或风控提示，建议保持固定美区/日区出口并校准系统时区。"
-            : "当前 ASN 特征相对温和，配合固定地区登录可降低风控误判概率。",
+            ? "公有云大厂段或时区不一致可能偶发人机校验与风控提示，建议校准系统时区并尽量避开高复用云段。"
+            : riskLevel === "moderate_low"
+              ? "当前 IP 未命中代理黑名单，日常使用 Claude / ChatGPT 稳定性主要取决于同机共享人数（1–3 人少人共享或独享较稳）。"
+              : "当前 ASN 特征温和纯净，配合固定地区登录可降低风控误判概率。",
       detailEn:
         riskLevel === "high"
-          ? "Shared datacenter ranges frequently trigger Claude risk reviews and ChatGPT throttling or repeated captchas."
+          ? "Proxy-flagged exits frequently trigger Claude risk reviews and ChatGPT throttling or repeated captchas."
           : riskLevel === "medium"
-            ? "Occasional verification prompts may occur; keep a fixed region and matching system timezone."
-            : "ASN profile looks mild; pairing with a fixed login region helps maintain stability.",
+            ? "Public cloud ranges or timezone mismatches may cause occasional verification prompts; align timezone or use a cleaner exit."
+            : riskLevel === "moderate_low"
+              ? "No proxy blacklist hit; Claude / ChatGPT stability mainly depends on shared user count (1–3 users or dedicated is generally steady)."
+              : "ASN profile looks clean; pairing with a fixed login region helps maintain stability.",
     },
     {
       id: "payment",
@@ -448,61 +473,86 @@ export function evaluateIpRisk(
           ? "warning"
           : riskLevel === "medium"
             ? "caution"
-            : "good",
+            : riskLevel === "moderate_low"
+              ? "info"
+              : "good",
       labelZh:
         riskLevel === "high" || timezoneConsistent === false
           ? "易触发锁卡/拒付"
           : riskLevel === "medium"
             ? "建议核对地区一致"
-            : "基础匹配良好",
+            : riskLevel === "moderate_low"
+              ? "常规可用（对齐时区）"
+              : "基础匹配良好",
       labelEn:
         riskLevel === "high" || timezoneConsistent === false
           ? "Elevated Decline Risk"
           : riskLevel === "medium"
             ? "Verify Region Match"
-            : "Baseline Aligned",
+            : riskLevel === "moderate_low"
+              ? "Usable (Align TZ)"
+              : "Baseline Aligned",
       detailZh:
         timezoneConsistent === false
-          ? "检测到时区与出口地区不符，且机房特征会提高 Stripe/Apple 支付风控拦截率，结账前建议统一出口地区与时区。"
+          ? "检测到时区与出口地区不符，会提高 Stripe/Apple 支付风控拦截率，结账前建议统一出口地区与时区。"
           : riskLevel === "high"
-            ? "公有云机房出口在绑定外币卡或跨区订阅结算时更容易被发卡行或支付网关拒绝。"
-            : "出口特征较平稳，实际扣款仍取决于发卡行地区、账单地址及平台政策。",
+            ? "命中代理/滥用标记的出口在绑定外币卡或跨区订阅结算时极易被发卡行或支付网关拒绝。"
+            : riskLevel === "moderate_low"
+              ? "干净独立机房段未命中代理黑名单，结账前保持时区一致即可；最终扣款仍取决于发卡行与账单地址规则。"
+              : "出口特征较平稳，实际扣款仍取决于发卡行地区、账单地址及平台政策。",
       detailEn:
         timezoneConsistent === false
-          ? "Timezone mismatch combined with hosting signals increases Stripe/Apple billing declines."
+          ? "Timezone mismatch increases Stripe/Apple billing declines; align timezone before checkout."
           : riskLevel === "high"
-            ? "Datacenter exits are more likely to be declined by payment gateways during cross-region checkout."
-            : "Egress profile is steady; final approval still depends on card issuer and billing address rules.",
+            ? "Proxy-flagged exits are frequently declined by payment gateways during cross-region checkout."
+            : riskLevel === "moderate_low"
+              ? "Clean independent hosting without proxy flags; keep timezone aligned during checkout."
+              : "Egress profile is steady; final approval still depends on card issuer and billing address rules.",
     },
     {
       id: "streaming",
       titleZh: "流媒体（Netflix / HBO Max / YouTube）解锁参考",
       titleEn: "Streaming Unlock Reference",
-      status: riskLevel === "high" ? "warning" : riskLevel === "medium" ? "caution" : "good",
+      status:
+        riskLevel === "high"
+          ? "warning"
+          : riskLevel === "medium"
+            ? "caution"
+            : riskLevel === "moderate_low"
+              ? "info"
+              : "good",
       labelZh:
         riskLevel === "high"
           ? "易限自制剧/报错"
           : riskLevel === "medium"
             ? "部分库可能受限"
-            : "原生解锁友好",
+            : riskLevel === "moderate_low"
+              ? "原生段通常可用"
+              : "原生解锁友好",
       labelEn:
         riskLevel === "high"
           ? "Likely Restricted"
           : riskLevel === "medium"
             ? "Partial Access"
-            : "Unlock Friendly",
+            : riskLevel === "moderate_low"
+              ? "Usually Available"
+              : "Unlock Friendly",
       detailZh:
         riskLevel === "high"
-          ? "常见机房 ASN 段经常被 Netflix 仅限自制剧或被 HBO Max / YouTube 地区校验拦截。"
+          ? "命中代理标记的出口段经常被 Netflix 仅限自制剧或被 HBO Max / YouTube 地区校验拦截。"
           : riskLevel === "medium"
-            ? "商业托管段对部分版权地区库存在不确定性，实际可用性以平台实时检测为准。"
-            : "非典型机房段对流媒体地区识别更友好，但仍受平台实时库规则影响。",
+            ? "常见公有云大厂段对部分版权地区库存在不确定性，实际可用性以平台实时检测为准。"
+            : riskLevel === "moderate_low"
+              ? "非大厂干净原生机房段在低复用时对流媒体通常较友好，实际解锁以平台实时检测为准。"
+              : "非机房原生段对流媒体地区识别更友好，但仍受平台实时库规则影响。",
       detailEn:
         riskLevel === "high"
-          ? "Known datacenter ASNs are often limited to Netflix Originals or blocked by HBO Max region checks."
+          ? "Proxy-flagged ranges are often limited to Netflix Originals or blocked by HBO Max region checks."
           : riskLevel === "medium"
-            ? "Commercial hosting ranges may see partial catalog restrictions depending on platform checks."
-            : "Non-datacenter ISP traits are generally friendlier to regional streaming catalogs.",
+            ? "Major public cloud ranges may see partial catalog restrictions depending on platform checks."
+            : riskLevel === "moderate_low"
+              ? "Clean independent hosting ranges are generally friendlier to streaming catalogs when not oversold."
+              : "Non-datacenter ISP traits are generally friendlier to regional streaming catalogs.",
     },
   ];
 
