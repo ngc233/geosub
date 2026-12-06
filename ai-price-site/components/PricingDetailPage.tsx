@@ -927,19 +927,21 @@ export async function getPricingDetailMetadata({
   const configuredTitle = hasChineseText(seoMeta?.title)
     ? stripGeoSubTitleSuffix(seoMeta?.title || "")
     : "";
-  const hasSinglePublishedPlan =
-    product.plans.filter((plan) => plan.regions.length > 0).length === 1;
+  const allowProductSeoFallback =
+    product.plans.length === 1 &&
+    product.plans.filter((plan) => plan.regions.length > 0).length === 1 &&
+    !editorialContent;
 
   const title =
     metadataExperiment?.title ||
-    (locale === "zh" && configuredTitle && hasSinglePublishedPlan
+    (locale === "zh" && configuredTitle && allowProductSeoFallback
       ? configuredTitle
       : seoCopy.title);
   const description =
     metadataExperiment?.description ||
     (locale === "zh" &&
     hasChineseText(seoMeta?.description) &&
-    hasSinglePublishedPlan
+    allowProductSeoFallback
       ? seoMeta?.description || pageCopy.description
       : searchIntentCopy?.description || seoCopy.description);
   const robots = getProductRobotsPolicy(
@@ -1405,25 +1407,27 @@ export default async function PricingDetailPage({
     stats,
     billingChannel: getPricingChannelLabel(contentPlan),
   });
-  const hasSinglePublishedPlan =
-    product.plans.filter((plan) => plan.regions.length > 0).length === 1;
-  const pageTitle =
-    locale === "zh" &&
-    hasChineseText(seoMeta?.h1) &&
-    hasSinglePublishedPlan
-      ? seoMeta?.h1 || pageCopy.pageTitle
-      : pageCopy.pageTitle;
-  const pageDescription =
-    locale === "zh" &&
-    hasChineseText(seoMeta?.description) &&
-    hasSinglePublishedPlan
-      ? seoMeta?.description || pageCopy.description
-      : pageCopy.description;
   const editorialContent = getProductEditorialContent(
     locale,
     product.slug,
     activePlan.slug,
   );
+  const allowProductSeoFallback =
+    product.plans.length === 1 &&
+    product.plans.filter((plan) => plan.regions.length > 0).length === 1 &&
+    !editorialContent;
+  const pageTitle =
+    locale === "zh" &&
+    hasChineseText(seoMeta?.h1) &&
+    allowProductSeoFallback
+      ? seoMeta?.h1 || pageCopy.pageTitle
+      : pageCopy.pageTitle;
+  const pageDescription =
+    locale === "zh" &&
+    hasChineseText(seoMeta?.description) &&
+    allowProductSeoFallback
+      ? seoMeta?.description || pageCopy.description
+      : pageCopy.description;
   const searchIntentCopy = getPlanSearchIntentCopy({
     locale,
     displayName: getPlanDisplayName(product.name, activePlan.name),

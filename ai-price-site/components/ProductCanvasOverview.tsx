@@ -47,8 +47,9 @@ export default function ProductCanvasOverview({
   const model = productCanvasModel(product, locale);
   const date = formatPublicDate(product.updatedAt, new Date(), locale);
   const isManaged = contentAttributes["data-content-kind"] === "managed";
-  const conciseDescription =
-    !isManaged && model.plans.length > 0
+  const heroDescription = description.trim()
+    ? description
+    : !isManaged && model.plans.length > 0
       ? copy.product.conciseDesc(model.plans.length, model.rows.length)
       : description;
 
@@ -121,7 +122,7 @@ export default function ProductCanvasOverview({
                     </p>
                   </div>
                 </div>
-                <p className="gs-product-description">{conciseDescription}</p>
+                <p className="gs-product-description">{heroDescription}</p>
                 {eligibility}
                 {product.officialUrl && (
                   <TrackedLink

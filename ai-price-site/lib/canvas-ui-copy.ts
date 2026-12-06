@@ -225,6 +225,7 @@ export const canvasUiCopy = {
       matrixDrilldownMulti: (name: string, coverage: number) =>
         `查看 ${name} 全部 ${coverage} 个地区完整排行`,
       matrixDrilldownSingle: (name: string) => `查看 ${name} 价格详情`,
+      moreRegionsSummary: (remaining: number) => `查看其余 ${remaining} 个地区跨套餐参考价`,
     },
     plan: {
       metaLine: (channel: string, cycleLabel: string, count: number) =>
@@ -301,6 +302,7 @@ export const canvasUiCopy = {
       collapseRegions: "收起地区",
       expandRegions: (total: number) => `展开全部 ${total} 个地区`,
       remainingHint: (remaining: number) => `还有 ${remaining} 个`,
+      overflowTableSummary: (remaining: number) => `其余 ${remaining} 个地区完整价格目录`,
       editorialHeading: (name: string) => `${name} 套餐定位`,
       workHeading: "为什么各地价格不同",
       workDesc:
@@ -429,6 +431,7 @@ export const canvasUiCopy = {
       matrixDrilldownMulti: (name: string, coverage: number) =>
         `View full ${coverage}-region ranking for ${name}`,
       matrixDrilldownSingle: (name: string) => `View ${name} pricing details`,
+      moreRegionsSummary: (remaining: number) => `View all ${remaining} additional regions across plans`,
     },
     plan: {
       metaLine: (channel: string, cycleLabel: string, count: number) =>
@@ -505,6 +508,7 @@ export const canvasUiCopy = {
       collapseRegions: "Show fewer regions",
       expandRegions: (total: number) => `Show all ${total} regions`,
       remainingHint: (remaining: number) => `${remaining} more`,
+      overflowTableSummary: (remaining: number) => `Full price directory for remaining ${remaining} regions`,
       editorialHeading: (name: string) => `${name} Plan Overview`,
       workHeading: "Local Income & Work-Hour Context",
       workDesc:
@@ -630,6 +634,7 @@ export const canvasUiCopy = {
       matrixDrilldownMulti: (name: string, coverage: number) =>
         `查看 ${name} 全部 ${coverage} 個地區完整排行`,
       matrixDrilldownSingle: (name: string) => `查看 ${name} 價格詳情`,
+      moreRegionsSummary: (remaining: number) => `查看其餘 ${remaining} 個地區跨方案參考價`,
     },
     plan: {
       metaLine: (channel: string, cycleLabel: string, count: number) =>
@@ -706,6 +711,7 @@ export const canvasUiCopy = {
       collapseRegions: "收起地區",
       expandRegions: (total: number) => `展開全部 ${total} 個地區`,
       remainingHint: (remaining: number) => `還有 ${remaining} 個`,
+      overflowTableSummary: (remaining: number) => `其餘 ${remaining} 個地區完整價格目錄`,
       editorialHeading: (name: string) => `${name} 方案定位`,
       workHeading: "為什麼各地價格不同",
       workDesc:
@@ -830,6 +836,7 @@ export const canvasUiCopy = {
       matrixDrilldownMulti: (name: string, coverage: number) =>
         `${name} の全 ${coverage} 地域ランキングを見る`,
       matrixDrilldownSingle: (name: string) => `${name} の価格詳細を見る`,
+      moreRegionsSummary: (remaining: number) => `残り ${remaining} 地域のプラン別参考価格を見る`,
     },
     plan: {
       metaLine: (channel: string, cycleLabel: string, count: number) =>
@@ -906,6 +913,7 @@ export const canvasUiCopy = {
       collapseRegions: "折りたたむ",
       expandRegions: (total: number) => `全 ${total} 地域を表示`,
       remainingHint: (remaining: number) => `残り ${remaining} 件`,
+      overflowTableSummary: (remaining: number) => `残り ${remaining} 地域の全価格一覧`,
       editorialHeading: (name: string) => `${name} プラン概要`,
       workHeading: "現地の所得水準と労働時間の目安",
       workDesc:
@@ -1030,6 +1038,7 @@ export const canvasUiCopy = {
       matrixDrilldownMulti: (name: string, coverage: number) =>
         `${name} 전체 ${coverage}개 지역 순위 보기`,
       matrixDrilldownSingle: (name: string) => `${name} 가격 상세 보기`,
+      moreRegionsSummary: (remaining: number) => `나머지 ${remaining}개 지역 요금제별 참고 가격 보기`,
     },
     plan: {
       metaLine: (channel: string, cycleLabel: string, count: number) =>
@@ -1106,6 +1115,7 @@ export const canvasUiCopy = {
       collapseRegions: "지역 접기",
       expandRegions: (total: number) => `전체 ${total}개 지역 펼치기`,
       remainingHint: (remaining: number) => `${remaining}개 더 보기`,
+      overflowTableSummary: (remaining: number) => `나머지 ${remaining}개 지역 전체 가격 목록`,
       editorialHeading: (name: string) => `${name} 요금제 안내`,
       workHeading: "현지 소득 대비 부담 맥락",
       workDesc:
@@ -1234,6 +1244,7 @@ export const canvasUiCopy = {
       matrixDrilldownMulti: (name: string, coverage: number) =>
         `Ver ranking completo de ${coverage} regiones de ${name}`,
       matrixDrilldownSingle: (name: string) => `Ver detalles de precios de ${name}`,
+      moreRegionsSummary: (remaining: number) => `Ver las ${remaining} regiones adicionales por plan`,
     },
     plan: {
       metaLine: (channel: string, cycleLabel: string, count: number) =>
@@ -1310,6 +1321,7 @@ export const canvasUiCopy = {
       collapseRegions: "Mostrar menos regiones",
       expandRegions: (total: number) => `Ver las ${total} regiones`,
       remainingHint: (remaining: number) => `${remaining} más`,
+      overflowTableSummary: (remaining: number) => `Lista completa de precios para las ${remaining} regiones restantes`,
       editorialHeading: (name: string) => `Resumen del Plan ${name}`,
       workHeading: "Ingresos Locales y Horas de Trabajo",
       workDesc:

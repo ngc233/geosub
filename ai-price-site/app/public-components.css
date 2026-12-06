@@ -1121,3 +1121,19 @@
   .gs-public-unified :is(.gs-country-overview-map,.gs-history-radar-panel) .gs-home-map-heading > .gs-segments { flex-direction:row; align-items:center; gap:0; width:100%; }
   .gs-public-unified :is(.gs-country-overview-map,.gs-history-radar-panel) .gs-segments button { width:auto; min-width:0; white-space:nowrap; }
 }
+
+/* Accessible SSR overflow directory for collapsed plan and product region tables. */
+.gs-public-unified :is(.gs-plan-ssr-overflow, .gs-product-ssr-overflow) { border-top: var(--gs-border-width) solid var(--gs-border); }
+.gs-public-unified .gs-plan-ssr-overflow-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-12); min-height: var(--gs-min-touch-target); padding: var(--gs-space-10) var(--gs-space-20); cursor: pointer; list-style: none; font-size: var(--gs-metadata-size); font-weight: var(--gs-weight-emphasis); color: var(--gs-text-secondary); }
+.gs-public-unified .gs-plan-ssr-overflow-summary::-webkit-details-marker { display: none; }
+.gs-public-unified .gs-plan-ssr-overflow-summary:hover { background: var(--gs-row-hover); color: var(--gs-text); }
+.gs-public-unified .gs-plan-ssr-overflow-summary:focus-visible { outline-offset: calc(-1 * var(--gs-focus-width)); }
+.gs-public-unified .gs-overflow-table-scroll { overflow-x: auto; padding: 0 var(--gs-space-20) var(--gs-space-16); }
+.gs-public-unified .gs-overflow-table { width: 100%; border-collapse: collapse; font-size: var(--gs-metadata-size); color: var(--gs-text); }
+.gs-public-unified .gs-overflow-table :is(th, td) { padding: var(--gs-space-8) var(--gs-space-10); border-bottom: var(--gs-border-width) solid var(--gs-subtle); text-align: left; white-space: nowrap; }
+.gs-public-unified .gs-overflow-table th { color: var(--gs-text-muted); font-weight: var(--gs-weight-emphasis); }
+.gs-public-unified .gs-overflow-table tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 767px) {
+  .gs-public-unified .gs-plan-ssr-overflow-summary { padding-inline: var(--gs-space-12); }
+  .gs-public-unified .gs-overflow-table-scroll { padding-inline: var(--gs-space-12); }
+}
