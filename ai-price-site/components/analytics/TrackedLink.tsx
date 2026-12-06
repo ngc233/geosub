@@ -1,11 +1,12 @@
 ﻿import Link from "next/link";
-import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ReactNode, Ref } from "react";
 import type {
   AnalyticsEventKey,
   AnalyticsPlacement,
 } from "../../lib/analytics-events";
 
 type TrackedLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+  ref?: Ref<HTMLAnchorElement>;
   href: string;
   children: ReactNode;
   eventKey: AnalyticsEventKey;

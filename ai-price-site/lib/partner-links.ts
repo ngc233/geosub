@@ -1,6 +1,14 @@
+import type { PartnerClickPlacement } from "./partner-click-tracking";
+
 export const DEFAULT_IP_PARTNER_URL = "https://ppyh.net/?coupon=geosub5";
 
 export const IP_PARTNER_COUPON_CODE = "geosub5";
+
+export const PARTNER_UTM_PARAMS = {
+  utm_source: "geosub",
+  utm_medium: "partner",
+  utm_campaign: "native_vpn",
+} as const;
 
 export interface IpPartnerRecommendation {
   name: string;
@@ -31,6 +39,25 @@ function normalizePartnerUrl(rawUrl: string | undefined): string {
 
 export function getIpPartnerUrl(): string {
   return normalizePartnerUrl(process.env.NEXT_PUBLIC_IP_PARTNER_URL);
+}
+
+export function appendPartnerUtmParams(
+  baseUrl: string,
+  placement: PartnerClickPlacement,
+): string {
+  const normalized = normalizePartnerUrl(baseUrl);
+  const parsed = new URL(normalized);
+  parsed.searchParams.set("utm_source", PARTNER_UTM_PARAMS.utm_source);
+  parsed.searchParams.set("utm_medium", PARTNER_UTM_PARAMS.utm_medium);
+  parsed.searchParams.set("utm_campaign", PARTNER_UTM_PARAMS.utm_campaign);
+  parsed.searchParams.set("utm_content", placement);
+  return parsed.toString();
+}
+
+export function getIpPartnerUrlForPlacement(
+  placement: PartnerClickPlacement,
+): string {
+  return appendPartnerUtmParams(getIpPartnerUrl(), placement);
 }
 
 export function getIpPartnerRecommendation(): IpPartnerRecommendation {

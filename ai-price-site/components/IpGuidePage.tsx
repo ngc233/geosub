@@ -8,7 +8,10 @@ import PublicIcon from "./PublicIcon";
 import PartnerTrackedLink from "./PartnerTrackedLink";
 import { getIpGuideDefinition, type IpGuideSlug } from "../lib/ip-guides-content";
 import { serializeJsonLd } from "../lib/json-ld";
-import { getIpPartnerRecommendation } from "../lib/partner-links";
+import {
+  appendPartnerUtmParams,
+  getIpPartnerRecommendation,
+} from "../lib/partner-links";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://geosub.org").replace(/\/$/, "");
 
@@ -216,7 +219,7 @@ export default function IpGuidePage({ slug }: { slug: IpGuideSlug }) {
               <p>{partner.summaryZh}</p>
               <div className="pt-1">
                 <PartnerTrackedLink
-                  href={partner.url}
+                  href={appendPartnerUtmParams(partner.url, "ip_guide_card")}
                   placement="ip_guide_card"
                   buttonKey="ip_guide_partner_cta"
                   eventName="IP Partner Click (Guide Card)"

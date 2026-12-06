@@ -1,6 +1,11 @@
 export const PARTNER_CLICK_METRIC = "cookieless_partner_clicks_v1";
 export const PARTNER_CLICK_SOURCE = "first_party_cookieless_partner_click_counter";
 
+export const PARTNER_IMPRESSION_METRIC = "cookieless_partner_impressions_v1";
+export const PARTNER_IMPRESSION_SOURCE = "first_party_cookieless_partner_impression_counter";
+
+export type PartnerTrackingKind = "click" | "impression";
+
 export const PARTNER_CLICK_PLACEMENTS = [
   "pricing_card_banner",
   "ip_check_verdict",

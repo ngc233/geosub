@@ -5,7 +5,10 @@ import { RefreshCw } from "lucide-react";
 import PublicIcon from "./PublicIcon";
 import PartnerTrackedLink from "./PartnerTrackedLink";
 import type { IpIntelligenceRecord, IpRiskAssessment } from "../lib/ip-risk-evaluator";
-import type { IpPartnerRecommendation } from "../lib/partner-links";
+import {
+  appendPartnerUtmParams,
+  type IpPartnerRecommendation,
+} from "../lib/partner-links";
 
 interface IpCheckApiResponse {
   checkedAt: string;
@@ -268,7 +271,7 @@ export default function IpCheckClient({
           {!loading && !error && isElevated && (
             <div className="gs-ip-verdict-action">
               <PartnerTrackedLink
-                href={partner.url}
+                href={appendPartnerUtmParams(partner.url, "ip_check_verdict")}
                 placement="ip_check_verdict"
                 buttonKey="ip_check_verdict_partner_cta"
                 eventName="IP Partner Click (Verdict Box)"
@@ -353,7 +356,7 @@ export default function IpCheckClient({
         </div>
 
         <PartnerTrackedLink
-          href={partner.url}
+          href={appendPartnerUtmParams(partner.url, "ip_check_bottom")}
           placement="ip_check_bottom"
           buttonKey="ip_check_bottom_partner_cta"
           eventName="IP Partner Click (Bottom Card)"

@@ -1,4 +1,6 @@
 import { requireAdmin } from "../../../lib/admin-auth";
+import { readAdminPartnerAnalytics } from "../../../lib/admin-partner";
+import type { PartnerAnalyticsSnapshot } from "../../../lib/admin-partner-model";
 import { readAdminTraffic } from "../../../lib/admin-traffic";
 import type { TrafficSnapshot } from "../../../lib/admin-traffic-model";
 import AdminAlert from "@/components/admin/AdminAlert";
@@ -23,11 +25,17 @@ export default async function AnalyticsPage({
   const tab = params.tab === "details" ? "details" : "overview";
 
   let data: TrafficSnapshot | null = null;
+  let partnerData: PartnerAnalyticsSnapshot | null = null;
   if (tab === "overview") {
-    try {
-      data = await readAdminTraffic();
-    } catch {
-      /* Missing data is displayed explicitly; no synthetic fallback. */
+    const [trafficResult, partnerResult] = await Promise.allSettled([
+      readAdminTraffic(),
+      readAdminPartnerAnalytics(),
+    ]);
+    if (trafficResult.status === "fulfilled") {
+      data = trafficResult.value;
+    }
+    if (partnerResult.status === "fulfilled") {
+      partnerData = partnerResult.value;
     }
   }
 
@@ -45,7 +53,7 @@ export default async function AnalyticsPage({
 
       <div className="px-4 py-5 sm:px-6">
         {tab === "overview" ? (
-          <TrafficDashboard data={data} />
+          <TrafficDashboard data={data} partnerData={partnerData} />
         ) : (
           <div className="space-y-5">
             <AdminAlert variant="info" title="当前数据库归因口径说明">

@@ -228,9 +228,7 @@ function AnalyticsInner() {
       return;
     }
 
-    function handleClick(event: MouseEvent) {
-      const target = event.target as HTMLElement | null;
-
+    function dispatchTrackedClick(target: HTMLElement | null) {
       if (!target) {
         return;
       }
@@ -271,10 +269,23 @@ function AnalyticsInner() {
       });
     }
 
+    function handleClick(event: MouseEvent) {
+      dispatchTrackedClick(event.target as HTMLElement | null);
+    }
+
+    function handleAuxClick(event: MouseEvent) {
+      if (event.button !== 1) {
+        return;
+      }
+      dispatchTrackedClick(event.target as HTMLElement | null);
+    }
+
     document.addEventListener("click", handleClick, true);
+    document.addEventListener("auxclick", handleAuxClick, true);
 
     return () => {
       document.removeEventListener("click", handleClick, true);
+      document.removeEventListener("auxclick", handleAuxClick, true);
     };
   }, [consent]);
 
