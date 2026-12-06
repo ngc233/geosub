@@ -279,11 +279,7 @@ export default function IpCheckClient({
                 rel="sponsored noopener noreferrer"
                 className="gs-ip-verdict-link"
               >
-                <span>
-                  {isEn
-                    ? "Switch to a Los Angeles native VPN (¥5 off)"
-                    : "换用洛杉矶原生 VPN（立减 ¥5）"}
-                </span>
+                <span>{isEn ? partner.ctaEn : partner.ctaZh}</span>
                 <PublicIcon name="ExternalLink" size={16} />
               </PartnerTrackedLink>
             </div>
@@ -365,7 +361,7 @@ export default function IpCheckClient({
           data-gs-ui="button"
           className="gs-ip-accent-btn"
         >
-          <span>{isEn ? "Get US VPN (¥5 Off)" : "获取美区 VPN（立减 ¥5）"}</span>
+          <span>{isEn ? partner.ctaEn : partner.ctaZh}</span>
           <PublicIcon name="ExternalLink" size={16} />
         </PartnerTrackedLink>
       </aside>

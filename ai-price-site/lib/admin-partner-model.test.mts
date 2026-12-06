@@ -84,6 +84,30 @@ test("validatePartnerAnalyticsSnapshot accepts valid snapshot and rejects invali
   );
 });
 
+test("partner analytics binds an explicit UTC instant before PostgreSQL applies its session time zone", async (t) => {
+  const instant = "2026-12-06T00:00:01.000Z";
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(instant) });
+  const ts = require("typescript");
+  const source = readFileSync(resolve(siteDir, "lib", "admin-partner.ts"), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const queryObserved = new Error("observed capture-time bind");
+  const adminPrisma = { $queryRawUnsafe: async (query: string, parameter: unknown) => {
+    assert.equal(query, ADMIN_PARTNER_SQL);
+    assert.equal(parameter, instant);
+    throw queryObserved;
+  } };
+  const load = (id: string) => {
+    if (id === "./prisma") return { adminPrisma };
+    if (id === "./admin-partner-query") return { ADMIN_PARTNER_SQL };
+    return {};
+  };
+  const reader = {} as { readAdminPartnerAnalytics: () => Promise<unknown> };
+  new Function("exports", "require", outputText)(reader, load);
+  await assert.rejects(reader.readAdminPartnerAnalytics(), queryObserved);
+});
+
 test("commercial product attribution only extracts button_key prefix when colon-delimited product key matches", () => {
   const queriesSrc = readFileSync(
     resolve(siteDir, "app", "admin", "queries.ts"),
@@ -152,6 +176,18 @@ test(
         validatePartnerAnalyticsSnapshot(
           (await db.query(ADMIN_PARTNER_SQL, ["2026-12-06T08:00:00.000Z"])).rows[0].data,
         );
+
+      await t.test("UTC windows remain exact across a session's daylight-saving transition", async () => {
+        await db.query("SET LOCAL TIME ZONE 'America/Los_Angeles'");
+        const snapshot = await read();
+        const today = Date.parse("2026-12-06T00:00:00.000Z");
+        for (const range of snapshot.ranges) {
+          const start = range.range === 1 ? today : today - range.range * 86_400_000;
+          const end = range.range === 1 ? today : today - 86_400_000;
+          assert.equal(range.start, new Date(start).toISOString().slice(0, 10));
+          assert.equal(range.end, new Date(end).toISOString().slice(0, 10));
+        }
+      });
 
       await t.test("total is 100 (not 300, not 135) and impressions are null before collection", async () => {
         const snapshot = await read();

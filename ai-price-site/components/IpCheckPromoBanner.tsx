@@ -56,7 +56,7 @@ export default function IpCheckPromoBanner({
           data-gs-ui={legacy ? undefined : "button"}
           className={legacy ? "gs-ip-legacy-accent-btn" : "gs-ip-accent-btn gs-ip-strip-btn"}
         >
-          <span>{isEn ? "Get US VPN (¥5 Off)" : "获取美区 VPN（立减 ¥5）"}</span>
+          <span>{isEn ? partner.ctaEn : partner.ctaZh}</span>
           <PublicIcon name="ExternalLink" size={16} />
         </PartnerTrackedLink>
       </div>

@@ -1,4 +1,20 @@
 import { expect, test } from "@playwright/test";
+import fixture from "../scripts/e2e-fixture.cjs";
+
+async function expectLosAngelesAd(link, placement) {
+  await expect(link).toHaveAccessibleName(/洛杉矶套餐.*¥5/);
+  await expect(link).toHaveAttribute("rel", /\bsponsored\b/);
+  const url = new URL(await link.getAttribute("href"));
+  expect(url.origin).toBe("https://ppyh.net");
+  expect(url.hash).toBe("#/shop?region=us-la&mode=shared");
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    coupon: "geosub5",
+    utm_source: "geosub",
+    utm_medium: "partner",
+    utm_campaign: "native_vpn",
+    utm_content: placement,
+  });
+}
 
 test.describe("partner click & visible impression tracking", () => {
   test("tracks cookieless clicks, consented clicks, auxclick, keyboard Enter, and deduplicated visible impressions without hitting external partner host", async ({
@@ -85,12 +101,8 @@ test.describe("partner click & visible impression tracking", () => {
     await expect(verdictLink).toBeVisible();
     await expect(bottomLink).toBeVisible();
 
-    // Verify independent UTM params on href
-    const verdictHref = await verdictLink.getAttribute("href");
-    const bottomHref = await bottomLink.getAttribute("href");
-    expect(verdictHref).toContain("coupon=geosub5");
-    expect(verdictHref).toContain("utm_content=ip_check_verdict");
-    expect(bottomHref).toContain("utm_content=ip_check_bottom");
+    await expectLosAngelesAd(verdictLink, "ip_check_verdict");
+    await expectLosAngelesAd(bottomLink, "ip_check_bottom");
 
     // Visible impression: wait > 1.1s while visible
     await verdictLink.scrollIntoViewIfNeeded();
@@ -196,12 +208,20 @@ test.describe("partner click & visible impression tracking", () => {
     await page.goto("/zh/guides/claude-ban-ip", { waitUntil: "domcontentloaded" });
     const guidePartnerLink = page.locator('a[data-track-placement="ip_guide_card"]');
     await expect(guidePartnerLink).toBeVisible();
-    expect(await guidePartnerLink.getAttribute("href")).toContain(
-      "utm_content=ip_guide_card",
-    );
+    await expectLosAngelesAd(guidePartnerLink, "ip_guide_card");
     const clicksBeforeInternal = partnerClicks.length;
-    await page.locator('a[href="/zh/ip-check"]').first().click();
+    await page.getByRole("link", { name: "前往 IP 纯净度检测" }).click();
     await page.waitForURL("**/zh/ip-check");
     expect(partnerClicks.length).toBe(clicksBeforeInternal);
+  });
+
+  test("pricing banner links directly to the Los Angeles plans", async ({ page }) => {
+    await page.goto(`/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`);
+    const bannerLinks = page.locator('a[data-track-placement="pricing_card_banner"]');
+    await expect(bannerLinks.filter({ hasText: "自检 IP" })).toHaveAttribute("href", "/zh/ip-check");
+    await expectLosAngelesAd(
+      page.locator('a[data-track-placement="pricing_card_banner"][rel~="sponsored"]'),
+      "pricing_card_banner",
+    );
   });
 });

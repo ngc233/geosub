@@ -8,6 +8,7 @@ export interface PartnerPlacementSummary {
   placement: PartnerClickPlacement;
   clicks: number;
   impressions: number | null;
+  firstPurchases?: number;
 }
 
 export interface PartnerPageSummary {
@@ -35,6 +36,7 @@ export interface PartnerAnalyticsSnapshot {
   source?: string;
   ranges: PartnerRangeSummary[];
   diagnostics?: PartnerTrackingDiagnosticsSnapshot;
+  orderReportStatus?: "available" | "unconfigured" | "unavailable";
 }
 
 function isNonNegativeSafeInt(value: unknown): value is number {
