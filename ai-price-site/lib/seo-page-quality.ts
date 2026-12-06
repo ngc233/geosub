@@ -11,7 +11,10 @@ export type ProductSeoQualityInput = {
   stalePriceCount: number;
   missingTaxProfileCount: number;
   duplicatePlanGroupCount: number;
+  deterministicErrorCount?: number;
   publishedOutlierCount: number;
+  outlierPlanCount?: number;
+  verifiedOfficialExtremeCount?: number;
   requiredSeoLocaleCount?: number;
   completeSeoLocaleCount?: number;
 };
@@ -140,10 +143,33 @@ export function scoreProductSeoQuality(
     issues.push("税务资料覆盖不足");
   }
 
-  if (input.publishedOutlierCount === 0) {
+  const deterministicErrorCount = input.deterministicErrorCount || 0;
+  if (deterministicErrorCount > 0) {
+    blockers.push(`存在 ${deterministicErrorCount} 条确定性错误价格`);
+  }
+
+  if (input.publishedOutlierCount === 0 && deterministicErrorCount === 0) {
     trust += 7;
-  } else {
-    blockers.push(`存在 ${input.publishedOutlierCount} 条公开极端价格`);
+  } else if (input.publishedOutlierCount > 0) {
+    const outlierRatio =
+      input.publishedPriceCount > 0
+        ? input.publishedOutlierCount / input.publishedPriceCount
+        : 1;
+    const isIsolatedStatisticalOutlier =
+      input.outlierPlanCount !== undefined &&
+      input.publishedPriceCount >= 20 &&
+      input.publishedOutlierCount <= 2 &&
+      outlierRatio < 0.05 &&
+      input.outlierPlanCount < input.publishedPlanCount;
+
+    if (isIsolatedStatisticalOutlier) {
+      trust += 3;
+      issues.push(
+        `存在 ${input.publishedOutlierCount} 条待核验公开极端价格（已限定于单个套餐复核）`,
+      );
+    } else {
+      blockers.push(`存在 ${input.publishedOutlierCount} 条公开极端价格`);
+    }
   }
 
   if (input.duplicatePlanGroupCount === 0) {
