@@ -187,6 +187,15 @@ test("partner link defaults to geosub5 coupon and supports env override", () => 
     assert.equal(getIpPartnerUrl(), DEFAULT_IP_PARTNER_URL);
     assert.match(getIpPartnerRecommendation().url, /coupon=geosub5/);
 
+    for (const oldLanding of ["https://ppyh.net/", "https://ppyh.net/?coupon=geosub5&ref=legacy"]) {
+      process.env.NEXT_PUBLIC_IP_PARTNER_URL = oldLanding;
+      const destination = new URL(getIpPartnerUrlForPlacement("ip_check_bottom"));
+      assert.equal(destination.hash, "#/shop?region=us-la&mode=shared");
+      assert.equal(destination.searchParams.get("coupon"), "geosub5");
+      assert.equal(destination.searchParams.get("utm_content"), "ip_check_bottom");
+      assert.equal(destination.searchParams.get("ref"), new URL(oldLanding).searchParams.get("ref"));
+    }
+
     process.env.NEXT_PUBLIC_IP_PARTNER_URL = "https://example.com/?coupon=geosub5";
     assert.equal(getIpPartnerUrl(), "https://example.com/?coupon=geosub5");
 
@@ -272,6 +281,8 @@ test("partner ad placements are wired with cookieless + consented click tracking
 test("partner links generate independent UTM attribution per placement while preserving coupon", () => {
   for (const placement of PARTNER_CLICK_PLACEMENTS) {
     const url = new URL(getIpPartnerUrlForPlacement(placement));
+    assert.equal(url.origin, "https://ppyh.net");
+    assert.equal(url.hash, "#/shop?region=us-la&mode=shared");
     assert.equal(url.searchParams.get("coupon"), "geosub5");
     assert.equal(url.searchParams.get("utm_source"), "geosub");
     assert.equal(url.searchParams.get("utm_medium"), "partner");

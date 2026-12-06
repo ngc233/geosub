@@ -17,9 +17,9 @@ WITH clock AS (
 windows AS (
   SELECT
     n AS range,
-    today - n * INTERVAL '1 day' AS start_at,
+    today - n * INTERVAL '24 hours' AS start_at,
     today AS end_at,
-    ((today - n * INTERVAL '1 day') AT TIME ZONE 'UTC')::date AS start_date,
+    ((today - n * INTERVAL '24 hours') AT TIME ZONE 'UTC')::date AS start_date,
     ((today - INTERVAL '1 second') AT TIME ZONE 'UTC')::date AS end_date
   FROM clock
   CROSS JOIN (VALUES (7), (30), (90)) r(n)

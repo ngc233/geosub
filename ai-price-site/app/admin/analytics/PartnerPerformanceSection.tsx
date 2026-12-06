@@ -29,6 +29,7 @@ export default function PartnerPerformanceSection({
 }) {
   const current = data?.ranges.find((item) => item.range === range) ?? null;
   const diagnostics = data?.diagnostics;
+  const ordersAvailable = data?.orderReportStatus === "available";
   const totalRateLimited = diagnostics
     ? diagnostics.clicks.rateLimitedTotal +
       diagnostics.impressions.rateLimitedTotal
@@ -54,7 +55,7 @@ export default function PartnerPerformanceSection({
               合作推广效果
             </h2>
             <p className="mt-1 text-xs leading-5 text-admin-text-muted">
-              唯一主指标：无 Cookie 聚合计数（
+              曝光和点击取自 GeoSub 的无 Cookie 聚合计数（
               <code className="font-mono text-[11px]">
                 cookieless_partner_clicks_v1
               </code>{" "}
@@ -62,7 +63,7 @@ export default function PartnerPerformanceSection({
               <code className="font-mono text-[11px]">
                 cookieless_partner_impressions_v1
               </code>
-              ），不与授权分析事件混合或累加。
+              ）。首购取自泡泡银河已记录广告位的订单。
             </p>
           </div>
           <div className="text-right text-xs tabular-nums text-admin-text-muted">
@@ -146,16 +147,19 @@ export default function PartnerPerformanceSection({
 
               <div className="rounded-admin-control border border-admin-border bg-admin-surface-subtle p-4">
                 <div className="text-xs font-medium text-admin-text-muted">
-                  支付订单
+                  归因首购
                 </div>
                 <div
                   className="mt-1.5 text-2xl font-semibold tabular-nums text-admin-text"
                   data-partner-kpi="orders"
                 >
-                  —
+                  {ordersAvailable ? formatTrafficCount(current.placements.reduce(
+                    (sum, item) => sum + (item.firstPurchases ?? 0), 0,
+                  )) : "—"}
                 </div>
                 <div className="mt-1 text-[11px] text-admin-text-faint">
-                  待合作侧接入 utm_content 订单归因
+                  {ordersAvailable ? "含余额支付。后续退款保留首次付款归属。"
+                    : data.orderReportStatus === "unconfigured" ? "尚未配置商城报表连接" : "暂时无法读取商城首购数据"}
                 </div>
               </div>
             </div>
@@ -170,7 +174,7 @@ export default function PartnerPerformanceSection({
                     <th className="px-3 py-2.5 font-medium">曝光</th>
                     <th className="px-3 py-2.5 font-medium">点击</th>
                     <th className="px-3 py-2.5 font-medium">CTR</th>
-                    <th className="px-4 py-2.5 font-medium">订单</th>
+                    <th className="px-4 py-2.5 font-medium">首购</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-admin-border text-right text-admin-text-body">
@@ -199,7 +203,9 @@ export default function PartnerPerformanceSection({
                       <td className="px-3 py-2.5">
                         {formatPartnerCtr(item.clicks, item.impressions)}
                       </td>
-                      <td className="px-4 py-2.5 text-admin-text-muted">—</td>
+                      <td className="px-4 py-2.5 text-admin-text-muted">
+                        {ordersAvailable && item.firstPurchases !== undefined ? formatTrafficCount(item.firstPurchases) : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

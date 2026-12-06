@@ -1,8 +1,9 @@
 import type { PartnerClickPlacement } from "./partner-click-tracking";
 
-export const DEFAULT_IP_PARTNER_URL = "https://ppyh.net/?coupon=geosub5";
-
 export const IP_PARTNER_COUPON_CODE = "geosub5";
+const PARTNER_ORIGIN = "https://ppyh.net";
+const LA_PLANS_HASH = "#/shop?region=us-la&mode=shared";
+export const DEFAULT_IP_PARTNER_URL = `${PARTNER_ORIGIN}/?coupon=${IP_PARTNER_COUPON_CODE}${LA_PLANS_HASH}`;
 
 export const PARTNER_UTM_PARAMS = {
   utm_source: "geosub",
@@ -30,6 +31,11 @@ function normalizePartnerUrl(rawUrl: string | undefined): string {
     const parsed = new URL(candidate);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
       return DEFAULT_IP_PARTNER_URL;
+    }
+    // Older deployments configure the partner's home page as the landing URL.
+    if (parsed.origin === PARTNER_ORIGIN && parsed.pathname === "/" && !parsed.hash) {
+      parsed.hash = LA_PLANS_HASH;
+      parsed.searchParams.set("coupon", IP_PARTNER_COUPON_CODE);
     }
     return parsed.toString();
   } catch {
@@ -71,7 +77,7 @@ export function getIpPartnerRecommendation(): IpPartnerRecommendation {
       "泡泡银河提供洛杉矶原生低复用 VPN 节点（3 人上限不超售 / 单人独享），适合对 Claude、ChatGPT 稳定性与美区订阅支付风控敏感的用户。",
     summaryEn:
       "Offers low-contention Los Angeles native VPN nodes (capped at 3 users or dedicated) for users who need a stable US network for Claude, ChatGPT, and US billing.",
-    ctaZh: "获取洛杉矶原生 VPN（立减 ¥5）",
-    ctaEn: "Get Los Angeles Native VPN (¥5 Off)",
+    ctaZh: "查看洛杉矶套餐（立减 ¥5）",
+    ctaEn: "View Los Angeles plans (¥5 off)",
   };
 }
