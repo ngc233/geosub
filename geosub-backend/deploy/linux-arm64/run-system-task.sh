@@ -67,8 +67,14 @@ if [[ ! "$RUN_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4
   echo "Warning: could not record the start of system task '$TASK_KEY'." >&2
 fi
 
+ERR_FILE="$(mktemp)"
+cleanup_err_file() {
+  rm -f "$ERR_FILE"
+}
+trap cleanup_err_file EXIT
+
 set +e
-"$@"
+"$@" 2> >(tee "$ERR_FILE" >&2)
 EXIT_CODE=$?
 set -e
 
@@ -80,13 +86,18 @@ if [[ -n "$RUN_ID" ]]; then
       WHERE id = '$RUN_ID'::uuid;
     "
   else
+    RAW_ERR="$(grep -v '^[[:space:]]*$' "$ERR_FILE" | tail -n 1 | tr '\r\n\t' '   ' | sed -E 's/(apikey|access_token|refresh_token|client_secret|authorization)=[^&[:space:]]+/\1=[REDACTED]/Ig; s/Bearer[[:space:]]+[^[:space:]]+/Bearer [REDACTED]/Ig' | cut -c 1-240)"
+    if [[ -z "$RAW_ERR" ]]; then
+      RAW_ERR="Process exited with code $EXIT_CODE."
+    fi
+    ESCAPED_ERR="${RAW_ERR//\'/\'\'}"
     FINISH_SQL="
       UPDATE system_task_runs
       SET
         status = 'failed',
         finished_at = NOW(),
         exit_code = $EXIT_CODE,
-        error_message = 'Process exited with code $EXIT_CODE.'
+        error_message = '$ESCAPED_ERR'
       WHERE id = '$RUN_ID'::uuid;
     "
   fi

@@ -2,6 +2,12 @@ import "server-only";
 
 import { prisma } from "./prisma";
 import type { HealthStatus } from "./system-health";
+import {
+  evaluateGrowthShadowHealth,
+  readGrowthShadowSnapshotFile,
+  type GrowthShadowHealthEvaluation,
+  type GrowthShadowProvider,
+} from "./growth-shadow-health";
 
 export type AutomationTask = {
   key: string;
@@ -204,6 +210,30 @@ const TASK_CONFIGS: TaskConfig[] = [
     actionHref: "/admin/events",
     actionLabel: "查看事件",
   },
+  {
+    key: "growth_bing_shadow",
+    title: "Bing 增长数据快照",
+    description: "每日拉取 Bing Webmaster 流量与页面快照，并校验新鲜度与日期连续性。",
+    cadence: "每天",
+    cadenceHours: 24,
+    warningHours: 30,
+    criticalHours: 54,
+    maxRuntimeHours: 0.25,
+    actionHref: "/admin/growth",
+    actionLabel: "查看增长",
+  },
+  {
+    key: "growth_google_shadow",
+    title: "Google 增长数据快照",
+    description: "每日拉取 Google Search Console 流量与页面快照，并校验新鲜度与日期连续性。",
+    cadence: "每天",
+    cadenceHours: 24,
+    warningHours: 30,
+    criticalHours: 54,
+    maxRuntimeHours: 0.25,
+    actionHref: "/admin/growth",
+    actionLabel: "查看增长",
+  },
 ];
 
 function toNumber(value: unknown) {
@@ -302,8 +332,72 @@ function getBacklog(taskKey: string, row: AutomationBacklogRow | undefined) {
   return "按保留策略自动维护";
 }
 
+export async function getGrowthShadowHealthEvaluations(): Promise<
+  GrowthShadowHealthEvaluation[]
+> {
+  const [recentRuns, bingFile, googleFile] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        task_key: string;
+        status: string;
+        error_message: string | null;
+      }>
+    >`
+      SELECT task_key, status, error_message
+      FROM (
+        SELECT
+          task_key,
+          status,
+          error_message,
+          ROW_NUMBER() OVER (PARTITION BY task_key ORDER BY started_at DESC) AS rn
+        FROM system_task_runs
+        WHERE task_key IN ('growth_bing_shadow', 'growth_google_shadow')
+      ) ranked
+      WHERE rn <= 10
+      ORDER BY task_key, rn ASC
+    `,
+    readGrowthShadowSnapshotFile("bing"),
+    readGrowthShadowSnapshotFile("google"),
+  ]);
+
+  const byTask = new Map<string, Array<{ status: string; error_message: string | null }>>();
+  for (const row of recentRuns) {
+    const list = byTask.get(row.task_key) || [];
+    list.push({ status: row.status, error_message: row.error_message });
+    byTask.set(row.task_key, list);
+  }
+
+  const providers: Array<{
+    provider: GrowthShadowProvider;
+    taskKey: "growth_bing_shadow" | "growth_google_shadow";
+    label: string;
+    file: Awaited<ReturnType<typeof readGrowthShadowSnapshotFile>>;
+  }> = [
+    { provider: "bing", taskKey: "growth_bing_shadow", label: "Bing 增长数据快照", file: bingFile },
+    { provider: "google", taskKey: "growth_google_shadow", label: "Google 增长数据快照", file: googleFile },
+  ];
+
+  return providers.map(({ provider, taskKey, label, file }) => {
+    const runs = byTask.get(taskKey) || [];
+    let consecutiveFailures = 0;
+    for (const run of runs) {
+      if (run.status === "failed") consecutiveFailures += 1;
+      else break;
+    }
+    return evaluateGrowthShadowHealth({
+      provider,
+      taskKey,
+      label,
+      latestRunStatus: runs[0]?.status || null,
+      consecutiveFailures,
+      latestErrorMessage: runs[0]?.error_message || null,
+      ...file,
+    });
+  });
+}
+
 export async function getAutomationTaskMonitor(): Promise<AutomationTask[]> {
-  const [runRows, backlogRows] = await Promise.all([
+  const [runRows, backlogRows, growthHealth] = await Promise.all([
     prisma.$queryRaw<SystemTaskRunRow[]>`
       WITH ranked AS (
         SELECT
@@ -350,15 +444,31 @@ export async function getAutomationTaskMonitor(): Promise<AutomationTask[]> {
         (SELECT COUNT(*)::int FROM required_rates required JOIN latest_rates latest USING (quote_currency) WHERE latest.fetched_at >= NOW() - INTERVAL '18 hours') AS fresh_rates,
         (SELECT COUNT(*)::int FROM discovery_sources WHERE status = 'active') AS monitored_sources
     `,
+    getGrowthShadowHealthEvaluations().catch(() => [] as GrowthShadowHealthEvaluation[]),
   ]);
 
   const runByKey = new Map(runRows.map((row) => [row.task_key, row]));
+  const growthByKey = new Map(growthHealth.map((entry) => [entry.taskKey, entry]));
   const backlog = backlogRows[0];
 
   return TASK_CONFIGS.map((config) => {
     const row = runByKey.get(config.key);
-    const state = getTaskState(config, row);
+    let state = getTaskState(config, row);
     const latestSuccessAt = row?.latest_success_at || null;
+    const growthEval = growthByKey.get(config.key as "growth_bing_shadow" | "growth_google_shadow");
+    let errorMessage = row?.error_message || null;
+    let taskBacklog = getBacklog(config.key, backlog);
+
+    if (growthEval) {
+      taskBacklog = growthEval.backlogLabel;
+      if (growthEval.severity === "critical" && state.status !== "critical") {
+        state = { status: "critical", stateLabel: "数据滞后或缺失" };
+        errorMessage = growthEval.summary;
+      } else if (growthEval.severity === "warning" && state.status === "ok") {
+        state = { status: "warning", stateLabel: "快照待刷新" };
+        errorMessage = growthEval.summary;
+      }
+    }
 
     return {
       key: config.key,
@@ -371,8 +481,8 @@ export async function getAutomationTaskMonitor(): Promise<AutomationTask[]> {
       latestSuccessAt,
       nextExpectedAt: addHours(latestSuccessAt, config.cadenceHours),
       durationSeconds: row ? toNumber(row.duration_seconds) : null,
-      errorMessage: row?.error_message || null,
-      backlog: getBacklog(config.key, backlog),
+      errorMessage,
+      backlog: taskBacklog,
       actionHref: config.actionHref,
       actionLabel: config.actionLabel,
     };
