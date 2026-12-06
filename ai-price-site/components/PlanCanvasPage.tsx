@@ -85,8 +85,9 @@ export default function PlanCanvasPage({
     .split(/[。.!?！？]/u, 1)[0]
     ?.trim();
   const channelLabel = getPricingChannelLabel(plan);
-  const conciseDescription =
-    plan.regions.length > 0
+  const heroDescription = description.trim()
+    ? description
+    : plan.regions.length > 0
       ? copy.plan.conciseDesc(editorialLead, plan.regions.length, channelLabel, work.rows.length >= 3)
       : description;
   const displayRates = homepageDisplayRates(rates);
@@ -183,7 +184,7 @@ export default function PlanCanvasPage({
                 />
               )}
             </div>
-            <p className="gs-plan-description">{conciseDescription}</p>
+            <p className="gs-plan-description">{heroDescription}</p>
           </header>
 
           <PlanCanvasPricing

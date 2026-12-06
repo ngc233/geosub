@@ -63,6 +63,8 @@ export default function ProductCanvasPricing({
   const usRow = rows.find((row) => row.code === "US");
   const topSampleRows = nonUsRows.slice(0, 5);
   const previewRows = usRow ? [...topSampleRows, usRow] : rows.slice(0, 6);
+  const previewCodes = new Set(previewRows.map((row) => row.code));
+  const remainingRows = rows.filter((row) => !previewCodes.has(row.code));
   const table = useRef<HTMLDivElement>(null);
   const before = useRef<Map<string, number>>(new Map());
   const remember = () => {
@@ -427,6 +429,54 @@ export default function ProductCanvasPricing({
                     <PublicIcon name="ArrowRight" size={16} />
                   </Link>
                 </div>
+                {remainingRows.length > 0 && (
+                  <details className="gs-product-ssr-overflow">
+                    <summary className="gs-plan-ssr-overflow-summary">
+                      <span>{copy.product.moreRegionsSummary(remainingRows.length)}</span>
+                      <PublicIcon name="ChevronDown" size={16} className="gs-canvas-faq-chevron" />
+                    </summary>
+                    <div className="gs-overflow-table-scroll">
+                      <table className="gs-overflow-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">{copy.product.matrixCountryCol}</th>
+                            {model.plans.map((plan) => (
+                              <th key={plan.slug} scope="col">{plan.name}</th>
+                            ))}
+                            <th scope="col">{copy.product.matrixActionCol}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {remainingRows.map((row) => (
+                            <tr key={row.code} data-overflow-country={row.code}>
+                              <td>{row.country}</td>
+                              {row.cells.map((cell, planIndex) => (
+                                <td key={model.plans[planIndex].slug}>
+                                  {cell
+                                    ? formatPublicPrice(cell.usd * rate, currency, intlLocale)
+                                    : "—"}
+                                </td>
+                              ))}
+                              <td>
+                                {row.cells[column] ? (
+                                  <Link
+                                    href={`${selected.href}#region-${row.code}`}
+                                    prefetch={false}
+                                    className="gs-product-matrix-link"
+                                  >
+                                    {copy.product.matrixRowView}
+                                  </Link>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                )}
               </div>
             </section>
           )}

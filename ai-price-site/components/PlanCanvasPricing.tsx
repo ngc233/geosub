@@ -319,6 +319,7 @@ export default function PlanCanvasPricing({
   const filtered = filterPlanRegions(rows, filter, query, us?.priceUsd);
   const sorted = sortOrder === "asc" ? filtered : [...filtered].reverse();
   const shown = expanded ? sorted : sorted.slice(0, 9);
+  const overflowRows = !expanded && sorted.length > 9 ? sorted.slice(9) : [];
 
   const focusCountry = (code: string) => {
     setFilter("all");
@@ -700,6 +701,43 @@ export default function PlanCanvasPricing({
               />
             )}
           </div>
+          {overflowRows.length > 0 && (
+            <details className="gs-plan-ssr-overflow">
+              <summary className="gs-plan-ssr-overflow-summary">
+                <span>{copy.plan.overflowTableSummary(overflowRows.length)}</span>
+                <PublicIcon name="ChevronDown" size={16} className="gs-canvas-faq-chevron" />
+              </summary>
+              <div className="gs-overflow-table-scroll">
+                <table className="gs-overflow-table">
+                  <thead>
+                    <tr>
+                      {copy.plan.cols.map((col) => (
+                        <th key={col} scope="col">{col}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overflowRows.map((row) => (
+                      <tr key={row.code} data-overflow-country={row.code}>
+                        <td>{rankByCode.get(row.code)}</td>
+                        <td>{row.country}</td>
+                        <td>{formatPublicPrice(row.priceUsd * rate, currency, intlLocale)}</td>
+                        <td>{row.localPrice}</td>
+                        <td>
+                          {row.code === "US" ? (
+                            copy.plan.usBaselineShort
+                          ) : (
+                            <Saving usd={row.priceUsd} usPrice={us?.priceUsd} locale={locale} />
+                          )}
+                        </td>
+                        <td>{compactTaxLabel(row.tax, locale)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
         </div>
       </section>
     </>
