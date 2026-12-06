@@ -18,6 +18,8 @@ import {
   type TrafficSnapshot,
 } from "../../../lib/admin-traffic-model";
 import { getNiceAxisScale } from "../dashboard-trend";
+import type { PartnerAnalyticsSnapshot } from "../../../lib/admin-partner-model";
+import PartnerPerformanceSection from "./PartnerPerformanceSection";
 import TrafficMetricCards from "./TrafficMetricCards";
 
 const labels = { pv: "浏览量", uv: "访客样本", sessions: "会话样本" };
@@ -28,7 +30,13 @@ const definitions = {
 };
 const fmt = formatTrafficCount;
 
-export default function TrafficDashboard({ data }: { data: TrafficSnapshot | null }) {
+export default function TrafficDashboard({
+  data,
+  partnerData = null,
+}: {
+  data: TrafficSnapshot | null;
+  partnerData?: PartnerAnalyticsSnapshot | null;
+}) {
   const [range, setRange] = useState(7);
   const [metric, setMetric] = useState<TrafficMetric>("pv");
   const [compare, setCompare] = useState(true);
@@ -350,6 +358,8 @@ export default function TrafficDashboard({ data }: { data: TrafficSnapshot | nul
             : ""}
         </div>
       </section>
+
+      <PartnerPerformanceSection data={partnerData} range={range} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <AdminCard>

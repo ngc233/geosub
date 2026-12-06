@@ -487,9 +487,13 @@ export async function getDashboardData(period: DashboardPeriod) {
           event.anonymous_id,
           COALESCE(
             direct_product.slug,
-            NULLIF(SPLIT_PART(event.button_key, ':', 1), ''),
             CASE
-              WHEN event.page_path ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/[^/?]+'
+              WHEN event.button_key ~ '^[a-z0-9][a-z0-9-]*:'
+              THEN SPLIT_PART(event.button_key, ':', 1)
+              ELSE NULL
+            END,
+            CASE
+              WHEN event.page_path ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/[^/?]+'
               THEN SPLIT_PART(SPLIT_PART(event.page_path, '?', 1), '/', 4)
               ELSE NULL
             END
@@ -533,9 +537,13 @@ export async function getDashboardData(period: DashboardPeriod) {
           event.event_key,
           COALESCE(
             direct_product.slug,
-            NULLIF(SPLIT_PART(event.button_key, ':', 1), ''),
             CASE
-              WHEN event.page_path ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/[^/?]+'
+              WHEN event.button_key ~ '^[a-z0-9][a-z0-9-]*:'
+              THEN SPLIT_PART(event.button_key, ':', 1)
+              ELSE NULL
+            END,
+            CASE
+              WHEN event.page_path ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/[^/?]+'
               THEN SPLIT_PART(SPLIT_PART(event.page_path, '?', 1), '/', 4)
               ELSE NULL
             END

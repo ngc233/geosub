@@ -10,9 +10,11 @@ import {
   type IpIntelligenceRecord,
 } from "../lib/ip-risk-evaluator.ts";
 import {
+  appendPartnerUtmParams,
   DEFAULT_IP_PARTNER_URL,
   getIpPartnerRecommendation,
   getIpPartnerUrl,
+  getIpPartnerUrlForPlacement,
 } from "../lib/partner-links.ts";
 import { getLanguageSwitchHref } from "../lib/language-switch-route.ts";
 import { IP_GUIDE_SLUGS, IP_GUIDES } from "../lib/ip-guides-content.ts";
@@ -249,12 +251,38 @@ test("partner ad placements are wired with cookieless + consented click tracking
   const clientSrc = readFileSync(resolve(siteDir, "components", "IpCheckClient.tsx"), "utf8");
   const guideSrc = readFileSync(resolve(siteDir, "components", "IpGuidePage.tsx"), "utf8");
   const trackedSrc = readFileSync(resolve(siteDir, "components", "PartnerTrackedLink.tsx"), "utf8");
+  const analyticsProviderSrc = readFileSync(
+    resolve(siteDir, "components", "analytics", "AnalyticsProvider.tsx"),
+    "utf8",
+  );
 
   assert.match(bannerSrc, /placement="pricing_card_banner"/);
   assert.match(clientSrc, /placement="ip_check_verdict"/);
   assert.match(clientSrc, /placement="ip_check_bottom"/);
   assert.match(guideSrc, /placement="ip_guide_card"/);
   assert.match(trackedSrc, /\/api\/partner-clicks/);
+  assert.match(trackedSrc, /\/api\/partner-impressions/);
   assert.match(trackedSrc, /credentials:\s*"omit"/);
   assert.match(trackedSrc, /ANALYTICS_EVENTS\.CLICK_AFFILIATE/);
+  assert.match(trackedSrc, /onAuxClick/);
+  assert.match(trackedSrc, /IntersectionObserver/);
+  assert.match(analyticsProviderSrc, /auxclick/);
+});
+
+test("partner links generate independent UTM attribution per placement while preserving coupon", () => {
+  for (const placement of PARTNER_CLICK_PLACEMENTS) {
+    const url = new URL(getIpPartnerUrlForPlacement(placement));
+    assert.equal(url.searchParams.get("coupon"), "geosub5");
+    assert.equal(url.searchParams.get("utm_source"), "geosub");
+    assert.equal(url.searchParams.get("utm_medium"), "partner");
+    assert.equal(url.searchParams.get("utm_campaign"), "native_vpn");
+    assert.equal(url.searchParams.get("utm_content"), placement);
+  }
+
+  const custom = new URL(
+    appendPartnerUtmParams("https://example.com/landing?coupon=custom10&ref=1", "ip_check_verdict"),
+  );
+  assert.equal(custom.searchParams.get("coupon"), "custom10");
+  assert.equal(custom.searchParams.get("ref"), "1");
+  assert.equal(custom.searchParams.get("utm_content"), "ip_check_verdict");
 });

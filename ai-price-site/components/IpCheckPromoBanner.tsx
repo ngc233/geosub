@@ -3,7 +3,10 @@ import PublicIcon from "./PublicIcon";
 import PartnerTrackedLink from "./PartnerTrackedLink";
 import TrackedLink from "./analytics/TrackedLink";
 import { ANALYTICS_EVENTS } from "../lib/analytics-events";
-import { getIpPartnerRecommendation } from "../lib/partner-links";
+import {
+  appendPartnerUtmParams,
+  getIpPartnerRecommendation,
+} from "../lib/partner-links";
 
 export default function IpCheckPromoBanner({
   locale,
@@ -44,7 +47,7 @@ export default function IpCheckPromoBanner({
           <span>{isEn ? "Check IP" : "自检 IP"}</span>
         </TrackedLink>
         <PartnerTrackedLink
-          href={partner.url}
+          href={appendPartnerUtmParams(partner.url, "pricing_card_banner")}
           placement="pricing_card_banner"
           buttonKey="pricing_banner_partner_cta"
           eventName="IP Partner Click (Pricing Banner)"
