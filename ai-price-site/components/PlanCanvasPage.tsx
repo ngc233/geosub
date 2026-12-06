@@ -5,6 +5,7 @@ import type { PlanAffordabilityRow } from "../lib/affordability";
 import type { ExchangeRateSnapshot } from "../lib/exchange-rates";
 import type { getProductEditorialContent } from "../lib/product-editorial-content";
 import type { PlanBillingContent } from "../lib/plan-billing-content";
+import type { PlanAvailabilityResolution } from "../lib/plan-availability-state";
 import { planWorkHours, planIncomeSources, planDistribution } from "../lib/plan-canvas";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import { getCoreGuideDefinition } from "../lib/core-guide-content";
@@ -31,6 +32,7 @@ export default function PlanCanvasPage({
   plan,
   title,
   description,
+  availability = null,
   rates,
   incomes,
   basePath,
@@ -48,6 +50,7 @@ export default function PlanCanvasPage({
   plan: ProductPlan;
   title: string;
   description: string;
+  availability?: PlanAvailabilityResolution | null;
   rates: Record<string, ExchangeRateSnapshot>;
   incomes: PlanAffordabilityRow[];
   basePath: string;
@@ -191,26 +194,94 @@ export default function PlanCanvasPage({
             <p className="gs-plan-description">{heroDescription}</p>
           </header>
 
-          <PlanCanvasPricing
-            locale={locale}
-            plan={plan}
-            product={{
-              name: product.name,
-              slug: product.slug,
-              brand: product.brand,
-              updatedAt: product.updatedAt,
-            }}
-            rates={displayRates}
-            rateDates={Object.fromEntries(
-              Object.entries(rates).map(([code, rate]) => [code, rate.rateDate]),
-            )}
-            afterSummary={
-              (locale === "zh" || locale === "en") &&
-              (categoryKey === "ai" || categoryKey === "streaming") ? (
-                <IpCheckPromoBanner locale={locale} />
-              ) : null
-            }
-          />
+          {plan.regions.length > 0 ? (
+            <PlanCanvasPricing
+              locale={locale}
+              plan={plan}
+              product={{
+                name: product.name,
+                slug: product.slug,
+                brand: product.brand,
+                updatedAt: product.updatedAt,
+              }}
+              rates={displayRates}
+              rateDates={Object.fromEntries(
+                Object.entries(rates).map(([code, rate]) => [code, rate.rateDate]),
+              )}
+              afterSummary={
+                (locale === "zh" || locale === "en") &&
+                (categoryKey === "ai" || categoryKey === "streaming") ? (
+                  <IpCheckPromoBanner locale={locale} />
+                ) : null
+              }
+            />
+          ) : (
+            <section
+              className="gs-plan-panel gs-plan-refresh-notice"
+              aria-labelledby="plan-refresh-notice-title"
+              data-availability-state={availability?.state || "temporarily_unpriced"}
+            >
+              <h2 id="plan-refresh-notice-title">
+                {availability?.state === "superseded"
+                  ? locale === "zh"
+                    ? `${displayPlanName} 已由新版套餐替代`
+                    : `${displayPlanName} has been superseded`
+                  : locale === "zh"
+                    ? `${displayPlanName} 地区价格正在更新与复核中`
+                    : `${displayPlanName} regional prices are currently being refreshed`}
+              </h2>
+              <p>
+                {availability?.state === "superseded"
+                  ? (locale === "zh" ? availability.noteZh : availability.noteEn) ||
+                    (locale === "zh"
+                      ? "该套餐属于历史或已替代档位，页面保留用于说明套餐演变，不展示已失效的旧价格。"
+                      : "This tier has been superseded. We keep this page for tier context and do not display outdated prices.")
+                  : locale === "zh"
+                    ? "由于官方套餐命名或渠道标价发生变动，GeoSub 已暂停展示过期价格并正在重新采集与核验最新地区标价。在最新核验数据上线前，您可先查看下方套餐定位、FAQ 或切换查看当前已更新的其他套餐。"
+                    : "Because official tier naming or store pricing changed, GeoSub has paused outdated figures while collecting and verifying fresh regional prices. Meanwhile, review the plan guide below or compare other active tiers."}
+              </p>
+              <div className="gs-plan-refresh-actions">
+                <Link href={overviewHref} className="gs-plan-refresh-link">
+                  {locale === "zh"
+                    ? `查看 ${product.name} 全系列套餐总览`
+                    : `View all ${product.name} plans`}
+                </Link>
+                {availability?.replacedByPlanSlug ? (
+                  <Link
+                    href={getPricingPlanPath(
+                      locale,
+                      categoryKey,
+                      product.slug,
+                      availability.replacedByPlanSlug,
+                    )}
+                    className="gs-plan-refresh-link"
+                  >
+                    {locale === "zh" ? "查看替代套餐价格" : "View replacement plan"}
+                  </Link>
+                ) : (
+                  product.plans
+                    .filter((option) => option.regions.length > 0)
+                    .slice(0, 2)
+                    .map((option) => (
+                      <Link
+                        key={option.slug}
+                        href={getPricingPlanPath(
+                          locale,
+                          categoryKey,
+                          product.slug,
+                          option.slug,
+                        )}
+                        className="gs-plan-refresh-link"
+                      >
+                        {locale === "zh"
+                          ? `查看 ${getChinesePlanDisplayName(product.name, option.name)} 实时价格`
+                          : `See ${getPlanDisplayName(product.name, option.name)} prices`}
+                      </Link>
+                    ))
+                )}
+              </div>
+            </section>
+          )}
 
           {editorial && (
             <section className="gs-plan-panel gs-canvas-editorial" aria-labelledby="plan-editorial-title">

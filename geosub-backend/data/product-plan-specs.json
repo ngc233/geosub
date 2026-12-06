@@ -143,6 +143,7 @@
   },
   "claude": {
     "name": "Claude",
+    "exact_plan_aliases": true,
     "plans": [
       {
         "slug": "pro",
@@ -161,7 +162,9 @@
         "aliases": [
           "claude max 5x",
           "max 5x",
-          "max-5x"
+          "max-5x",
+          "claude max",
+          "max"
         ],
         "sort_order": 20,
         "expected_monthly_usd_min": 40,
@@ -173,7 +176,9 @@
         "aliases": [
           "claude max 20x",
           "max 20x",
-          "max-20x"
+          "max-20x",
+          "claude ultra",
+          "ultra"
         ],
         "sort_order": 30,
         "expected_monthly_usd_min": 80,

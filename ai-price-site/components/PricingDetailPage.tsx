@@ -65,6 +65,10 @@ import {
 } from "../lib/exchange-rates";
 import { getPricingDetailPageCopy } from "../lib/pricing-detail-page-copy";
 import { getPlanBillingContent } from "../lib/plan-billing-content";
+import {
+  hasSubstantivePlanStandaloneContent,
+  resolvePlanAvailabilityState,
+} from "../lib/plan-availability-state";
 import { getPricingPressureCopy } from "../lib/pricing-pressure-copy";
 import { getPricingDetailSeoCopy } from "../lib/pricing-detail-seo-copy";
 import { getPricingMetadataExperiment } from "../lib/pricing-metadata-experiments";
@@ -782,9 +786,7 @@ export async function getPricingDetailMetadata({
   }
 
   const routePlan = routePlanSlug
-    ? product.plans.find(
-        (plan) => plan.slug === routePlanSlug && plan.regions.length > 0,
-      )
+    ? product.plans.find((plan) => plan.slug === routePlanSlug)
     : null;
 
   if (routePlanSlug && !routePlan) {
@@ -951,14 +953,34 @@ export async function getPricingDetailMetadata({
     allowProductSeoFallback
       ? seoMeta?.description || pageCopy.description
       : searchIntentCopy?.description || seoCopy.description);
-  const robots = getProductRobotsPolicy(
+  const planEditorialStatus = getPlanEditorialIndexingStatus(product.slug, activePlan.slug);
+  const planAvailability = resolvePlanAvailabilityState({
+    productSlug: product.slug,
+    planSlug: activePlan.slug,
+    regionCount: contentPlan.regions.length,
+    planIndexingStatus: planEditorialStatus,
+    hasStandaloneContent: hasSubstantivePlanStandaloneContent(editorialContent),
+  });
+  if (planAvailability.httpStatus === 404) {
+    return {
+      title: product.name,
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+  const baseRobots = getProductRobotsPolicy(
     locale,
     qualityAudit?.status ||
       (productSeoGateMode === "enforce" ? "hold" : "indexable"),
     productSeoGateMode,
-    getPlanEditorialIndexingStatus(product.slug, activePlan.slug),
+    planEditorialStatus,
     product.slug,
   );
+  const robots = planAvailability.preserveIndexEligibility
+    ? baseRobots
+    : { index: false, follow: true };
 
   return {
     title,
@@ -1141,9 +1163,7 @@ export default async function PricingDetailPage({
   }
 
   const routePlan = routePlanSlug
-    ? product.plans.find(
-        (plan) => plan.slug === routePlanSlug && plan.regions.length > 0,
-      )
+    ? product.plans.find((plan) => plan.slug === routePlanSlug)
     : null;
 
   if (routePlanSlug && !routePlan) {
@@ -1442,6 +1462,19 @@ export default async function PricingDetailPage({
     product.slug,
     activePlan.slug,
   );
+  const planAvailability = resolvePlanAvailabilityState({
+    productSlug: product.slug,
+    planSlug: activePlan.slug,
+    regionCount: contentPlan.regions.length,
+    planIndexingStatus: getPlanEditorialIndexingStatus(
+      product.slug,
+      activePlan.slug,
+    ),
+    hasStandaloneContent: hasSubstantivePlanStandaloneContent(editorialContent),
+  });
+  if (planAvailability.httpStatus === 404) {
+    notFound();
+  }
   const allowProductSeoFallback =
     product.plans.length === 1 &&
     product.plans.filter((plan) => plan.regions.length > 0).length === 1 &&
@@ -1505,6 +1538,7 @@ export default async function PricingDetailPage({
 
   if (usesPlanCanvas(locale, canonicalDetailPath)) {
     return <PlanCanvasPage locale={locale === "en" ? "en" : "zh"} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
+      availability={planAvailability}
       rates={exchangeRates} incomes={affordability.rows} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
       schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
       eligibility={eligibility ? <PurchaseEligibilityNote locale={locale} productSlug={product.slug} plans={[contentPlan]}/> : null}

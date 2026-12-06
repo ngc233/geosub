@@ -403,7 +403,10 @@ function buildProductFromRows(
       };
     });
 
-  const defaultPlan = plans[0]?.slug || "";
+  const defaultPlan =
+    plans.find((plan) => plan.regions.length > 0)?.slug ||
+    plans[0]?.slug ||
+    "";
   return {
     slug: firstRow.product_slug,
     category:
@@ -524,12 +527,12 @@ export async function getPricingDetailProduct(
       rp.data_quality::text AS data_quality
     FROM products p
     JOIN plans pl ON pl.product_id = p.id
-    JOIN region_prices rp
+    LEFT JOIN region_prices rp
       ON rp.product_id = p.id
       AND rp.plan_id = pl.id
       AND rp.status = 'published'
       AND rp.price_usd IS NOT NULL
-    JOIN countries c ON c.id = rp.country_id
+    LEFT JOIN countries c ON c.id = rp.country_id
     LEFT JOIN price_sources source ON source.id = rp.primary_source_id
     LEFT JOIN country_tax_profiles tax_profile
       ON tax_profile.country_id = c.id
