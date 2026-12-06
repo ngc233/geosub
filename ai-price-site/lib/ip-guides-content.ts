@@ -268,6 +268,12 @@ export const IP_GUIDES: Record<IpGuideSlug, IpGuideDefinition> = {
         badge: "AI 比价",
       },
       {
+        href: "/zh/ai-pricing/chatgpt/plus",
+        title: "ChatGPT Plus 39 个地区价格明细",
+        description: "查看 ChatGPT Plus 最低价地区、美国基准与当地税费说明。",
+        badge: "Plus 价格",
+      },
+      {
         href: "/zh/guides/claude-ban-ip",
         title: "Claude 封号原因排查与防封指南",
         description: "了解 Anthropic 如何判定共享机房 IP 与跨区风险。",
@@ -382,6 +388,12 @@ export const IP_GUIDES: Record<IpGuideSlug, IpGuideDefinition> = {
       },
     ],
     relatedLinks: [
+      {
+        href: "/zh/ai-pricing/chatgpt",
+        title: "ChatGPT 全球各地区订阅价格对比",
+        description: "对比 ChatGPT Go / Plus / Pro 100 / Pro 200 在全球各地区的官方标价。",
+        badge: "AI 比价",
+      },
       {
         href: "/zh/streaming-pricing/youtube-premium",
         title: "YouTube Premium 全球价格对比",
