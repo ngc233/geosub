@@ -1,5 +1,6 @@
 import { xPremiumEditorial } from "./x-premium-editorial.ts";
 import { spotifyEditorial } from './spotify-editorial.ts';
+import { batchA1Editorial } from "./batch-a1-editorial.ts";
 import { grokSuperEvidence } from "./grok-super-decision.ts";
 import type { SiteLocale } from "./site-locale";
 import {
@@ -33,6 +34,7 @@ const editorialContent: Record<
 > = {
   zh: {
     ...expandedEditorialContent.zh,
+    ...batchA1Editorial.zh,
     "x-premium": xPremiumEditorial.zh,
     spotify: spotifyEditorial.zh,
     chatgpt: {
@@ -403,6 +405,7 @@ const editorialContent: Record<
   },
   en: {
     ...expandedEditorialContent.en,
+    ...batchA1Editorial.en,
     "x-premium": xPremiumEditorial.en,
     spotify: spotifyEditorial.en,
     chatgpt: {

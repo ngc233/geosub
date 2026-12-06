@@ -158,6 +158,174 @@ const chatgptAppStoreBilling: Record<"zh" | "en", PlanBillingContent> = {
   },
 };
 
+const ms365PricingSource = "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products";
+const f1TvPricingSource = "https://www.formula1.com/en-us/subscribe-to-f1-tv";
+const runwayPricingSource = "https://runwayml.com/pricing";
+const characterAiPlusSource = "https://character.ai/plus";
+
+const batchA1Billing: Record<string, Record<"zh" | "en", PlanBillingContent>> = {
+  "microsoft-copilot": {
+    zh: {
+      title: "Copilot 套餐演进与 App Store 计费边界",
+      body: "微软已将原独立 Copilot Pro 整合至 Microsoft 365 个人与家庭订阅体系中。本页统一比较 App Store 已核验的月付标价；官网年付及企业版 Copilot Business/Enterprise 独立计费，不混入本页。",
+      faqs: [
+        {
+          q: "原来的 Copilot Pro 和现在的 Microsoft 365 Premium 是什么关系？",
+          a: "微软已下线独立销售的 Copilot Pro（原美区约 20 美元/月），并将同等高阶 Office AI 能力整合进 Microsoft 365 Premium 套餐，同时附带最多 6 人共享的 Microsoft 365 应用与云存储。",
+        },
+        {
+          q: "Microsoft 365 Premium 共享给家人后，所有成员都能用高级 Copilot AI 吗？",
+          a: "通常只有主订阅账号本人可使用包含的高阶 Copilot AI 权益，其他被共享的家庭成员主要共享 Office 应用与 OneDrive 云空间，具体以微软官方当前权益页为准。",
+        },
+        {
+          q: "Microsoft Copilot 在 App Store 买和微软官网买有什么区别？",
+          a: "App Store 按苹果地区价格档位与本地税费口径展示月付标价；微软官网则常提供年付折扣或地区促销。GeoSub 在同一 App Store 月付口径下做跨区对比，避免混算渠道。",
+        },
+      ],
+      sources: [{ label: "微软官方 Microsoft 365 套餐对比", href: ms365PricingSource }],
+    },
+    en: {
+      title: "Copilot tier evolution & App Store billing scope",
+      body: "Microsoft folded its retired standalone Copilot Pro tier into consumer Microsoft 365 subscriptions. This page compares reviewed monthly App Store prices within one consistent scope and excludes annual web promos and commercial Copilot Business/Enterprise seats.",
+      faqs: [
+        {
+          q: "What happened to standalone Copilot Pro compared with Microsoft 365 Premium?",
+          a: "Microsoft retired standalone Copilot Pro ($20/month previously) and transitioned its consumer Office AI integration into Microsoft 365 Premium ($19.99/month US web benchmark), bundled with up to 6-person Microsoft 365 sharing.",
+        },
+        {
+          q: "Do shared household members receive full Copilot AI features on Microsoft 365 Premium?",
+          a: "While apps and storage can be shared with up to 6 people, advanced Copilot AI entitlements are scoped to the primary account owner under Microsoft's official consumer terms.",
+        },
+        {
+          q: "Why do App Store monthly prices differ from Microsoft.com?",
+          a: "App Store monthly list prices follow Apple storefront tiers and local tax display rules, whereas Microsoft.com often offers annual billing discounts. GeoSub compares reviewed monthly App Store prices without mixing billing channels.",
+        },
+      ],
+      sources: [{ label: "Official Microsoft 365 plan comparison", href: ms365PricingSource }],
+    },
+  },
+  "f1-tv": {
+    zh: {
+      title: "F1 TV 版权地区限制与订阅口径说明",
+      body: "F1 TV 各套餐的可用性受各国 F1 独家转播权严格约束。本页统一比较 App Store 已核验的月付标价，订阅前务必确认目标地区是否开放 F1 TV Pro 实时视频直播。",
+      faqs: [
+        {
+          q: "F1 TV Access 和 F1 TV Pro 最核心的区别是什么？",
+          a: "F1 TV Access 仅提供实时计时遥测数据、历史档案及延迟点播录像，不含赛事视频直播；F1 TV Pro 解锁 F1、F2、F3 与 F1 Academy 全程高清直播、实时车载镜头与车队无线电。",
+        },
+        {
+          q: "为什么有些国家买不到 F1 TV Pro？",
+          a: "F1 在部分国家/地区将独家直播权授予了本地电视台或流媒体平台，因此 F1 官方仅在拥有直售权的地区开放 F1 TV Pro，受限地区通常只提供 F1 TV Access。",
+        },
+        {
+          q: "跨区比较 F1 TV 价格前需要确认什么？",
+          a: "除 App Store 标价与汇率差价外，F1 TV 会结合账号订阅地区与实际播放所在地校验可用内容与直播权限，请以 F1 官方地区内容表与 App Store 结账页为准。",
+        },
+      ],
+      sources: [{ label: "F1 TV 官方订阅与权益说明", href: f1TvPricingSource }],
+    },
+    en: {
+      title: "F1 TV broadcast-rights availability & billing scope",
+      body: "F1 TV plan availability depends strictly on regional Formula 1 broadcast rights. This page compares reviewed monthly App Store list prices; always confirm whether F1 TV Pro live streaming is permitted in your viewing territory before subscribing.",
+      faqs: [
+        {
+          q: "What is the main difference between F1 TV Access and F1 TV Pro?",
+          a: "F1 TV Access provides live timing telemetry, archives, and delayed full race replays without live video; F1 TV Pro unlocks live HD broadcasts of every F1, F2, F3, and F1 Academy session plus live driver onboard cameras and team radio.",
+        },
+        {
+          q: "Why is F1 TV Pro unavailable in some countries?",
+          a: "In territories where third-party broadcasters hold exclusive live Formula 1 rights, F1 only offers F1 TV Access rather than F1 TV Pro.",
+        },
+        {
+          q: "What should I check besides price when comparing F1 TV regions?",
+          a: "Beyond local App Store list prices and FX conversion, F1 TV enforces regional content and playback rules tied to local rights agreements. Check Formula 1's official territory schedule before purchasing.",
+        },
+      ],
+      sources: [{ label: "Official F1 TV subscription guide", href: f1TvPricingSource }],
+    },
+  },
+  runwayml: {
+    zh: {
+      title: "Runway 积分体系与 App Store / 网页端命名差异",
+      body: "Runway 按视频模型与时长消耗月度积分（Credits）。本页统一比较 App Store 已核验的 Standard、Pro、Unlimited 月付标价；官网端已逐步将历史 Unlimited 过渡至 Max 档位，请核对应用内实发权益。",
+      faqs: [
+        {
+          q: "Runway Standard、Pro 和 Unlimited（网页端 Max）怎么选？",
+          a: "Standard 适合轻度尝鲜并去除水印；Pro 提供更高月度积分池、更高并发与自定义语音功能，适合稳定创作者；Unlimited/Max 面向高频生成与重度视频迭代用户。",
+        },
+        {
+          q: "为什么 App Store 仍显示 Unlimited 而 Runway 官网主推 Max？",
+          a: "Runway 在网页端将历史 Unlimited 档位调整为高积分 Max 体系，而 App Store 商店内购项仍保留 Unlimited 命名。购买前请以苹果订阅确认页显示的最新权益说明为准。",
+        },
+        {
+          q: "Runway 官网年付和 App Store 月付哪个划算？",
+          a: "Runway 官网年付通常约有 20% 折扣且支持更灵活的积分包管理；本页聚焦各地区 App Store 月付标价对比，便于在同一计费渠道内查看汇率和税费差异。",
+        },
+      ],
+      sources: [{ label: "Runway 官方定价与积分说明", href: runwayPricingSource }],
+    },
+    en: {
+      title: "Runway credits & App Store vs Web tier naming",
+      body: "Runway meters AI video and image generation with monthly credits. This page compares reviewed monthly App Store prices for Standard, Pro, and Unlimited while noting that Runway's website transitioned legacy Unlimited toward its Max plan.",
+      faqs: [
+        {
+          q: "How should creators choose between Runway Standard, Pro, and Unlimited/Max?",
+          a: "Standard removes watermarks for light exploratory use; Pro raises monthly credits, parallel jobs, and voice/lip-sync tools for regular creators; Unlimited (transitioned to Max on the web) targets heavy solo production.",
+        },
+        {
+          q: "Why does the App Store still list Unlimited when Runway.com highlights Max?",
+          a: "Runway updated its direct web plan lineup from Unlimited to the high-credit Max tier while legacy App Store in-app purchase labels still appear as Unlimited. Verify current monthly allowances on the in-app purchase sheet before subscribing.",
+        },
+        {
+          q: "How do App Store monthly prices compare with Runway web billing?",
+          a: "Runway's web checkout offers ~20% discounts on annual billing, whereas this page tracks monthly App Store storefront list prices so regional comparisons stay within one consistent channel.",
+        },
+      ],
+      sources: [{ label: "Official Runway pricing page", href: runwayPricingSource }],
+    },
+  },
+  "character-ai": {
+    zh: {
+      title: "c.ai+ 权益边界与 App Store 计费说明",
+      body: "Character.AI+（c.ai+）是面向高频角色对话用户的体验升级档位，本页统一比较各地区 App Store 已核验月付标价，与网页端直接结账保持口径隔离。",
+      faqs: [
+        {
+          q: "订阅 c.ai+ 会关闭内容过滤或改变年龄限制吗？",
+          a: "不会。c.ai+ 仅提供无广告、跳过高峰慢速队列、更快回复、优先语音通话及更高记忆上限等体验升级，平台的内容安全过滤与年龄校验规则与免费版完全一致。",
+        },
+        {
+          q: "c.ai+ 在 App Store 订阅和官网订阅价格一样吗？",
+          a: "两者可能因苹果商店地区价格档位、汇率更新节奏与当地税费展示规则而出现差异。GeoSub 统一展示已核验的 App Store 月付标价以便跨区比较。",
+        },
+        {
+          q: "重度用户升级 c.ai+ 最明显的提升是什么？",
+          a: "主要是去除对话中插入的广告、在高峰时段免排队更快响应，以及获得无限次重生成（Swipes）和优先体验新对话模型与语音功能。",
+        },
+      ],
+      sources: [{ label: "Character.AI+ 官方介绍", href: characterAiPlusSource }],
+    },
+    en: {
+      title: "c.ai+ feature boundaries & App Store billing scope",
+      body: "Character.AI+ (c.ai+) upgrades speed, ad-free chat, and voice convenience for frequent users. This page compares reviewed monthly App Store list prices separately from direct web checkout.",
+      faqs: [
+        {
+          q: "Does c.ai+ disable safety filters or change age restrictions?",
+          a: "No. c.ai+ focuses on ad-free chats, faster peak-hour responses, priority voice calls, unlimited swipes, and expanded memory limits; safety policies and age rules remain identical to the free tier.",
+        },
+        {
+          q: "Why can c.ai+ App Store prices differ from Character.AI web pricing?",
+          a: "Apple storefront tiers, regional tax display rules, and FX timing can cause App Store list prices to differ from web checkout. GeoSub compares reviewed App Store monthly prices under one consistent scope.",
+        },
+        {
+          q: "What are the main practical upgrades in c.ai+ over the free plan?",
+          a: "Removing mid-chat ads, bypassing peak-traffic slow modes for faster replies, unlocking unlimited response regenerations, and priority access to voice calls and new features.",
+        },
+      ],
+      sources: [{ label: "Official Character.AI+ page", href: characterAiPlusSource }],
+    },
+  },
+};
+
 export function getPlanBillingContent({
   locale,
   productSlug,
@@ -192,6 +360,18 @@ export function getPlanBillingContent({
       return null;
     }
     return chatgptAppStoreBilling[locale];
+  }
+  if (productSlug === "microsoft-copilot" && ["personal", "premium"].includes(plan.slug)) {
+    return batchA1Billing["microsoft-copilot"][locale];
+  }
+  if (productSlug === "f1-tv" && ["access", "pro"].includes(plan.slug)) {
+    return batchA1Billing["f1-tv"][locale];
+  }
+  if (productSlug === "runwayml" && ["standard", "pro", "unlimited"].includes(plan.slug)) {
+    return batchA1Billing.runwayml[locale];
+  }
+  if (productSlug === "character-ai" && plan.slug === "plus") {
+    return batchA1Billing["character-ai"][locale];
   }
   return productSlug === "claude" && plan.slug === "pro" ? claudeProBilling[locale] : null;
 }
