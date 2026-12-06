@@ -16,12 +16,40 @@ test("billing guidance is limited to the two approved Claude Pro locales", () =>
     assert.ok(content.sources.every((source) => new URL(source.href).hostname === "support.claude.com"));
   }
   for (const [locale, productSlug, slug] of [
-    ["zh", "chatgpt", "plus"], ["en", "chatgpt", "pro-5x"],
+    ["zh", "chatgpt", "plus"],
     ["zh", "claude", "max-5x"], ["en", "claude", "max-20x"],
     ["zh-tw", "claude", "pro"], ["ja", "claude", "pro"],
   ] as const) {
     assert.equal(getPlanBillingContent({ locale, productSlug, plan: { ...plan, slug } }), null);
   }
+});
+
+test("ChatGPT billing guidance covers approved zh/en tiers while preserving zh Plus V8 isolation", () => {
+  for (const slug of ["go", "pro-5x", "pro", "pro-500"] as const) {
+    for (const locale of ["zh", "en"] as const) {
+      const content = getPlanBillingContent({ locale, productSlug: "chatgpt", plan: { ...plan, slug } });
+      assert.ok(content, `${locale}/${slug} should have billing content`);
+      assert.equal(content.faqs.length, 3);
+      assert.ok(content.sources.every((s) => ["openai.com", "help.openai.com"].includes(new URL(s.href).hostname)));
+    }
+  }
+  const enPlus = getPlanBillingContent({ locale: "en", productSlug: "chatgpt", plan: { ...plan, slug: "plus" } });
+  assert.ok(enPlus, "en/chatgpt/plus should have billing content");
+  assert.equal(enPlus.faqs.length, 3);
+  assert.equal(
+    getPlanBillingContent({ locale: "zh", productSlug: "chatgpt", plan: { ...plan, slug: "plus" } }),
+    null,
+    "zh/chatgpt/plus must stay isolated during active zh-plus-region-entry-v8 experiment",
+  );
+  assert.equal(getPlanBillingContent({ locale: "ja", productSlug: "chatgpt", plan: { ...plan, slug: "pro" } }), null);
+  assert.equal(
+    getPlanBillingContent({
+      locale: "en",
+      productSlug: "chatgpt",
+      plan: { ...plan, slug: "plus", regions: [{ ...plan.regions[0], billingPlatform: "web" }] },
+    }),
+    null,
+  );
 });
 
 test("monthly App Store claims are suppressed for absent, unknown, annual and mixed-platform data", () => {

@@ -8,6 +8,8 @@ import type { PlanBillingContent } from "../lib/plan-billing-content";
 import { planWorkHours, planIncomeSources, planDistribution } from "../lib/plan-canvas";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import { getCoreGuideDefinition } from "../lib/core-guide-content";
+import { getProductInternalLinks } from "../lib/product-internal-links";
+import ProductInternalLinksSection from "./ProductInternalLinksSection";
 import { publicBillingLabel } from "../lib/public-price-format";
 import { getPricingChannelLabel } from "../lib/pricing-page-facts";
 import { getChinesePlanDisplayName, getPlanDisplayName, getPlanTabLabel } from "../lib/pricing-labels";
@@ -61,10 +63,12 @@ export default function PlanCanvasPage({
 }) {
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const guides = (["payment-account", "price-guide", "methodology"] as const).map((slug) => ({
+  const defaultGuides = (["payment-account", "price-guide", "methodology"] as const).map((slug) => ({
     ...getCoreGuideDefinition(locale, slug),
     href: `/${locale}/guides/${slug}`,
   }));
+  const internalLinks = getProductInternalLinks(locale, product.slug);
+  const guides = internalLinks?.guides.length ? internalLinks.guides : defaultGuides;
   const work = planWorkHours(plan, incomes);
   const { us, lowest } = planDistribution(plan);
   const sources = planIncomeSources(work.rows);
@@ -334,6 +338,7 @@ export default function PlanCanvasPage({
               </section>
             )}
           </div>
+          {internalLinks ? <ProductInternalLinksSection cluster={internalLinks} /> : null}
           {faq}
         </div>
       </div>

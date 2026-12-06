@@ -1137,3 +1137,25 @@
   .gs-public-unified .gs-plan-ssr-overflow-summary { padding-inline: var(--gs-space-12); }
   .gs-public-unified .gs-overflow-table-scroll { padding-inline: var(--gs-space-12); }
 }
+
+/* Product-specific plan comparison matrix and precision internal links. */
+.gs-public-unified .gs-overview-matrix { display: flex; flex-direction: column; }
+.gs-public-unified .gs-overview-matrix-head { padding: var(--gs-space-20) var(--gs-space-24) var(--gs-space-14); border-bottom: var(--gs-border-width) solid var(--gs-border); }
+.gs-public-unified .gs-overview-matrix-head h2 { margin: 0; font-size: var(--gs-card-title-size); font-weight: var(--gs-card-title-weight); line-height: var(--gs-card-title-line-height); color: var(--gs-text); }
+.gs-public-unified .gs-overview-matrix-head p { margin: var(--gs-space-8) 0 0; font-size: var(--gs-home-meta-size); line-height: var(--gs-body-line-height); color: var(--gs-text-secondary); }
+.gs-public-unified .gs-overview-comparison-table td { vertical-align: top; }
+.gs-public-unified .gs-overview-comparison-table .gs-overview-matrix-wrap { white-space: normal; min-width: 180px; line-height: var(--gs-body-line-height); color: var(--gs-text-secondary); }
+.gs-public-unified .gs-overview-matrix-sub { display: block; margin-top: var(--gs-space-4); font-size: var(--gs-noncritical-caption-size); color: var(--gs-text-muted); font-weight: 400; white-space: normal; }
+.gs-public-unified .gs-overview-matrix-boundary { padding: var(--gs-space-16) var(--gs-space-24) var(--gs-space-20); border-top: var(--gs-border-width) solid var(--gs-border); background: var(--gs-page); display: flex; flex-direction: column; gap: var(--gs-space-8); }
+.gs-public-unified .gs-overview-matrix-boundary h3 { margin: 0; font-size: var(--gs-home-meta-size); font-weight: var(--gs-weight-strong); color: var(--gs-text); }
+.gs-public-unified .gs-overview-matrix-boundary p { margin: 0; font-size: var(--gs-home-meta-size); line-height: var(--gs-body-line-height); color: var(--gs-text-secondary); }
+.gs-public-unified .gs-internal-links { display: flex; flex-direction: column; gap: var(--gs-space-24); }
+.gs-public-unified .gs-internal-links-group { display: flex; flex-direction: column; gap: var(--gs-space-12); }
+.gs-public-unified .gs-internal-links-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gs-space-12); }
+.gs-public-unified .gs-internal-links-grid-peers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 767px) {
+  .gs-public-unified .gs-overview-matrix-head { padding: var(--gs-space-16) var(--gs-space-14) var(--gs-space-12); }
+  .gs-public-unified .gs-overview-matrix-boundary { padding: var(--gs-space-14); }
+  .gs-public-unified .gs-internal-links-grid,
+  .gs-public-unified .gs-internal-links-grid-peers { grid-template-columns: 1fr; }
+}

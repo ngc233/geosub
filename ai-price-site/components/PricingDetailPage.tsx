@@ -79,6 +79,13 @@ import { getPlanDisplayName } from "../lib/pricing-labels";
 import { getPlanSearchIntentCopy } from "../lib/plan-search-intent";
 import { getProductOverviewSearchFaqs } from "../lib/product-overview-search-intent";
 import {
+  getProductOverviewComparisonModule,
+  getProductOverviewSpecificFaqs,
+} from "../lib/product-overview-modules";
+import { getProductInternalLinks } from "../lib/product-internal-links";
+import ProductPlanComparisonMatrix from "./ProductPlanComparisonMatrix";
+import ProductInternalLinksSection from "./ProductInternalLinksSection";
+import {
   getPlanEditorialIndexingStatus,
   getProductEditorialContent,
 } from "../lib/product-editorial-content";
@@ -1204,7 +1211,16 @@ export default async function PricingDetailPage({
       !hasOverviewEditorial && getProductOverviewChannel(product) !== 'Web'
         ? seoMeta?.description || overviewCopy.description
         : overviewCopy.description);
-    const overviewFaqs = managed ? managed.faqs : getProductOverviewSearchFaqs({ locale, product });
+    const overviewFaqs = managed
+      ? managed.faqs
+      : [
+          ...getProductOverviewSearchFaqs({ locale, product }),
+          ...getProductOverviewSpecificFaqs({ locale, product }),
+        ];
+    const overviewComparisonModule = !managed
+      ? getProductOverviewComparisonModule(locale, product)
+      : null;
+    const overviewInternalLinks = getProductInternalLinks(locale, product.slug);
     const structuredData = buildProductOverviewStructuredData({
       locale,
       path: productCanonicalPath,
@@ -1231,7 +1247,21 @@ export default async function PricingDetailPage({
         navigation={<><ProductSidebar products={sidebarProducts} currentSlug={product.slug} basePath={detailBasePath} locale={locale}/>
           <MobileProductSwitcher products={sidebarProducts} currentSlug={product.slug} basePath={detailBasePath} locale={locale}/></>}>
         {managed ? <OverviewEditorialSections content={managed} locale={locale}/> : null}
+        {overviewComparisonModule ? (
+          <ProductPlanComparisonMatrix
+            module={overviewComparisonModule}
+            productSlug={product.slug}
+            locale={locale}
+          />
+        ) : null}
         <CountryAnalysisLinks locale={locale} productSlug={product.slug} category={product.category} canvas/>
+        {overviewInternalLinks ? (
+          <ProductInternalLinksSection
+            cluster={overviewInternalLinks}
+            showGuides
+            guidesHeading={locale === "zh" ? `${product.name} 相关指南与排坑` : `${product.name} guides & checks`}
+          />
+        ) : null}
         {overviewFaqs.length > 0 ? <FaqSection title={pageCopy.faqTitle} faqs={overviewFaqs} managed={Boolean(managed)} canvas/> : null}
       </ProductCanvasOverview>;
     }
