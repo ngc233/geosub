@@ -222,21 +222,28 @@ export async function getProductSeoQualityAudits({
         databaseNow,
       );
       const canonicalPlatform = priceQuality.canonicalPlatform;
-      const prices = normalizedPlans.flatMap((plan) => {
+      const planSelectedPrices = normalizedPlans.map((plan) => {
         const planPlatform = priceQuality.planPlatforms[plan.slug] || canonicalPlatform;
         return plan.regionPrices.filter((price) => price.billingPlatform === planPlatform);
       });
+      const pricedPlanCount = planSelectedPrices.filter((rows) => rows.length > 0).length;
+      const prices = planSelectedPrices.flat();
       const countryCount = new Set(prices.map((price) => price.countryId)).size;
       const stalePriceCount = prices.filter(
         (price) =>
           !price.lastCheckedAt ||
           price.lastCheckedAt.getTime() < staleBefore,
       ).length;
-      // App Store tax profiles apply to IOS rows; Web-only plans rely on checkout tax display.
-      const hasIosSelected = prices.some((price) => price.billingPlatform === "IOS");
-      const taxGapCount = hasIosSelected
-        ? taxGapByProductPlatform.get(`${product.id}:IOS`) || 0
-        : 0;
+      // App Store tax profiles apply only to IOS countries; numerator & denominator must match.
+      const iosCountryCount = new Set(
+        prices
+          .filter((price) => price.billingPlatform === "IOS")
+          .map((price) => price.countryId),
+      ).size;
+      const taxGapCount =
+        iosCountryCount > 0
+          ? taxGapByProductPlatform.get(`${product.id}:IOS`) || 0
+          : 0;
       const legacyPlanCount = product.plans.filter(
         (plan) =>
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",
@@ -260,9 +267,11 @@ export async function getProductSeoQualityAudits({
         officialUrl: product.officialUrl,
         productDescription: editorialCoverage.summary,
         publishedPlanCount: product.plans.length,
+        pricedPlanCount,
         describedPlanCount: editorialCoverage.describedPlanCount,
         publishedPriceCount: prices.length,
         publishedCountryCount: countryCount,
+        taxEvaluatedCountryCount: iosCountryCount,
         stalePriceCount,
         missingTaxProfileCount: taxGapCount,
         duplicatePlanGroupCount: countDuplicatePlanGroups(product.plans),

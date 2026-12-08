@@ -5,9 +5,11 @@ export type ProductSeoQualityInput = {
   officialUrl?: string | null;
   productDescription?: string | null;
   publishedPlanCount: number;
+  pricedPlanCount?: number;
   describedPlanCount: number;
   publishedPriceCount: number;
   publishedCountryCount: number;
+  taxEvaluatedCountryCount?: number;
   stalePriceCount: number;
   missingTaxProfileCount: number;
   duplicatePlanGroupCount: number;
@@ -126,10 +128,16 @@ export function scoreProductSeoQuality(
   }
 
   let trust = 0;
+  const taxDenominator =
+    input.taxEvaluatedCountryCount !== undefined
+      ? input.taxEvaluatedCountryCount
+      : input.publishedCountryCount;
   const taxGapRatio =
-    input.publishedCountryCount > 0
-      ? input.missingTaxProfileCount / input.publishedCountryCount
-      : 1;
+    taxDenominator > 0
+      ? input.missingTaxProfileCount / taxDenominator
+      : input.missingTaxProfileCount > 0
+        ? 1
+        : 0;
 
   if (input.missingTaxProfileCount === 0) {
     trust += 8;
@@ -155,9 +163,13 @@ export function scoreProductSeoQuality(
       input.publishedPriceCount > 0
         ? input.publishedOutlierCount / input.publishedPriceCount
         : 1;
+    const effectivePricedPlanCount =
+      input.pricedPlanCount !== undefined
+        ? input.pricedPlanCount
+        : input.publishedPlanCount;
     const isIsolatedStatisticalOutlier =
       input.outlierPlanCount === 1 &&
-      input.publishedPlanCount > 1 &&
+      effectivePricedPlanCount > 1 &&
       input.publishedPriceCount >= 20 &&
       input.publishedOutlierCount <= 2 &&
       outlierRatio < 0.05;
