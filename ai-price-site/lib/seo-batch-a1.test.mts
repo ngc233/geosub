@@ -3,8 +3,12 @@ import test from "node:test";
 import { getProductEditorialContent, getProductEditorialCoverage } from "./product-editorial-content.ts";
 import { getPlanBillingContent } from "./plan-billing-content.ts";
 import { getProductInternalLinks } from "./product-internal-links.ts";
+import {
+  getProductOverviewComparisonModule,
+  getProductOverviewSpecificFaqs,
+} from "./product-overview-modules.ts";
 import { seoPlanSitemapProductSlugs } from "./seo-indexing-policy.ts";
-import type { ProductPlan } from "./public-pricing-model.ts";
+import type { ProductPlan, SubscriptionProduct } from "./public-pricing-model.ts";
 
 const batchA1Specs: Record<string, { plans: string[]; hosts: string[] }> = {
   "microsoft-copilot": { plans: ["personal", "premium"], hosts: ["www.microsoft.com"] },
@@ -51,6 +55,23 @@ test("Batch A-1 products have complete ZH/EN editorial guidance, official source
       assert.equal(links.countryHubs.length, 4);
       assert.equal(links.peers.length, 3);
 
+      const mockProduct: SubscriptionProduct = {
+        slug,
+        category: slug === "f1-tv" ? "streaming" : "ai",
+        name: slug,
+        brand: slug,
+        description: "",
+        defaultPlan: plans[0],
+        updatedAt: "2026-12-06",
+        plans: plans.map(makeIosPlan),
+      };
+      const overviewModule = getProductOverviewComparisonModule(locale, mockProduct);
+      assert.ok(overviewModule, `${locale}/${slug} overview module must render editorial summary`);
+      const firstEditorial = getProductEditorialContent(locale, slug, plans[0]);
+      assert.equal(overviewModule.subheading, firstEditorial?.summary);
+      assert.equal(overviewModule.rows.length, plans.length);
+      assert.equal(getProductOverviewSpecificFaqs({ locale, product: mockProduct }).length, 3);
+
       for (const planSlug of plans) {
         const editorial = getProductEditorialContent(locale, slug, planSlug);
         assert.ok(editorial, `${locale}/${slug}/${planSlug} editorial`);
@@ -92,4 +113,14 @@ test("Batch A-2, Batch B, Software, and held products remain outside Batch A-1 s
   ]) {
     assert.equal(promoted.has(excluded), false, `${excluded} must NOT be promoted in Batch A-1`);
   }
+});
+
+test("Microsoft Copilot editorial accurately reflects Personal in-app Copilot and Family 6-person sharing", () => {
+  const zhPersonal = getProductEditorialContent("zh", "microsoft-copilot", "personal");
+  const enPersonal = getProductEditorialContent("en", "microsoft-copilot", "personal");
+  assert.ok(zhPersonal && enPersonal);
+  assert.match(zhPersonal.summary, /Personal.*应用内 Copilot/);
+  assert.match(zhPersonal.summary, /Family.*6 人/);
+  assert.match(enPersonal.summary, /Personal already includes in-app Copilot/i);
+  assert.match(enPersonal.summary, /Family supports sharing with up to 6 people/i);
 });

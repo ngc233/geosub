@@ -4,7 +4,7 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
   zh: {
     "microsoft-copilot": {
       summary:
-        "Microsoft Copilot 是微软面向个人与家庭的 AI 助手与 Office 集成生态。随着独立 Copilot Pro 逐步并入 Microsoft 365 订阅体系，个人用户主要在 Microsoft 365 Personal 与含完整 Office AI 能力的 Microsoft 365 Premium 之间选择。本页统一按 App Store 月付标价比较各地区差异。",
+        "Microsoft Copilot 已直接整合进个人与家庭版 Microsoft 365 订阅体系。Microsoft 365 Personal 面向单人用户并已包含 Word、Excel、PowerPoint 等应用内 Copilot 与 1 TB 云存储，Microsoft 365 Family 支持最多 6 人共享，而承接原独立 Copilot Pro 的 Microsoft 365 Premium 进一步提供更高的 AI 使用额度与进阶功能。本页统一按 App Store 月付标价比较各地区差异。",
       sectionTitle: "这个套餐适合谁",
       bestForLabel: "适合",
       differenceLabel: "与其他套餐的主要区别",
@@ -13,9 +13,9 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
       plans: {
         personal: {
           bestFor:
-            "只需要单人 Microsoft 365 应用、1 TB OneDrive 云存储与基础 Copilot 体验的个人用户。",
+            "单人使用 Word、Excel、PowerPoint、Outlook 与 1 TB OneDrive 云存储，并需要日常应用内 Copilot 辅助的个人用户。",
           difference:
-            "定位基础个人档位，满足 Word、Excel、PowerPoint、Outlook 与云存储刚需；若需完整高额度 Office AI 集成与多人共享，需要升级至 Microsoft 365 Premium。",
+            "已包含 Microsoft 365 桌面/移动应用、1 TB 云存储以及面向单人的应用内 Copilot 基础额度；若需要多人共享（最多 6 人）可看 Family，若需要更高的 Copilot 高阶用量上限与专属 AI 权益则需升级至 Microsoft 365 Premium。",
           availabilityNote:
             "微软官网年付折合月费通常低于 App Store 月付，结账前建议同时核对本地苹果商店标价与微软账户地区规则。",
           sourceUrl:
@@ -23,9 +23,9 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
         },
         premium: {
           bestFor:
-            "希望在 Word、Excel、PowerPoint、Outlook 中高频使用 Copilot AI 辅助，并兼顾家庭成员共享 Office 与云空间的进阶用户。",
+            "在 Word、Excel、PowerPoint、Outlook 中高频使用 Copilot，并需要比 Personal/Family 更高 AI 使用额度与优先高阶能力的用户。",
           difference:
-            "承接原独立 Copilot Pro（美区约 20 美元档）的个人 AI 权益并整合最多 6 人共享的 Microsoft 365 套件，但高级 Copilot AI 权益通常仅限主订阅账号本人使用。",
+            "承接原独立 Copilot Pro（美区约 20 美元档）的高阶个人 AI 额度，同时包含最多 6 人共享的 Microsoft 365 应用与云存储（与 Family 共享人数一致，但高阶 Copilot AI 权益限主订阅账号本人使用）。",
           availabilityNote:
             "本页仅展示 App Store 已核验的个人月付标价，不包含企业版 Copilot Business 或 Copilot Enterprise 席位计费。",
           sourceUrl:
@@ -124,7 +124,7 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
   en: {
     "microsoft-copilot": {
       summary:
-        "Microsoft Copilot brings Microsoft's personal AI assistant into everyday chat and Office workflows. With standalone Copilot Pro folded into Microsoft 365 consumer plans, individuals primarily compare Microsoft 365 Personal against Microsoft 365 Premium. This page tracks reviewed monthly App Store prices under one consistent scope.",
+        "Microsoft Copilot is built directly into consumer Microsoft 365 plans. Microsoft 365 Personal already includes in-app Copilot across Word, Excel, PowerPoint, Outlook, and OneNote plus 1 TB of OneDrive for one person, Microsoft 365 Family supports sharing with up to 6 people, and Microsoft 365 Premium (successor to standalone Copilot Pro) adds higher AI usage limits and advanced Copilot features. This page compares reviewed monthly App Store prices under one scope.",
       sectionTitle: "Who this plan fits",
       bestForLabel: "Best for",
       differenceLabel: "How it differs from other plans",
@@ -133,9 +133,9 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
       plans: {
         personal: {
           bestFor:
-            "Single users who primarily need Microsoft 365 apps, 1 TB of OneDrive storage, and entry-level Copilot access.",
+            "Individual users who want Microsoft 365 apps, 1 TB of OneDrive storage, and standard in-app Copilot assistance for one account.",
           difference:
-            "Covers core single-user productivity and cloud storage at a lower monthly tier, whereas full Copilot integration across Office apps and 6-person sharing require Microsoft 365 Premium.",
+            "Already includes Copilot inside Microsoft 365 apps and 1 TB storage for 1 person; Microsoft 365 Family adds sharing for up to 6 people, while Microsoft 365 Premium raises Copilot AI usage limits and unlocks higher-tier AI features.",
           availabilityNote:
             "Annual billing on Microsoft.com often works out lower per month than monthly App Store billing; confirm local storefront taxes before checkout.",
           sourceUrl:
@@ -143,9 +143,9 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
         },
         premium: {
           bestFor:
-            "Power users who want Copilot integrated directly inside Word, Excel, PowerPoint, and Outlook alongside household Microsoft 365 sharing.",
+            "Heavy Copilot users who want higher AI usage allowances and expanded advanced Copilot capabilities on top of Microsoft 365 apps and cloud storage.",
           difference:
-            "Replaces the retired standalone Copilot Pro tier ($19.99/mo US web benchmark) while bundling up to 6-person Microsoft 365 sharing; advanced Copilot AI features remain scoped to the primary account owner.",
+            "Replaces the retired standalone Copilot Pro tier ($19.99/mo US web benchmark) with higher Copilot usage limits and advanced AI features alongside up to 6-person Microsoft 365 sharing (matching Family's seat count, with AI features scoped to the primary owner).",
           availabilityNote:
             "Figures on this page reflect reviewed monthly App Store list prices only and do not include commercial Copilot Business or Enterprise seat licensing.",
           sourceUrl:

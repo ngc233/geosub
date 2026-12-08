@@ -2,6 +2,8 @@ import type { PricingFaq } from "./pricing-seo.ts";
 import type { ProductPlan, SubscriptionProduct } from "./public-pricing-model.ts";
 import { formatUsd, getPlanStats } from "./public-pricing-model.ts";
 import { getProductEditorialContent } from "./product-editorial-content.ts";
+import { batchA1Editorial } from "./batch-a1-editorial.ts";
+import { getPlanBillingContent } from "./plan-billing-content.ts";
 import { getChinesePlanDisplayName, getPlanDisplayName } from "./pricing-labels.ts";
 import { getPricingPlanPath } from "./pricing-routes.ts";
 import type { SiteLocale } from "./site-locale.ts";
@@ -86,7 +88,12 @@ export function getProductOverviewComparisonModule(
   locale: SiteLocale,
   product: SubscriptionProduct,
 ): OverviewComparisonModule | null {
-  if ((locale !== "zh" && locale !== "en") || product.slug !== "chatgpt") {
+  if (locale !== "zh" && locale !== "en") {
+    return null;
+  }
+
+  const batchA1 = batchA1Editorial[locale][product.slug];
+  if (product.slug !== "chatgpt" && !batchA1) {
     return null;
   }
 
@@ -100,7 +107,10 @@ export function getProductOverviewComparisonModule(
     return {
       slug: plan.slug,
       displayName,
-      namingNote: chatgptNamingNotes[locale][plan.slug] ?? displayName,
+      namingNote:
+        product.slug === "chatgpt"
+          ? chatgptNamingNotes[locale][plan.slug] ?? displayName
+          : editorial?.plan.availabilityNote ?? displayName,
       bestFor:
         editorial?.plan.bestFor ??
         (locale === "zh" ? "详见对应套餐页与官方说明。" : "See the plan detail page and official guide."),
@@ -118,6 +128,40 @@ export function getProductOverviewComparisonModule(
   });
 
   if (rows.length === 0) return null;
+
+  if (batchA1) {
+    const samplePlan = product.plans.find((plan) => plan.regions.length > 0) || product.plans[0];
+    const billing = samplePlan
+      ? getPlanBillingContent({ locale, productSlug: product.slug, plan: samplePlan })
+      : null;
+    const firstPlanEditorial = samplePlan ? batchA1.plans[samplePlan.slug] : Object.values(batchA1.plans)[0];
+    const sources = billing?.sources?.length
+      ? billing.sources
+      : firstPlanEditorial?.sourceUrl
+        ? [{ label: batchA1.sourceLabel, href: firstPlanEditorial.sourceUrl }]
+        : [];
+    return {
+      heading:
+        locale === "zh"
+          ? `${product.name} 套餐定位与选型说明`
+          : `${product.name} plan positioning & selection guide`,
+      subheading: batchA1.summary,
+      columns:
+        locale === "zh"
+          ? ["套餐与说明", "核心适用场景", "层级定位与区别", "最低价（已核验）", "美国基准", "详情"]
+          : ["Plan & Notes", "Best For", "Key Differentiation", "Lowest Verified", "US Baseline", "Details"],
+      rows,
+      channelBoundaryHeading:
+        billing?.title ??
+        (locale === "zh" ? "订阅渠道与计费口径说明" : "Billing channel & pricing scope"),
+      channelBoundaryBody:
+        billing?.body ??
+        (locale === "zh"
+          ? "本页统一比较已核验的 App Store 月付公开标价，不混入官网年付或其他平台促销报价。"
+          : "This page compares reviewed monthly App Store list prices within one consistent scope without mixing web or annual promos."),
+      sources,
+    };
+  }
 
   if (locale === "zh") {
     return {
@@ -153,7 +197,17 @@ export function getProductOverviewSpecificFaqs({
   locale: SiteLocale;
   product: SubscriptionProduct;
 }): PricingFaq[] {
-  if ((locale !== "zh" && locale !== "en") || product.slug !== "chatgpt") {
+  if (locale !== "zh" && locale !== "en") {
+    return [];
+  }
+
+  if (batchA1Editorial[locale][product.slug]) {
+    const samplePlan = product.plans.find((plan) => plan.regions.length > 0) || product.plans[0];
+    if (!samplePlan) return [];
+    return getPlanBillingContent({ locale, productSlug: product.slug, plan: samplePlan })?.faqs ?? [];
+  }
+
+  if (product.slug !== "chatgpt") {
     return [];
   }
 

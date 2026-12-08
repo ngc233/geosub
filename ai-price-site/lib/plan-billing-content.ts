@@ -171,7 +171,7 @@ const batchA1Billing: Record<string, Record<"zh" | "en", PlanBillingContent>> = 
       faqs: [
         {
           q: "原来的 Copilot Pro 和现在的 Microsoft 365 Premium 是什么关系？",
-          a: "微软已下线独立销售的 Copilot Pro（原美区约 20 美元/月），并将同等高阶 Office AI 能力整合进 Microsoft 365 Premium 套餐，同时附带最多 6 人共享的 Microsoft 365 应用与云存储。",
+          a: "微软已下线独立销售的 Copilot Pro（原美区约 20 美元/月），并将其高阶 AI 额度整合进 Microsoft 365 Premium。目前 Personal 已内置应用内 Copilot、Family 已支持最多 6 人共享，而 Premium 的核心区别在于更高的 AI 使用上限与进阶 Copilot 能力。",
         },
         {
           q: "Microsoft 365 Premium 共享给家人后，所有成员都能用高级 Copilot AI 吗？",
@@ -190,7 +190,7 @@ const batchA1Billing: Record<string, Record<"zh" | "en", PlanBillingContent>> = 
       faqs: [
         {
           q: "What happened to standalone Copilot Pro compared with Microsoft 365 Premium?",
-          a: "Microsoft retired standalone Copilot Pro ($20/month previously) and transitioned its consumer Office AI integration into Microsoft 365 Premium ($19.99/month US web benchmark), bundled with up to 6-person Microsoft 365 sharing.",
+          a: "Microsoft retired standalone Copilot Pro ($20/month previously) and folded its higher-tier AI allowances into Microsoft 365 Premium ($19.99/month US web benchmark). While Personal already includes in-app Copilot and Family already supports up to 6 users, Premium distinguishes itself with higher AI usage limits and advanced Copilot features.",
         },
         {
           q: "Do shared household members receive full Copilot AI features on Microsoft 365 Premium?",
