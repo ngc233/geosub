@@ -1733,7 +1733,18 @@ export default async function PricingDetailPage({
             />
           </>
         ) : (
-          <NoPublishedPricesSection copy={pageCopy.empty} />
+          <>
+            <NoPublishedPricesSection copy={pageCopy.empty} />
+            {editorialContent ? (
+              <ProductEditorialSection
+                productSlug={product.slug}
+                planName={activePlan.name}
+                locale={locale}
+                content={editorialContent}
+                billingContent={billingContent}
+              />
+            ) : null}
+          </>
         )}
 
         <RelatedPlanChoices

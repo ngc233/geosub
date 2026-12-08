@@ -9,12 +9,16 @@ const specs = JSON.parse(
   readFileSync(path.resolve(dir, "../data/product-plan-specs.json"), "utf8"),
 );
 
-// Mirrors Normalize-PlanMatchText + Resolve-PlanSpec in collect-app-store-prices.ps1
+// Exact mirror of Normalize-PlanMatchText + Resolve-PlanSpec in collect-app-store-prices.ps1
+// (preserves "monthly" / "annual" tokens verbatim, matching production PowerShell behavior).
 function normalizePlanMatchText(value) {
   return String(value || "")
     .toLowerCase()
-    .replace(/\b(monthly|month|mo|weekly|week|yearly|year|annual|annually|subscription|plan|membership)\b/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\+/g, " plus ")
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -45,7 +49,7 @@ function resolvePlanSpec(productSpec, itemName, productName) {
   return matches[0].plan.slug;
 }
 
-test("Claude plan spec maps renamed App Store Max/Ultra IAPs cleanly while preserving stable slugs", () => {
+test("Claude plan spec matches live Monthly IAP names verbatim without stripping cycle tokens", () => {
   const claude = specs.claude;
   assert.equal(claude.exact_plan_aliases, true);
   assert.deepEqual(
@@ -53,17 +57,24 @@ test("Claude plan spec maps renamed App Store Max/Ultra IAPs cleanly while prese
     ["pro", "max-5x", "max-20x"],
   );
 
+  // Verify production Normalize-PlanMatchText keeps "monthly" intact
+  assert.equal(normalizePlanMatchText("Claude Pro - Monthly"), "claude pro monthly");
+
   // Current post-2026-10-30 live App Store IAP names across all 39 countries
   assert.equal(resolvePlanSpec(claude, "Claude Pro - Monthly", "Claude"), "pro");
   assert.equal(resolvePlanSpec(claude, "Claude Max - Monthly", "Claude"), "max-5x");
   assert.equal(resolvePlanSpec(claude, "Claude Ultra - Monthly", "Claude"), "max-20x");
 
-  // Historical pre-2026-10-30 App Store IAP names remain supported
+  // Bare names & historical pre-2026-10-30 App Store IAP names remain supported
+  assert.equal(resolvePlanSpec(claude, "Claude Pro", "Claude"), "pro");
   assert.equal(resolvePlanSpec(claude, "Claude Max 5x - Monthly", "Claude"), "max-5x");
   assert.equal(resolvePlanSpec(claude, "Claude Max 20x - Monthly", "Claude"), "max-20x");
 
-  // Consumables & unrelated future tiers must never match
+  // Annual, consumables, and unrelated future tiers MUST return null
   for (const ignoredItem of [
+    "Claude Pro - Annual",
+    "Claude Max - Annual",
+    "Claude Ultra - Annual",
     "Usage Credits (20)",
     "Usage Credits (50)",
     "Usage Credits (100)",

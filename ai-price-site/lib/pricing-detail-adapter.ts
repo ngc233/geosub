@@ -403,10 +403,9 @@ function buildProductFromRows(
       };
     });
 
-  const defaultPlan =
-    plans.find((plan) => plan.regions.length > 0)?.slug ||
-    plans[0]?.slug ||
-    "";
+  const primaryPricedPlan =
+    plans.find((plan) => plan.regions.length > 0) || plans[0];
+  const defaultPlan = primaryPricedPlan?.slug || "";
   return {
     slug: firstRow.product_slug,
     category:
@@ -435,7 +434,7 @@ function buildProductFromRows(
     logoUrl: firstRow.product_logo_url || undefined,
     officialUrl: firstRow.product_official_url || undefined,
     defaultPlan,
-    updatedAt: plans[0]?.freshness?.pageUpdatedAt || "",
+    updatedAt: primaryPricedPlan?.freshness?.pageUpdatedAt || "",
     sourceNote:
       locale === "zh"
         ? "正式价格来自已复核的公开平台地区价格，页面按当前套餐单独计算日期与可信状态。"
