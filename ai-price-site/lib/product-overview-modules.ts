@@ -1,6 +1,7 @@
 import type { PricingFaq } from "./pricing-seo.ts";
 import type { ProductPlan, SubscriptionProduct } from "./public-pricing-model.ts";
-import { formatUsd, getPlanStats } from "./public-pricing-model.ts";
+import { formatUsd, getDefaultPlanRegions, getPlanStats } from "./public-pricing-model.ts";
+import { getPricingChannelLabel } from "./pricing-page-facts.ts";
 import { getProductEditorialContent } from "./product-editorial-content.ts";
 import { batchA1Editorial } from "./batch-a1-editorial.ts";
 import { getPlanBillingContent } from "./plan-billing-content.ts";
@@ -60,24 +61,30 @@ const chatgptSources: Record<"zh" | "en", readonly { label: string; href: string
   ],
 };
 
-function buildPlanPriceLabels(locale: "zh" | "en", plan: ProductPlan) {
-  if (plan.regions.length === 0) {
+function buildPlanPriceLabels(locale: "zh" | "en", scopedPlan: ProductPlan) {
+  if (scopedPlan.regions.length === 0) {
     return {
       lowestLabel: locale === "zh" ? "地区价格审核中" : "Under review",
       usReferenceLabel: locale === "zh" ? "暂无美区基准" : "No US baseline",
     };
   }
-  const stats = getPlanStats(plan);
-  const usRegion = plan.regions.find((r) => r.code.toUpperCase() === "US");
+  const stats = getPlanStats(scopedPlan);
+  const usRegion = scopedPlan.regions.find((r) => r.code.toUpperCase() === "US");
+  const billingSuffix =
+    scopedPlan.billing === "yearly"
+      ? locale === "zh" ? "年" : "yr"
+      : scopedPlan.billing === "weekly"
+        ? locale === "zh" ? "周" : "wk"
+        : locale === "zh" ? "月" : "mo";
   const lowestLabel = stats
     ? locale === "zh"
-      ? `${formatUsd(stats.minRegion.priceUsd)}（${stats.minRegion.country} · ${plan.regions.length} 区）`
-      : `${formatUsd(stats.minRegion.priceUsd)} (${stats.minRegion.country} · ${plan.regions.length} regions)`
+      ? `${formatUsd(stats.minRegion.priceUsd)}（${stats.minRegion.country} · ${scopedPlan.regions.length} 区）`
+      : `${formatUsd(stats.minRegion.priceUsd)} (${stats.minRegion.country} · ${scopedPlan.regions.length} ${scopedPlan.regions.length === 1 ? "region" : "regions"})`
     : locale === "zh"
-      ? `已覆盖 ${plan.regions.length} 区`
-      : `${plan.regions.length} regions`;
+      ? `已覆盖 ${scopedPlan.regions.length} 区`
+      : `${scopedPlan.regions.length} regions`;
   const usReferenceLabel = usRegion
-    ? `${formatUsd(usRegion.priceUsd)} / ${locale === "zh" ? "月" : "mo"}`
+    ? `${formatUsd(usRegion.priceUsd)} / ${billingSuffix}`
     : locale === "zh"
       ? "暂无美区基准"
       : "No US baseline";
@@ -97,7 +104,12 @@ export function getProductOverviewComparisonModule(
     return null;
   }
 
-  const rows: OverviewComparisonRow[] = product.plans.map((plan) => {
+  const scopedPlans = product.plans.map((plan) => ({
+    ...plan,
+    regions: getDefaultPlanRegions(plan),
+  }));
+
+  const rows: OverviewComparisonRow[] = scopedPlans.map((plan) => {
     const editorial = getProductEditorialContent(locale, product.slug, plan.slug);
     const displayName =
       locale === "zh"
@@ -130,10 +142,15 @@ export function getProductOverviewComparisonModule(
   if (rows.length === 0) return null;
 
   if (batchA1) {
-    const samplePlan = product.plans.find((plan) => plan.regions.length > 0) || product.plans[0];
+    const samplePlan = scopedPlans.find((plan) => plan.regions.length > 0) || scopedPlans[0];
     const billing = samplePlan
       ? getPlanBillingContent({ locale, productSlug: product.slug, plan: samplePlan })
       : null;
+    const channelLabel = samplePlan ? getPricingChannelLabel(samplePlan) : "available sources";
+    const cycleLabelZh =
+      samplePlan?.billing === "yearly" ? "年付" : samplePlan?.billing === "weekly" ? "周付" : "月付";
+    const cycleLabelEn =
+      samplePlan?.billing === "yearly" ? "annual" : samplePlan?.billing === "weekly" ? "weekly" : "monthly";
     const firstPlanEditorial = samplePlan ? batchA1.plans[samplePlan.slug] : Object.values(batchA1.plans)[0];
     const sources = billing?.sources?.length
       ? billing.sources
@@ -157,8 +174,8 @@ export function getProductOverviewComparisonModule(
       channelBoundaryBody:
         billing?.body ??
         (locale === "zh"
-          ? "本页统一比较已核验的 App Store 月付公开标价，不混入官网年付或其他平台促销报价。"
-          : "This page compares reviewed monthly App Store list prices within one consistent scope without mixing web or annual promos."),
+          ? `本页统一按已核验的 ${channelLabel} ${cycleLabelZh}公开标价比较各地区差异，不混入其他渠道或不同计费周期的报价。`
+          : `This page compares reviewed ${cycleLabelEn} ${channelLabel} list prices within one consistent scope without mixing other billing channels or cycles.`),
       sources,
     };
   }

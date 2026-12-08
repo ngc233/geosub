@@ -124,3 +124,50 @@ test("Microsoft Copilot editorial accurately reflects Personal in-app Copilot an
   assert.match(enPersonal.summary, /Personal already includes in-app Copilot/i);
   assert.match(enPersonal.summary, /Family supports sharing with up to 6 people/i);
 });
+
+test("overview comparison matrix scopes mixed IOS/Web regions to canonical default platform and reflects actual channel/cycle", () => {
+  const mixedProduct: SubscriptionProduct = {
+    slug: "character-ai",
+    category: "ai",
+    name: "Character.AI",
+    brand: "Character.AI",
+    description: "",
+    defaultPlan: "plus",
+    updatedAt: "2026-12-06",
+    plans: [
+      {
+        slug: "plus",
+        name: "Character.AI+",
+        billing: "monthly",
+        regions: [
+          { rank: 1, country: "United States", code: "US", priceUsd: 5.0, localPrice: "$5.00", tax: "", billingPlatform: "web" },
+          { rank: 2, country: "United States", code: "US", priceUsd: 10.0, localPrice: "$10.00", tax: "", billingPlatform: "ios" },
+        ],
+      },
+    ],
+  };
+  const mixedMod = getProductOverviewComparisonModule("en", mixedProduct);
+  assert.ok(mixedMod);
+  assert.equal(mixedMod.rows[0].coverageCount, 1);
+  assert.match(mixedMod.rows[0].lowestLabel, /\$10\.00/);
+  assert.doesNotMatch(mixedMod.rows[0].lowestLabel, /\$5\.00/);
+
+  const webAnnualProduct: SubscriptionProduct = {
+    ...mixedProduct,
+    plans: [
+      {
+        slug: "plus",
+        name: "Character.AI+",
+        billing: "yearly",
+        regions: [
+          { rank: 1, country: "United States", code: "US", priceUsd: 94.99, localPrice: "$94.99", tax: "", billingPlatform: "web" },
+        ],
+      },
+    ],
+  };
+  const webAnnualZh = getProductOverviewComparisonModule("zh", webAnnualProduct);
+  assert.ok(webAnnualZh);
+  assert.doesNotMatch(webAnnualZh.channelBoundaryBody, /App Store 月付/);
+  assert.match(webAnnualZh.channelBoundaryBody, /Web 年付/);
+  assert.match(webAnnualZh.rows[0].usReferenceLabel, /\/ 年$/);
+});
