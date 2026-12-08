@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   hasSubstantivePlanStandaloneContent,
   resolvePlanAvailabilityState,
 } from "./plan-availability-state.ts";
 import { buildPricingStructuredData } from "./pricing-seo.ts";
+import { usesPlanCanvas } from "./plan-canvas.ts";
+import { getPricingDetailPath, getPricingPlanPath } from "./pricing-routes.ts";
 
 test("temporarily unpriced plan with substantive standalone content returns HTTP 200, preserves index eligibility, and omits pricing Offer data", () => {
   const hasContent = hasSubstantivePlanStandaloneContent({
@@ -109,4 +114,21 @@ test("buildPricingStructuredData omits empty Dataset/Offer when a plan is tempor
   assert.deepEqual(types, ["WebPage", "FAQPage"]);
   assert.equal(JSON.stringify(schema).includes("AggregateOffer"), false);
   assert.equal(JSON.stringify(schema).includes("spatialCoverage"), false);
+});
+
+test("Canvas plan routes preserve requested non-zh locales such as /ja/ instead of jumping to /zh/", () => {
+  assert.equal(usesPlanCanvas("ja", "/ja/ai-pricing/claude/max-5x"), true);
+  assert.equal(getPricingDetailPath("ja", "ai", "claude"), "/ja/ai-pricing/claude");
+  assert.equal(getPricingPlanPath("ja", "ai", "claude", "pro"), "/ja/ai-pricing/claude/pro");
+
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const detailSource = readFileSync(
+    path.resolve(dir, "../components/PricingDetailPage.tsx"),
+    "utf8",
+  );
+  assert.doesNotMatch(
+    detailSource,
+    /<PlanCanvasPage\s+locale=\{locale === "en" \? "en" : "zh"\}/,
+  );
+  assert.match(detailSource, /<PlanCanvasPage\s+locale=\{canvasLocale\}/);
 });

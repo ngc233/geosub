@@ -1537,7 +1537,15 @@ export default async function PricingDetailPage({
   const englishCanvas = canonicalDetailPath === englishPlanCanvasPath;
 
   if (usesPlanCanvas(locale, canonicalDetailPath)) {
-    return <PlanCanvasPage locale={locale === "en" ? "en" : "zh"} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
+    const canvasLocale =
+      locale === "en" ||
+      locale === "zh-tw" ||
+      locale === "ja" ||
+      locale === "ko" ||
+      locale === "es"
+        ? locale
+        : "zh";
+    return <PlanCanvasPage locale={canvasLocale} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
       availability={planAvailability}
       rates={exchangeRates} incomes={affordability.rows} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
       schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
