@@ -15,6 +15,7 @@ export type GrowthShadowTaskSnapshot = {
   collectedAt: string | null;
   periodStart: string | null;
   periodEnd: string | null;
+  latestObservedDate?: string | null;
   dailyCount: number;
   recentMissingDates: string[];
 };
@@ -67,17 +68,34 @@ function parseIsoDateMs(dateStr: string | null | undefined) {
 export function findRecentMissingDates(
   dailyDates: string[],
   windowDays = 14,
+  expectedRange?: { start?: string | null; end?: string | null },
 ): string[] {
   const unique = [...new Set(dailyDates.filter((d) => parseIsoDateMs(d) !== null))].sort();
-  if (unique.length <= 1) return [];
-  const endMs = parseIsoDateMs(unique[unique.length - 1])!;
-  const startMs = Math.max(
-    parseIsoDateMs(unique[0])!,
+  const rangeStartMs = parseIsoDateMs(expectedRange?.start);
+  const rangeEndMs = parseIsoDateMs(expectedRange?.end);
+  const firstObsMs = unique.length > 0 ? parseIsoDateMs(unique[0]) : null;
+  const lastObsMs = unique.length > 0 ? parseIsoDateMs(unique[unique.length - 1]) : null;
+
+  const endMs =
+    rangeEndMs !== null && lastObsMs !== null
+      ? Math.max(rangeEndMs, lastObsMs)
+      : rangeEndMs ?? lastObsMs;
+  const anchorStartMs =
+    rangeStartMs !== null && firstObsMs !== null
+      ? Math.min(rangeStartMs, firstObsMs)
+      : rangeStartMs ?? firstObsMs;
+
+  if (endMs === null || anchorStartMs === null || endMs < anchorStartMs) {
+    return [];
+  }
+
+  const windowStartMs = Math.max(
+    anchorStartMs,
     endMs - (Math.max(2, windowDays) - 1) * 86_400_000,
   );
   const present = new Set(unique);
   const missing: string[] = [];
-  for (let ts = startMs; ts <= endMs; ts += 86_400_000) {
+  for (let ts = windowStartMs; ts <= endMs; ts += 86_400_000) {
     const iso = new Date(ts).toISOString().slice(0, 10);
     if (!present.has(iso)) missing.push(iso);
   }
@@ -111,6 +129,11 @@ export function evaluateGrowthShadowHealth(
     );
   }
 
+  // Always judge freshness from the latest actual daily observation date when provided,
+  // never trusting a query-window `periodEnd` that has no actual rows.
+  const effectiveLatestDate =
+    input.latestObservedDate !== undefined ? input.latestObservedDate : input.periodEnd;
+
   if (!input.snapshotExists) {
     codes.push("snapshot_missing");
     escalate("critical");
@@ -135,18 +158,18 @@ export function evaluateGrowthShadowHealth(
       escalate("critical");
       reasons.push("快照每日流量记录为空");
     } else {
-      const periodEndMs = parseIsoDateMs(input.periodEnd);
-      if (periodEndMs === null) {
+      const latestMs = parseIsoDateMs(effectiveLatestDate);
+      if (latestMs === null) {
         codes.push("period_end_invalid");
         escalate("critical");
-        reasons.push("快照缺少有效截止日期");
+        reasons.push("快照缺少有效观测日期");
       } else {
-        const lagDays = Math.floor((now.getTime() - periodEndMs) / 86_400_000);
+        const lagDays = Math.floor((now.getTime() - latestMs) / 86_400_000);
         if (lagDays > limits.maxDataLagDays) {
           codes.push("data_lag");
           escalate("critical");
           reasons.push(
-            `数据最新日期停留在 ${input.periodEnd}（滞后 ${lagDays} 天，即使任务退出码为 0 也需核查数据源）`,
+            `最近实际观测日期停留在 ${effectiveLatestDate}（滞后 ${lagDays} 天，即使任务退出码为 0 也需核查数据源）`,
           );
         }
       }
@@ -163,7 +186,7 @@ export function evaluateGrowthShadowHealth(
 
   const backlogLabel = !input.snapshotExists
     ? "未检测到最新快照文件"
-    : `最新数据至 ${input.periodEnd || "未知"}（${input.dailyCount} 天${input.recentMissingDates.length > 0 ? `，缺 ${input.recentMissingDates.length} 天` : "，连续"}）`;
+    : `最近观测至 ${effectiveLatestDate || "未知"}（${input.dailyCount} 天${input.recentMissingDates.length > 0 ? `，缺 ${input.recentMissingDates.length} 天` : "，连续"}）`;
 
   return {
     provider: input.provider,
@@ -202,7 +225,13 @@ export async function readGrowthShadowSnapshotFile(
   growthDir = process.env.GEOSUB_GROWTH_OUTPUT_DIR || "/var/lib/geosub/growth",
 ): Promise<Pick<
   GrowthShadowTaskSnapshot,
-  "snapshotExists" | "collectedAt" | "periodStart" | "periodEnd" | "dailyCount" | "recentMissingDates"
+  | "snapshotExists"
+  | "collectedAt"
+  | "periodStart"
+  | "periodEnd"
+  | "latestObservedDate"
+  | "dailyCount"
+  | "recentMissingDates"
 >> {
   const limits = PROVIDER_LIMITS[provider];
   const filePath = path.join(growthDir, limits.fileName);
@@ -215,17 +244,26 @@ export async function readGrowthShadowSnapshotFile(
       daily?: Array<{ date?: string }>;
     };
     const dailyDates = Array.isArray(parsed.daily)
-      ? parsed.daily
-          .map((row) => (typeof row?.date === "string" ? row.date : ""))
-          .filter(Boolean)
+      ? [...new Set(
+          parsed.daily
+            .map((row) => (typeof row?.date === "string" ? row.date : ""))
+            .filter((d) => parseIsoDateMs(d) !== null),
+        )].sort()
       : [];
+    const periodStart = typeof parsed.periodStart === "string" ? parsed.periodStart : dailyDates[0] || null;
+    const periodEnd = typeof parsed.periodEnd === "string" ? parsed.periodEnd : dailyDates[dailyDates.length - 1] || null;
+    const latestObservedDate = dailyDates[dailyDates.length - 1] || null;
     return {
       snapshotExists: true,
       collectedAt: typeof parsed.collectedAt === "string" ? parsed.collectedAt : null,
-      periodStart: typeof parsed.periodStart === "string" ? parsed.periodStart : dailyDates[0] || null,
-      periodEnd: typeof parsed.periodEnd === "string" ? parsed.periodEnd : dailyDates[dailyDates.length - 1] || null,
+      periodStart,
+      periodEnd,
+      latestObservedDate,
       dailyCount: dailyDates.length,
-      recentMissingDates: findRecentMissingDates(dailyDates, limits.continuityWindowDays),
+      recentMissingDates: findRecentMissingDates(dailyDates, limits.continuityWindowDays, {
+        start: periodStart,
+        end: periodEnd,
+      }),
     };
   } catch {
     return {
@@ -233,6 +271,7 @@ export async function readGrowthShadowSnapshotFile(
       collectedAt: null,
       periodStart: null,
       periodEnd: null,
+      latestObservedDate: null,
       dailyCount: 0,
       recentMissingDates: [],
     };

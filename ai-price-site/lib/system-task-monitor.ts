@@ -1,13 +1,13 @@
 import "server-only";
 
-import { prisma } from "./prisma";
-import type { HealthStatus } from "./system-health";
+import { prisma } from "./prisma.ts";
+import type { HealthStatus } from "./system-health.ts";
 import {
   evaluateGrowthShadowHealth,
   readGrowthShadowSnapshotFile,
   type GrowthShadowHealthEvaluation,
   type GrowthShadowProvider,
-} from "./growth-shadow-health";
+} from "./growth-shadow-health.ts";
 
 export type AutomationTask = {
   key: string;

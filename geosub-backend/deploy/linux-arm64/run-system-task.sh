@@ -74,9 +74,13 @@ cleanup_err_file() {
 trap cleanup_err_file EXIT
 
 set +e
-"$@" 2> >(tee "$ERR_FILE" >&2)
+"$@" 2>"$ERR_FILE"
 EXIT_CODE=$?
 set -e
+
+if [[ -s "$ERR_FILE" ]]; then
+  cat "$ERR_FILE" >&2
+fi
 
 if [[ -n "$RUN_ID" ]]; then
   if [[ "$EXIT_CODE" -eq 0 ]]; then
@@ -86,7 +90,7 @@ if [[ -n "$RUN_ID" ]]; then
       WHERE id = '$RUN_ID'::uuid;
     "
   else
-    RAW_ERR="$(grep -v '^[[:space:]]*$' "$ERR_FILE" | tail -n 1 | tr '\r\n\t' '   ' | sed -E 's/(apikey|access_token|refresh_token|client_secret|authorization)=[^&[:space:]]+/\1=[REDACTED]/Ig; s/Bearer[[:space:]]+[^[:space:]]+/Bearer [REDACTED]/Ig' | cut -c 1-240)"
+    RAW_ERR="$({ grep -v '^[[:space:]]*$' "$ERR_FILE" || true; } | tail -n 1 | tr '\r\n\t' '   ' | sed -E 's/(apikey|access_token|refresh_token|client_secret|authorization)=[^&[:space:]]+/\1=[REDACTED]/Ig; s/Bearer[[:space:]]+[^[:space:]]+/Bearer [REDACTED]/Ig' | cut -c 1-240)"
     if [[ -z "$RAW_ERR" ]]; then
       RAW_ERR="Process exited with code $EXIT_CODE."
     fi

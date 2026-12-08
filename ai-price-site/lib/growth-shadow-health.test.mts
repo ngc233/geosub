@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
   evaluateGrowthShadowHealth,
   findRecentMissingDates,
   growthShadowHealthToOperationItems,
+  readGrowthShadowSnapshotFile,
 } from "./growth-shadow-health.ts";
 
 test("findRecentMissingDates detects missing calendar days inside the recent window", () => {
@@ -94,4 +98,43 @@ test("evaluateGrowthShadowHealth stays ok for fresh continuous Google and Bing s
   assert.equal(google.severity, "ok");
   assert.deepEqual(google.codes, []);
   assert.equal(growthShadowHealthToOperationItems([google]).length, 0);
+});
+
+test("Google snapshot with fresh query periodEnd but only one stale daily row flags data_lag and continuity_gap", async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "geosub-growth-health-"));
+  try {
+    await writeFile(
+      path.join(tmpDir, "google-shadow-latest.json"),
+      JSON.stringify({
+        collectedAt: "2026-12-06T02:35:11.000Z",
+        periodStart: "2026-11-05",
+        periodEnd: "2026-12-02",
+        daily: [{ date: "2026-11-05", clicks: 1, impressions: 10 }],
+      }),
+    );
+    const fileState = await readGrowthShadowSnapshotFile("google", tmpDir);
+    assert.equal(fileState.latestObservedDate, "2026-11-05");
+    assert.equal(fileState.recentMissingDates.length, 14);
+
+    const evaluation = evaluateGrowthShadowHealth(
+      {
+        provider: "google",
+        taskKey: "growth_google_shadow",
+        label: "Google 增长数据快照",
+        latestRunStatus: "succeeded",
+        consecutiveFailures: 0,
+        latestErrorMessage: null,
+        ...fileState,
+      },
+      new Date("2026-12-06T08:00:00.000Z"),
+    );
+
+    assert.equal(evaluation.severity, "critical");
+    assert.equal(evaluation.codes.includes("data_lag"), true);
+    assert.equal(evaluation.codes.includes("continuity_gap"), true);
+    assert.match(evaluation.backlogLabel, /2026-11-05/);
+    assert.match(evaluation.backlogLabel, /缺 14 天/);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
 });
