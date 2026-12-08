@@ -131,4 +131,11 @@ test("Canvas plan routes preserve requested non-zh locales such as /ja/ instead 
     /<PlanCanvasPage\s+locale=\{locale === "en" \? "en" : "zh"\}/,
   );
   assert.match(detailSource, /<PlanCanvasPage\s+locale=\{canvasLocale\}/);
+
+  const canvasSource = readFileSync(
+    path.resolve(dir, "../components/PlanCanvasPage.tsx"),
+    "utf8",
+  );
+  assert.match(canvasSource, /isDatePrefixLocale\(locale\)/);
+  assert.doesNotMatch(canvasSource, /locale === "en" \?\s*\(\s*<>\s*\{copy\.plan\.collectedSuffix\}/);
 });

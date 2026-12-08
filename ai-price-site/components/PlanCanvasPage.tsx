@@ -16,7 +16,7 @@ import { getPricingChannelLabel } from "../lib/pricing-page-facts";
 import { getChinesePlanDisplayName, getPlanDisplayName, getPlanTabLabel } from "../lib/pricing-labels";
 import { getPricingDetailPath, getPricingPlanPath } from "../lib/pricing-routes";
 import { formatPublicDate } from "../lib/public-date";
-import { canvasIntlLocale, canvasUiCopy, type CanvasLocale } from "../lib/canvas-ui-copy";
+import { canvasIntlLocale, canvasUiCopy, isDatePrefixLocale, type CanvasLocale } from "../lib/canvas-ui-copy";
 import PublicIcon from "./PublicIcon";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
 import TrackedLink from "./analytics/TrackedLink";
@@ -165,7 +165,7 @@ export default function PlanCanvasPage({
                     <>
                       {" "}
                       ·{" "}
-                      {locale === "en" ? (
+                      {isDatePrefixLocale(locale) ? (
                         <>
                           {copy.plan.collectedSuffix}{" "}
                           <time dateTime={updated.dateTime}>{updated.text}</time>
