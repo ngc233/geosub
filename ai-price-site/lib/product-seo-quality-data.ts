@@ -178,11 +178,14 @@ export async function getProductSeoQualityAudits({
           WHERE tax.id IS NULL
         )::int AS missing_tax_profile_count
       FROM region_prices price
+      JOIN plans plan
+        ON plan.id = price.plan_id
+       AND plan.status::text = 'published'
       LEFT JOIN country_tax_profiles tax
         ON tax.country_id = price.country_id
        AND tax.status = 'active'
       WHERE price.status::text = 'published'
-        AND price.billing_platform::text IN ('ios', 'web')
+        AND price.billing_platform::text = 'ios'
       GROUP BY price.product_id, UPPER(price.billing_platform::text)
     `,
     prisma.$queryRaw<Array<{ current_time: Date }>>`
