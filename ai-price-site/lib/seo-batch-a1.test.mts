@@ -170,4 +170,65 @@ test("overview comparison matrix scopes mixed IOS/Web regions to canonical defau
   assert.doesNotMatch(webAnnualZh.channelBoundaryBody, /App Store 月付/);
   assert.match(webAnnualZh.channelBoundaryBody, /Web 年付/);
   assert.match(webAnnualZh.rows[0].usReferenceLabel, /\/ 年$/);
+
+  const iosMonthlyPlan = {
+    slug: "personal",
+    name: "Microsoft 365 Personal",
+    billing: "monthly" as const,
+    regions: [
+      { rank: 1, country: "United States", code: "US", priceUsd: 9.99, localPrice: "$9.99", tax: "", billingPlatform: "ios" },
+    ],
+  };
+  const webQuarterlyPlan = {
+    slug: "premium",
+    name: "Microsoft 365 Premium",
+    billing: "quarterly" as const,
+    regions: [
+      { rank: 1, country: "United States", code: "US", priceUsd: 49.99, localPrice: "$49.99", tax: "", billingPlatform: "web" },
+    ],
+  };
+  const orderA: SubscriptionProduct = {
+    slug: "microsoft-copilot",
+    category: "ai",
+    name: "Microsoft Copilot",
+    brand: "Microsoft",
+    description: "",
+    defaultPlan: "personal",
+    updatedAt: "2026-12-06",
+    plans: [iosMonthlyPlan, webQuarterlyPlan],
+  };
+  const orderB: SubscriptionProduct = {
+    ...orderA,
+    plans: [webQuarterlyPlan, iosMonthlyPlan],
+  };
+  const modA = getProductOverviewComparisonModule("zh", orderA);
+  const modB = getProductOverviewComparisonModule("zh", orderB);
+  assert.ok(modA && modB);
+  assert.equal(modA.channelBoundaryHeading, modB.channelBoundaryHeading);
+  assert.equal(modA.channelBoundaryBody, modB.channelBoundaryBody);
+  assert.deepEqual(modA.sources, modB.sources);
+  assert.match(modA.channelBoundaryBody, /App Store \/ Web/);
+  assert.match(modA.channelBoundaryBody, /季付/);
+  assert.match(modA.channelBoundaryBody, /月付/);
+  assert.deepEqual(
+    getProductOverviewSpecificFaqs({ locale: "zh", product: orderA }),
+    getProductOverviewSpecificFaqs({ locale: "zh", product: orderB }),
+  );
+  assert.equal(getProductOverviewSpecificFaqs({ locale: "zh", product: orderA }).length, 0);
+
+  const specialCycles: SubscriptionProduct = {
+    ...orderA,
+    plans: [
+      { ...webQuarterlyPlan, slug: "q", billing: "quarterly" },
+      { ...webQuarterlyPlan, slug: "o", billing: "one_time" },
+      { ...webQuarterlyPlan, slug: "l", billing: "lifetime" },
+      { ...webQuarterlyPlan, slug: "u", billing: "unknown" },
+    ],
+  };
+  const cyclesEn = getProductOverviewComparisonModule("en", specialCycles);
+  assert.ok(cyclesEn);
+  assert.match(cyclesEn.rows[0].usReferenceLabel, /\/ qtr$/);
+  assert.match(cyclesEn.rows[1].usReferenceLabel, /\(one-time\)$/);
+  assert.match(cyclesEn.rows[2].usReferenceLabel, /\(lifetime\)$/);
+  assert.equal(cyclesEn.rows[3].usReferenceLabel, "$49.99");
 });

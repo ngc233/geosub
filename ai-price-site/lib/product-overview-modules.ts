@@ -61,6 +61,62 @@ const chatgptSources: Record<"zh" | "en", readonly { label: string; href: string
   ],
 };
 
+function formatBillingUnit(locale: "zh" | "en", billing: ProductPlan["billing"]): string {
+  switch (billing) {
+    case "monthly":
+      return locale === "zh" ? " / 月" : " / mo";
+    case "yearly":
+      return locale === "zh" ? " / 年" : " / yr";
+    case "quarterly":
+      return locale === "zh" ? " / 季" : " / qtr";
+    case "weekly":
+      return locale === "zh" ? " / 周" : " / wk";
+    case "one_time":
+      return locale === "zh" ? "（一次性）" : " (one-time)";
+    case "lifetime":
+      return locale === "zh" ? "（终身）" : " (lifetime)";
+    case "unknown":
+    default:
+      return "";
+  }
+}
+
+function formatBillingCycleLabel(locale: "zh" | "en", billing: ProductPlan["billing"]): string {
+  switch (billing) {
+    case "monthly":
+      return locale === "zh" ? "月付" : "monthly";
+    case "yearly":
+      return locale === "zh" ? "年付" : "annual";
+    case "quarterly":
+      return locale === "zh" ? "季付" : "quarterly";
+    case "weekly":
+      return locale === "zh" ? "周付" : "weekly";
+    case "one_time":
+      return locale === "zh" ? "一次性付费" : "one-time";
+    case "lifetime":
+      return locale === "zh" ? "终身买断" : "lifetime";
+    case "unknown":
+    default:
+      return "";
+  }
+}
+
+function resolveBatchA1OverviewBilling(
+  locale: "zh" | "en",
+  productSlug: string,
+  scopedPlans: ProductPlan[],
+) {
+  const pricedPlans = scopedPlans.filter((plan) => plan.regions.length > 0);
+  if (pricedPlans.length === 0) return null;
+  const planBillings = pricedPlans.map((plan) =>
+    getPlanBillingContent({ locale, productSlug, plan }),
+  );
+  if (planBillings.some((item) => item === null)) {
+    return null;
+  }
+  return planBillings[0];
+}
+
 function buildPlanPriceLabels(locale: "zh" | "en", scopedPlan: ProductPlan) {
   if (scopedPlan.regions.length === 0) {
     return {
@@ -70,12 +126,7 @@ function buildPlanPriceLabels(locale: "zh" | "en", scopedPlan: ProductPlan) {
   }
   const stats = getPlanStats(scopedPlan);
   const usRegion = scopedPlan.regions.find((r) => r.code.toUpperCase() === "US");
-  const billingSuffix =
-    scopedPlan.billing === "yearly"
-      ? locale === "zh" ? "年" : "yr"
-      : scopedPlan.billing === "weekly"
-        ? locale === "zh" ? "周" : "wk"
-        : locale === "zh" ? "月" : "mo";
+  const billingUnit = formatBillingUnit(locale, scopedPlan.billing);
   const lowestLabel = stats
     ? locale === "zh"
       ? `${formatUsd(stats.minRegion.priceUsd)}（${stats.minRegion.country} · ${scopedPlan.regions.length} 区）`
@@ -84,7 +135,7 @@ function buildPlanPriceLabels(locale: "zh" | "en", scopedPlan: ProductPlan) {
       ? `已覆盖 ${scopedPlan.regions.length} 区`
       : `${scopedPlan.regions.length} regions`;
   const usReferenceLabel = usRegion
-    ? `${formatUsd(usRegion.priceUsd)} / ${billingSuffix}`
+    ? `${formatUsd(usRegion.priceUsd)}${billingUnit}`
     : locale === "zh"
       ? "暂无美区基准"
       : "No US baseline";
@@ -142,21 +193,45 @@ export function getProductOverviewComparisonModule(
   if (rows.length === 0) return null;
 
   if (batchA1) {
-    const samplePlan = scopedPlans.find((plan) => plan.regions.length > 0) || scopedPlans[0];
-    const billing = samplePlan
-      ? getPlanBillingContent({ locale, productSlug: product.slug, plan: samplePlan })
-      : null;
-    const channelLabel = samplePlan ? getPricingChannelLabel(samplePlan) : "available sources";
-    const cycleLabelZh =
-      samplePlan?.billing === "yearly" ? "年付" : samplePlan?.billing === "weekly" ? "周付" : "月付";
-    const cycleLabelEn =
-      samplePlan?.billing === "yearly" ? "annual" : samplePlan?.billing === "weekly" ? "weekly" : "monthly";
-    const firstPlanEditorial = samplePlan ? batchA1.plans[samplePlan.slug] : Object.values(batchA1.plans)[0];
+    const pricedPlans = scopedPlans.filter((plan) => plan.regions.length > 0);
+    const activePlans = pricedPlans.length > 0 ? pricedPlans : scopedPlans;
+    const billing = resolveBatchA1OverviewBilling(locale, product.slug, scopedPlans);
+    const channels = Array.from(
+      new Set(activePlans.map((plan) => getPricingChannelLabel(plan)).filter(Boolean)),
+    ).sort();
+    const cycleLabels = Array.from(
+      new Set(
+        activePlans
+          .map((plan) => formatBillingCycleLabel(locale, plan.billing))
+          .filter(Boolean),
+      ),
+    ).sort();
+    const channelText =
+      channels.length > 0
+        ? channels.join(" / ")
+        : locale === "zh"
+          ? "已核验渠道"
+          : "available sources";
+    const cycleText = cycleLabels.join(" / ");
+    const fallbackBody =
+      channels.length > 1 || cycleLabels.length > 1
+        ? locale === "zh"
+          ? `本页各套餐分别按各自对应的已核验渠道（${channelText}）${cycleText ? `与计费周期（${cycleText}）` : ""}单独比较地区差异，不跨渠道或跨周期混排。`
+          : `Each plan on this page compares reviewed regional prices within its own verified channel (${channelText})${cycleText ? ` and billing cycle (${cycleText})` : ""} without mixing channels or cycles.`
+        : locale === "zh"
+          ? `本页统一按已核验的 ${channelText}${cycleText ? ` ${cycleText}` : ""}公开标价比较各地区差异，不混入其他渠道或不同计费周期的报价。`
+          : `This page compares reviewed ${cycleText ? `${cycleText} ` : ""}${channelText} list prices within one consistent scope without mixing other billing channels or cycles.`;
+    const canonicalSourceUrls = Array.from(
+      new Set(
+        Object.keys(batchA1.plans)
+          .sort()
+          .map((slug) => batchA1.plans[slug]?.sourceUrl)
+          .filter((url): url is string => Boolean(url)),
+      ),
+    );
     const sources = billing?.sources?.length
       ? billing.sources
-      : firstPlanEditorial?.sourceUrl
-        ? [{ label: batchA1.sourceLabel, href: firstPlanEditorial.sourceUrl }]
-        : [];
+      : canonicalSourceUrls.map((href) => ({ label: batchA1.sourceLabel, href }));
     return {
       heading:
         locale === "zh"
@@ -171,11 +246,7 @@ export function getProductOverviewComparisonModule(
       channelBoundaryHeading:
         billing?.title ??
         (locale === "zh" ? "订阅渠道与计费口径说明" : "Billing channel & pricing scope"),
-      channelBoundaryBody:
-        billing?.body ??
-        (locale === "zh"
-          ? `本页统一按已核验的 ${channelLabel} ${cycleLabelZh}公开标价比较各地区差异，不混入其他渠道或不同计费周期的报价。`
-          : `This page compares reviewed ${cycleLabelEn} ${channelLabel} list prices within one consistent scope without mixing other billing channels or cycles.`),
+      channelBoundaryBody: billing?.body ?? fallbackBody,
       sources,
     };
   }
@@ -219,9 +290,11 @@ export function getProductOverviewSpecificFaqs({
   }
 
   if (batchA1Editorial[locale][product.slug]) {
-    const samplePlan = product.plans.find((plan) => plan.regions.length > 0) || product.plans[0];
-    if (!samplePlan) return [];
-    return getPlanBillingContent({ locale, productSlug: product.slug, plan: samplePlan })?.faqs ?? [];
+    const scopedPlans = product.plans.map((plan) => ({
+      ...plan,
+      regions: getDefaultPlanRegions(plan),
+    }));
+    return resolveBatchA1OverviewBilling(locale, product.slug, scopedPlans)?.faqs ?? [];
   }
 
   if (product.slug !== "chatgpt") {
