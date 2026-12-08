@@ -126,6 +126,31 @@ test("resolveBingAuth prioritizes GEOSUB_BING_API_KEY and persists rotated refre
     assert.deepEqual(oauthAuth, { authMode: "oauth", accessToken: "new-access" });
     const saved = JSON.parse(await readFile(tokenFile, "utf8"));
     assert.equal(saved.refresh_token, "rotated-refresh");
+
+    // Second refresh with BOTH stale env seed and persisted tokenFile must use rotated-refresh
+    const seenRefreshTokens = [];
+    const secondAuth = await resolveBingAuth({
+      env: {
+        GEOSUB_BING_CLIENT_ID: "cid",
+        GEOSUB_BING_CLIENT_SECRET: "csec",
+        GEOSUB_BING_REFRESH_TOKEN: "old-refresh",
+      },
+      tokenFile,
+      fetchImpl: async (_url, init) => {
+        const sent = init.body.get("refresh_token");
+        seenRefreshTokens.push(sent);
+        if (sent === "old-refresh") return { ok: false, status: 401 };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ access_token: "second-access", refresh_token: "rotated-refresh-2" }),
+        };
+      },
+    });
+    assert.deepEqual(seenRefreshTokens, ["rotated-refresh"]);
+    assert.deepEqual(secondAuth, { authMode: "oauth", accessToken: "second-access" });
+    const saved2 = JSON.parse(await readFile(tokenFile, "utf8"));
+    assert.equal(saved2.refresh_token, "rotated-refresh-2");
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }

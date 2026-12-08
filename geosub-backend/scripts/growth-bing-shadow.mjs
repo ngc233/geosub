@@ -262,12 +262,18 @@ export async function resolveBingAuth({
 
   let fileToken = null;
   if (tokenFile) {
-    fileToken = JSON.parse(await readFile(tokenFile, "utf8"));
+    try {
+      fileToken = JSON.parse(await readFile(tokenFile, "utf8"));
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
   }
 
+  // Prefer the persisted rotated token in tokenFile over the static env seed so
+  // subsequent refreshes always use the newest rotated refresh token.
   const refreshToken =
-    (typeof env.GEOSUB_BING_REFRESH_TOKEN === "string" && env.GEOSUB_BING_REFRESH_TOKEN.trim()) ||
     (typeof fileToken?.refresh_token === "string" && fileToken.refresh_token.trim()) ||
+    (typeof env.GEOSUB_BING_REFRESH_TOKEN === "string" && env.GEOSUB_BING_REFRESH_TOKEN.trim()) ||
     "";
 
   if (env.GEOSUB_BING_CLIENT_ID && env.GEOSUB_BING_CLIENT_SECRET && refreshToken) {
