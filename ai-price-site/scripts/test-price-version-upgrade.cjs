@@ -34,7 +34,7 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "37b09da13a257e9e12654e57e57ba1b2044cd240f39cd8db59feed309000fb94"
+    "candidate": "9848f280b118448a5a22d7f28fd75f88553ced45f91a7aa8bdb3c8b47bbd4ea3"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
@@ -42,7 +42,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/pricing-detail-adapter.ts": {
     "retained": "37e866260b652da563b5d24da1bede95c791ef08158c1d7b594d3bff3f9c946b",
-    "candidate": "3255acc81e9529c8f57bb67492fec3ecddf0ab177d6659cf0dc4a582f05b86ff"
+    "candidate": "f6f127c13459433e0a691723be76151f50de18d4237363d1d949cf55a06dc793"
   },
   "ai-price-site/components/ProductCanvasOverview.tsx": {
     "retained": null,
@@ -62,7 +62,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPage.tsx": {
     "retained": null,
-    "candidate": "6465a1608ee5384aef50e64c8367d68d067f14e8e7aa63702d051c0c2f25007c"
+    "candidate": "4f0b685b51dc5e4b9bd8d667e294ef3fc4b09e2c7b7692ce8057c4545d926038"
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,
