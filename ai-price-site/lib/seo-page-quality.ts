@@ -156,11 +156,11 @@ export function scoreProductSeoQuality(
         ? input.publishedOutlierCount / input.publishedPriceCount
         : 1;
     const isIsolatedStatisticalOutlier =
-      input.outlierPlanCount !== undefined &&
+      input.outlierPlanCount === 1 &&
+      input.publishedPlanCount > 1 &&
       input.publishedPriceCount >= 20 &&
       input.publishedOutlierCount <= 2 &&
-      outlierRatio < 0.05 &&
-      input.outlierPlanCount < input.publishedPlanCount;
+      outlierRatio < 0.05;
 
     if (isIsolatedStatisticalOutlier) {
       trust += 3;

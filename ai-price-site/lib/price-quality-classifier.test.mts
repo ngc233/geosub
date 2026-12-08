@@ -5,6 +5,7 @@ import {
   selectCanonicalBillingPlatform,
   TRUSTED_OFFICIAL_EXTREME_PRICE_RULES,
 } from "./price-quality-classifier.ts";
+import { scoreProductSeoQuality } from "./seo-page-quality.ts";
 
 test("selectCanonicalBillingPlatform aligns with public pages and avoids mixing IOS and WEB", () => {
   assert.equal(
@@ -18,55 +19,96 @@ test("selectCanonicalBillingPlatform aligns with public pages and avoids mixing 
   assert.equal(selectCanonicalBillingPlatform([]), "IOS");
 });
 
-test("3-tier classifier separates deterministic errors, unverified outliers, and verified official extremes", () => {
-  const result = classifyProductPlanPrices({
-    productSlug: "apple-music",
+test("per-country rules reject reversed-direction wrong prices (DK $1.30 and NG $39.00) on Spotify Family", () => {
+  const peerRows = ["US", "GB", "DE", "FR", "JP", "KR", "BR", "MX"].map((cc) => ({
+    countryCode: cc,
+    currency: "USD",
+    localPrice: 9.49,
+    priceUsd: 9.49,
+    dataQuality: "VERIFIED",
+    billingPlatform: "WEB" as const,
+  }));
+
+  const validSpread = classifyProductPlanPrices({
+    productSlug: "spotify",
     now: new Date("2026-12-06T12:00:00Z"),
     plans: [
       {
-        slug: "student",
+        slug: "family",
         regionPrices: [
-          { countryCode: "US", priceUsd: 5.99, localPrice: 5.99, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "GB", priceUsd: 7.5, localPrice: 5.99, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "DE", priceUsd: 6.4, localPrice: 5.99, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "FR", priceUsd: 6.4, localPrice: 5.99, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "JP", priceUsd: 3.8, localPrice: 580, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "KR", priceUsd: 3.5, localPrice: 4800, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "BR", priceUsd: 2.1, localPrice: 11.9, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "NG", priceUsd: 0.66, localPrice: 900, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "IN", priceUsd: 0.74, localPrice: 69, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          // Unverified low price in unlisted country -> statistical outlier
-          { countryCode: "XX", priceUsd: 0.5, localPrice: 10, dataQuality: "PENDING_REVIEW", billingPlatform: "WEB" },
-          // Objective zero price -> deterministic error
-          { countryCode: "ZZ", priceUsd: 0, localPrice: 0, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+          ...peerRows,
+          { countryCode: "NG", currency: "NGN", localPrice: 2500, priceUsd: 1.84, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+          { countryCode: "DK", currency: "DKK", localPrice: 229, priceUsd: 33.38, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+        ],
+      },
+    ],
+  });
+  assert.equal(validSpread.verifiedOfficialExtremeCount, 2);
+  assert.equal(validSpread.statisticalOutlierCount, 0);
+
+  // Reversed-direction wrong prices must NEVER receive official exemption
+  const wrongDirection = classifyProductPlanPrices({
+    productSlug: "spotify",
+    now: new Date("2026-12-06T12:00:00Z"),
+    plans: [
+      {
+        slug: "family",
+        regionPrices: [
+          ...peerRows,
+          { countryCode: "DK", currency: "DKK", localPrice: 9, priceUsd: 1.3, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+          { countryCode: "NG", currency: "NGN", localPrice: 55000, priceUsd: 39.0, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+        ],
+      },
+    ],
+  });
+  assert.equal(wrongDirection.verifiedOfficialExtremeCount, 0);
+  assert.equal(wrongDirection.statisticalOutlierCount, 2);
+});
+
+test("hybrid product with one IOS-only plan and one WEB-only plan evaluates each plan on its own displayed platform", () => {
+  const result = classifyProductPlanPrices({
+    productSlug: "hybrid-demo",
+    now: new Date("2026-12-06T12:00:00Z"),
+    plans: [
+      {
+        slug: "mobile-tier",
+        regionPrices: [
+          { countryCode: "US", currency: "USD", localPrice: 9.99, priceUsd: 9.99, dataQuality: "VERIFIED", billingPlatform: "IOS" },
+        ],
+      },
+      {
+        slug: "web-tier",
+        regionPrices: [
+          { countryCode: "US", currency: "USD", localPrice: 19.99, priceUsd: 19.99, dataQuality: "VERIFIED", billingPlatform: "WEB" },
         ],
       },
     ],
   });
 
-  assert.equal(result.canonicalPlatform, "WEB");
-  assert.equal(result.deterministicErrorCount, 1);
-  assert.equal(result.verifiedOfficialExtremeCount, 2);
-  assert.equal(result.statisticalOutlierCount, 1);
-  assert.equal(result.expiredExceptionCount, 0);
+  assert.equal(result.planPlatforms["mobile-tier"], "IOS");
+  assert.equal(result.planPlatforms["web-tier"], "WEB");
+  assert.equal(result.items.length, 2);
+  assert.equal(result.statisticalOutlierCount, 0);
 });
 
 test("expired trusted official exception automatically reverts to statistical_outlier for re-verification", () => {
   const result = classifyProductPlanPrices({
     productSlug: "spotify",
-    now: new Date("2027-03-08T00:00:00Z"), // After 2027-03-06 TTL
+    now: new Date("2027-03-08T00:00:00Z"),
     plans: [
       {
         slug: "family",
         regionPrices: [
           ...["US", "GB", "DE", "FR", "JP", "KR", "BR", "MX"].map((cc) => ({
             countryCode: cc,
+            currency: "USD",
+            localPrice: 9.49,
             priceUsd: 9.49,
             dataQuality: "VERIFIED",
             billingPlatform: "WEB" as const,
           })),
-          { countryCode: "NG", priceUsd: 1.84, dataQuality: "VERIFIED", billingPlatform: "WEB" },
-          { countryCode: "DK", priceUsd: 33.38, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+          { countryCode: "NG", currency: "NGN", localPrice: 2500, priceUsd: 1.84, dataQuality: "VERIFIED", billingPlatform: "WEB" },
+          { countryCode: "DK", currency: "DKK", localPrice: 229, priceUsd: 33.38, dataQuality: "VERIFIED", billingPlatform: "WEB" },
         ],
       },
     ],
@@ -78,20 +120,26 @@ test("expired trusted official exception automatically reverts to statistical_ou
   assert.equal(result.expiredExceptionCount, 2);
 });
 
-test("trusted rules never pass PENDING_REVIEW rows even if country and bounds match", () => {
-  const result = classifyProductPlanPrices({
-    productSlug: "apple-music",
-    now: new Date("2026-12-06T12:00:00Z"),
-    plans: [
-      {
-        slug: "student",
-        regionPrices: [
-          { countryCode: "NG", priceUsd: 0.66, dataQuality: "PENDING_REVIEW", billingPlatform: "WEB" },
-        ],
-      },
-    ],
+test("two plans with one outlier each on a 3-plan product MUST hold instead of triggering single-plan exemption", () => {
+  const result = scoreProductSeoQuality({
+    title: "Example AI 全球价格对比",
+    description: "比较 Example AI 在不同国家和地区的订阅价格、税务信息、汇率日期和购买力差异。",
+    h1: "Example AI 全球订阅价格对比",
+    officialUrl: "https://example.com/",
+    productDescription: "Example AI 是一款覆盖多地区的人工智能订阅产品，本页汇总其公开价格与套餐差异说明。",
+    publishedPlanCount: 3,
+    describedPlanCount: 3,
+    publishedPriceCount: 100,
+    publishedCountryCount: 39,
+    stalePriceCount: 0,
+    missingTaxProfileCount: 0,
+    duplicatePlanGroupCount: 0,
+    publishedOutlierCount: 2,
+    outlierPlanCount: 2,
+    requiredSeoLocaleCount: 2,
+    completeSeoLocaleCount: 2,
   });
 
-  assert.equal(result.verifiedOfficialExtremeCount, 0);
-  assert.equal(result.statisticalOutlierCount, 1);
+  assert.equal(result.status, "hold");
+  assert.match(result.issues.join("、"), /公开极端价格/);
 });

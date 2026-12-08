@@ -88,6 +88,7 @@ export function countPublishedOutliers(
     regionPrices: Array<{
       priceUsd: unknown;
       localPrice?: unknown;
+      currency?: string | null;
       billingPlatform: CanonicalBillingPlatform;
       dataQuality?: string | null;
       country?: { code: string } | null;
@@ -104,6 +105,7 @@ export function countPublishedOutliers(
         countryCode: price.country?.code || "",
         priceUsd: price.priceUsd,
         localPrice: price.localPrice,
+        currency: price.currency,
         dataQuality: price.dataQuality,
         billingPlatform: price.billingPlatform,
       })),
@@ -154,6 +156,7 @@ export async function getProductSeoQualityAudits({
                 },
                 billingPlatform: true,
                 localPrice: true,
+                currency: true,
                 priceUsd: true,
                 dataQuality: true,
                 lastCheckedAt: true,
@@ -219,17 +222,21 @@ export async function getProductSeoQualityAudits({
         databaseNow,
       );
       const canonicalPlatform = priceQuality.canonicalPlatform;
-      const prices = normalizedPlans.flatMap((plan) =>
-        plan.regionPrices.filter((price) => price.billingPlatform === canonicalPlatform),
-      );
+      const prices = normalizedPlans.flatMap((plan) => {
+        const planPlatform = priceQuality.planPlatforms[plan.slug] || canonicalPlatform;
+        return plan.regionPrices.filter((price) => price.billingPlatform === planPlatform);
+      });
       const countryCount = new Set(prices.map((price) => price.countryId)).size;
       const stalePriceCount = prices.filter(
         (price) =>
           !price.lastCheckedAt ||
           price.lastCheckedAt.getTime() < staleBefore,
       ).length;
-      const taxGapCount =
-        taxGapByProductPlatform.get(`${product.id}:${canonicalPlatform}`) || 0;
+      // App Store tax profiles apply to IOS rows; Web-only plans rely on checkout tax display.
+      const hasIosSelected = prices.some((price) => price.billingPlatform === "IOS");
+      const taxGapCount = hasIosSelected
+        ? taxGapByProductPlatform.get(`${product.id}:IOS`) || 0
+        : 0;
       const legacyPlanCount = product.plans.filter(
         (plan) =>
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",

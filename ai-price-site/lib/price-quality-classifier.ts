@@ -11,7 +11,10 @@ export type TrustedOfficialExtremePriceRule = {
   productSlug: string;
   planSlug: string;
   billingPlatform: CanonicalBillingPlatform;
-  countryCodes: readonly string[];
+  countryCode: string;
+  currency: string;
+  expectedLocalMin: number;
+  expectedLocalMax: number;
   minUsd: number;
   maxUsd: number;
   evidenceSourceUrl: string;
@@ -24,12 +27,14 @@ export type ClassifiablePricePoint = {
   countryCode: string;
   priceUsd: unknown;
   localPrice?: unknown;
+  currency?: string | null;
   dataQuality?: string | null;
   billingPlatform: CanonicalBillingPlatform;
 };
 
 export type ClassifiedPricePoint = {
   countryCode: string;
+  billingPlatform: CanonicalBillingPlatform;
   priceUsd: number;
   tier: PriceQualityTier;
   reason: string | null;
@@ -39,6 +44,7 @@ export type ClassifiedPricePoint = {
 
 export type ProductPriceQualityBreakdown = {
   canonicalPlatform: CanonicalBillingPlatform;
+  planPlatforms: Record<string, CanonicalBillingPlatform>;
   deterministicErrorCount: number;
   statisticalOutlierCount: number;
   verifiedOfficialExtremeCount: number;
@@ -47,34 +53,119 @@ export type ProductPriceQualityBreakdown = {
   items: Array<ClassifiedPricePoint & { planSlug: string }>;
 };
 
-// Explicit, auditable official-price exceptions with mandatory source URL and expiration TTL.
-// Once `expiresAt` passes, rows automatically revert to `statistical_outlier` for re-verification.
+// Explicit, per-country auditable official-price exceptions with mandatory currency,
+// local-price bounds, tight directional USD bounds, official source URL, and 90-day TTL.
+// Once `expiresAt` passes, rows automatically revert to `statistical_outlier`.
 export const TRUSTED_OFFICIAL_EXTREME_PRICE_RULES: readonly TrustedOfficialExtremePriceRule[] = [
   {
-    id: "apple-music-student-emerging-markets-2026q4",
+    id: "apple-music-student-ng-2026q4",
     productSlug: "apple-music",
     planSlug: "student",
     billingPlatform: "WEB",
-    countryCodes: ["NG", "IN", "EG", "RU", "TR"],
+    countryCode: "NG",
+    currency: "NGN",
+    expectedLocalMin: 700,
+    expectedLocalMax: 1200,
     minUsd: 0.45,
     maxUsd: 1.0,
-    evidenceSourceUrl: "https://www.apple.com/apple-music/",
-    evidenceSummary:
-      "Official Apple Music Web student monthly rates in NG (900 NGN), IN (69 INR), EG (39.99 EGP), RU (75 RUB), and TR (49.99 TRY) legitimately convert below $1.00 USD.",
+    evidenceSourceUrl: "https://www.apple.com/ng/apple-music/",
+    evidenceSummary: "Official Apple Music NG Web student monthly rate (900 NGN).",
     verifiedAt: "2026-12-06",
     expiresAt: "2027-03-06",
   },
   {
-    id: "spotify-family-global-spread-2026q4",
+    id: "apple-music-student-in-2026q4",
+    productSlug: "apple-music",
+    planSlug: "student",
+    billingPlatform: "WEB",
+    countryCode: "IN",
+    currency: "INR",
+    expectedLocalMin: 59,
+    expectedLocalMax: 99,
+    minUsd: 0.5,
+    maxUsd: 1.0,
+    evidenceSourceUrl: "https://www.apple.com/in/apple-music/",
+    evidenceSummary: "Official Apple Music IN Web student monthly rate (69 INR).",
+    verifiedAt: "2026-12-06",
+    expiresAt: "2027-03-06",
+  },
+  {
+    id: "apple-music-student-eg-2026q4",
+    productSlug: "apple-music",
+    planSlug: "student",
+    billingPlatform: "WEB",
+    countryCode: "EG",
+    currency: "EGP",
+    expectedLocalMin: 29.99,
+    expectedLocalMax: 59.99,
+    minUsd: 0.5,
+    maxUsd: 1.0,
+    evidenceSourceUrl: "https://www.apple.com/eg/apple-music/",
+    evidenceSummary: "Official Apple Music EG Web student monthly rate (39.99 EGP).",
+    verifiedAt: "2026-12-06",
+    expiresAt: "2027-03-06",
+  },
+  {
+    id: "apple-music-student-ru-2026q4",
+    productSlug: "apple-music",
+    planSlug: "student",
+    billingPlatform: "WEB",
+    countryCode: "RU",
+    currency: "RUB",
+    expectedLocalMin: 59,
+    expectedLocalMax: 99,
+    minUsd: 0.6,
+    maxUsd: 1.0,
+    evidenceSourceUrl: "https://www.apple.com/ru/apple-music/",
+    evidenceSummary: "Official Apple Music RU Web student monthly rate (75 RUB).",
+    verifiedAt: "2026-12-06",
+    expiresAt: "2027-03-06",
+  },
+  {
+    id: "apple-music-student-tr-2026q4",
+    productSlug: "apple-music",
+    planSlug: "student",
+    billingPlatform: "WEB",
+    countryCode: "TR",
+    currency: "TRY",
+    expectedLocalMin: 39.99,
+    expectedLocalMax: 69.99,
+    minUsd: 0.65,
+    maxUsd: 1.0,
+    evidenceSourceUrl: "https://www.apple.com/tr/apple-music/",
+    evidenceSummary: "Official Apple Music TR Web student monthly rate (49.99 TRY).",
+    verifiedAt: "2026-12-06",
+    expiresAt: "2027-03-06",
+  },
+  {
+    id: "spotify-family-ng-low-2026q4",
     productSlug: "spotify",
     planSlug: "family",
     billingPlatform: "WEB",
-    countryCodes: ["NG", "DK"],
+    countryCode: "NG",
+    currency: "NGN",
+    expectedLocalMin: 2000,
+    expectedLocalMax: 3500,
     minUsd: 1.2,
+    maxUsd: 3.0,
+    evidenceSourceUrl: "https://www.spotify.com/ng/premium/",
+    evidenceSummary: "Official Spotify NG Web Family monthly rate (2,500 NGN, low-end spread).",
+    verifiedAt: "2026-12-06",
+    expiresAt: "2027-03-06",
+  },
+  {
+    id: "spotify-family-dk-high-2026q4",
+    productSlug: "spotify",
+    planSlug: "family",
+    billingPlatform: "WEB",
+    countryCode: "DK",
+    currency: "DKK",
+    expectedLocalMin: 199,
+    expectedLocalMax: 269,
+    minUsd: 26.0,
     maxUsd: 40.0,
-    evidenceSourceUrl: "https://www.spotify.com/premium/",
-    evidenceSummary:
-      "Official Spotify Web Family monthly rates across 174 countries span NG (2,500 NGN, ~0.19x median) to DK (229 DKK, ~3.52x median).",
+    evidenceSourceUrl: "https://www.spotify.com/dk/premium/",
+    evidenceSummary: "Official Spotify DK Web Family monthly rate (229 DKK, high-end Nordic spread).",
     verifiedAt: "2026-12-06",
     expiresAt: "2027-03-06",
   },
@@ -96,9 +187,9 @@ function parseUtcEndOfDayMs(isoDate: string) {
 }
 
 /**
- * Mirrors public pricing detail display behavior: use IOS when a product has
- * published App Store prices; otherwise use WEB for Web-only products (such as
- * Spotify and Apple Music). Never mix IOS and WEB in one product's evaluation.
+ * Selects the single displayed billing platform for a plan or product:
+ * IOS when published App Store prices exist; WEB when only Web prices exist.
+ * Never mixes IOS and WEB within the same plan evaluation.
  */
 export function selectCanonicalBillingPlatform(
   prices: ReadonlyArray<{ billingPlatform: string }>,
@@ -115,6 +206,8 @@ function findMatchingTrustedRule({
   planSlug,
   billingPlatform,
   countryCode,
+  currency,
+  localPrice,
   priceUsd,
   dataQuality,
   rules,
@@ -124,6 +217,8 @@ function findMatchingTrustedRule({
   planSlug: string;
   billingPlatform: CanonicalBillingPlatform;
   countryCode: string;
+  currency?: string | null;
+  localPrice: number | null;
   priceUsd: number;
   dataQuality?: string | null;
   rules: readonly TrustedOfficialExtremePriceRule[];
@@ -133,6 +228,7 @@ function findMatchingTrustedRule({
     return { activeRule: null, expiredRule: null };
   }
   const normalizedCountry = countryCode.trim().toUpperCase();
+  const normalizedCurrency = (currency || "").trim().toUpperCase();
   let expiredRule: TrustedOfficialExtremePriceRule | null = null;
 
   for (const rule of rules) {
@@ -140,7 +236,11 @@ function findMatchingTrustedRule({
       rule.productSlug !== productSlug ||
       rule.planSlug !== planSlug ||
       rule.billingPlatform !== billingPlatform ||
-      !rule.countryCodes.includes(normalizedCountry) ||
+      rule.countryCode !== normalizedCountry ||
+      rule.currency !== normalizedCurrency ||
+      localPrice === null ||
+      localPrice < rule.expectedLocalMin ||
+      localPrice > rule.expectedLocalMax ||
       priceUsd < rule.minUsd ||
       priceUsd > rule.maxUsd
     ) {
@@ -172,6 +272,7 @@ export function classifyProductPlanPrices({
 }): ProductPriceQualityBreakdown {
   const allPrices = plans.flatMap((plan) => plan.regionPrices);
   const canonicalPlatform = selectCanonicalBillingPlatform(allPrices);
+  const planPlatforms: Record<string, CanonicalBillingPlatform> = {};
 
   let deterministicErrorCount = 0;
   let statisticalOutlierCount = 0;
@@ -181,8 +282,12 @@ export function classifyProductPlanPrices({
   const items: Array<ClassifiedPricePoint & { planSlug: string }> = [];
 
   for (const plan of plans) {
+    // Select canonical platform per plan so hybrid products with IOS-only and WEB-only plans
+    // evaluate each plan on the exact platform displayed on its public page without mixing.
+    const planPlatform = selectCanonicalBillingPlatform(plan.regionPrices);
+    planPlatforms[plan.slug] = planPlatform;
     const platformPrices = plan.regionPrices.filter(
-      (price) => price.billingPlatform === canonicalPlatform,
+      (price) => price.billingPlatform === planPlatform,
     );
     const finitePositivePrices = platformPrices
       .map((price) => Number(price.priceUsd))
@@ -193,7 +298,9 @@ export function classifyProductPlanPrices({
     for (const row of platformPrices) {
       const priceUsd = Number(row.priceUsd);
       const localPrice =
-        row.localPrice === undefined ? null : Number(row.localPrice);
+        row.localPrice === undefined || row.localPrice === null
+          ? null
+          : Number(row.localPrice);
 
       if (
         !Number.isFinite(priceUsd) ||
@@ -204,6 +311,7 @@ export function classifyProductPlanPrices({
         items.push({
           planSlug: plan.slug,
           countryCode: row.countryCode,
+          billingPlatform: planPlatform,
           priceUsd: Number.isFinite(priceUsd) ? priceUsd : 0,
           tier: "deterministic_error",
           reason: "Invalid or non-positive price value",
@@ -223,6 +331,7 @@ export function classifyProductPlanPrices({
         items.push({
           planSlug: plan.slug,
           countryCode: row.countryCode,
+          billingPlatform: planPlatform,
           priceUsd,
           tier: "normal",
           reason: null,
@@ -235,8 +344,10 @@ export function classifyProductPlanPrices({
       const { activeRule, expiredRule } = findMatchingTrustedRule({
         productSlug,
         planSlug: plan.slug,
-        billingPlatform: canonicalPlatform,
+        billingPlatform: planPlatform,
         countryCode: row.countryCode,
+        currency: row.currency,
+        localPrice,
         priceUsd,
         dataQuality: row.dataQuality,
         rules,
@@ -248,6 +359,7 @@ export function classifyProductPlanPrices({
         items.push({
           planSlug: plan.slug,
           countryCode: row.countryCode,
+          billingPlatform: planPlatform,
           priceUsd,
           tier: "verified_official_extreme",
           reason: activeRule.evidenceSummary,
@@ -261,6 +373,7 @@ export function classifyProductPlanPrices({
         items.push({
           planSlug: plan.slug,
           countryCode: row.countryCode,
+          billingPlatform: planPlatform,
           priceUsd,
           tier: "statistical_outlier",
           reason: expiredRule
@@ -281,6 +394,7 @@ export function classifyProductPlanPrices({
 
   return {
     canonicalPlatform,
+    planPlatforms,
     deterministicErrorCount,
     statisticalOutlierCount,
     verifiedOfficialExtremeCount,
