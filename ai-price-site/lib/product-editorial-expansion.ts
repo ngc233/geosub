@@ -714,6 +714,196 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  "pollo-ai": {
+    summary:
+      "Pollo AI 是一款从文字、图片或参考视频生成短片和图像的创作工具，可用于制作社交视频、故事片段和设计素材。本页比较 App Store 个人订阅价格，月付 Lite 和 Pro 主要按生成额度区分，也有按周计费的 Premium 套餐。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Pollo AI 官方套餐说明",
+    plans: {
+      lite: {
+        bestFor:
+          "平时以生成少量图片或短片为主，需要一份固定月度额度来制作个人素材的创作者。",
+        difference:
+          "Lite 是按月计费的入门付费档，生成积分额度比 Pro 小，适合使用频率较低的项目。",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      pro: {
+        bestFor:
+          "经常根据同一组素材制作多版视频或图片，需要增加生成量的个人创作者。",
+        difference:
+          "Pro 是月付的较高档位，提供更大的生成积分额度，也支持比 Lite 更多的并行任务。",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      "weekly-premium": {
+        bestFor:
+          "计划在一周左右集中制作个人短片或配图，希望按周支付订阅费用的创作者。",
+        difference:
+          "Weekly Premium 以周为计费周期，App Store 把它与按月计费的 Lite 和 Pro 分开列出。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/pollo-ai-ai-video-image/id6740024098",
+      },
+    },
+  },
+  "invideo-ai": {
+    summary:
+      "invideo AI 是一款结合 AI 视频生成和时间线剪辑的工具，可根据脚本或自有素材制作带配音的视频。Plus、Max 和 Generative 的主要差别是每月生成积分的额度。本页对比 App Store 个人订阅价格，方便按预期出片频率选择套餐。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 invideo AI 官方套餐说明",
+    plans: {
+      generative: {
+        bestFor:
+          "正在制作多场景短片，需要为同一镜头反复生成素材、挑选合适版本的个人创作者。",
+        difference:
+          "Generative 的每月生成积分多于 Max，适合短片制作中镜头较多、反复试做的工作量。",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      max: {
+        bestFor:
+          "定期发布短视频，需要在同一个月内完成素材生成和多次修改的个人创作者。",
+        difference:
+          "Max 的每月积分高于 Plus，给经常制作短内容的创作者留出更多生成和修改素材的余量。",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      plus: {
+        bestFor:
+          "刚开始尝试把脚本做成视频，或每月只制作少量单条短片的个人创作者。",
+        difference:
+          "Plus 是三档中每月生成积分较少的一档，适合试做单个镜头或完成轻量短视频项目。",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+    },
+  },
+  anghami: {
+    summary:
+      "Anghami 是提供阿拉伯音乐和播客的串流平台，付费档位主要按可使用会员权益的账号数量区分。Plus 适用一个账号，Family 让同住家人分别保留自己的音乐库和推荐。本页比较通过 App Store 购买的个人及家庭订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Anghami 官方套餐说明",
+    plans: {
+      family: {
+        bestFor:
+          "同住家人都想使用会员功能，同时分别保留自己的歌单、收藏和音乐推荐。",
+        difference:
+          "Family 在一个订阅中最多包含六个独立的 Plus 账号，供同一住址的家庭成员使用。",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567548-Anghami-Family-Plan-Subscription-Guide",
+      },
+      plus: {
+        bestFor:
+          "用自己的账号听歌，通勤或外出时希望提前下载曲目，也不希望播放被广告打断。",
+        difference:
+          "Plus 仅适用于一个账号，提供无广告听歌、下载曲目离线播放和查看歌词等权益。",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567168-Overview-of-Anghami-Subscription-Plans",
+      },
+    },
+  },
+  mubi: {
+    summary:
+      "MUBI 是由编辑选片的电影串流服务，片单涵盖知名导演与新锐创作者的作品。常规串流会员有月付和年付，主要区别是续费周期。这里比较各地区 App Store 的个人月付订阅价格，供按月使用选片和下载功能的观众参考。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 MUBI 官方套餐说明",
+    plans: {
+      monthly: {
+        bestFor:
+          "想从策展片单发现不同地区和年代的电影，并希望按月决定是否续订的观众。",
+        difference:
+          "这档会员按月续订，可在线观看策展片库，也能通过 iPhone 或 iPad 应用下载影片离线观看。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/mubi-stream-great-cinema/id626148774",
+      },
+    },
+  },
+  dramabox: {
+    summary:
+      "DramaBox 是以连载短剧为主的流媒体服务，提供都市情感、家庭故事等不同题材，适合用手机分段追剧。Membership 以订阅周期提供剧集观看权限。本页比较各地区 Apple App Store 可核验的个人订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 DramaBox 官方套餐说明",
+    plans: {
+      membership: {
+        bestFor:
+          "同时追看多部剧情短剧，希望用同一个会员订阅观看不同系列的个人观众。",
+        difference:
+          "Membership 提供订阅期内多部短剧的观看权限，通过 Apple 购买时可在账户设置管理续订。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
+      },
+    },
+  },
+  boomplay: {
+    summary:
+      "Boomplay 是可串流音乐和播客的应用，收录非洲流行音乐等曲风，并提供专辑和策划歌单。个人订阅与免费收听的差别主要在播放广告、离线下载和订阅者专属歌单。本页比较 App Store 个人月度订阅在各地区的价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Boomplay 官方套餐说明",
+    plans: {
+      premium: {
+        bestFor:
+          "常用 Boomplay 听专辑或歌单，希望播放不中断，也会在没网时收听已下载音乐的听众。",
+        difference:
+          "月度订阅提供音乐无广告播放、不限量的离线音乐下载，以及仅订阅者可用的精选歌单。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/boomplay-music-live-stream/id1437251983",
+      },
+    },
+  },
+  goodshort: {
+    summary:
+      "GoodShort 提供原创短剧和小说改编短片，片库覆盖现代爱情、校园故事等题材，便于在零碎时间观看。这里比较按周续订的 Weekly VIP，以各地区 Apple App Store 可核验的个人订阅价格为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 GoodShort 官方套餐说明",
+    plans: {
+      "weekly-vip": {
+        bestFor:
+          "常在通勤或等候时观看小说改编短剧，希望按周安排会员订阅的个人观众。",
+        difference:
+          "Weekly VIP 采用一周一个计费周期，会员通过 Apple 账户续订，自动续订可在订阅设置中关闭。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/goodshort-short-dramas-hub/id6448176203",
+      },
+    },
+  },
+  reelshort: {
+    summary:
+      "ReelShort 是以原创竖屏迷你剧为主的流媒体应用，单集较短，涵盖爱情故事和逆袭题材。Subscription 是按订阅期付费的观看方式。本页比较各地区 Apple App Store 可核验的个人订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 ReelShort 官方套餐说明",
+    plans: {
+      subscription: {
+        bestFor:
+          "喜欢在手机上连续观看竖屏迷你剧，并希望用 Apple 账户管理续订的个人观众。",
+        difference:
+          "Subscription 以订阅期提供剧集访问。通过 App Store 确认订阅后，Apple 账户负责扣款，可在账户订阅设置取消续订。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
+      },
+    },
+  },
 };
 
 const en: EditorialExpansion = {
@@ -1424,6 +1614,196 @@ const en: EditorialExpansion = {
           "Annual billing gives you the same Premium feature set as monthly billing, including plagiarism checks and 1,000 generative AI prompts per month.",
         sourceUrl:
           "https://support.grammarly.com/hc/en-us/articles/33347704601613-Updating-the-Grammarly-Premium-plan-to-the-Grammarly-Pro-plan",
+      },
+    },
+  },
+  "pollo-ai": {
+    summary:
+      "Pollo AI creates short videos and images from text, photos, or reference footage for social posts, stories, and design projects. This page compares individual App Store subscriptions. The monthly Lite and Pro tiers mainly differ in generation capacity, and Weekly Premium bills on a weekly cycle.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Pollo AI plan guide",
+    plans: {
+      lite: {
+        bestFor:
+          "Creators who make a few personal images or clips at a time and want a set monthly allowance for their projects.",
+        difference:
+          "Lite is the entry-level monthly paid tier, with a smaller generation-credit allowance than Pro for less frequent use.",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      pro: {
+        bestFor:
+          "Individual creators who often generate several video or image variations from the same material and need more capacity.",
+        difference:
+          "Pro is the higher monthly tier, with a larger credit allowance and more simultaneous generation jobs than Lite.",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      "weekly-premium": {
+        bestFor:
+          "Creators planning a week of focused work on a personal video or images who prefer a weekly subscription.",
+        difference:
+          "The App Store lists Weekly Premium as a weekly option alongside the separate monthly Lite and Pro plans.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/pollo-ai-ai-video-image/id6740024098",
+      },
+    },
+  },
+  "invideo-ai": {
+    summary:
+      "invideo AI combines AI video generation with timeline editing for creating narrated videos from a script or your own footage. Plus, Max, and Generative chiefly differ in their monthly generation credits. This page compares individual App Store subscription prices so you can match a tier to how often you create.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "invideo AI plan guide",
+    plans: {
+      generative: {
+        bestFor:
+          "Individual creators making a multi-scene short film who need to generate several versions of a shot before choosing one.",
+        difference:
+          "Generative includes more monthly generation credits than Max and is intended for short films with more shots and rounds of iteration.",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      max: {
+        bestFor:
+          "Individual creators who publish short videos regularly and need enough monthly capacity to generate and revise their footage.",
+        difference:
+          "Max offers more monthly credits than Plus, giving regular short-form creators more room to generate and revise footage.",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      plus: {
+        bestFor:
+          "Individual creators who are trying script-to-video tools or make only a few standalone clips each month.",
+        difference:
+          "Plus has the smallest monthly generation-credit allowance of these three tiers and suits shot tests or lighter short-video projects.",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+    },
+  },
+  anghami: {
+    summary:
+      "Anghami streams Arabic music and podcasts. Its paid plans differ mainly in how many accounts get member benefits. Plus covers one account, while Family lets members of the same household keep separate libraries and recommendations. This page compares App Store prices for individual and household subscriptions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Anghami plan guide",
+    plans: {
+      family: {
+        bestFor:
+          "Family members in the same household who want separate playlists, favorites and music recommendations.",
+        difference:
+          "One Family subscription covers up to six separate Plus accounts for members of the same household.",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567548-Anghami-Family-Plan-Subscription-Guide",
+      },
+      plus: {
+        bestFor:
+          "People who listen on their own account and want to download tracks for travel or listen without ads.",
+        difference:
+          "Plus applies to one account and adds ad-free listening, offline music downloads and on-screen lyrics.",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567168-Overview-of-Anghami-Subscription-Plans",
+      },
+    },
+  },
+  mubi: {
+    summary:
+      "MUBI is a curated film streaming service featuring work from established and emerging directors. The standard streaming membership is available monthly or annually, with a different renewal interval for each. This page compares individual App Store prices for the monthly subscription across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "MUBI plan guide",
+    plans: {
+      monthly: {
+        bestFor:
+          "Viewers who want to explore curated films from different places and eras and prefer to renew one month at a time.",
+        difference:
+          "The monthly membership renews each month and includes streaming and offline film downloads in the iPhone and iPad apps.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/mubi-stream-great-cinema/id626148774",
+      },
+    },
+  },
+  dramabox: {
+    summary:
+      "DramaBox streams episodic short dramas for mobile viewing, including contemporary romance and family stories. Membership provides viewing access for a subscription term. This page compares verified prices for individual App Store subscriptions by region.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "DramaBox plan guide",
+    plans: {
+      membership: {
+        bestFor:
+          "Viewers who follow several short dramas and want to watch different series with one membership.",
+        difference:
+          "Membership provides access to multiple short dramas for the subscription term. If purchased through Apple, renewal is managed in the Apple Account settings.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
+      },
+    },
+  },
+  boomplay: {
+    summary:
+      "Boomplay streams music and podcasts, with genres such as Afrobeats and a selection of albums and curated playlists. Paying for the monthly subscription changes the listening experience through ad-free playback, offline music downloads and subscriber playlists. This page compares regional App Store prices for that individual subscription.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Boomplay plan guide",
+    plans: {
+      premium: {
+        bestFor:
+          "Regular listeners who play albums or playlists on Boomplay and want to listen without interruptions or an internet connection.",
+        difference:
+          "The monthly subscription offers ad-free music playback, unlimited offline music downloads and curated playlists for subscribers.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/boomplay-music-live-stream/id1437251983",
+      },
+    },
+  },
+  goodshort: {
+    summary:
+      "GoodShort streams original shorts and adaptations of novels, including contemporary romance and school stories suited to viewing in short sessions. This page compares the weekly renewal option, Weekly VIP, using verified App Store prices for individual subscriptions by region.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "GoodShort plan guide",
+    plans: {
+      "weekly-vip": {
+        bestFor:
+          "Viewers who watch novel adaptations on commutes or while waiting and prefer to subscribe a week at a time.",
+        difference:
+          "Weekly VIP has a weekly billing cycle. Renewals are billed through the Apple Account, and automatic renewal can be turned off in subscription settings.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/goodshort-short-dramas-hub/id6448176203",
+      },
+    },
+  },
+  reelshort: {
+    summary:
+      "ReelShort streams original vertical miniseries in short episodes, including romances and comeback stories. Its subscription provides viewing access for the membership term. This page compares verified regional App Store prices for individual subscriptions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "ReelShort plan guide",
+    plans: {
+      subscription: {
+        bestFor:
+          "Viewers who like watching several episodes of a vertical series in a row on their phone and want to manage renewal through Apple.",
+        difference:
+          "Subscription offers access to series for a subscription term. The App Store charges the Apple Account after confirmation, and renewal can be cancelled in the account's subscription settings.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
       },
     },
   },

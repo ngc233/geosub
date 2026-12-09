@@ -43,6 +43,14 @@ const priorityPlans = {
   notability: ["plus-yearly", "pro"],
   todoist: ["pro-monthly", "pro-yearly"],
   grammarly: ["monthly", "yearly"],
+  "pollo-ai": ["lite", "pro", "weekly-premium"],
+  "invideo-ai": ["generative", "max", "plus"],
+  anghami: ["family", "plus"],
+  mubi: ["monthly"],
+  dramabox: ["membership"],
+  boomplay: ["premium"],
+  goodshort: ["weekly-vip"],
+  reelshort: ["subscription"],
 };
 
 const officialSourceHosts: Record<string, string[]> = {
@@ -80,6 +88,14 @@ const officialSourceHosts: Record<string, string[]> = {
   notability: ["support.gingerlabs.com", "www.notability.com"],
   todoist: ["www.todoist.com"],
   grammarly: ["support.grammarly.com"],
+  "pollo-ai": ["pollo.ai", "apps.apple.com"],
+  "invideo-ai": ["invideo.io"],
+  anghami: ["support.anghami.com"],
+  mubi: ["apps.apple.com"],
+  dramabox: ["apps.apple.com"],
+  boomplay: ["apps.apple.com"],
+  goodshort: ["apps.apple.com"],
+  reelshort: ["apps.apple.com"],
 };
 
 const legacyRouteProducts = new Set([
