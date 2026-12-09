@@ -281,8 +281,8 @@ export default function IpCheckClient({
               >
                 <span>
                   {isEn
-                    ? "Switch to a Los Angeles native VPN (¥5 off)"
-                    : "换用洛杉矶原生 VPN（立减 ¥5）"}
+                    ? "Switch to LA CN2-GIA native VPN (from ¥19.9)"
+                    : "换用洛杉矶 CN2-GIA 原生 VPN（券后 ¥19.9 起）"}
                 </span>
                 <PublicIcon name="ExternalLink" size={16} />
               </PartnerTrackedLink>
@@ -365,7 +365,7 @@ export default function IpCheckClient({
           data-gs-ui="button"
           className="gs-ip-accent-btn"
         >
-          <span>{isEn ? "Get US VPN (¥5 Off)" : "获取美区 VPN（立减 ¥5）"}</span>
+          <span>{isEn ? "Get US VPN (From ¥19.9)" : "获取美区 VPN（券后 ¥19.9 起）"}</span>
           <PublicIcon name="ExternalLink" size={16} />
         </PartnerTrackedLink>
       </aside>
