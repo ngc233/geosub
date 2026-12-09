@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
 import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTaskTimers } from './component-release-lib.mjs';
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
@@ -29,6 +29,7 @@ const root = safePath(env.GEOSUB_RELEASE_DIR || '/opt/geosub/releases');
 const repo = safePath(env.GEOSUB_REPO_DIR || '/opt/geosub/geosub');
 const envFile = safePath(env.GEOSUB_ENV_FILE || '/etc/geosub/geosub.env');
 const configFile = safePath(env.GEOSUB_ROLLING_CONFIG || '/etc/geosub/rolling.json');
+const systemdDir = safePath(env.GEOSUB_SYSTEMD_DIR || '/etc/systemd/system');
 const stateFile = path.join(root, 'rolling-state.json'),
   assets = safePath(env.GEOSUB_ASSET_DIR || path.join(root, 'assets')),
   live = path.join(root, 'live');
@@ -158,7 +159,7 @@ function proxySwitch(release) {
   if (!dump.includes(route(release.port, config.proxyAssets || assets).trim())) throw Error('Proxy mounted configuration is stale or differs from candidate route');
   proxy(['-s', 'reload']);
 }
-const activeTimers = () => managedTimers('/etc/systemd/system');
+const activeTimers = () => managedTimers(systemdDir);
 async function pauseTimers(selected = activeTimers()) {
   const snapshot = {};
   for (const timer of selected) {
@@ -198,7 +199,7 @@ function validateTaskUnits(release) {
     if (optionalGrowthTimers.includes(timer)) {
       // Preflight drop-in overrides BEFORE content fence, migration, traffic switch or disk writes.
       planTemporaryLiveDropIn({
-        systemdDir: '/etc/systemd/system',
+        systemdDir,
         unit,
         baseUnitText: taskUnitText(rawTemplate, live, root),
         liveDir: live,
@@ -209,25 +210,49 @@ function validateTaskUnits(release) {
 }
 function verifyOptionalLiveUnits(expectedUnits) {
   for (const { unit, expected } of expectedUnits) {
-    if (!fs.existsSync(`/etc/systemd/system/${unit}`)) continue;
+    if (!fs.existsSync(path.join(systemdDir, unit))) continue;
+    const loadOut = read('systemctl', ['show', unit, '--property=LoadState', '--value']);
     const execOut = read('systemctl', ['show', unit, '--property=ExecStart', '--value']);
     const wdOut = read('systemctl', ['show', unit, '--property=WorkingDirectory', '--value']);
+    const rootDirOut = read('systemctl', ['show', unit, '--property=RootDirectory', '--value']);
+    const userOut = read('systemctl', ['show', unit, '--property=User', '--value']);
+    const groupOut = read('systemctl', ['show', unit, '--property=Group', '--value']);
+    const passOut = read('systemctl', ['show', unit, '--property=PassEnvironment', '--value']);
     const envOut = read('systemctl', ['show', unit, '--property=Environment', '--value']);
+    const envFilesOut = read('systemctl', ['show', unit, '--property=EnvironmentFiles', '--value']);
+    const unsetOut = read('systemctl', ['show', unit, '--property=UnsetEnvironment', '--value']);
     const execCount = (execOut.match(/path=/g) || []).length;
     const argvMatch = execOut.match(/argv\[\]=([^;]+?)\s*;/);
     const actualCmd = argvMatch ? argvMatch[1].trim() : '';
-    const envTokens = envOut.trim().split(/\s+/).filter(Boolean);
+    const compiledEnv = effectiveEnvFileFromSystemctlShow({
+      passOut,
+      envOut,
+      envFilesOut,
+      unsetOut,
+    });
+    const extraHooksMatch = Object.entries(expected.extraExecHooks || {}).every(([prop, arr]) => {
+      const hookOut = read('systemctl', ['show', unit, `--property=${prop}`, '--value']);
+      return (hookOut.match(/path=/g) || []).length === arr.length;
+    });
     if (
+      loadOut !== 'loaded' ||
       execCount !== 1 ||
       actualCmd !== expected.execStarts[0] ||
+      !extraHooksMatch ||
       wdOut !== expected.workingDirectory ||
-      !envTokens.includes(`GEOSUB_ENV_FILE=${root}/task.env`)
+      rootDirOut !== expected.rootDirectory ||
+      userOut !== expected.user ||
+      groupOut !== expected.group ||
+      compiledEnv.envError ||
+      compiledEnv.ambiguousPassEnv ||
+      compiledEnv.envFile !== `${root}/task.env`
     ) {
       throw Error(`Optional service ${unit} effective systemd configuration differs from normalized template under ${live}`);
     }
   }
 }
 function taskUnits(release) {
+  const targetSystemdDir = typeof systemdDir === 'string' ? systemdDir : '/etc/systemd/system';
   const selectedTimers = typeof activeTimers === 'function' ? activeTimers() : timers;
   const pendingWrites = [];
   const expectedOptionalUnits = [];
@@ -237,7 +262,7 @@ function taskUnits(release) {
     if (typeof optionalGrowthTimers !== 'undefined' && optionalGrowthTimers.includes(timer) && !fs.existsSync(source)) continue;
     const text = taskUnitText(fs.readFileSync(source, 'utf8'), live, root);
     if (typeof planTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
-      planTemporaryLiveDropIn({ systemdDir: '/etc/systemd/system', unit, baseUnitText: text, liveDir: live, controlRoot: root });
+      planTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
       if (typeof effectiveSystemdService === 'function') {
         expectedOptionalUnits.push({ unit, expected: effectiveSystemdService(text, []) });
       }
@@ -249,9 +274,9 @@ function taskUnits(release) {
   atomic(path.join(root, 'web-runtime.env'), webRuntimeEnv(release), 0o640);
   run('chown', ['root:geosub', path.join(root, 'web-runtime.json'), path.join(root, 'web-runtime.env')]);
   for (const { timer, unit, text } of pendingWrites) {
-    atomic(`/etc/systemd/system/${unit}`, text, 0o644);
+    atomic(`${targetSystemdDir}/${unit}`, text, 0o644);
     if (typeof reconcileTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
-      reconcileTemporaryLiveDropIn({ systemdDir: '/etc/systemd/system', unit, baseUnitText: text, liveDir: live, controlRoot: root });
+      reconcileTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
     }
   }
   atomic(path.join(root, 'task.env'), `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\n`, 0o640);
