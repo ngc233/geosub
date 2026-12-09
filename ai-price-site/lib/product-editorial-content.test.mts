@@ -29,6 +29,20 @@ const priorityPlans = {
   viki: ["standard", "plus"],
   "youtube-premium": ["lite", "individual", "family"],
   kimi: ["moderato", "allegretto", "allegro", "vivace"],
+  canva: ["pro", "business"],
+  notion: ["plus"],
+  capcut: ["standard", "pro"],
+  "adobe-lightroom": ["premium-40gb", "premium-100gb"],
+  "microsoft-copilot": ["personal", "premium"],
+  "character-ai": ["plus"],
+  "le-chat": ["pro"],
+  runwayml: ["standard", "pro", "unlimited"],
+  "f1-tv": ["access", "pro"],
+  soundcloud: ["go-plus"],
+  "microsoft-365": ["basic", "family", "personal", "premium"],
+  notability: ["plus-yearly", "pro"],
+  todoist: ["pro-monthly", "pro-yearly"],
+  grammarly: ["monthly", "yearly"],
 };
 
 const officialSourceHosts: Record<string, string[]> = {
@@ -52,6 +66,20 @@ const officialSourceHosts: Record<string, string[]> = {
   viki: ["support.viki.com"],
   "youtube-premium": ["support.google.com"],
   kimi: ["www.kimi.com", "apps.apple.com"],
+  canva: ["www.canva.com"],
+  notion: ["www.notion.com"],
+  capcut: ["www.capcut.com"],
+  "adobe-lightroom": ["apps.apple.com"],
+  "microsoft-copilot": ["www.microsoft.com"],
+  "character-ai": ["support.character.ai"],
+  "le-chat": ["mistral.ai"],
+  runwayml: ["help.runwayml.com"],
+  "f1-tv": ["www.formula1.com"],
+  soundcloud: ["help.soundcloud.com"],
+  "microsoft-365": ["www.microsoft.com"],
+  notability: ["support.gingerlabs.com", "www.notability.com"],
+  todoist: ["www.todoist.com"],
+  grammarly: ["support.grammarly.com"],
 };
 
 const legacyRouteProducts = new Set([
@@ -172,6 +200,7 @@ test("Kimi has distinct localized guidance for every launched locale", () => {
 
 test("legacy renewal tiers are explicit and current plans remain eligible", () => {
   assert.equal(getPlanEditorialIndexingStatus("netflix", "basic"), "legacy");
+  assert.equal(getPlanEditorialIndexingStatus("runwayml", "unlimited"), "legacy");
   assert.equal(getPlanEditorialIndexingStatus("manus", "basic"), "legacy");
   assert.equal(getPlanEditorialIndexingStatus("manus", "plus"), "legacy");
   assert.equal(getPlanEditorialIndexingStatus("manus", "pro"), "current");
