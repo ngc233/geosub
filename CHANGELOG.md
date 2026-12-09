@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.44.4 - Unreleased
+
+- Add Chinese and English decision guidance for 40 published plans across 22 products, and release the explicit X Premium indexing hold.
+- The second batch covers Pollo AI, invideo AI, Anghami, MUBI, DramaBox, Boomplay, GoodShort, and ReelShort.
+- The sitemap adds 30 overview URLs across the two editorial batches and X Premium. Existing sitemap entries and plan promotion rules are preserved.
+- This application-only release has no database migration or backfill. Local verification uses the retained December 9 backup. Application rollback targets the retained 2.44.3 build at `985fc95` with an exact content-reader compatibility record and requires no database restore.
+- Fix the frontend cross-spawn security advisories by updating the lockfile to 7.1.1. Align the ChatGPT Pro 500 specification with its published status and the two Google AI Ultra display names with the published catalog.
+
 ## 2.36.1 - 2026-11-26
 
 - Redesign the Chinese game pricing vertical (`/zh/games` and dynamic `/zh/games/[slug]`) on a scalable multi-game architecture aligned with the 2.36.0 design system: adaptive featured/grid game directory with platform segments and 25-currency switching, H1-row recessed keycap platform/edition switchers, equal-height lowest-price and edition-comparison cards, conditional add-on upgrade notes, ranked six-column store tables, and native canvas FAQs.
