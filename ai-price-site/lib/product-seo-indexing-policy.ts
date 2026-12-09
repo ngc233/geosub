@@ -21,8 +21,11 @@ export function getProductSeoGateMode(
 }
 
 // Explicit approval state is separate from content quality. See SEO_POLICY.md.
+// The code-level index hold for x-premium was lifted on 2026-12-09.
+const indexReleaseHeldProductSlugs: ReadonlySet<string> = new Set();
+
 export function isProductIndexReleaseHeld(productSlug?: string) {
-  return productSlug === "x-premium";
+  return productSlug !== undefined && indexReleaseHeldProductSlugs.has(productSlug);
 }
 
 export function getProductSitemapDecision(
