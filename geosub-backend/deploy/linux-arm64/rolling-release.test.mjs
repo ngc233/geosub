@@ -1204,16 +1204,18 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
     { mode: 0o755 },
   );
 
+  const siblingLibHref = new URL('./rolling-release-lib.mjs', import.meta.url).href;
+  const siblingDir = new URL('.', import.meta.url).pathname;
   const probe = spawnSync(
     process.execPath,
     [
       '--input-type=module',
       '-e',
-      `import { systemdSearchDirs } from './geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs';
+      `import { systemdSearchDirs } from ${JSON.stringify(siblingLibHref)};
        console.log(JSON.stringify(systemdSearchDirs('/etc/systemd/system')));`,
     ],
     {
-      cwd: new URL('../../..', import.meta.url).pathname,
+      cwd: siblingDir,
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -1255,11 +1257,11 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
       [
         '--input-type=module',
         '-e',
-        `import { systemdSearchDirs } from './geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs';
+        `import { systemdSearchDirs } from ${JSON.stringify(siblingLibHref)};
          systemdSearchDirs('/etc/systemd/system');`,
       ],
       {
-        cwd: new URL('../../..', import.meta.url).pathname,
+        cwd: siblingDir,
         encoding: 'utf8',
         env: { ...process.env, PATH: `${mockBin}:${process.env.PATH || '/usr/bin:/bin'}` },
       },

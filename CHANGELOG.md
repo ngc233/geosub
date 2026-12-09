@@ -1,6 +1,11 @@
 # Changelog
 
-## 2.44.4 - Unreleased
+## 2.44.5 - 2026-12-10
+
+- Package the optional growth timer controller takeover (`geosub-growth-bing-shadow`, `geosub-growth-google-shadow`) as an installable release candidate (`2.44.5`), fixing the `UnitPath` test probes to resolve sibling modules inside the flat `/opt/geosub/releases/controllers/<SHA>` layout validated by `install-rolling-control.sh`.
+- Preserve `task.env` propagation across two-layer scheduled Bash task launches, preflight systemd `UnitPath` and drop-in conflicts before traffic switch, and retain exact application rollback compatibility to live `2.44.4` (`31d1fbba`) with no database migration.
+
+## 2.44.4 - 2026-12-09
 
 - Add Chinese and English decision guidance for 40 published plans across 22 products, and release the explicit X Premium indexing hold.
 - The second batch covers Pollo AI, invideo AI, Anghami, MUBI, DramaBox, Boomplay, GoodShort, and ReelShort.
