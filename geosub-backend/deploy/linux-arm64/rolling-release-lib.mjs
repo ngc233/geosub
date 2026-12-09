@@ -1,11 +1,69 @@
 import contentContract from './content-release-contract.cjs';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, lstatSync, statSync, readlinkSync, realpathSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname, basename, resolve } from 'node:path';
 export const timers = ['exchange-rate-sync', 'price-pipeline', 'collector-jobs', 'discovery-scan', 'analytics-aggregation', 'operations-brief', 'db-backup', 'event-retention'].map(x => `geosub-${x}.timer`);
 export const optionalGrowthTimers = ['growth-bing-shadow', 'growth-google-shadow'].map(x => `geosub-${x}.timer`);
 
 const asciiCompare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function defaultSystemdSearchDirsForPrefix(prefix = '', runtimeSystemdDir = undefined) {
+  // Complete System Unit Search Path in strict precedence order per systemd.unit(5).
+  const includeRun = runtimeSystemdDir !== null;
+  const primaryRunDir =
+    !includeRun
+      ? null
+      : runtimeSystemdDir !== undefined
+        ? runtimeSystemdDir
+        : `${prefix}/run/systemd/system`;
+  return [
+    `${prefix}/etc/systemd/system.control`,
+    includeRun ? `${prefix}/run/systemd/system.control` : null,
+    includeRun ? `${prefix}/run/systemd/transient` : null,
+    includeRun ? `${prefix}/run/systemd/generator.early` : null,
+    `${prefix}/etc/systemd/system`,
+    `${prefix}/etc/systemd/system.attached`,
+    primaryRunDir,
+    includeRun ? `${prefix}/run/systemd/system.attached` : null,
+    includeRun ? `${prefix}/run/systemd/generator` : null,
+    `${prefix}/usr/local/lib/systemd/system`,
+    `${prefix}/usr/lib/systemd/system`,
+    `${prefix}/lib/systemd/system`,
+    includeRun ? `${prefix}/run/systemd/generator.late` : null,
+  ].filter(Boolean);
+}
+
+export function applySystemdUnitPathEnv(unitPathEnv, defaultDirs) {
+  if (!unitPathEnv) return null;
+  const prependDefault = unitPathEnv.startsWith(':');
+  const appendDefault = unitPathEnv.endsWith(':');
+  const custom = unitPathEnv.split(':').filter(Boolean);
+  return [
+    ...(prependDefault ? defaultDirs : []),
+    ...custom,
+    ...(appendDefault ? defaultDirs : []),
+  ];
+}
+
+function queryHostSystemdUnitPath(defaultDirs) {
+  const fromEnv = applySystemdUnitPathEnv(process.env.SYSTEMD_UNIT_PATH || '', defaultDirs);
+  if (fromEnv && fromEnv.length > 0) return fromEnv;
+  try {
+    const res = spawnSync('systemctl', ['show', '--property=UnitPath', '--value'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    if (res.status === 0 && typeof res.stdout === 'string' && res.stdout.trim()) {
+      const parsed = parseSystemdWords(res.stdout.trim());
+      if (!parsed.invalid && parsed.words.length > 0) {
+        return parsed.words;
+      }
+    }
+  } catch {}
+  return defaultDirs;
+}
 
 export function systemdSearchDirs(
   systemdDir = '/etc/systemd/system',
@@ -17,21 +75,11 @@ export function systemdSearchDirs(
     rawDirs = searchDirs;
   } else if (Array.isArray(systemdDir)) {
     rawDirs = systemdDir;
+  } else if (systemdDir === '/etc/systemd/system' && runtimeSystemdDir === undefined) {
+    rawDirs = queryHostSystemdUnitPath(defaultSystemdSearchDirsForPrefix(''));
   } else if (typeof systemdDir === 'string' && systemdDir.endsWith('/etc/systemd/system')) {
     const prefix = systemdDir.slice(0, -'/etc/systemd/system'.length);
-    const runDir =
-      runtimeSystemdDir === null
-        ? null
-        : runtimeSystemdDir !== undefined
-          ? runtimeSystemdDir
-          : `${prefix}/run/systemd/system`;
-    rawDirs = [
-      systemdDir,
-      runDir,
-      `${prefix}/usr/local/lib/systemd/system`,
-      `${prefix}/usr/lib/systemd/system`,
-      `${prefix}/lib/systemd/system`,
-    ];
+    rawDirs = defaultSystemdSearchDirsForPrefix(prefix, runtimeSystemdDir);
   } else {
     rawDirs = [systemdDir, runtimeSystemdDir || null];
   }
@@ -52,7 +100,27 @@ export function systemdSearchDirs(
   return out;
 }
 
-function classifySystemdEntry(entryPath) {
+function deriveRootPrefixFromDirs(systemdDir, searchDirs) {
+  if (typeof systemdDir === 'string' && systemdDir !== '/etc/systemd/system' && systemdDir.endsWith('/etc/systemd/system')) {
+    return systemdDir.slice(0, -'/etc/systemd/system'.length);
+  }
+  if (Array.isArray(searchDirs)) {
+    const etcMatch = searchDirs.find(d => typeof d === 'string' && d !== '/etc/systemd/system' && d.endsWith('/etc/systemd/system'));
+    if (etcMatch) return etcMatch.slice(0, -'/etc/systemd/system'.length);
+  }
+  return '';
+}
+
+function classifySystemdEntry(entryPath, options = {}) {
+  const { rootPrefix = '', searchDirs = null, virtualFiles = null } = options;
+  const resolvedEntry = resolve(entryPath);
+  if (virtualFiles && virtualFiles.has(resolvedEntry)) {
+    const vText = virtualFiles.get(resolvedEntry);
+    if (vText === null) return { kind: 'masked', path: entryPath, resolvedPath: '/dev/null' };
+    return vText.length === 0
+      ? { kind: 'masked', path: entryPath, resolvedPath: resolvedEntry }
+      : { kind: 'regular', path: entryPath, resolvedPath: resolvedEntry };
+  }
   let st;
   try {
     st = lstatSync(entryPath);
@@ -68,9 +136,47 @@ function classifySystemdEntry(entryPath) {
       } catch {
         return { kind: 'dangling', path: entryPath, resolvedPath: null };
       }
-      const nextPath = resolve(dirname(cur), rawTarget);
-      if (rawTarget === '/dev/null' || nextPath === '/dev/null' || nextPath.endsWith('/dev/null')) {
+      if (rawTarget === '/dev/null') {
         return { kind: 'masked', path: entryPath, resolvedPath: '/dev/null' };
+      }
+      let nextPath = null;
+      if (!rawTarget.includes('/') && Array.isArray(searchDirs) && searchDirs.length > 0) {
+        // Bare unit filename symlinks (e.g. alias.service -> target.service) resolve across UnitPath.
+        for (const candidateDir of searchDirs) {
+          const p = resolve(join(candidateDir, rawTarget));
+          if (virtualFiles && virtualFiles.has(p)) {
+            nextPath = p;
+            break;
+          }
+          try {
+            lstatSync(p);
+            nextPath = p;
+            break;
+          } catch {}
+        }
+        if (!nextPath) {
+          nextPath = resolve(dirname(cur), rawTarget);
+        }
+      } else if (
+        rawTarget.startsWith('/') &&
+        rootPrefix &&
+        rawTarget !== rootPrefix &&
+        !rawTarget.startsWith(`${rootPrefix}/`) &&
+        !rawTarget.startsWith(`${resolve(rootPrefix)}/`)
+      ) {
+        nextPath = resolve(join(rootPrefix, rawTarget));
+      } else {
+        nextPath = resolve(dirname(cur), rawTarget);
+      }
+      if (nextPath === '/dev/null' || nextPath.endsWith('/dev/null')) {
+        return { kind: 'masked', path: entryPath, resolvedPath: '/dev/null' };
+      }
+      if (virtualFiles && virtualFiles.has(nextPath)) {
+        const vText = virtualFiles.get(nextPath);
+        if (vText === null) return { kind: 'masked', path: entryPath, resolvedPath: '/dev/null' };
+        return vText.length === 0
+          ? { kind: 'masked', path: entryPath, resolvedPath: nextPath }
+          : { kind: 'regular', path: entryPath, resolvedPath: nextPath };
       }
       let nextStat;
       try {
@@ -115,10 +221,12 @@ export function isMaskedSystemdUnit(unitPath) {
   return classifySystemdEntry(unitPath).kind === 'masked';
 }
 
-export function resolveLoadedSystemdUnit(searchDirs, unitName) {
+export function resolveLoadedSystemdUnit(searchDirs, unitName, options = {}) {
+  const rootPrefix = options.rootPrefix ?? deriveRootPrefixFromDirs(null, searchDirs);
+  const entryOpts = { rootPrefix, searchDirs, virtualFiles: options.virtualFiles || null };
   for (const dir of searchDirs) {
     const candidate = join(dir, unitName);
-    const entry = classifySystemdEntry(candidate);
+    const entry = classifySystemdEntry(candidate, entryOpts);
     if (entry.kind === 'masked') {
       return { state: 'masked', path: candidate, resolvedPath: entry.resolvedPath, dir };
     }
@@ -383,7 +491,9 @@ function unescapeSystemdChar(str, idx) {
   return { ok: false };
 }
 
-function parseSystemdWords(raw) {
+function parseSystemdWords(raw, { cunescape = true } = {}) {
+  // Mirrors systemd src/basic/extract-word.c extract_first_word (EXTRACT_UNQUOTE | optional EXTRACT_CUNESCAPE):
+  // quotes (' or ") may open and close anywhere within a word.
   const words = [];
   let i = 0;
   const n = raw.length;
@@ -391,45 +501,55 @@ function parseSystemdWords(raw) {
     while (i < n && /\s/.test(raw[i])) i++;
     if (i >= n) break;
     let quote = null;
-    if (raw[i] === '"' || raw[i] === "'") {
-      quote = raw[i];
-      i++;
-    }
     let word = '';
-    let closed = quote === null;
     while (i < n) {
       const c = raw[i];
       if (quote !== null) {
         if (c === quote) {
+          quote = null;
           i++;
-          closed = true;
-          if (i < n && !/\s/.test(raw[i])) return { words: [], invalid: true };
-          break;
+          continue;
         }
         if (c === '\\') {
-          const esc = unescapeSystemdChar(raw, i + 1);
-          if (!esc.ok) return { words: [], invalid: true };
-          word += esc.value;
-          i = esc.next;
+          if (i + 1 >= n) return { words: [], invalid: true };
+          if (cunescape) {
+            const esc = unescapeSystemdChar(raw, i + 1);
+            if (!esc.ok) return { words: [], invalid: true };
+            word += esc.value;
+            i = esc.next;
+          } else {
+            word += raw[i + 1];
+            i += 2;
+          }
           continue;
         }
         word += c;
         i++;
       } else {
         if (/\s/.test(c)) break;
-        if (c === '"' || c === "'") return { words: [], invalid: true };
+        if (c === '"' || c === "'") {
+          quote = c;
+          i++;
+          continue;
+        }
         if (c === '\\') {
-          const esc = unescapeSystemdChar(raw, i + 1);
-          if (!esc.ok) return { words: [], invalid: true };
-          word += esc.value;
-          i = esc.next;
+          if (i + 1 >= n) return { words: [], invalid: true };
+          if (cunescape) {
+            const esc = unescapeSystemdChar(raw, i + 1);
+            if (!esc.ok) return { words: [], invalid: true };
+            word += esc.value;
+            i = esc.next;
+          } else {
+            word += raw[i + 1];
+            i += 2;
+          }
           continue;
         }
         word += c;
         i++;
       }
     }
-    if (!closed) return { words: [], invalid: true };
+    if (quote !== null) return { words: [], invalid: true };
     words.push(word);
   }
   return { words, invalid: false };
@@ -564,63 +684,193 @@ function parseSystemdEnvFile(content) {
     }
   }
 
-  if (state === 'SINGLE_QUOTE_VALUE' || state === 'DOUBLE_QUOTE_VALUE' || state === 'DOUBLE_QUOTE_VALUE_ESCAPE') {
-    return { entries, invalid: true };
-  }
-  if (state === 'PRE_VALUE' || state === 'VALUE' || state === 'VALUE_ESCAPE') {
+  if (
+    state === 'PRE_VALUE' ||
+    state === 'VALUE' ||
+    state === 'VALUE_ESCAPE' ||
+    state === 'SINGLE_QUOTE_VALUE' ||
+    state === 'DOUBLE_QUOTE_VALUE' ||
+    state === 'DOUBLE_QUOTE_VALUE_ESCAPE'
+  ) {
     pushEntry();
   }
   return { entries, invalid: false, hasInvalidKey };
 }
 
-function globToRegExp(pattern) {
+function hasUnescapedGlobChars(segment) {
+  for (let i = 0; i < segment.length; i++) {
+    const c = segment[i];
+    if (c === '\\') {
+      i++;
+      continue;
+    }
+    if (c === '*' || c === '?' || c === '[') return true;
+  }
+  return false;
+}
+
+function unescapeGlobLiteral(segment) {
+  let out = '';
+  for (let i = 0; i < segment.length; i++) {
+    if (segment[i] === '\\' && i + 1 < segment.length) {
+      out += segment[i + 1];
+      i++;
+    } else {
+      out += segment[i];
+    }
+  }
+  return out;
+}
+
+function posixGlobSegmentToRegExp(segment) {
   let rx = '^';
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i];
-    if (c === '*') rx += '[^/]*';
-    else if (c === '?') rx += '[^/]';
-    else if ('\\^$.|+()[]{}'.includes(c)) rx += '\\' + c;
-    else rx += c;
+  let i = 0;
+  const n = segment.length;
+  while (i < n) {
+    const c = segment[i];
+    if (c === '\\') {
+      const lit = i + 1 < n ? segment[i + 1] : '\\';
+      rx += '\\^$.|+?*()[]{}'.includes(lit) ? `\\${lit}` : lit;
+      i += 2;
+      continue;
+    }
+    if (c === '*') {
+      rx += '[^/]*';
+      i++;
+      continue;
+    }
+    if (c === '?') {
+      rx += '[^/]';
+      i++;
+      continue;
+    }
+    if (c === '[') {
+      let j = i + 1;
+      let negated = false;
+      if (j < n && (segment[j] === '!' || segment[j] === '^')) {
+        negated = true;
+        j++;
+      }
+      let cls = '';
+      if (j < n && segment[j] === ']') {
+        cls += '\\]';
+        j++;
+      }
+      let closed = false;
+      while (j < n) {
+        if (segment[j] === ']') {
+          closed = true;
+          j++;
+          break;
+        }
+        if (segment[j] === '\\') {
+          cls += '\\\\';
+          j++;
+        } else if (segment[j] === '/') {
+          closed = false;
+          break;
+        } else {
+          cls += segment[j];
+          j++;
+        }
+      }
+      if (closed) {
+        rx += `[${negated ? '^/' : ''}${cls}]`;
+        i = j;
+        continue;
+      }
+      rx += '\\[';
+      i++;
+      continue;
+    }
+    rx += '\\^$.|+()[]{}'.includes(c) ? `\\${c}` : c;
+    i++;
   }
   rx += '$';
   return new RegExp(rx);
 }
 
-function resolveEnvFilePaths(rawPath, envOptions = {}) {
+function expandPosixGlob(absPattern) {
+  // Mirrors systemd safe_glob(fn, 0, &pglob): returns sorted matched paths, or [] on GLOB_NOMATCH.
+  const segments = absPattern.split('/').filter(Boolean);
+  if (segments.length === 0) return ['/'];
+  let current = ['/'];
+
+  for (let idx = 0; idx < segments.length; idx++) {
+    const seg = segments[idx];
+    const isLast = idx === segments.length - 1;
+    const next = [];
+
+    if (!hasUnescapedGlobChars(seg)) {
+      const lit = unescapeGlobLiteral(seg);
+      for (const baseDir of current) {
+        const candidate = join(baseDir, lit);
+        try {
+          lstatSync(candidate);
+          if (!isLast && !statSync(candidate).isDirectory()) continue;
+          next.push(candidate);
+        } catch {}
+      }
+    } else {
+      const allowLeadingDot = seg.startsWith('.') || seg.startsWith('\\.');
+      const rx = posixGlobSegmentToRegExp(seg);
+      for (const baseDir of current) {
+        let names;
+        try {
+          if (!statSync(baseDir).isDirectory()) continue;
+          names = readdirSync(baseDir);
+        } catch {
+          continue;
+        }
+        for (const name of names) {
+          if (name === '.' || name === '..') continue;
+          if (name.startsWith('.') && !allowLeadingDot) continue;
+          if (!rx.test(name)) continue;
+          const candidate = join(baseDir, name);
+          if (!isLast) {
+            try {
+              if (!statSync(candidate).isDirectory()) continue;
+            } catch {
+              continue;
+            }
+          }
+          next.push(candidate);
+        }
+      }
+    }
+    if (next.length === 0) return [];
+    current = next;
+  }
+  return current.sort(asciiCompare);
+}
+
+function resolveEnvFilePaths(rawPath, optional, envOptions = {}) {
   const { rootPrefix = '', isolatedTest = false } = envOptions;
   let mapped = rawPath;
   if (rootPrefix) {
     const resolvedRoot = resolve(rootPrefix);
     const resolvedRaw = resolve(rawPath);
+    const tmpBase = resolve(tmpdir());
+    let realTmpBase = tmpBase;
+    try {
+      realTmpBase = realpathSync(tmpBase);
+    } catch {}
+    const isExplicitTmpFixturePath =
+      resolvedRaw.startsWith(`${tmpBase}/`) || resolvedRaw.startsWith(`${realTmpBase}/`);
     if (
       rawPath !== rootPrefix &&
       !rawPath.startsWith(`${rootPrefix}/`) &&
       resolvedRaw !== resolvedRoot &&
-      !resolvedRaw.startsWith(`${resolvedRoot}/`)
+      !resolvedRaw.startsWith(`${resolvedRoot}/`) &&
+      !isExplicitTmpFixturePath
     ) {
       mapped = join(rootPrefix, rawPath);
     }
-  } else if (isolatedTest && rawPath === '/etc/geosub/geosub.env') {
+  } else if (isolatedTest && optional && rawPath === '/etc/geosub/geosub.env') {
     return { skippedIsolatedDefault: true, paths: [] };
   }
 
-  const base = basename(mapped);
-  if (base.includes('*') || base.includes('?')) {
-    const parent = dirname(mapped);
-    if (dirname(parent) !== dirname(parent) || parent.includes('*') || parent.includes('?')) {
-      return { error: true, paths: [] };
-    }
-    if (!existsSync(parent)) return { skippedMissingGlob: true, paths: [] };
-    const rx = globToRegExp(base);
-    let matches;
-    try {
-      matches = readdirSync(parent).filter(name => !name.startsWith('.') && rx.test(name)).sort(asciiCompare);
-    } catch {
-      return { error: true, paths: [] };
-    }
-    return { paths: matches.map(name => join(parent, name)) };
-  }
-  return { paths: [mapped] };
+  return { paths: expandPosixGlob(mapped) };
 }
 
 function compileSystemdEnvironment({
@@ -635,41 +885,51 @@ function compileSystemdEnvironment({
   let envError = false;
 
   for (const name of passEnvironment) {
-    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-      passedFromManager.add(name);
+    const expanded = expandDeterministicSpecifiers(name);
+    if (expanded.unresolved) {
+      envError = true;
+      continue;
+    }
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expanded.value)) {
+      passedFromManager.add(expanded.value);
     }
   }
 
   for (const entry of envEntries) {
-    const eq = entry.indexOf('=');
-    if (eq <= 0) continue;
-    const key = entry.slice(0, eq);
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    const rawVal = entry.slice(eq + 1);
-    const expanded = expandDeterministicSpecifiers(rawVal);
-    if (key === 'GEOSUB_ENV_FILE' && expanded.unresolved) {
+    const expanded = expandDeterministicSpecifiers(entry);
+    if (expanded.unresolved) {
       envError = true;
+      continue;
     }
-    envMap.set(key, expanded.value);
+    const eq = expanded.value.indexOf('=');
+    if (eq <= 0) continue;
+    const key = expanded.value.slice(0, eq);
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    const val = expanded.value.slice(eq + 1);
+    envMap.set(key, val);
     passedFromManager.delete(key);
   }
 
-  // Per systemd.exec(5), settings read from EnvironmentFile= override Environment=.
+  // Per systemd.exec(5) and src/core/execute.c (exec_context_load_environment):
+  // - Settings read from EnvironmentFile= override Environment=.
+  // - safe_glob returns -ENOENT when a pattern (literal or wildcard) matches zero files:
+  //   mandatory files (no '-' prefix) fail unit startup, while optional ('-') files are skipped.
   for (const spec of environmentFiles) {
     const expandedPath = expandDeterministicSpecifiers(spec.path);
-    if (expandedPath.unresolved || !expandedPath.value.startsWith('/')) {
+    if (expandedPath.unresolved) {
       envError = true;
       continue;
     }
-    const resolved = resolveEnvFilePaths(expandedPath.value, envOptions);
-    if (resolved.error) {
+    if (!expandedPath.value.startsWith('/')) {
       if (!spec.optional) envError = true;
       continue;
     }
-    if (resolved.skippedIsolatedDefault || resolved.skippedMissingGlob) {
+    const resolved = resolveEnvFilePaths(expandedPath.value, spec.optional, envOptions);
+    if (resolved.skippedIsolatedDefault) {
       continue;
     }
     if (resolved.paths.length === 0) {
+      if (!spec.optional) envError = true;
       continue;
     }
     for (const filePath of resolved.paths) {
@@ -694,18 +954,22 @@ function compileSystemdEnvironment({
 
   // Per systemd.exec(5), UnsetEnvironment= is applied as the final step after all sources.
   for (const item of unsetEnvironment) {
-    const eq = item.indexOf('=');
+    const expanded = expandDeterministicSpecifiers(item);
+    if (expanded.unresolved) {
+      envError = true;
+      continue;
+    }
+    const eq = expanded.value.indexOf('=');
     if (eq === -1) {
-      envMap.delete(item);
-      passedFromManager.delete(item);
+      envMap.delete(expanded.value);
+      passedFromManager.delete(expanded.value);
     } else if (eq > 0) {
-      const k = item.slice(0, eq);
-      const v = item.slice(eq + 1);
-      const expanded = expandDeterministicSpecifiers(v);
-      if (k === 'GEOSUB_ENV_FILE' && (expanded.unresolved || passedFromManager.has(k))) {
+      const k = expanded.value.slice(0, eq);
+      const v = expanded.value.slice(eq + 1);
+      if (k === 'GEOSUB_ENV_FILE' && passedFromManager.has(k)) {
         envError = true;
       }
-      if (envMap.get(k) === expanded.value) {
+      if (envMap.get(k) === v) {
         envMap.delete(k);
       }
     }
@@ -723,18 +987,20 @@ export function effectiveEnvFileFromSystemctlShow({
   envOut = '',
   envFilesOut = '',
   unsetOut = '',
-  envOptions = {},
+  systemdDir = '/etc/systemd/system',
+  envOptions = null,
 }) {
-  const passParsed = parseSystemdWords(passOut);
-  const envParsed = parseSystemdWords(envOut);
-  const unsetParsed = parseSystemdWords(unsetOut);
+  const resolvedEnvOptions = envOptions || deriveEnvOptions(systemdDir, null);
+  const passParsed = parseSystemdWords(passOut, { cunescape: false });
+  const envParsed = parseSystemdWords(envOut, { cunescape: true });
+  const unsetParsed = parseSystemdWords(unsetOut, { cunescape: true });
   if (passParsed.invalid || envParsed.invalid || unsetParsed.invalid) {
     return { envFile: '', envError: true, ambiguousPassEnv: false };
   }
   const environmentFiles = [];
   const trimmedFiles = envFilesOut.trim();
   if (trimmedFiles) {
-    const rx = /(.*?)\s*\(ignore_errors=(yes|no)\)/g;
+    const rx = /(.*?)\s*\(ignore_errors=(yes|no)\)/gs;
     let matchedAny = false;
     let lastEnd = 0;
     let m;
@@ -754,7 +1020,7 @@ export function effectiveEnvFileFromSystemctlShow({
     envEntries: envParsed.words,
     environmentFiles,
     unsetEnvironment: unsetParsed.words,
-    envOptions,
+    envOptions: resolvedEnvOptions,
   });
 }
 
@@ -772,6 +1038,8 @@ export function effectiveSystemdService(baseUnitText, dropIns = [], envOptions =
     ExecStop: [],
     ExecStopPost: [],
   };
+  let serviceType = '';
+  let execSearchPath = [];
   let workingDirectory = '';
   let rootDirectory = '';
   let rootImage = '';
@@ -803,6 +1071,11 @@ export function effectiveSystemdService(baseUnitText, dropIns = [], envOptions =
       } else if (Object.hasOwn(extraExecHooks, key)) {
         if (!val) extraExecHooks[key] = [];
         else extraExecHooks[key].push(val);
+      } else if (key === 'Type') {
+        serviceType = val;
+      } else if (key === 'ExecSearchPath') {
+        if (!val) execSearchPath = [];
+        else execSearchPath.push(val);
       } else if (key === 'WorkingDirectory') {
         workingDirectory = val;
       } else if (key === 'RootDirectory') {
@@ -818,43 +1091,36 @@ export function effectiveSystemdService(baseUnitText, dropIns = [], envOptions =
       } else if (key === 'PassEnvironment') {
         if (!val) passEnvironment = [];
         else {
-          const parsed = parseSystemdWords(val);
+          const parsed = parseSystemdWords(val, { cunescape: false });
           if (parsed.invalid) syntaxError = true;
           else passEnvironment.push(...parsed.words);
         }
       } else if (key === 'Environment') {
         if (!val) envEntries = [];
         else {
-          const parsed = parseSystemdWords(val);
+          const parsed = parseSystemdWords(val, { cunescape: true });
           if (parsed.invalid) syntaxError = true;
           else envEntries.push(...parsed.words);
         }
       } else if (key === 'EnvironmentFile') {
+        // Mirrors config_parse_unit_env_file in src/core/load-fragment.c:
+        // empty resets list; rvalue is a single unquoted path (optional leading '-');
+        // non-absolute paths after specifier expansion are warned and ignored.
         if (!val) environmentFiles = [];
         else {
-          let optional = false;
-          let rest = val;
-          if (rest.startsWith('-') && !rest.startsWith('-\t') && !rest.startsWith('- ')) {
-            optional = true;
-            rest = rest.slice(1).trim();
-          }
-          const parsed = parseSystemdWords(rest);
-          if (parsed.invalid || parsed.words.length !== 1) {
+          const optional = val.startsWith('-');
+          const rawFileArg = optional ? val.slice(1) : val;
+          const expanded = expandDeterministicSpecifiers(rawFileArg);
+          if (expanded.unresolved) {
             syntaxError = true;
-          } else {
-            let fileArg = parsed.words[0];
-            if (!optional && fileArg.startsWith('-')) {
-              optional = true;
-              fileArg = fileArg.slice(1);
-            }
-            if (!fileArg) syntaxError = true;
-            else environmentFiles.push({ path: fileArg, optional });
+          } else if (expanded.value.startsWith('/')) {
+            environmentFiles.push({ path: expanded.value, optional });
           }
         }
       } else if (key === 'UnsetEnvironment') {
         if (!val) unsetEnvironment = [];
         else {
-          const parsed = parseSystemdWords(val);
+          const parsed = parseSystemdWords(val, { cunescape: true });
           if (parsed.invalid) syntaxError = true;
           else unsetEnvironment.push(...parsed.words);
         }
@@ -871,8 +1137,10 @@ export function effectiveSystemdService(baseUnitText, dropIns = [], envOptions =
   });
 
   return {
+    serviceType,
     execStarts,
     extraExecHooks,
+    execSearchPath,
     workingDirectory,
     rootDirectory,
     rootImage,
@@ -899,9 +1167,11 @@ export function isCanonicalLiveServiceState(
   if (effective.syntaxError || effective.envError || effective.ambiguousPassEnv) return false;
   if (expected.syntaxError || expected.envError || expected.ambiguousPassEnv) return false;
   if (expected.execStarts.length !== 1 || !expected.workingDirectory) return false;
+  if (effective.serviceType !== expected.serviceType) return false;
   if (effective.execStarts.length !== 1) return false;
   if (effective.execStarts[0] !== expected.execStarts[0]) return false;
   if (JSON.stringify(effective.extraExecHooks) !== JSON.stringify(expected.extraExecHooks)) return false;
+  if (JSON.stringify(effective.execSearchPath) !== JSON.stringify(expected.execSearchPath)) return false;
   if (effective.workingDirectory !== expected.workingDirectory) return false;
   if (effective.rootDirectory !== expected.rootDirectory || effective.rootImage !== expected.rootImage) return false;
   if (
@@ -983,7 +1253,9 @@ export function expandSystemdDropInUnitNames(unitName, out = []) {
   return out;
 }
 
-function discoverSystemdUnitAliases(dirs, unitName, unitType) {
+function discoverSystemdUnitAliases(dirs, unitName, unitType, options = {}) {
+  const rootPrefix = options.rootPrefix ?? deriveRootPrefixFromDirs(null, dirs);
+  const virtualFiles = options.virtualFiles || null;
   const aliases = new Set();
   for (const dir of dirs) {
     let entries;
@@ -997,7 +1269,7 @@ function discoverSystemdUnitAliases(dirs, unitName, unitType) {
       if (d.name.startsWith('.')) continue;
       try {
         const rawTarget = readlinkSync(join(dir, d.name));
-        const loaded = resolveLoadedSystemdUnit(dirs, d.name);
+        const loaded = resolveLoadedSystemdUnit(dirs, d.name, { rootPrefix, virtualFiles });
         if (loaded.state !== 'loaded') continue;
         if (
           basename(rawTarget) === unitName ||
@@ -1019,6 +1291,8 @@ export function collectSystemdDropIns(
   let dirs;
   let ignorePaths = new Set();
   let overlayFiles = new Map();
+  let virtualUnits = null;
+  let rootPrefix = '';
 
   if (
     runtimeSystemdDirOrOptions &&
@@ -1038,18 +1312,36 @@ export function collectSystemdDropIns(
         [...runtimeSystemdDirOrOptions.overlayFiles.entries()].map(([p, t]) => [resolve(p), t]),
       );
     }
+    if (runtimeSystemdDirOrOptions.virtualUnits) {
+      virtualUnits = new Map(
+        [...runtimeSystemdDirOrOptions.virtualUnits.entries()].map(([p, t]) => [resolve(p), t]),
+      );
+    }
+    rootPrefix =
+      runtimeSystemdDirOrOptions.rootPrefix ??
+      deriveRootPrefixFromDirs(
+        typeof systemdDirOrDirs === 'string' ? systemdDirOrDirs : null,
+        dirs,
+      );
   } else {
     dirs = systemdSearchDirs(systemdDirOrDirs, runtimeSystemdDirOrOptions);
+    rootPrefix = deriveRootPrefixFromDirs(
+      typeof systemdDirOrDirs === 'string' ? systemdDirOrDirs : null,
+      dirs,
+    );
   }
 
   const dot = unit.lastIndexOf('.');
   if (dot <= 0 || dot === unit.length - 1) return [];
   const unitType = unit.slice(dot + 1);
   const expandedNames = expandSystemdDropInUnitNames(unit);
-  const aliases = discoverSystemdUnitAliases(dirs, unit, unitType);
+  const aliases = discoverSystemdUnitAliases(dirs, unit, unitType, {
+    rootPrefix,
+    virtualFiles: virtualUnits,
+  });
 
   // Follow systemd src/shared/dropin.c (unit_file_find_dropin_dirs) directory priority order:
-  // 1. Unit + template + dash-prefix hierarchy across search paths (/etc > /run > /usr/local/lib > /usr/lib > /lib)
+  // 1. Unit + template + dash-prefix hierarchy across search paths
   // 2. Unit aliases across search paths
   // 3. Top-level <type>.d (e.g. service.d) across search paths (lowest specificity)
   const dropInDirs = [];
@@ -1113,8 +1405,8 @@ export function collectSystemdDropIns(
         continue;
       }
 
-      const entry = classifySystemdEntry(full);
-      if (entry.kind === 'masked') {
+      const entry = classifySystemdEntry(full, { rootPrefix });
+      if (entry.kind === 'masked' || entry.kind === 'dangling') {
         seenNames.add(name);
       } else if (entry.kind === 'regular') {
         seenNames.add(name);
@@ -1127,22 +1419,32 @@ export function collectSystemdDropIns(
 }
 
 function deriveEnvOptions(systemdDir, searchDirs) {
-  const primaryEtc =
-    typeof systemdDir === 'string'
-      ? systemdDir
-      : Array.isArray(searchDirs) && searchDirs.length > 0
-        ? searchDirs[0]
-        : '/etc/systemd/system';
-  if (primaryEtc === '/etc/systemd/system') {
+  const rootPrefix = deriveRootPrefixFromDirs(systemdDir, searchDirs);
+  if (systemdDir === '/etc/systemd/system') {
     return { rootPrefix: '', isolatedTest: false };
   }
-  if (primaryEtc.endsWith('/etc/systemd/system')) {
-    return {
-      rootPrefix: primaryEtc.slice(0, -'/etc/systemd/system'.length),
-      isolatedTest: true,
-    };
+  if (rootPrefix) {
+    return { rootPrefix, isolatedTest: true };
   }
   return { rootPrefix: '', isolatedTest: true };
+}
+
+function findDirIndexInSearchPath(dirs, targetDir) {
+  const resolvedTarget = resolve(targetDir);
+  let targetReal = null;
+  try {
+    if (existsSync(resolvedTarget)) targetReal = realpathSync(resolvedTarget);
+  } catch {}
+  for (let i = 0; i < dirs.length; i++) {
+    const d = resolve(dirs[i]);
+    if (d === resolvedTarget) return i;
+    if (targetReal) {
+      try {
+        if (existsSync(d) && realpathSync(d) === targetReal) return i;
+      } catch {}
+    }
+  }
+  return -1;
 }
 
 export function planTemporaryLiveDropIn({
@@ -1164,23 +1466,42 @@ export function planTemporaryLiveDropIn({
   const dirs = systemdSearchDirs(systemdDir, runtimeSystemdDir, searchDirs);
   const envOptions = deriveEnvOptions(systemdDir, dirs);
   const etcDir = resolve(systemdDir);
+  const etcIdx = findDirIndexInSearchPath(dirs, etcDir);
+  if (etcIdx === -1) {
+    throw Error(`Conflicting systemd unit path on ${unit}; ${etcDir} is not in effective UnitPath`);
+  }
+  if (etcIdx > 0) {
+    const higherBaseUnit = resolveLoadedSystemdUnit(dirs.slice(0, etcIdx), unit, {
+      rootPrefix: envOptions.rootPrefix,
+    });
+    if (higherBaseUnit.state !== 'missing') {
+      throw Error(
+        `Conflicting systemd unit override on ${unit}; higher-precedence unit at ${higherBaseUnit.path} shadows ${etcDir}`,
+      );
+    }
+  }
+
   const dropInDir = join(etcDir, `${unit}.d`);
   const tempName = '20-live-slot.conf';
   const tempPath = resolve(join(dropInDir, tempName));
-  const dropInDirEntry = classifySystemdEntry(dropInDir);
+  const dropInDirEntry = classifySystemdEntry(dropInDir, { rootPrefix: envOptions.rootPrefix });
   if (dropInDirEntry.kind !== 'missing' && dropInDirEntry.kind !== 'directory') {
     throw Error(`Conflicting systemd drop-in override on ${unit}; ${dropInDir} is not a directory`);
   }
-  const tempPathEntry = classifySystemdEntry(tempPath);
+  const tempPathEntry = classifySystemdEntry(tempPath, { rootPrefix: envOptions.rootPrefix });
   if (tempPathEntry.kind === 'directory') {
     throw Error(`Conflicting systemd drop-in override on ${unit}; ${tempPath} is a directory`);
   }
+
+  const virtualUnits = new Map([[resolve(join(etcDir, unit)), baseUnitText]]);
 
   // Re-evaluate drop-ins ignoring ONLY /etc's tempPath so any shadowed same-named
   // 20-live-slot.conf in /run, /usr/lib, or inherited *.d directories is exposed.
   const withoutTempDropIns = collectSystemdDropIns(dirs, unit, {
     searchDirs: dirs,
     ignorePaths: new Set([tempPath]),
+    virtualUnits,
+    rootPrefix: envOptions.rootPrefix,
   });
   const withoutTemp = effectiveSystemdService(baseUnitText, withoutTempDropIns, envOptions);
 
@@ -1198,6 +1519,8 @@ export function planTemporaryLiveDropIn({
   const withTempDropIns = collectSystemdDropIns(dirs, unit, {
     searchDirs: dirs,
     overlayFiles: new Map([[tempPath, dropInText]]),
+    virtualUnits,
+    rootPrefix: envOptions.rootPrefix,
   });
   const withTemp = effectiveSystemdService(baseUnitText, withTempDropIns, envOptions);
   if (!isCanonicalLiveServiceState(withTemp, baseUnitText, liveDir, controlRoot, envOptions)) {

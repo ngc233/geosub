@@ -46,7 +46,7 @@ let config,
 const controlEnv = process.env;
 const enabled = name => {
   const value = spawnSync('systemctl', ['is-enabled', name], {encoding:'utf8'}).stdout.trim();
-  if (!['enabled','disabled','static','indirect','enabled-runtime'].includes(value)) throw Error('Unknown timer enablement');
+  if (!['enabled','disabled','static','indirect','enabled-runtime','linked','linked-runtime','alias','generated','transient'].includes(value)) throw Error('Unknown timer enablement');
   return value;
 };
 function proxy(args, capture = false) {
@@ -212,6 +212,7 @@ function verifyOptionalLiveUnits(expectedUnits) {
   for (const { unit, expected } of expectedUnits) {
     if (!fs.existsSync(path.join(systemdDir, unit))) continue;
     const loadOut = read('systemctl', ['show', unit, '--property=LoadState', '--value']);
+    const typeOut = read('systemctl', ['show', unit, '--property=Type', '--value']);
     const execOut = read('systemctl', ['show', unit, '--property=ExecStart', '--value']);
     const wdOut = read('systemctl', ['show', unit, '--property=WorkingDirectory', '--value']);
     const rootDirOut = read('systemctl', ['show', unit, '--property=RootDirectory', '--value']);
@@ -229,6 +230,7 @@ function verifyOptionalLiveUnits(expectedUnits) {
       envOut,
       envFilesOut,
       unsetOut,
+      systemdDir,
     });
     const extraHooksMatch = Object.entries(expected.extraExecHooks || {}).every(([prop, arr]) => {
       const hookOut = read('systemctl', ['show', unit, `--property=${prop}`, '--value']);
@@ -236,8 +238,11 @@ function verifyOptionalLiveUnits(expectedUnits) {
     });
     if (
       loadOut !== 'loaded' ||
+      (expected.serviceType && typeOut !== expected.serviceType) ||
       execCount !== 1 ||
       actualCmd !== expected.execStarts[0] ||
+      execOut.includes('ignore_errors=yes') ||
+      execOut.includes('ignore-failure') ||
       !extraHooksMatch ||
       wdOut !== expected.workingDirectory ||
       rootDirOut !== expected.rootDirectory ||
@@ -262,9 +267,9 @@ function taskUnits(release) {
     if (typeof optionalGrowthTimers !== 'undefined' && optionalGrowthTimers.includes(timer) && !fs.existsSync(source)) continue;
     const text = taskUnitText(fs.readFileSync(source, 'utf8'), live, root);
     if (typeof planTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
-      planTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
+      const planned = planTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
       if (typeof effectiveSystemdService === 'function') {
-        expectedOptionalUnits.push({ unit, expected: effectiveSystemdService(text, []) });
+        expectedOptionalUnits.push({ unit, expected: planned.effective });
       }
     }
     pendingWrites.push({ timer, unit, text });
@@ -279,8 +284,9 @@ function taskUnits(release) {
       reconcileTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
     }
   }
-  atomic(path.join(root, 'task.env'), `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\n`, 0o640);
-  run('chown', ['root:geosub', path.join(root, 'task.env')]);
+  const taskEnvFile = path.join(root, 'task.env');
+  atomic(taskEnvFile, `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\nexport GEOSUB_ENV_FILE='${taskEnvFile}'\n`, 0o640);
+  run('chown', ['root:geosub', taskEnvFile]);
   run('systemctl', ['daemon-reload']);
   if (typeof verifyOptionalLiveUnits === 'function' && expectedOptionalUnits.length) verifyOptionalLiveUnits(expectedOptionalUnits);
 }
