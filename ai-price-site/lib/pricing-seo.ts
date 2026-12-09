@@ -53,11 +53,10 @@ export function buildPricingStructuredData({
   const pageUrl = new URL(path, siteUrl).toString();
   const language = getSiteLocaleDefinition(locale).htmlLang;
   const dateModified = plan.freshness?.pageUpdatedAt || product.updatedAt;
+  const hasRegionalPrices = plan.regions.length > 0;
 
-  return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
+  const primaryNode = hasRegionalPrices
+    ? {
         "@type": "Dataset",
         "@id": `${pageUrl}#dataset`,
         name: title,
@@ -83,22 +82,38 @@ export function buildPricingStructuredData({
           name: region.country,
           identifier: region.code,
         })),
-      },
-      {
-        "@type": "FAQPage",
-        "@id": `${pageUrl}#faq`,
+      }
+    : {
+        "@type": "WebPage",
+        "@id": `${pageUrl}#webpage`,
+        name: title,
+        description,
         url: pageUrl,
         inLanguage: language,
-        mainEntity: faqs.map((faq) => ({
-          "@type": "Question",
-          name: faq.q,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: faq.a,
-          },
-        })),
-      },
-    ],
+        ...(dateModified ? { dateModified } : {}),
+      };
+
+  const graph: Array<Record<string, unknown>> = [primaryNode];
+  if (faqs.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${pageUrl}#faq`,
+      url: pageUrl,
+      inLanguage: language,
+      mainEntity: faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.a,
+        },
+      })),
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
   };
 }
 

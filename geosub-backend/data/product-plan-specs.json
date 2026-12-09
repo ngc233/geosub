@@ -143,13 +143,16 @@
   },
   "claude": {
     "name": "Claude",
+    "exact_plan_aliases": true,
     "plans": [
       {
         "slug": "pro",
         "name": "Claude Pro",
         "aliases": [
           "claude pro",
-          "pro"
+          "claude pro monthly",
+          "pro",
+          "pro monthly"
         ],
         "sort_order": 10,
         "expected_monthly_usd_min": 8,
@@ -160,8 +163,14 @@
         "name": "Claude Max 5x",
         "aliases": [
           "claude max 5x",
+          "claude max 5x monthly",
           "max 5x",
-          "max-5x"
+          "max 5x monthly",
+          "max-5x",
+          "claude max",
+          "claude max monthly",
+          "max",
+          "max monthly"
         ],
         "sort_order": 20,
         "expected_monthly_usd_min": 40,
@@ -172,8 +181,14 @@
         "name": "Claude Max 20x",
         "aliases": [
           "claude max 20x",
+          "claude max 20x monthly",
           "max 20x",
-          "max-20x"
+          "max 20x monthly",
+          "max-20x",
+          "claude ultra",
+          "claude ultra monthly",
+          "ultra",
+          "ultra monthly"
         ],
         "sort_order": 30,
         "expected_monthly_usd_min": 80,

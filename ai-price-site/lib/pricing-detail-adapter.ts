@@ -403,7 +403,9 @@ function buildProductFromRows(
       };
     });
 
-  const defaultPlan = plans[0]?.slug || "";
+  const primaryPricedPlan =
+    plans.find((plan) => plan.regions.length > 0) || plans[0];
+  const defaultPlan = primaryPricedPlan?.slug || "";
   return {
     slug: firstRow.product_slug,
     category:
@@ -432,7 +434,7 @@ function buildProductFromRows(
     logoUrl: firstRow.product_logo_url || undefined,
     officialUrl: firstRow.product_official_url || undefined,
     defaultPlan,
-    updatedAt: plans[0]?.freshness?.pageUpdatedAt || "",
+    updatedAt: primaryPricedPlan?.freshness?.pageUpdatedAt || "",
     sourceNote:
       locale === "zh"
         ? "正式价格来自已复核的公开平台地区价格，页面按当前套餐单独计算日期与可信状态。"
@@ -524,12 +526,12 @@ export async function getPricingDetailProduct(
       rp.data_quality::text AS data_quality
     FROM products p
     JOIN plans pl ON pl.product_id = p.id
-    JOIN region_prices rp
+    LEFT JOIN region_prices rp
       ON rp.product_id = p.id
       AND rp.plan_id = pl.id
       AND rp.status = 'published'
       AND rp.price_usd IS NOT NULL
-    JOIN countries c ON c.id = rp.country_id
+    LEFT JOIN countries c ON c.id = rp.country_id
     LEFT JOIN price_sources source ON source.id = rp.primary_source_id
     LEFT JOIN country_tax_profiles tax_profile
       ON tax_profile.country_id = c.id
