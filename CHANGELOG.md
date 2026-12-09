@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.44.6 - 2026-12-09
+
+- Restore the latest Bing Webmaster snapshot on the admin Growth page. Accept API-key and continuity diagnostics, validate the complete provider series, and display the latest 91 calendar days with their observed counts.
+- Prepare a website-only rollout without SQL or Prisma migrations, backfill, collector changes, or search-engine submissions. The retained production 2.44.4 website (`31d1fbba`) has an exact rollback registration and requires no database restore.
+
 ## 2.44.5 - 2026-12-10
 
 - Package the optional growth timer controller takeover (`geosub-growth-bing-shadow`, `geosub-growth-google-shadow`) as an installable release candidate (`2.44.5`), fixing the `UnitPath` test probes to resolve sibling modules inside the flat `/opt/geosub/releases/controllers/<SHA>` layout validated by `install-rolling-control.sh`.
