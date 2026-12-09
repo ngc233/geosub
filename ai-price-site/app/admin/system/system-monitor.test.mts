@@ -35,6 +35,8 @@ test("system monitor exposes every scheduled production task", () => {
     "operations_brief",
     "database_backup",
     "event_retention",
+    "growth_bing_shadow",
+    "growth_google_shadow",
   ]) {
     assert.match(monitor, new RegExp(`key: "${taskKey}"`));
   }
@@ -74,6 +76,8 @@ test("Linux scheduled services record start and completion heartbeats", () => {
     ["geosub-operations-brief.service", "operations_brief"],
     ["geosub-db-backup.service", "database_backup"],
     ["geosub-event-retention.service", "event_retention"],
+    ["geosub-growth-bing-shadow.service", "growth_bing_shadow"],
+    ["geosub-growth-google-shadow.service", "growth_google_shadow"],
   ];
 
   for (const [serviceName, taskKey] of services) {

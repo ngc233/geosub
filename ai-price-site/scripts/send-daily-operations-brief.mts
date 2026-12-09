@@ -7,20 +7,37 @@ for (const fileName of [".env.local", ".env"]) {
   if (existsSync(path)) config({ path, override: false, quiet: true });
 }
 
-const [{ buildDailyOperationsBrief }, { getDailyOperationsSummary }, { deliverDailyOperationsBrief }] = await Promise.all([
+const [
+  { buildDailyOperationsBrief },
+  { getDailyOperationsSummary },
+  { deliverDailyOperationsBrief },
+  { getGrowthShadowHealthEvaluations },
+  { growthShadowHealthToOperationItems },
+] = await Promise.all([
   import("../lib/daily-operations-brief.ts"),
   import("../lib/admin-daily-operations.ts"),
   import("../lib/operations-notification.ts"),
+  import("../lib/system-task-monitor.ts"),
+  import("../lib/growth-shadow-health.ts"),
 ]);
 
-const operations = await getDailyOperationsSummary();
-const brief = buildDailyOperationsBrief(operations);
+const [operations, growthHealth] = await Promise.all([
+  getDailyOperationsSummary(),
+  getGrowthShadowHealthEvaluations().catch(() => []),
+]);
+const growthOperationItems = growthShadowHealthToOperationItems(growthHealth);
+const brief = buildDailyOperationsBrief([...operations, ...growthOperationItems]);
 const result = await deliverDailyOperationsBrief(brief);
 
 console.log(JSON.stringify({
   title: brief.title,
   summary: brief.summary,
   counts: brief.counts,
+  growthAlerts: growthOperationItems.map((entry) => ({
+    taskKey: entry.productSlug,
+    state: entry.state,
+    reason: entry.reason,
+  })),
   delivery: result,
 }, null, 2));
 
