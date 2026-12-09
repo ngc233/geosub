@@ -2,12 +2,15 @@
 set -uo pipefail
 
 ENV_FILE="${GEOSUB_ENV_FILE:-/etc/geosub/geosub.env}"
+PINNED_ENV_FILE="$ENV_FILE"
 if [[ -f "$ENV_FILE" ]]; then
   set -a
   # shellcheck disable=SC1090
   source "$ENV_FILE"
   set +a
 fi
+ENV_FILE="$PINNED_ENV_FILE"
+export GEOSUB_ENV_FILE="$PINNED_ENV_FILE"
 
 DB_CONTAINER="${GEOSUB_DB_CONTAINER:-geosub-postgres}"
 DB_NAME="${GEOSUB_DB_NAME:-geosub_app}"

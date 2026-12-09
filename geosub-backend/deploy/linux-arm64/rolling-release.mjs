@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atomic, retainAssets, route, timers, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
 import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTaskTimers } from './component-release-lib.mjs';
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
@@ -29,6 +29,7 @@ const root = safePath(env.GEOSUB_RELEASE_DIR || '/opt/geosub/releases');
 const repo = safePath(env.GEOSUB_REPO_DIR || '/opt/geosub/geosub');
 const envFile = safePath(env.GEOSUB_ENV_FILE || '/etc/geosub/geosub.env');
 const configFile = safePath(env.GEOSUB_ROLLING_CONFIG || '/etc/geosub/rolling.json');
+const systemdDir = safePath(env.GEOSUB_SYSTEMD_DIR || '/etc/systemd/system');
 const stateFile = path.join(root, 'rolling-state.json'),
   assets = safePath(env.GEOSUB_ASSET_DIR || path.join(root, 'assets')),
   live = path.join(root, 'live');
@@ -45,7 +46,7 @@ let config,
 const controlEnv = process.env;
 const enabled = name => {
   const value = spawnSync('systemctl', ['is-enabled', name], {encoding:'utf8'}).stdout.trim();
-  if (!['enabled','disabled','static','indirect','enabled-runtime'].includes(value)) throw Error('Unknown timer enablement');
+  if (!['enabled','disabled','static','indirect','enabled-runtime','linked','linked-runtime','alias','generated','transient'].includes(value)) throw Error('Unknown timer enablement');
   return value;
 };
 function proxy(args, capture = false) {
@@ -158,7 +159,8 @@ function proxySwitch(release) {
   if (!dump.includes(route(release.port, config.proxyAssets || assets).trim())) throw Error('Proxy mounted configuration is stale or differs from candidate route');
   proxy(['-s', 'reload']);
 }
-async function pauseTimers(selected = timers) {
+const activeTimers = () => managedTimers(systemdDir);
+async function pauseTimers(selected = activeTimers()) {
   const snapshot = {};
   for (const timer of selected) {
     snapshot[timer] = {
@@ -186,27 +188,107 @@ function restoreTimers() {
   paused = false;
 }
 function validateTaskUnits(release) {
-  for (const timer of timers) {
-    const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', timer.replace('.timer', '.service'));
-    const launch = taskLaunch(taskUnitText(fs.readFileSync(source, 'utf8'), release.dir, root));
+  for (const timer of activeTimers()) {
+    const unit = timer.replace('.timer', '.service');
+    const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', unit);
+    if (optionalGrowthTimers.includes(timer) && operation === 'rollback' && !fs.existsSync(source)) continue;
+    const rawTemplate = fs.readFileSync(source, 'utf8');
+    const launch = taskLaunch(taskUnitText(rawTemplate, release.dir, root));
     run('sudo', ['-u', launch.user, 'test', '-x', launch.executable]);
     for (const script of launch.scripts) run('sudo', ['-u', launch.user, '/bin/bash', '-n', script]);
+    if (optionalGrowthTimers.includes(timer)) {
+      // Preflight drop-in overrides BEFORE content fence, migration, traffic switch or disk writes.
+      planTemporaryLiveDropIn({
+        systemdDir,
+        unit,
+        baseUnitText: taskUnitText(rawTemplate, live, root),
+        liveDir: live,
+        controlRoot: root,
+      });
+    }
+  }
+}
+function verifyOptionalLiveUnits(expectedUnits) {
+  for (const { unit, expected } of expectedUnits) {
+    if (!fs.existsSync(path.join(systemdDir, unit))) continue;
+    const loadOut = read('systemctl', ['show', unit, '--property=LoadState', '--value']);
+    const typeOut = read('systemctl', ['show', unit, '--property=Type', '--value']);
+    const execOut = read('systemctl', ['show', unit, '--property=ExecStart', '--value']);
+    const wdOut = read('systemctl', ['show', unit, '--property=WorkingDirectory', '--value']);
+    const rootDirOut = read('systemctl', ['show', unit, '--property=RootDirectory', '--value']);
+    const userOut = read('systemctl', ['show', unit, '--property=User', '--value']);
+    const groupOut = read('systemctl', ['show', unit, '--property=Group', '--value']);
+    const passOut = read('systemctl', ['show', unit, '--property=PassEnvironment', '--value']);
+    const envOut = read('systemctl', ['show', unit, '--property=Environment', '--value']);
+    const envFilesOut = read('systemctl', ['show', unit, '--property=EnvironmentFiles', '--value']);
+    const unsetOut = read('systemctl', ['show', unit, '--property=UnsetEnvironment', '--value']);
+    const execCount = (execOut.match(/path=/g) || []).length;
+    const argvMatch = execOut.match(/argv\[\]=([^;]+?)\s*;/);
+    const actualCmd = argvMatch ? argvMatch[1].trim() : '';
+    const compiledEnv = effectiveEnvFileFromSystemctlShow({
+      passOut,
+      envOut,
+      envFilesOut,
+      unsetOut,
+      systemdDir,
+    });
+    const extraHooksMatch = Object.entries(expected.extraExecHooks || {}).every(([prop, arr]) => {
+      const hookOut = read('systemctl', ['show', unit, `--property=${prop}`, '--value']);
+      return (hookOut.match(/path=/g) || []).length === arr.length;
+    });
+    if (
+      loadOut !== 'loaded' ||
+      (expected.serviceType && typeOut !== expected.serviceType) ||
+      execCount !== 1 ||
+      actualCmd !== expected.execStarts[0] ||
+      execOut.includes('ignore_errors=yes') ||
+      execOut.includes('ignore-failure') ||
+      !extraHooksMatch ||
+      wdOut !== expected.workingDirectory ||
+      rootDirOut !== expected.rootDirectory ||
+      userOut !== expected.user ||
+      groupOut !== expected.group ||
+      compiledEnv.envError ||
+      compiledEnv.ambiguousPassEnv ||
+      compiledEnv.envFile !== `${root}/task.env`
+    ) {
+      throw Error(`Optional service ${unit} effective systemd configuration differs from normalized template under ${live}`);
+    }
   }
 }
 function taskUnits(release) {
+  const targetSystemdDir = typeof systemdDir === 'string' ? systemdDir : '/etc/systemd/system';
+  const selectedTimers = typeof activeTimers === 'function' ? activeTimers() : timers;
+  const pendingWrites = [];
+  const expectedOptionalUnits = [];
+  for (const timer of ownedTaskTimers(selectedTimers, fs.existsSync(path.join(root, 'collector-state.json')))) {
+    const unit = timer.replace('.timer', '.service');
+    const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', unit);
+    if (typeof optionalGrowthTimers !== 'undefined' && optionalGrowthTimers.includes(timer) && !fs.existsSync(source)) continue;
+    const text = taskUnitText(fs.readFileSync(source, 'utf8'), live, root);
+    if (typeof planTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
+      const planned = planTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
+      if (typeof effectiveSystemdService === 'function') {
+        expectedOptionalUnits.push({ unit, expected: planned.effective });
+      }
+    }
+    pendingWrites.push({ timer, unit, text });
+  }
   run('install', ['-d', '-o', 'geosub', '-g', 'geosub', '-m', '0700', '/run/geosub']);
   atomic(path.join(root, 'web-runtime.json'), JSON.stringify(webRuntime(release)) + '\n', 0o640);
   atomic(path.join(root, 'web-runtime.env'), webRuntimeEnv(release), 0o640);
   run('chown', ['root:geosub', path.join(root, 'web-runtime.json'), path.join(root, 'web-runtime.env')]);
-  for (const timer of ownedTaskTimers(timers, fs.existsSync(path.join(root, 'collector-state.json')))) {
-    const unit = timer.replace('.timer', '.service');
-    const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', unit);
-    const text = taskUnitText(fs.readFileSync(source, 'utf8'), live, root);
-    atomic(`/etc/systemd/system/${unit}`, text, 0o644);
+  for (const { timer, unit, text } of pendingWrites) {
+    atomic(`${targetSystemdDir}/${unit}`, text, 0o644);
+    if (typeof reconcileTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
+      reconcileTemporaryLiveDropIn({ systemdDir: targetSystemdDir, unit, baseUnitText: text, liveDir: live, controlRoot: root });
+    }
   }
-  atomic(path.join(root, 'task.env'), `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\n`, 0o640);
-  run('chown', ['root:geosub', path.join(root, 'task.env')]);
+  const taskEnvFile = path.join(root, 'task.env');
+  atomic(taskEnvFile, `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\nexport GEOSUB_ENV_FILE='${taskEnvFile}'\n`, 0o640);
+  run('chown', ['root:geosub', taskEnvFile]);
   run('systemctl', ['daemon-reload']);
+  if (typeof verifyOptionalLiveUnits === 'function' && expectedOptionalUnits.length) verifyOptionalLiveUnits(expectedOptionalUnits);
 }
 function installWeb(release) {
   const unit = `[Unit]\nDescription=GeoSub retained release ${release.id}\nAfter=network-online.target\n[Service]\nUser=geosub\nGroup=geosub\nWorkingDirectory=${release.app}\nExecStart=/bin/bash -c 'set -ae; source "${release.envFile}"; exec ${process.execPath} node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port ${release.port}'\nRestart=on-failure\nRestartSec=3\nEnvironment=NODE_ENV=production\nMemoryMax=2200M\nNoNewPrivileges=true\nPrivateTmp=true\n[Install]\nWantedBy=multi-user.target\n`;
@@ -398,7 +480,7 @@ try {
       migration: databasePlan || { required: false, reason: 'application-rollback-no-database-restore', files: [] }
     };
     evidence('preflight');
-    save(path.join(root, 'timers.json'), Object.fromEntries(timers.map(timer => [timer, {active: serviceActive(timer), enabled: enabled(timer)}])));
+    save(path.join(root, 'timers.json'), Object.fromEntries((typeof activeTimers === 'function' ? activeTimers() : timers).map(timer => [timer, {active: serviceActive(timer), enabled: enabled(timer)}])));
     if (operation === 'upgrade') {
       const commit = pinned;
       const dir = path.join(root, 'builds', `${commit.slice(0, 12)}-${id}`);

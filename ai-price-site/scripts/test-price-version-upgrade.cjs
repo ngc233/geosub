@@ -17,11 +17,11 @@ const baseline = "d4f80b96f59b443e297a15f956e6bde776b7e9eb";
 const controllerChanges = {
   "geosub-backend/deploy/linux-arm64/rolling-release.mjs": {
     retained: "50d61a4296d677a88da3ddc568acbefd62dd5c61627fac42f0818c0f467468f7",
-    candidate: "5b3e65d257ef49c6891dfb3f14ed6363eb84e85fd03386db111e110d042e6986",
+    candidate: "3cdeb6b21a307fadfd7ca141772a85ff8af031abff0553273eeb42e2bde79bc7",
   },
   "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs": {
     retained: "f26003d4a85c44b5052e9d3d7f3b76655fd4c0c5f16dad225ffce78fd328bab0",
-    candidate: "62c461fc28f0e7bd65966d6b1bd3c35cbfeb6193d6cde9a09e83cdd0fbe5dd76",
+    candidate: "23a2f617678a1fbbf89183ada78b53e907f2876777102284849544e8f77eb445",
   },
   "geosub-backend/deploy/linux-arm64/content-release-fence.cjs": {
     retained: "fc5ac7a283490ea7ec7b2427dfd244c2b81175c49ca4165f748a60ec1d79a8d6",

@@ -6,10 +6,10 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {webRuntime,webRuntimeEnv,ownedTaskTimers} from './component-release-lib.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync, existsSync, lstatSync, readlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { retainAssets, route, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
+import { join, dirname, resolve } from 'node:path';
+import { retainAssets, route, timers, optionalGrowthTimers, systemdSearchDirs, installedOptionalTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'geosub-release-'));
   t.after(() => rmSync(root, {
@@ -380,4 +380,978 @@ test('controller gates precede every switch and finalization uses all-target rea
   assert.ok(code.includes("contentGate(release, ['verify-closed', '--production'])"));
   assert.ok(code.includes("path.join(here, 'content-release-fence.cjs')"));
   assert.ok(!code.includes("['scripts/content-deploy-fence.cjs', compatible"));
+});
+
+test('optional growth timers are included only when both timer and service units are installed on the host', t => {
+  const systemdDir = join(fixture(t), 'systemd');
+  mkdirSync(systemdDir, { recursive: true });
+  assert.deepEqual(installedOptionalTimers(systemdDir), []);
+  assert.deepEqual(managedTimers(systemdDir), timers);
+
+  // Timer without service must still be excluded
+  writeFileSync(join(systemdDir, 'geosub-growth-bing-shadow.timer'), '[Timer]\n');
+  assert.deepEqual(installedOptionalTimers(systemdDir), []);
+
+  // Installed Bing timer+service included; uninstalled Google excluded
+  writeFileSync(join(systemdDir, 'geosub-growth-bing-shadow.service'), '[Service]\n');
+  assert.deepEqual(installedOptionalTimers(systemdDir), ['geosub-growth-bing-shadow.timer']);
+  assert.deepEqual(managedTimers(systemdDir), [...timers, 'geosub-growth-bing-shadow.timer']);
+
+  // Both installed
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.timer'), '[Timer]\n');
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.service'), '[Service]\n');
+  assert.deepEqual(installedOptionalTimers(systemdDir), optionalGrowthTimers);
+
+  // Persistent /dev/null symlink mask on service or timer MUST be preserved (never unmasked)
+  rmSync(join(systemdDir, 'geosub-growth-bing-shadow.service'));
+  symlinkSync('/dev/null', join(systemdDir, 'geosub-growth-bing-shadow.service'));
+  assert.deepEqual(installedOptionalTimers(systemdDir), ['geosub-growth-google-shadow.timer']);
+  assert.equal(lstatSync(join(systemdDir, 'geosub-growth-bing-shadow.service')).isSymbolicLink(), true);
+  assert.equal(readlinkSync(join(systemdDir, 'geosub-growth-bing-shadow.service')), '/dev/null');
+
+  // Empty 0-byte file mask on timer MUST also be excluded
+  rmSync(join(systemdDir, 'geosub-growth-google-shadow.timer'));
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.timer'), '');
+  assert.deepEqual(installedOptionalTimers(systemdDir), []);
+
+  // Per systemd.unit(5), /etc/systemd/system takes precedence over /run/systemd/system,
+  // which takes precedence over /usr/lib/systemd/system:
+  // 1) An unmasked unit in /etc overrides a /dev/null mask in /run (actually loaded = /etc -> unmasked).
+  const fhsRoot = join(fixture(t), 'fhs');
+  const fhsEtc = join(fhsRoot, 'etc/systemd/system');
+  const fhsRun = join(fhsRoot, 'run/systemd/system');
+  const fhsUsrLib = join(fhsRoot, 'usr/lib/systemd/system');
+  mkdirSync(fhsEtc, { recursive: true });
+  mkdirSync(fhsRun, { recursive: true });
+  mkdirSync(fhsUsrLib, { recursive: true });
+
+  writeFileSync(join(fhsEtc, 'geosub-growth-google-shadow.timer'), '[Timer]\n');
+  writeFileSync(join(fhsEtc, 'geosub-growth-google-shadow.service'), '[Service]\n');
+  symlinkSync('/dev/null', join(fhsRun, 'geosub-growth-google-shadow.service'));
+  assert.deepEqual(
+    installedOptionalTimers(fhsEtc),
+    ['geosub-growth-google-shadow.timer'],
+    'unmasked /etc unit overrides /run mask per systemd.unit(5)',
+  );
+
+  // 2) When /etc has no unit file, a /run /dev/null mask shadows /usr/lib vendor unit -> masked.
+  writeFileSync(join(fhsUsrLib, 'geosub-growth-bing-shadow.timer'), '[Timer]\n');
+  writeFileSync(join(fhsUsrLib, 'geosub-growth-bing-shadow.service'), '[Service]\n');
+  assert.deepEqual(
+    installedOptionalTimers(fhsEtc),
+    optionalGrowthTimers,
+    'vendor unit in /usr/lib is loaded when neither /etc nor /run shadows it',
+  );
+  symlinkSync('/dev/null', join(fhsRun, 'geosub-growth-bing-shadow.service'));
+  assert.deepEqual(
+    installedOptionalTimers(fhsEtc),
+    ['geosub-growth-google-shadow.timer'],
+    '/run mask shadows /usr/lib vendor unit when /etc has no unit',
+  );
+
+  // 3) A /etc mask shadows an unmasked /run or /usr/lib unit.
+  rmSync(join(fhsEtc, 'geosub-growth-google-shadow.service'));
+  symlinkSync('/dev/null', join(fhsEtc, 'geosub-growth-google-shadow.service'));
+  rmSync(join(fhsRun, 'geosub-growth-google-shadow.service'));
+  writeFileSync(join(fhsRun, 'geosub-growth-google-shadow.service'), '[Service]\n');
+  assert.deepEqual(installedOptionalTimers(fhsEtc), []);
+});
+
+test('pauseTimers and restoreTimers preserve original active and enabled states for optional growth timers', async () => {
+  const source = readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
+  const pauseBody = source.slice(source.indexOf('async function pauseTimers('), source.indexOf('function validateTaskUnits('));
+  const states = {
+    'geosub-growth-bing-shadow.timer': { active: true, enabled: 'enabled' },
+    'geosub-growth-google-shadow.timer': { active: false, enabled: 'disabled' },
+  };
+  const started = [], stopped = [];
+  let savedTimersJson = null;
+  const ctx = {
+    activeTimers: () => Object.keys(states),
+    serviceActive: name => states[name].active,
+    enabled: name => states[name].enabled,
+    json: () => ({}),
+    save: (_f, v) => { savedTimersJson = v; },
+    path: { join },
+    root: '/opt/geosub/releases',
+    attempt: {},
+    paused: false,
+    evidence: () => {},
+    run: (_bin, argv) => {
+      if (argv[0] === 'stop') { stopped.push(argv[1]); states[argv[1]].active = false; }
+      if (argv[0] === 'start') { started.push(argv[1]); states[argv[1]].active = true; }
+    },
+    read: () => 'inactive',
+    taskIsBusy,
+    sleep: async () => {},
+  };
+  const { pauseTimers, restoreTimers } = runInNewContext(pauseBody + '; ({ pauseTimers, restoreTimers })', ctx);
+  await pauseTimers();
+  assert.deepEqual(stopped, ['geosub-growth-bing-shadow.timer'], 'only originally active timer is stopped');
+  assert.deepEqual(JSON.parse(JSON.stringify(savedTimersJson['geosub-growth-google-shadow.timer'])), { active: false, enabled: 'disabled' });
+
+  restoreTimers();
+  assert.deepEqual(started, ['geosub-growth-bing-shadow.timer']);
+  assert.equal(states['geosub-growth-bing-shadow.timer'].active, true);
+  assert.equal(states['geosub-growth-google-shadow.timer'].active, false);
+});
+
+test('drop-in handoff keeps 20-live-slot.conf while 10-bash-launch.conf would re-override ExecStart, and cleans up once safe', t => {
+  const root = fixture(t);
+  const systemdDir = join(root, 'etc-systemd');
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  mkdirSync(systemdDir, { recursive: true });
+
+  const unit = 'geosub-growth-bing-shadow.service';
+  const dropInDir = join(systemdDir, `${unit}.d`);
+  mkdirSync(dropInDir, { recursive: true });
+
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  writeFileSync(join(systemdDir, unit), normalizedBaseUnit, { mode: 0o644 });
+
+  // Case 1: Legacy 10-bash-launch.conf pointing to /opt/geosub/geosub-backend + temporary 20-live-slot.conf
+  const legacy10Path = join(dropInDir, '10-bash-launch.conf');
+  const temp20Path = join(dropInDir, '20-live-slot.conf');
+  writeFileSync(
+    legacy10Path,
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n',
+  );
+  writeFileSync(
+    temp20Path,
+    `[Service]\nEnvironment=GEOSUB_ENV_FILE=${controlRoot}/task.env\nWorkingDirectory=${liveDir}/geosub-backend\nExecStart=\nExecStart=/bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n`,
+  );
+
+  // Prove why naive removal of 20-live-slot.conf would break: 10-bash-launch.conf re-overrides ExecStart!
+  const ifNaivelyRemoved = effectiveSystemdService(normalizedBaseUnit, [
+    { name: '10-bash-launch.conf', text: readFileSync(legacy10Path, 'utf8') },
+  ]);
+  assert.match(ifNaivelyRemoved.execStarts[0], /^\/bin\/bash \/opt\/geosub\/geosub-backend\//);
+
+  // Reconcile MUST retain 20-live-slot.conf so final effective command stays unique and targets liveDir
+  const retained = reconcileTemporaryLiveDropIn({
+    systemdDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(retained.action, 'retained');
+  assert.equal(existsSync(temp20Path), true, '20-live-slot.conf must remain while 10-bash-launch.conf overrides ExecStart');
+  assert.equal(retained.effective.execStarts.length, 1);
+  assert.ok(retained.effective.execStarts[0].includes(`${liveDir}/geosub-backend/`));
+  assert.ok(!retained.effective.execStarts[0].includes('/opt/geosub/geosub-backend/'));
+
+  // Case 2: Once 10-bash-launch.conf is retired, base unit uniquely targets liveDir, so 20-live-slot.conf is cleaned up
+  rmSync(legacy10Path);
+  const removed = reconcileTemporaryLiveDropIn({
+    systemdDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(removed.action, 'removed');
+  assert.equal(existsSync(temp20Path), false, '20-live-slot.conf must be removed once base unit uniquely targets live');
+  assert.equal(existsSync(dropInDir), false, 'empty drop-in directory is cleaned up');
+  assert.equal(removed.effective.execStarts.length, 1);
+  assert.ok(removed.effective.execStarts[0].includes(`${liveDir}/geosub-backend/`));
+
+  // Case 3: A higher-priority conflicting drop-in (e.g. 30-conflict.conf) fails closed
+  //         in preflight AND never writes 20-live-slot.conf to disk!
+  mkdirSync(dropInDir, { recursive: true });
+  writeFileSync(
+    join(dropInDir, '30-conflict.conf'),
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n',
+  );
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+  assert.throws(
+    () =>
+      reconcileTemporaryLiveDropIn({
+        systemdDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+  assert.equal(existsSync(temp20Path), false, 'conflicting drop-in must reject before writing 20-live-slot.conf');
+
+  // Verify controller calls planTemporaryLiveDropIn inside validateTaskUnits BEFORE proxySwitch
+  const controllerCode = readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
+  const validateSection = controllerCode.slice(
+    controllerCode.indexOf('function validateTaskUnits(release) {'),
+    controllerCode.indexOf('function verifyOptionalLiveUnits('),
+  );
+  assert.ok(validateSection.includes('planTemporaryLiveDropIn('), 'validateTaskUnits must preflight drop-in conflicts before switch');
+  assert.ok(
+    controllerCode.indexOf('validateTaskUnits(release);') < controllerCode.indexOf('proxySwitch(attempt.target);'),
+    'upgrade preflight must precede traffic switch',
+  );
+  assert.ok(
+    controllerCode.indexOf('validateTaskUnits(attempt.target);') < controllerCode.indexOf('proxySwitch(attempt.target);'),
+    'rollback preflight must precede traffic switch',
+  );
+
+  // Case 4: Exact template command match — a drop-in under liveDir with altered task name/args/WorkingDirectory
+  //         MUST NOT be treated as matching the shipped service template!
+  rmSync(join(dropInDir, '30-conflict.conf'));
+  writeFileSync(
+    legacy10Path,
+    `[Service]\nExecStart=\nExecStart=/bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-system-task.sh WRONG_TASK_NAME -- /bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh --extra-flag\n`,
+  );
+  const wrongArgsResult = reconcileTemporaryLiveDropIn({
+    systemdDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(wrongArgsResult.action, 'retained', 'must retain 20-live-slot.conf when 10-*.conf alters task arguments');
+  assert.equal(existsSync(temp20Path), true);
+  assert.equal(
+    wrongArgsResult.effective.execStarts[0],
+    effectiveSystemdService(normalizedBaseUnit, []).execStarts[0],
+    'retained 20-live-slot.conf restores exact template command',
+  );
+});
+
+test('deleting /etc 20-live-slot.conf is blocked whenever a shadowed /run or inherited 20-live-slot.conf would take effect', t => {
+  const root = fixture(t);
+  const fhsRoot = join(root, 'chroot');
+  const etcDir = join(fhsRoot, 'etc/systemd/system');
+  const runDir = join(fhsRoot, 'run/systemd/system');
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  const unit = 'geosub-growth-bing-shadow.service';
+
+  const etcUnitDropIn = join(etcDir, `${unit}.d`);
+  const runUnitDropIn = join(runDir, `${unit}.d`);
+  mkdirSync(etcUnitDropIn, { recursive: true });
+  mkdirSync(runUnitDropIn, { recursive: true });
+
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  writeFileSync(join(etcDir, unit), normalizedBaseUnit, { mode: 0o644 });
+
+  const etcTemp20 = join(etcUnitDropIn, '20-live-slot.conf');
+  const runTemp20 = join(runUnitDropIn, '20-live-slot.conf');
+
+  // /run has a same-named 20-live-slot.conf pointing to legacy /opt/geosub/geosub-backend
+  writeFileSync(
+    runTemp20,
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n',
+  );
+
+  // Even before /etc/.../20-live-slot.conf exists, preflight sees /run/.../20-live-slot.conf and plans 'retain' (never 'clean')
+  const initialPlan = planTemporaryLiveDropIn({
+    systemdDir: etcDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(initialPlan.action, 'retain');
+
+  const written = reconcileTemporaryLiveDropIn({
+    systemdDir: etcDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(written.action, 'retained');
+  assert.equal(existsSync(etcTemp20), true);
+
+  // Subsequent reconcile while /run/.../20-live-slot.conf is still present MUST NOT delete /etc/.../20-live-slot.conf
+  const secondPass = reconcileTemporaryLiveDropIn({
+    systemdDir: etcDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(secondPass.action, 'retained', 'must keep /etc 20-live-slot.conf while /run 20-live-slot.conf would unshadow');
+  assert.equal(existsSync(etcTemp20), true);
+
+  // Once /run/.../20-live-slot.conf is removed, /etc/.../20-live-slot.conf can finally be removed
+  rmSync(runTemp20);
+  const cleaned = reconcileTemporaryLiveDropIn({
+    systemdDir: etcDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(cleaned.action, 'removed');
+  assert.equal(existsSync(etcTemp20), false);
+});
+
+test('preflight evaluates inherited systemd drop-in directories (service.d, dash-prefixes, vendor dirs, and aliases)', t => {
+  const root = fixture(t);
+  const fhsRoot = join(root, 'chroot');
+  const etcDir = join(fhsRoot, 'etc/systemd/system');
+  const runDir = join(fhsRoot, 'run/systemd/system');
+  const usrLibDir = join(fhsRoot, 'usr/lib/systemd/system');
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  const unit = 'geosub-growth-bing-shadow.service';
+
+  mkdirSync(etcDir, { recursive: true });
+  mkdirSync(runDir, { recursive: true });
+  mkdirSync(usrLibDir, { recursive: true });
+
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  writeFileSync(join(etcDir, unit), normalizedBaseUnit, { mode: 0o644 });
+
+  const conflicting30 =
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n';
+
+  for (const inheritedDir of [
+    join(etcDir, 'service.d'),
+    join(etcDir, 'geosub-.service.d'),
+    join(etcDir, 'geosub-growth-.service.d'),
+    join(runDir, 'geosub-growth-bing-.service.d'),
+    join(usrLibDir, 'service.d'),
+  ]) {
+    mkdirSync(inheritedDir, { recursive: true });
+    const confFile = join(inheritedDir, '30-inherited-conflict.conf');
+    writeFileSync(confFile, conflicting30);
+    assert.throws(
+      () =>
+        planTemporaryLiveDropIn({
+          systemdDir: etcDir,
+          unit,
+          baseUnitText: normalizedBaseUnit,
+          liveDir,
+          controlRoot,
+        }),
+      /Conflicting systemd drop-in override/,
+      `must catch conflict in ${inheritedDir} before switch`,
+    );
+    rmSync(confFile);
+  }
+
+  // Masking an inherited service.d drop-in in <unit>.d/30-inherited-conflict.conf -> /dev/null neutralizes it per systemd.unit(5)
+  mkdirSync(join(etcDir, 'service.d'), { recursive: true });
+  writeFileSync(join(etcDir, 'service.d', '30-inherited-conflict.conf'), conflicting30);
+  mkdirSync(join(etcDir, `${unit}.d`), { recursive: true });
+  symlinkSync('/dev/null', join(etcDir, `${unit}.d`, '30-inherited-conflict.conf'));
+  const maskedPlan = planTemporaryLiveDropIn({
+    systemdDir: etcDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(maskedPlan.action, 'clean');
+  rmSync(join(etcDir, 'service.d', '30-inherited-conflict.conf'));
+  rmSync(join(etcDir, `${unit}.d`, '30-inherited-conflict.conf'));
+
+  // A lower-numbered inherited drop-in (e.g. geosub-.service.d/10-legacy.conf) is detected and overridden by retaining 20-live-slot.conf
+  mkdirSync(join(etcDir, 'geosub-.service.d'), { recursive: true });
+  writeFileSync(join(etcDir, 'geosub-.service.d', '10-legacy.conf'), conflicting30);
+  const retainedForPrefix = reconcileTemporaryLiveDropIn({
+    systemdDir: etcDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(retainedForPrefix.action, 'retained');
+  assert.equal(existsSync(join(etcDir, `${unit}.d`, '20-live-slot.conf')), true);
+  rmSync(join(etcDir, 'geosub-.service.d', '10-legacy.conf'));
+
+  // Unit alias drop-in (alias.service -> geosub-growth-bing-shadow.service) is also checked in preflight
+  symlinkSync(unit, join(etcDir, 'bing-shadow-alias.service'));
+  mkdirSync(join(etcDir, 'bing-shadow-alias.service.d'), { recursive: true });
+  writeFileSync(join(etcDir, 'bing-shadow-alias.service.d', '30-alias-conflict.conf'), conflicting30);
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+});
+
+test('systemd.exec(5) environment precedence: EnvironmentFile, UnsetEnvironment, PassEnvironment, quoting and line continuations', t => {
+  const root = fixture(t);
+  const fhsRoot = join(root, 'chroot');
+  const etcDir = join(fhsRoot, 'etc/systemd/system');
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  const unit = 'geosub-growth-bing-shadow.service';
+  const dropInDir = join(etcDir, `${unit}.d`);
+  mkdirSync(dropInDir, { recursive: true });
+
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  writeFileSync(join(etcDir, unit), normalizedBaseUnit, { mode: 0o644 });
+
+  // 1) EnvironmentFile= overrides Environment= per systemd.exec(5), even when placed in 10-*.conf BEFORE 20-live-slot.conf
+  const benignEnvFile = join(root, 'benign-override.env');
+  writeFileSync(benignEnvFile, 'GEOSUB_GROWTH_BING_ENABLED=true\n');
+  const conf10 = join(dropInDir, '10-envfile.conf');
+  writeFileSync(conf10, `[Service]\nEnvironmentFile=${benignEnvFile}\n`);
+  assert.equal(
+    planTemporaryLiveDropIn({
+      systemdDir: etcDir,
+      unit,
+      baseUnitText: normalizedBaseUnit,
+      liveDir,
+      controlRoot,
+    }).action,
+    'clean',
+    'mandatory existing EnvironmentFile that does not alter GEOSUB_ENV_FILE must succeed',
+  );
+
+  const badEnvFile = join(root, 'bad-override.env');
+  writeFileSync(badEnvFile, 'GEOSUB_ENV_FILE=/opt/geosub/stale.env\n');
+  writeFileSync(conf10, `[Service]\nEnvironmentFile=${badEnvFile}\n`);
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+
+  // Also check if the base unit's own /etc/geosub/geosub.env defines GEOSUB_ENV_FILE=/wrong (even after shell 'export' lines)
+  rmSync(conf10);
+  mkdirSync(join(fhsRoot, 'etc/geosub'), { recursive: true });
+  writeFileSync(
+    join(fhsRoot, 'etc/geosub/geosub.env'),
+    'export GEOSUB_GROWTH_BING_ENABLED=true\nGEOSUB_ENV_FILE="/etc/geosub/geosub.env"\n',
+  );
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+  writeFileSync(join(fhsRoot, 'etc/geosub/geosub.env'), 'GEOSUB_GROWTH_BING_ENABLED=true\n');
+  assert.equal(
+    planTemporaryLiveDropIn({
+      systemdDir: etcDir,
+      unit,
+      baseUnitText: normalizedBaseUnit,
+      liveDir,
+      controlRoot,
+    }).action,
+    'clean',
+  );
+
+  // Mandatory missing EnvironmentFile= (no '-' prefix) fails service startup and must reject in preflight
+  writeFileSync(conf10, `[Service]\nEnvironmentFile=${join(root, 'does-not-exist.env')}\n`);
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+  rmSync(conf10);
+
+  // 2) UnsetEnvironment= runs last per systemd.exec(5), stripping GEOSUB_ENV_FILE even when defined in 10-*.conf
+  const unset10 = join(dropInDir, '10-unset.conf');
+  for (const directive of [
+    'UnsetEnvironment=GEOSUB_ENV_FILE',
+    `UnsetEnvironment="GEOSUB_ENV_FILE=${controlRoot}/task.env"`,
+  ]) {
+    writeFileSync(unset10, `[Service]\n${directive}\n`);
+    assert.throws(
+      () =>
+        planTemporaryLiveDropIn({
+          systemdDir: etcDir,
+          unit,
+          baseUnitText: normalizedBaseUnit,
+          liveDir,
+          controlRoot,
+        }),
+      /Conflicting systemd drop-in override/,
+      directive,
+    );
+  }
+
+  // UnsetEnvironment= for a non-matching value or unrelated variable leaves GEOSUB_ENV_FILE intact
+  writeFileSync(unset10, '[Service]\nUnsetEnvironment=OTHER_VAR GEOSUB_ENV_FILE=/nonmatching/task.env\n');
+  assert.equal(
+    planTemporaryLiveDropIn({
+      systemdDir: etcDir,
+      unit,
+      baseUnitText: normalizedBaseUnit,
+      liveDir,
+      controlRoot,
+    }).action,
+    'clean',
+  );
+  rmSync(unset10);
+
+  // 3) Backslash line continuation (with intervening comment) and quoting in Environment= / User=
+  const cont30 = join(dropInDir, '30-continuation.conf');
+  writeFileSync(
+    cont30,
+    '[Service]\nEnvironment="NOTE=hello\\sworld" \\\n# comment inside continuation\n  GEOSUB_ENV_FILE=/wrong/task.env\n',
+  );
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+  rmSync(cont30);
+
+  // 4) systemctl show post-reload verifier evaluates Environment, EnvironmentFiles, and UnsetEnvironment accurately
+  assert.equal(
+    effectiveEnvFileFromSystemctlShow({
+      envOut: `"NOTE=hello world" GEOSUB_ENV_FILE=${controlRoot}/task.env`,
+      envFilesOut: `${join(fhsRoot, 'etc/geosub/geosub.env')} (ignore_errors=yes)`,
+      unsetOut: 'OTHER_VAR',
+    }).envFile,
+    `${controlRoot}/task.env`,
+  );
+  assert.equal(
+    effectiveEnvFileFromSystemctlShow({
+      envOut: `GEOSUB_ENV_FILE=${controlRoot}/task.env GEOSUB_ENV_FILE=/overridden`,
+    }).envFile,
+    '/overridden',
+  );
+  assert.equal(
+    effectiveEnvFileFromSystemctlShow({
+      envOut: `GEOSUB_ENV_FILE=${controlRoot}/task.env`,
+      envFilesOut: `${badEnvFile} (ignore_errors=no)`,
+    }).envFile,
+    '/opt/geosub/stale.env',
+  );
+  assert.equal(
+    effectiveEnvFileFromSystemctlShow({
+      envOut: `GEOSUB_ENV_FILE=${controlRoot}/task.env`,
+      unsetOut: 'GEOSUB_ENV_FILE',
+    }).envFile,
+    '',
+  );
+});
+
+test('two-layer Bash launch (run-system-task.sh -> run-growth-bing-shadow.sh) keeps reading task.env and selects live backend module', t => {
+  const root = fixture(t);
+  const envFile = join(root, 'geosub.env');
+  const live = join(root, 'live');
+  const staleBackend = join(root, 'stale-geosub-backend');
+  const liveBackend = join(live, 'geosub-backend');
+  const outDir = join(root, 'growth-out');
+  const fakeBin = join(root, 'bin');
+  mkdirSync(join(staleBackend, 'scripts'), { recursive: true });
+  mkdirSync(join(liveBackend, 'scripts'), { recursive: true });
+  mkdirSync(outDir, { recursive: true });
+  mkdirSync(fakeBin, { recursive: true });
+
+  // Stale backend script writes STALE marker; live backend script writes LIVE marker into GEOSUB_BING_OUTPUT_FILE
+  writeFileSync(
+    join(staleBackend, 'scripts/growth-bing-shadow.mjs'),
+    "import { writeFileSync } from 'node:fs'; writeFileSync(process.env.GEOSUB_BING_OUTPUT_FILE, JSON.stringify({ backend: 'STALE', envFile: process.env.GEOSUB_ENV_FILE }));\n",
+  );
+  writeFileSync(
+    join(liveBackend, 'scripts/growth-bing-shadow.mjs'),
+    "import { writeFileSync } from 'node:fs'; writeFileSync(process.env.GEOSUB_BING_OUTPUT_FILE, JSON.stringify({ backend: 'LIVE', envFile: process.env.GEOSUB_ENV_FILE }));\n",
+  );
+
+  // Stub docker so run-system-task.sh does not talk to any host Docker daemon
+  writeFileSync(join(fakeBin, 'docker'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+
+  // Base geosub.env overrides BOTH GEOSUB_ENV_FILE and GEOSUB_BACKEND_DIR (reproducing the two-layer clobber bug)
+  writeFileSync(
+    envFile,
+    [
+      `export GEOSUB_ENV_FILE='${envFile}'`,
+      `export GEOSUB_BACKEND_DIR='${staleBackend}'`,
+      'export GEOSUB_GROWTH_BING_ENABLED=true',
+      `export GEOSUB_GROWTH_OUTPUT_DIR='${outDir}'`,
+      '',
+    ].join('\n'),
+  );
+
+  // Generate task.env via the real taskUnits() slice from rolling-release.mjs
+  const source = readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function taskUnits(release) {'), source.indexOf('function installWeb(release) {'));
+  let taskEnvContent = '';
+  const taskUnits = runInNewContext(`${body}; taskUnits`, {
+    root,
+    envFile,
+    live,
+    timers: [],
+    path: { join },
+    webRuntime,
+    webRuntimeEnv,
+    ownedTaskTimers,
+    fs: { existsSync: () => true },
+    atomic: (file, text) => {
+      if (file === join(root, 'task.env')) taskEnvContent = text;
+    },
+    run: () => {},
+  });
+  taskUnits({ port: 3001, dist: '.next', app: join(root, 'active-web', 'ai-price-site') });
+  const taskEnvPath = join(root, 'task.env');
+  writeFileSync(taskEnvPath, taskEnvContent);
+
+  const runSystemTaskPath = new URL('./run-system-task.sh', import.meta.url).pathname;
+  const runBingPath = new URL('./run-growth-bing-shadow.sh', import.meta.url).pathname;
+
+  // 1) Current run-system-task.sh -> run-growth-bing-shadow.sh
+  const res = spawnSync('/bin/bash', [runSystemTaskPath, 'growth_bing_shadow', '--', '/bin/bash', runBingPath], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${fakeBin}:${dirname(process.execPath)}:${process.env.PATH || '/usr/bin:/bin'}`,
+      GEOSUB_ENV_FILE: taskEnvPath,
+    },
+  });
+  assert.equal(res.status, 0, res.stderr || res.stdout);
+  const latestPayload = JSON.parse(readFileSync(join(outDir, 'bing-shadow-latest.json'), 'utf8'));
+  assert.equal(latestPayload.backend, 'LIVE', 'child script must execute live backend collector module, never stale backend');
+  assert.equal(latestPayload.envFile, taskEnvPath, 'both Bash layers must read the same task.env');
+
+  // 2) Even an N-1 retained run-system-task.sh (without PINNED_ENV_FILE) still selects LIVE because task.env re-exports GEOSUB_ENV_FILE
+  const legacyWrapper = join(root, 'legacy-run-system-task.sh');
+  const legacySrc = readFileSync(runSystemTaskPath, 'utf8')
+    .replace('PINNED_ENV_FILE="$ENV_FILE"\n', '')
+    .replace('ENV_FILE="$PINNED_ENV_FILE"\nexport GEOSUB_ENV_FILE="$PINNED_ENV_FILE"\n', '');
+  writeFileSync(legacyWrapper, legacySrc, { mode: 0o644 });
+  rmSync(join(outDir, 'bing-shadow-latest.json'));
+
+  const legacyRes = spawnSync('/bin/bash', [legacyWrapper, 'growth_bing_shadow', '--', '/bin/bash', runBingPath], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${fakeBin}:${dirname(process.execPath)}:${process.env.PATH || '/usr/bin:/bin'}`,
+      GEOSUB_ENV_FILE: taskEnvPath,
+    },
+  });
+  assert.equal(legacyRes.status, 0, legacyRes.stderr || legacyRes.stdout);
+  const legacyPayload = JSON.parse(readFileSync(join(outDir, 'bing-shadow-latest.json'), 'utf8'));
+  assert.equal(legacyPayload.backend, 'LIVE');
+  assert.equal(legacyPayload.envFile, taskEnvPath);
+});
+
+test('preflight honors host effective systemd UnitPath, system.control/transient/generator paths, and pre-write unit aliases', t => {
+  const root = fixture(t);
+  const fhsRoot = join(root, 'chroot');
+  const etcControl = join(fhsRoot, 'etc/systemd/system.control');
+  const runControl = join(fhsRoot, 'run/systemd/system.control');
+  const runTransient = join(fhsRoot, 'run/systemd/transient');
+  const runGenEarly = join(fhsRoot, 'run/systemd/generator.early');
+  const etcDir = join(fhsRoot, 'etc/systemd/system');
+  const etcAttached = join(fhsRoot, 'etc/systemd/system.attached');
+  const runDir = join(fhsRoot, 'run/systemd/system');
+  const runGen = join(fhsRoot, 'run/systemd/generator');
+  const usrLibDir = join(fhsRoot, 'usr/lib/systemd/system');
+  const runGenLate = join(fhsRoot, 'run/systemd/generator.late');
+  for (const d of [etcControl, runControl, runTransient, runGenEarly, etcDir, etcAttached, runDir, runGen, usrLibDir, runGenLate]) {
+    mkdirSync(d, { recursive: true });
+  }
+
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  const unit = 'geosub-growth-bing-shadow.service';
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  const staleDropIn =
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n';
+
+  // 1) Full systemd.unit(5) search path: system.control (even same-named 20-live-slot.conf!) has HIGHER priority than /etc/systemd/system
+  for (const hiDir of [etcControl, runControl, runTransient, runGenEarly]) {
+    const hiDropInDir = join(hiDir, `${unit}.d`);
+    mkdirSync(hiDropInDir, { recursive: true });
+    const conf = join(hiDropInDir, '20-live-slot.conf');
+    writeFileSync(conf, staleDropIn);
+    assert.throws(
+      () =>
+        planTemporaryLiveDropIn({
+          systemdDir: etcDir,
+          unit,
+          baseUnitText: normalizedBaseUnit,
+          liveDir,
+          controlRoot,
+        }),
+      /Conflicting systemd drop-in override/,
+      `higher-priority ${hiDir} 20-live-slot.conf cannot be overridden by /etc and must fail closed`,
+    );
+    rmSync(conf);
+
+    // A shadowing base unit in higher-priority dir (e.g. generator.early or transient) must also fail closed
+    const hiUnit = join(hiDir, unit);
+    writeFileSync(hiUnit, shippedTemplate);
+    assert.throws(
+      () =>
+        planTemporaryLiveDropIn({
+          systemdDir: etcDir,
+          unit,
+          baseUnitText: normalizedBaseUnit,
+          liveDir,
+          controlRoot,
+        }),
+      /Conflicting systemd unit override/,
+    );
+    rmSync(hiUnit);
+  }
+
+  // 2) Lower-priority search paths (system.attached, generator, generator.late) are also scanned before switch
+  for (const loDir of [etcAttached, runGen, runGenLate]) {
+    const loDropInDir = join(loDir, `${unit}.d`);
+    mkdirSync(loDropInDir, { recursive: true });
+    const conf30 = join(loDropInDir, '30-generator-conflict.conf');
+    writeFileSync(conf30, staleDropIn);
+    assert.throws(
+      () =>
+        planTemporaryLiveDropIn({
+          systemdDir: etcDir,
+          unit,
+          baseUnitText: normalizedBaseUnit,
+          liveDir,
+          controlRoot,
+        }),
+      /Conflicting systemd drop-in override/,
+    );
+    rmSync(conf30);
+  }
+
+  // 3) Pre-write bare-name alias symlink (when base unit currently exists only in /usr/lib, before taskUnits writes /etc)
+  writeFileSync(join(usrLibDir, unit), shippedTemplate);
+  symlinkSync(unit, join(etcDir, 'bing-vendor-alias.service'));
+  mkdirSync(join(etcDir, 'bing-vendor-alias.service.d'), { recursive: true });
+  writeFileSync(join(etcDir, 'bing-vendor-alias.service.d', '30-alias.conf'), staleDropIn);
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+  rmSync(join(etcDir, 'bing-vendor-alias.service.d', '30-alias.conf'));
+  rmSync(join(etcDir, 'bing-vendor-alias.service'));
+
+  // A vendor alias symlink in /usr/lib that is overridden by a standalone regular service in /etc is NOT an active alias
+  symlinkSync(unit, join(usrLibDir, 'overridden-vendor-alias.service'));
+  writeFileSync(join(etcDir, 'overridden-vendor-alias.service'), '[Service]\nExecStart=/bin/true\n');
+  mkdirSync(join(etcDir, 'overridden-vendor-alias.service.d'), { recursive: true });
+  writeFileSync(join(etcDir, 'overridden-vendor-alias.service.d', '30-unrelated.conf'), staleDropIn);
+  assert.equal(
+    planTemporaryLiveDropIn({
+      systemdDir: etcDir,
+      unit,
+      baseUnitText: normalizedBaseUnit,
+      liveDir,
+      controlRoot,
+    }).action,
+    'clean',
+    'vendor alias shadowed by a standalone /etc service must not block unrelated growth unit',
+  );
+  rmSync(join(etcDir, 'overridden-vendor-alias.service.d', '30-unrelated.conf'));
+  rmSync(join(etcDir, 'overridden-vendor-alias.service'));
+  rmSync(join(usrLibDir, 'overridden-vendor-alias.service'));
+
+  // 4) Host effective UnitPath discovery uses PID 1 (systemctl show --property=UnitPath --value),
+  //    ignoring any stray SYSTEMD_UNIT_PATH in the controller process environment
+  const customHostDir = join(root, 'custom-host-unitpath');
+  const decoyControllerEnvDir = join(root, 'decoy-controller-env-unitpath');
+  const mockBin = join(root, 'mock-systemctl-bin');
+  mkdirSync(join(customHostDir, `${unit}.d`), { recursive: true });
+  mkdirSync(decoyControllerEnvDir, { recursive: true });
+  mkdirSync(mockBin, { recursive: true });
+  writeFileSync(join(customHostDir, `${unit}.d`, '30-host-unitpath.conf'), staleDropIn);
+  writeFileSync(
+    join(mockBin, 'systemctl'),
+    `#!/bin/bash\nif [[ "$1" == "show" && "$2" == "--property=UnitPath" ]]; then\n  printf '%s %s\\n' '${etcDir}' '${customHostDir}'\n  exit 0\nfi\nexit 1\n`,
+    { mode: 0o755 },
+  );
+
+  const probe = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { systemdSearchDirs } from './geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs';
+       console.log(JSON.stringify(systemdSearchDirs('/etc/systemd/system')));`,
+    ],
+    {
+      cwd: new URL('../../..', import.meta.url).pathname,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        SYSTEMD_UNIT_PATH: decoyControllerEnvDir,
+        PATH: `${mockBin}:${process.env.PATH || '/usr/bin:/bin'}`,
+      },
+    },
+  );
+  assert.equal(probe.status, 0, probe.stderr);
+  const discoveredDirs = JSON.parse(probe.stdout.trim());
+  assert.ok(discoveredDirs.includes(resolve(customHostDir)), 'systemdSearchDirs must honor PID 1 UnitPath');
+  assert.ok(!discoveredDirs.includes(resolve(decoyControllerEnvDir)), 'controller process SYSTEMD_UNIT_PATH must not override PID 1 UnitPath');
+
+  const expectedConflictPath = resolve(join(customHostDir, `${unit}.d`, '30-host-unitpath.conf'));
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        searchDirs: discoveredDirs,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    err =>
+      /Conflicting systemd drop-in override/.test(err.message) &&
+      err.message.includes(expectedConflictPath),
+    'preflight conflict error must identify the offending drop-in file path',
+  );
+
+  // 5) Host UnitPath query failure (nonzero exit or empty response) MUST stop preflight fail-closed instead of falling back
+  for (const brokenScript of [
+    '#!/bin/bash\necho "D-Bus unavailable" >&2\nexit 1\n',
+    '#!/bin/bash\nprintf "   \\n"\nexit 0\n',
+  ]) {
+    writeFileSync(join(mockBin, 'systemctl'), brokenScript, { mode: 0o755 });
+    const failProbe = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { systemdSearchDirs } from './geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs';
+         systemdSearchDirs('/etc/systemd/system');`,
+      ],
+      {
+        cwd: new URL('../../..', import.meta.url).pathname,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${mockBin}:${process.env.PATH || '/usr/bin:/bin'}` },
+      },
+    );
+    assert.notEqual(failProbe.status, 0, 'host UnitPath query failure must abort preflight');
+    assert.match(failProbe.stderr, /Failed to query systemd UnitPath/);
+  }
+});
+
+test('EnvironmentFile rejects wildcard overrides fail-closed, supports literal paths with spaces, and avoids double-expanding percent in systemctl show', t => {
+  const root = fixture(t);
+  const fhsRoot = join(root, 'chroot');
+  const etcDir = join(fhsRoot, 'etc/systemd/system');
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  const unit = 'geosub-growth-bing-shadow.service';
+  const dropInDir = join(etcDir, `${unit}.d`);
+  mkdirSync(dropInDir, { recursive: true });
+
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  writeFileSync(join(etcDir, unit), normalizedBaseUnit, { mode: 0o644 });
+
+  const emptyEnvDir = join(root, 'empty-env.d');
+  mkdirSync(emptyEnvDir, { recursive: true });
+  const conf10 = join(dropInDir, '10-env.conf');
+
+  // 1) Managed GeoSub task units forbid wildcard EnvironmentFile= overrides (fail-closed before traffic switch)
+  for (const directive of [
+    `EnvironmentFile=${join(emptyEnvDir, '*.env')}`,
+    `EnvironmentFile=-${join(emptyEnvDir, '*.env')}`,
+    `EnvironmentFile=-${join(emptyEnvDir, '[a-z].env')}`,
+  ]) {
+    writeFileSync(conf10, `[Service]\n${directive}\n`);
+    assert.throws(
+      () =>
+        planTemporaryLiveDropIn({
+          systemdDir: etcDir,
+          unit,
+          baseUnitText: normalizedBaseUnit,
+          liveDir,
+          controlRoot,
+        }),
+      /Conflicting systemd drop-in override/,
+      directive,
+    );
+  }
+
+  // 2) Unquoted literal EnvironmentFile path containing spaces + mid-word quotes in Environment=
+  const spacedDir = join(root, 'dir with spaces');
+  mkdirSync(spacedDir, { recursive: true });
+  writeFileSync(join(spacedDir, 'override.env'), 'GEOSUB_ENV_FILE=/opt/geosub/from-spaced-path.env\n');
+  writeFileSync(conf10, `[Service]\nEnvironmentFile=${join(spacedDir, 'override.env')}\n`);
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir: etcDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
+
+  // Unrelated Environment= variables containing '%' (e.g. URL-encoded credentials) must not fail unit parsing or systemctl show
+  writeFileSync(
+    conf10,
+    `[Service]\nEnvironment=HTTPS_PROXY="http://user:p%%40ss@127.0.0.1:8080" NOTE="hello world" GEOSUB_ENV_FILE="${controlRoot}/task.env"\n`,
+  );
+  assert.equal(
+    planTemporaryLiveDropIn({
+      systemdDir: etcDir,
+      unit,
+      baseUnitText: normalizedBaseUnit,
+      liveDir,
+      controlRoot,
+    }).action,
+    'clean',
+  );
+
+  // Already-expanded systemctl show output containing literal '%' (e.g. %40 or %% from PID 1) must not be re-expanded
+  const showWithPercent = effectiveEnvFileFromSystemctlShow({
+    envOut: `HTTPS_PROXY=http://user:p%40ss@127.0.0.1:8080 TOKEN=100%raw GEOSUB_ENV_FILE=${controlRoot}/task.env`,
+    unsetOut: 'UNUSED_%VAR',
+  });
+  assert.equal(showWithPercent.envError, false);
+  assert.equal(showWithPercent.envFile, `${controlRoot}/task.env`);
+
+  const showLiteralPercentPath = effectiveEnvFileFromSystemctlShow({
+    envOut: 'GEOSUB_ENV_FILE=/opt/geosub/releases/%literal/task.env',
+  });
+  assert.equal(showLiteralPercentPath.envError, false);
+  assert.equal(showLiteralPercentPath.envFile, '/opt/geosub/releases/%literal/task.env');
 });
