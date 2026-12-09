@@ -6,10 +6,10 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {webRuntime,webRuntimeEnv,ownedTaskTimers} from './component-release-lib.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { retainAssets, route, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
+import { retainAssets, route, timers, optionalGrowthTimers, installedOptionalTimers, managedTimers, effectiveSystemdService, reconcileTemporaryLiveDropIn, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'geosub-release-'));
   t.after(() => rmSync(root, {
@@ -380,4 +380,145 @@ test('controller gates precede every switch and finalization uses all-target rea
   assert.ok(code.includes("contentGate(release, ['verify-closed', '--production'])"));
   assert.ok(code.includes("path.join(here, 'content-release-fence.cjs')"));
   assert.ok(!code.includes("['scripts/content-deploy-fence.cjs', compatible"));
+});
+
+test('optional growth timers are included only when both timer and service units are installed on the host', t => {
+  const systemdDir = join(fixture(t), 'systemd');
+  mkdirSync(systemdDir, { recursive: true });
+  assert.deepEqual(installedOptionalTimers(systemdDir), []);
+  assert.deepEqual(managedTimers(systemdDir), timers);
+
+  // Timer without service must still be excluded
+  writeFileSync(join(systemdDir, 'geosub-growth-bing-shadow.timer'), '[Timer]\n');
+  assert.deepEqual(installedOptionalTimers(systemdDir), []);
+
+  // Installed Bing timer+service included; uninstalled Google excluded
+  writeFileSync(join(systemdDir, 'geosub-growth-bing-shadow.service'), '[Service]\n');
+  assert.deepEqual(installedOptionalTimers(systemdDir), ['geosub-growth-bing-shadow.timer']);
+  assert.deepEqual(managedTimers(systemdDir), [...timers, 'geosub-growth-bing-shadow.timer']);
+
+  // Both installed
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.timer'), '[Timer]\n');
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.service'), '[Service]\n');
+  assert.deepEqual(installedOptionalTimers(systemdDir), optionalGrowthTimers);
+});
+
+test('pauseTimers and restoreTimers preserve original active and enabled states for optional growth timers', async () => {
+  const source = readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
+  const pauseBody = source.slice(source.indexOf('async function pauseTimers('), source.indexOf('function validateTaskUnits('));
+  const states = {
+    'geosub-growth-bing-shadow.timer': { active: true, enabled: 'enabled' },
+    'geosub-growth-google-shadow.timer': { active: false, enabled: 'disabled' },
+  };
+  const started = [], stopped = [];
+  let savedTimersJson = null;
+  const ctx = {
+    activeTimers: () => Object.keys(states),
+    serviceActive: name => states[name].active,
+    enabled: name => states[name].enabled,
+    json: () => ({}),
+    save: (_f, v) => { savedTimersJson = v; },
+    path: { join },
+    root: '/opt/geosub/releases',
+    attempt: {},
+    paused: false,
+    evidence: () => {},
+    run: (_bin, argv) => {
+      if (argv[0] === 'stop') { stopped.push(argv[1]); states[argv[1]].active = false; }
+      if (argv[0] === 'start') { started.push(argv[1]); states[argv[1]].active = true; }
+    },
+    read: () => 'inactive',
+    taskIsBusy,
+    sleep: async () => {},
+  };
+  const { pauseTimers, restoreTimers } = runInNewContext(pauseBody + '; ({ pauseTimers, restoreTimers })', ctx);
+  await pauseTimers();
+  assert.deepEqual(stopped, ['geosub-growth-bing-shadow.timer'], 'only originally active timer is stopped');
+  assert.deepEqual(JSON.parse(JSON.stringify(savedTimersJson['geosub-growth-google-shadow.timer'])), { active: false, enabled: 'disabled' });
+
+  restoreTimers();
+  assert.deepEqual(started, ['geosub-growth-bing-shadow.timer']);
+  assert.equal(states['geosub-growth-bing-shadow.timer'].active, true);
+  assert.equal(states['geosub-growth-google-shadow.timer'].active, false);
+});
+
+test('drop-in handoff keeps 20-live-slot.conf while 10-bash-launch.conf would re-override ExecStart, and cleans up once safe', t => {
+  const root = fixture(t);
+  const systemdDir = join(root, 'etc-systemd');
+  const controlRoot = join(root, 'releases');
+  const liveDir = join(controlRoot, 'live');
+  mkdirSync(systemdDir, { recursive: true });
+
+  const unit = 'geosub-growth-bing-shadow.service';
+  const dropInDir = join(systemdDir, `${unit}.d`);
+  mkdirSync(dropInDir, { recursive: true });
+
+  const shippedTemplate = readFileSync(new URL(`./systemd/${unit}`, import.meta.url), 'utf8');
+  const normalizedBaseUnit = taskUnitText(shippedTemplate, liveDir, controlRoot);
+  writeFileSync(join(systemdDir, unit), normalizedBaseUnit, { mode: 0o644 });
+
+  // Case 1: Legacy 10-bash-launch.conf pointing to /opt/geosub/geosub-backend + temporary 20-live-slot.conf
+  const legacy10Path = join(dropInDir, '10-bash-launch.conf');
+  const temp20Path = join(dropInDir, '20-live-slot.conf');
+  writeFileSync(
+    legacy10Path,
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n',
+  );
+  writeFileSync(
+    temp20Path,
+    `[Service]\nEnvironment=GEOSUB_ENV_FILE=${controlRoot}/task.env\nWorkingDirectory=${liveDir}/geosub-backend\nExecStart=\nExecStart=/bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n`,
+  );
+
+  // Prove why naive removal of 20-live-slot.conf would break: 10-bash-launch.conf re-overrides ExecStart!
+  const ifNaivelyRemoved = effectiveSystemdService(normalizedBaseUnit, [
+    { name: '10-bash-launch.conf', text: readFileSync(legacy10Path, 'utf8') },
+  ]);
+  assert.match(ifNaivelyRemoved.execStarts[0], /^\/bin\/bash \/opt\/geosub\/geosub-backend\//);
+
+  // Reconcile MUST retain 20-live-slot.conf so final effective command stays unique and targets liveDir
+  const retained = reconcileTemporaryLiveDropIn({
+    systemdDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(retained.action, 'retained');
+  assert.equal(existsSync(temp20Path), true, '20-live-slot.conf must remain while 10-bash-launch.conf overrides ExecStart');
+  assert.equal(retained.effective.execStarts.length, 1);
+  assert.ok(retained.effective.execStarts[0].includes(`${liveDir}/geosub-backend/`));
+  assert.ok(!retained.effective.execStarts[0].includes('/opt/geosub/geosub-backend/'));
+
+  // Case 2: Once 10-bash-launch.conf is retired, base unit uniquely targets liveDir, so 20-live-slot.conf is cleaned up
+  rmSync(legacy10Path);
+  const removed = reconcileTemporaryLiveDropIn({
+    systemdDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(removed.action, 'removed');
+  assert.equal(existsSync(temp20Path), false, '20-live-slot.conf must be removed once base unit uniquely targets live');
+  assert.equal(existsSync(dropInDir), false, 'empty drop-in directory is cleaned up');
+  assert.equal(removed.effective.execStarts.length, 1);
+  assert.ok(removed.effective.execStarts[0].includes(`${liveDir}/geosub-backend/`));
+
+  // Case 3: A higher-priority conflicting drop-in (e.g. 30-conflict.conf) fails closed
+  mkdirSync(dropInDir, { recursive: true });
+  writeFileSync(
+    join(dropInDir, '30-conflict.conf'),
+    '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n',
+  );
+  assert.throws(
+    () =>
+      reconcileTemporaryLiveDropIn({
+        systemdDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
+  );
 });

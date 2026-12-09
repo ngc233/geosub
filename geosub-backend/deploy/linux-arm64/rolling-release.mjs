@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atomic, retainAssets, route, timers, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
 import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTaskTimers } from './component-release-lib.mjs';
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
@@ -158,7 +158,8 @@ function proxySwitch(release) {
   if (!dump.includes(route(release.port, config.proxyAssets || assets).trim())) throw Error('Proxy mounted configuration is stale or differs from candidate route');
   proxy(['-s', 'reload']);
 }
-async function pauseTimers(selected = timers) {
+const activeTimers = () => managedTimers('/etc/systemd/system');
+async function pauseTimers(selected = activeTimers()) {
   const snapshot = {};
   for (const timer of selected) {
     snapshot[timer] = {
@@ -186,11 +187,32 @@ function restoreTimers() {
   paused = false;
 }
 function validateTaskUnits(release) {
-  for (const timer of timers) {
+  for (const timer of activeTimers()) {
     const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', timer.replace('.timer', '.service'));
+    if (optionalGrowthTimers.includes(timer) && operation === 'rollback' && !fs.existsSync(source)) continue;
     const launch = taskLaunch(taskUnitText(fs.readFileSync(source, 'utf8'), release.dir, root));
     run('sudo', ['-u', launch.user, 'test', '-x', launch.executable]);
     for (const script of launch.scripts) run('sudo', ['-u', launch.user, '/bin/bash', '-n', script]);
+  }
+}
+function verifyOptionalLiveUnits(selectedTimers) {
+  for (const timer of selectedTimers) {
+    if (!optionalGrowthTimers.includes(timer)) continue;
+    const unit = timer.replace('.timer', '.service');
+    if (!fs.existsSync(`/etc/systemd/system/${unit}`)) continue;
+    const execOut = read('systemctl', ['show', unit, '--property=ExecStart', '--value']);
+    const wdOut = read('systemctl', ['show', unit, '--property=WorkingDirectory', '--value']);
+    const envOut = read('systemctl', ['show', unit, '--property=Environment', '--value']);
+    const execCount = (execOut.match(/path=/g) || []).length;
+    if (
+      execCount !== 1 ||
+      !execOut.includes(`${live}/`) ||
+      execOut.includes('/opt/geosub/geosub-backend/') ||
+      (wdOut !== live && !wdOut.startsWith(`${live}/`)) ||
+      !envOut.includes(`GEOSUB_ENV_FILE=${root}/task.env`)
+    ) {
+      throw Error(`Optional service ${unit} effective systemd configuration does not uniquely target ${live}`);
+    }
   }
 }
 function taskUnits(release) {
@@ -198,15 +220,23 @@ function taskUnits(release) {
   atomic(path.join(root, 'web-runtime.json'), JSON.stringify(webRuntime(release)) + '\n', 0o640);
   atomic(path.join(root, 'web-runtime.env'), webRuntimeEnv(release), 0o640);
   run('chown', ['root:geosub', path.join(root, 'web-runtime.json'), path.join(root, 'web-runtime.env')]);
-  for (const timer of ownedTaskTimers(timers, fs.existsSync(path.join(root, 'collector-state.json')))) {
+  const selectedTimers = typeof activeTimers === 'function' ? activeTimers() : timers;
+  const installedOptional = [];
+  for (const timer of ownedTaskTimers(selectedTimers, fs.existsSync(path.join(root, 'collector-state.json')))) {
     const unit = timer.replace('.timer', '.service');
     const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', unit);
+    if (typeof optionalGrowthTimers !== 'undefined' && optionalGrowthTimers.includes(timer) && !fs.existsSync(source)) continue;
     const text = taskUnitText(fs.readFileSync(source, 'utf8'), live, root);
     atomic(`/etc/systemd/system/${unit}`, text, 0o644);
+    if (typeof reconcileTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
+      reconcileTemporaryLiveDropIn({ systemdDir: '/etc/systemd/system', unit, baseUnitText: text, liveDir: live, controlRoot: root });
+      installedOptional.push(timer);
+    }
   }
   atomic(path.join(root, 'task.env'), `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\n`, 0o640);
   run('chown', ['root:geosub', path.join(root, 'task.env')]);
   run('systemctl', ['daemon-reload']);
+  if (typeof verifyOptionalLiveUnits === 'function' && installedOptional.length) verifyOptionalLiveUnits(installedOptional);
 }
 function installWeb(release) {
   const unit = `[Unit]\nDescription=GeoSub retained release ${release.id}\nAfter=network-online.target\n[Service]\nUser=geosub\nGroup=geosub\nWorkingDirectory=${release.app}\nExecStart=/bin/bash -c 'set -ae; source "${release.envFile}"; exec ${process.execPath} node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port ${release.port}'\nRestart=on-failure\nRestartSec=3\nEnvironment=NODE_ENV=production\nMemoryMax=2200M\nNoNewPrivileges=true\nPrivateTmp=true\n[Install]\nWantedBy=multi-user.target\n`;
@@ -398,7 +428,7 @@ try {
       migration: databasePlan || { required: false, reason: 'application-rollback-no-database-restore', files: [] }
     };
     evidence('preflight');
-    save(path.join(root, 'timers.json'), Object.fromEntries(timers.map(timer => [timer, {active: serviceActive(timer), enabled: enabled(timer)}])));
+    save(path.join(root, 'timers.json'), Object.fromEntries((typeof activeTimers === 'function' ? activeTimers() : timers).map(timer => [timer, {active: serviceActive(timer), enabled: enabled(timer)}])));
     if (operation === 'upgrade') {
       const commit = pinned;
       const dir = path.join(root, 'builds', `${commit.slice(0, 12)}-${id}`);

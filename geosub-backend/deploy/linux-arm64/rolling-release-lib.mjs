@@ -1,8 +1,18 @@
 import contentContract from './content-release-contract.cjs';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, lstatSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, lstatSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 export const timers = ['exchange-rate-sync', 'price-pipeline', 'collector-jobs', 'discovery-scan', 'analytics-aggregation', 'operations-brief', 'db-backup', 'event-retention'].map(x => `geosub-${x}.timer`);
+export const optionalGrowthTimers = ['growth-bing-shadow', 'growth-google-shadow'].map(x => `geosub-${x}.timer`);
+export function installedOptionalTimers(systemdDir = '/etc/systemd/system', exists = existsSync) {
+  return optionalGrowthTimers.filter(timer =>
+    exists(join(systemdDir, timer)) &&
+    exists(join(systemdDir, timer.replace('.timer', '.service')))
+  );
+}
+export function managedTimers(systemdDir = '/etc/systemd/system', exists = existsSync) {
+  return [...timers, ...installedOptionalTimers(systemdDir, exists)];
+}
 export const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 export function parseUpgradeCommit(args) {
   if (args.length !== 2 || args[0] !== '--commit' || typeof args[1] !== 'string' || args[1].length !== 40 || !/^[a-f0-9]{40}$/.test(args[1])) {
@@ -142,3 +152,150 @@ export function taskLaunch(text) {
 // systemctl is-active exits nonzero for an executing Type=oneshot service.
 // Only terminal states are safe; unknown states fail closed.
 export const taskIsBusy = state => !['inactive', 'failed'].includes(state);
+
+function parseEnvTokens(raw) {
+  const tokens = [];
+  const rx = /"([^"\\]*(?:\\.[^"\\]*)*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = rx.exec(raw)) !== null) {
+    tokens.push(m[1] ?? m[2] ?? m[3]);
+  }
+  return tokens;
+}
+
+export function effectiveSystemdService(baseUnitText, dropIns = []) {
+  const layers = [
+    { name: '00-base.service', text: baseUnitText },
+    ...[...dropIns].sort((a, b) => a.name.localeCompare(b.name)),
+  ];
+  let execStarts = [];
+  let workingDirectory = '';
+  let envEntries = [];
+
+  for (const layer of layers) {
+    let section = '';
+    for (const rawLine of layer.text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+      const secMatch = line.match(/^\[([^\]]+)\]$/);
+      if (secMatch) {
+        section = secMatch[1];
+        continue;
+      }
+      if (section !== 'Service') continue;
+      const eq = line.indexOf('=');
+      if (eq === -1) continue;
+      const key = line.slice(0, eq).trim();
+      const val = line.slice(eq + 1).trim();
+      if (key === 'ExecStart') {
+        if (!val) execStarts = [];
+        else execStarts.push(val);
+      } else if (key === 'WorkingDirectory') {
+        workingDirectory = val;
+      } else if (key === 'Environment') {
+        if (!val) envEntries = [];
+        else envEntries.push(...parseEnvTokens(val));
+      }
+    }
+  }
+
+  const envMap = new Map();
+  for (const entry of envEntries) {
+    const eq = entry.indexOf('=');
+    if (eq > 0) envMap.set(entry.slice(0, eq), entry.slice(eq + 1));
+  }
+
+  return {
+    execStarts,
+    workingDirectory,
+    envFile: envMap.get('GEOSUB_ENV_FILE') || '',
+  };
+}
+
+export function isCanonicalLiveServiceState(effective, liveDir, controlRoot) {
+  safePath(liveDir);
+  safePath(controlRoot);
+  if (effective.execStarts.length !== 1) return false;
+  if (effective.envFile !== `${controlRoot}/task.env`) return false;
+  if (
+    effective.workingDirectory !== liveDir &&
+    !effective.workingDirectory.startsWith(`${liveDir}/`)
+  ) {
+    return false;
+  }
+  const cmd = effective.execStarts[0];
+  if (
+    cmd.includes('/opt/geosub/geosub-backend/') ||
+    cmd.includes('/opt/geosub/ai-price-site/')
+  ) {
+    return false;
+  }
+  try {
+    const launch = taskLaunch(`[Service]\nExecStart=${cmd}\n`);
+    return launch.scripts.every(script => script.startsWith(`${liveDir}/`));
+  } catch {
+    return false;
+  }
+}
+
+export function liveSlotDropInText(normalizedUnitText, liveDir, controlRoot) {
+  safePath(liveDir);
+  safePath(controlRoot);
+  const base = effectiveSystemdService(normalizedUnitText, []);
+  if (base.execStarts.length !== 1 || !base.workingDirectory) {
+    throw Error('Normalized task unit must define WorkingDirectory and a single ExecStart');
+  }
+  return [
+    '[Service]',
+    `Environment=GEOSUB_ENV_FILE=${controlRoot}/task.env`,
+    `WorkingDirectory=${base.workingDirectory}`,
+    'ExecStart=',
+    `ExecStart=${base.execStarts[0]}`,
+    '',
+  ].join('\n');
+}
+
+export function reconcileTemporaryLiveDropIn({
+  systemdDir = '/etc/systemd/system',
+  unit,
+  baseUnitText,
+  liveDir,
+  controlRoot,
+}) {
+  safePath(systemdDir);
+  safePath(liveDir);
+  safePath(controlRoot);
+  const dropInDir = join(systemdDir, `${unit}.d`);
+  const tempName = '20-live-slot.conf';
+  const tempPath = join(dropInDir, tempName);
+  const confs = existsSync(dropInDir)
+    ? readdirSync(dropInDir)
+        .filter(name => name.endsWith('.conf'))
+        .sort((a, b) => a.localeCompare(b))
+        .map(name => ({ name, text: readFileSync(join(dropInDir, name), 'utf8') }))
+    : [];
+  const otherConfs = confs.filter(c => c.name !== tempName);
+  const withoutTemp = effectiveSystemdService(baseUnitText, otherConfs);
+
+  if (isCanonicalLiveServiceState(withoutTemp, liveDir, controlRoot)) {
+    if (existsSync(tempPath)) {
+      rmSync(tempPath, { force: true });
+      if (existsSync(dropInDir) && readdirSync(dropInDir).length === 0) {
+        rmSync(dropInDir, { recursive: true, force: true });
+      }
+      return { action: 'removed', effective: withoutTemp };
+    }
+    return { action: 'clean', effective: withoutTemp };
+  }
+
+  const dropInText = liveSlotDropInText(baseUnitText, liveDir, controlRoot);
+  atomic(tempPath, dropInText, 0o644);
+  const withTemp = effectiveSystemdService(baseUnitText, [
+    ...otherConfs,
+    { name: tempName, text: dropInText },
+  ]);
+  if (!isCanonicalLiveServiceState(withTemp, liveDir, controlRoot)) {
+    throw Error(`Conflicting systemd drop-in override on ${unit}; effective ExecStart cannot be bound to ${liveDir}`);
+  }
+  return { action: 'retained', effective: withTemp };
+}
