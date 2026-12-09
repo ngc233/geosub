@@ -346,6 +346,564 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  canva: {
+    summary:
+      "Canva 是用于制作演示文稿、海报和社交媒体图片的在线设计工具。Pro 与 Business 主要差在 AI 工具额度和品牌管理功能，后者还提供广告表现分析。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Canva 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "独立制作海报、演示文稿或社交媒体图片，希望使用付费模板和设计素材的个人创作者。",
+        difference:
+          "Pro 面向单人使用，提供付费模板、编辑工具与 AI 功能，AI 使用额度低于 Business。",
+        sourceUrl: "https://www.canva.com/pricing/",
+      },
+      business: {
+        bestFor:
+          "独立经营品牌或制作推广素材，需要查看广告表现并更频繁使用 AI 设计功能的个人用户。",
+        difference:
+          "在 Pro 的模板和素材基础上，Business 提高 AI 使用额度，扩展品牌管理功能，并提供广告表现分析。",
+        sourceUrl: "https://www.canva.com/pricing/",
+      },
+    },
+  },
+  notion: {
+    summary:
+      "Notion 把笔记、项目文档和数据库放在一个工作区，适合管理个人资料与项目。Plus 相对免费版提高单个附件的上传上限，也延长页面历史保留时间。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Notion 官方套餐说明",
+    plans: {
+      plus: {
+        bestFor:
+          "用 Notion 管理个人项目或资料库，经常上传图片、视频和文档，或需要恢复旧版页面的用户。",
+        difference:
+          "相较于免费版，Plus 将单个文件的上传上限从 5 MB 提高到 5 GB，页面历史从 7 天延长至 30 天。",
+        sourceUrl: "https://www.notion.com/pricing",
+      },
+    },
+  },
+  capcut: {
+    summary:
+      "CapCut 是用来剪辑视频、制作字幕和套用模板的编辑工具。Standard 与 Pro 的主要差异在于付费权益适用的设备和可用的进阶剪辑工具。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 CapCut 官方套餐说明",
+    plans: {
+      standard: {
+        bestFor:
+          "主要用手机完成短视频剪辑和发布，希望在移动端使用订阅权益的个人创作者。",
+        difference:
+          "Standard 的订阅权益主要面向手机应用。CapCut 将电脑端的会员功能列入 Pro。",
+        sourceUrl:
+          "https://www.capcut.com/help/valid-devices-for-standard-subscription",
+      },
+      pro: {
+        bestFor:
+          "在手机和电脑之间切换剪辑同一项目，需要在电脑端继续使用会员工具的创作者。",
+        difference:
+          "Pro 将会员权益扩展到电脑端，并提供进阶编辑工具，适合在多台设备上继续处理项目。",
+        sourceUrl:
+          "https://www.capcut.com/help/valid-devices-for-standard-subscription",
+      },
+    },
+  },
+  "adobe-lightroom": {
+    summary:
+      "Adobe Lightroom 是用于整理照片和编辑影像的工具，移动端付费功能包括蒙版、修复与照片同步。本页比较 Apple App Store 中可核验的个人应用内订阅价格，其中两档 Lightroom Premium 主要按云存储容量区分。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Adobe Lightroom 官方套餐说明",
+    plans: {
+      "premium-40gb": {
+        bestFor:
+          "主要用手机或平板修图，只需要在云端保留小型图库或近期拍摄项目的用户。",
+        difference:
+          "这是两档应用内 Premium 中容量较小的一档，提供 40 GB 云存储，适合只同步少量原片。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/lightroom-photo-editor-video/id878783582",
+      },
+      "premium-100gb": {
+        bestFor:
+          "频繁导入照片或编辑 RAW 原片，希望在多台移动设备之间同步较大图库的用户。",
+        difference:
+          "这档应用内订阅提供 100 GB 云存储，可以保存和同步更多待编辑的原片。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/lightroom-photo-editor-video/id878783582",
+      },
+    },
+  },
+  "microsoft-copilot": {
+    summary:
+      "Microsoft Copilot 是用于问答、写作和分析资料的个人 AI 助手，也可在 Microsoft 365 应用内协助处理文件。本页比较 App Store 中可核验的个人订阅价格。Personal 与 Premium 主要按 AI 使用上限和可用的高级 Copilot 功能区分。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Microsoft 官方套餐说明",
+    plans: {
+      personal: {
+        bestFor:
+          "经常用 Word 起草个人文档或在 PowerPoint 整理演示，需要在现有办公流程里使用 Copilot 的单人用户。",
+        difference:
+          "Microsoft 365 Personal 在办公应用内提供 Copilot 功能，人工智能使用额度低于 Premium。",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+      premium: {
+        bestFor:
+          "需要频繁用 Copilot 分析复杂资料、研究问题，或在办公应用里反复处理长文档和演示文稿的个人用户。",
+        difference:
+          "Microsoft 365 Premium 提高 Copilot 使用上限，并增加仅向订阅者本人开放的高级 AI 功能。",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+    },
+  },
+  "character-ai": {
+    summary:
+      "Character.AI 是与虚拟角色聊天、即兴扮演和创作故事的 AI 应用。付费档位主要按高级聊天样式的消息额度、对话记忆工具和广告展示方式区分。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Character.AI 官方套餐说明",
+    plans: {
+      plus: {
+        bestFor:
+          "经常与角色进行长对话或延续故事情节，希望持续使用高级聊天样式和完整记忆工具的用户。",
+        difference:
+          "高级聊天样式没有每日消息配额，套餐还提供无广告体验和完整的对话记忆工具。Lite 的高级样式设有每日消息配额。",
+        sourceUrl:
+          "https://support.character.ai/hc/en-us/articles/56173313531675-About-c-ai-lite",
+      },
+    },
+  },
+  "le-chat": {
+    summary:
+      "Le Chat 现称 Vibe，是 Mistral 用于问答、资料研究、内容创作和编程的 AI 助手。个人付费 Pro 主要提高消息和网页搜索额度，并扩展内容生成能力。本页比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Mistral 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "经常用助手搜索资料、整理研究结果或起草报告，需要比免费版更多消息与搜索额度的个人用户。",
+        difference:
+          "相较于免费版，Pro 提供更多消息和网页搜索次数、响应速度更快，并支持生成电子表格和演示文稿。",
+        sourceUrl: "https://mistral.ai/pricing/",
+      },
+    },
+  },
+  runwayml: {
+    summary:
+      "Runway 是用来生成图像、视频和音频的创作工具。Standard 与 Pro 主要按月度生成积分区分，历史套餐 Unlimited 还有低速生成模式。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Runway 官方套餐说明",
+    plans: {
+      standard: {
+        bestFor:
+          "以制作短片样稿或尝试图像生成效果为主，所需月度积分较少的个人创作者。",
+        difference:
+          "Standard 是入门付费层，每月提供 625 点积分，可用于生成图像、视频或音频。",
+        sourceUrl:
+          "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
+      },
+      pro: {
+        bestFor:
+          "经常迭代画面、生成片段或搭配音频，需要更多月度生成积分的个人创作者。",
+        difference:
+          "Pro 的每月积分增至 2,250 点，订阅所含的未用积分在计费日到期。",
+        sourceUrl:
+          "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
+      },
+      unlimited: {
+        bestFor:
+          "仍在使用旧订阅，习惯在较慢的生成队列中反复尝试创作方向的用户。",
+        difference:
+          "Unlimited 在月度积分之外提供低速的 Explore 模式，可用于反复生成和比较创作方案。",
+        availabilityNote:
+          "Runway 自 2026 年 6 月 1 日起停止发售 Unlimited，并自 2026 年 12 月 1 日起分批将现有订户转到 Max。",
+        indexingStatus: "legacy",
+        sourceUrl:
+          "https://help.runwayml.com/hc/en-us/articles/52068047744019-Unlimited-plan-is-switching-to-Max",
+      },
+    },
+  },
+  "f1-tv": {
+    summary:
+      "F1 TV 是 Formula 1 的官方赛事串流服务，提供赛事直播、实时计时和赛后回放。Access 侧重计时数据和回放，Pro 增加赛道环节直播与车载画面。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 F1 TV 官方套餐说明",
+    plans: {
+      access: {
+        bestFor:
+          "主要在赛后观看完整回放，比赛期间想用实时计时数据跟进赛况的车迷。",
+        difference:
+          "Access 提供实时计时和赛事回放，回放范围因地区而异。Pro 增加赛道直播和车载画面。",
+        sourceUrl:
+          "https://www.formula1.com/en/latest/article/f1-tv-launches-new-f1-tv-premium-subnoscription-tier.46ULoJHnve3zgO0pmiKzrF",
+      },
+      pro: {
+        bestFor:
+          "希望实时观看大奖赛、排位赛和练习赛，并在比赛中关注车手视角的车迷。",
+        difference:
+          "Pro 增加各赛道环节的无广告直播，观看时可切换到车手车载画面或收听车队无线电。",
+        availabilityNote:
+          "F1 TV Pro 只在指定国家和地区提供。",
+        sourceUrl:
+          "https://www.formula1.com/en/latest/article/f1-tv-launches-new-f1-tv-premium-subnoscription-tier.46ULoJHnve3zgO0pmiKzrF",
+      },
+    },
+  },
+  soundcloud: {
+    summary:
+      "SoundCloud 是音乐串流平台，收录独立音乐人与唱片公司的作品。听众付费层主要按曲库范围和音质区分，Go+ 提供完整曲库访问和高音质播放。本页按地区比较 Apple App Store 中可核验的个人听众订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 SoundCloud 官方套餐说明",
+    plans: {
+      "go-plus": {
+        bestFor:
+          "经常在 SoundCloud 发现新音乐，希望完整播放付费曲目、离线听歌并获得高音质的听众。",
+        difference:
+          "Go+ 保留 Go 的无广告和离线播放权益，还开放完整曲库及高音质播放。",
+        sourceUrl:
+          "https://help.soundcloud.com/hc/en-us/articles/360051072534-Choosing-the-Right-Subscription",
+      },
+    },
+  },
+  "microsoft-365": {
+    summary:
+      "Microsoft 365 将 Word、Excel、PowerPoint 等办公应用与 OneDrive 云存储组合成订阅。面向个人和家庭的付费档位主要按存储容量、可用人数、办公应用和 Copilot 权益区分。本页比较各地区 App Store 中面向个人和家庭的订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Microsoft 365 官方套餐说明",
+    plans: {
+      basic: {
+        bestFor:
+          "主要用 OneDrive 保存照片和文件、希望获得无广告 Outlook 邮箱体验的单个用户。",
+        difference:
+          "Basic 为一个用户提供 100 GB 的 OneDrive 云存储，并为符合条件的 Outlook 邮箱去除广告。",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/p/microsoft-365-basic/cfq7ttc0ktxs",
+      },
+      family: {
+        bestFor:
+          "希望家里多位成员分别使用 Word、Excel 等办公工具，并各自保存文件的家庭。",
+        difference:
+          "Family 可供最多六人使用，每人各有 1 TB 的 OneDrive 云存储。Copilot 的订阅权益由订阅者本人使用。",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+      personal: {
+        bestFor:
+          "独自使用 Word 写文档、用 Excel 管理表格，并希望在多个设备上存取文件的用户。",
+        difference:
+          "Personal 为一个人提供 1 TB 的 OneDrive 云存储、Word 和 Excel 等桌面应用以及套餐内的 Copilot 功能。",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+      premium: {
+        bestFor:
+          "经常借助 Copilot 研究资料或分析数据，同时需要使用 Microsoft 365 办公应用的订阅者。",
+        difference:
+          "Premium 在 Family 权益基础上，为订阅者本人提高 Copilot 使用额度，并加入高级研究和数据分析功能。",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+    },
+  },
+  notability: {
+    summary:
+      "Notability 是用于手写笔记、批注 PDF 和录音的笔记应用。个人付费档位主要按录音转写方式、自动摘要、测验和闪卡等学习工具区分。本页比较各地区 App Store 可核验的个人订阅价格，并标明计费周期。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Notability 官方套餐说明",
+    plans: {
+      "plus-yearly": {
+        bestFor:
+          "长期使用同一个笔记应用整理课堂录音和手写笔记，希望按年续订并在课后复习的用户。",
+        difference:
+          "Plus 按年计费，提供录音结束后的自动转写、手写转文字，以及有使用额度的笔记摘要功能。",
+        sourceUrl:
+          "https://support.gingerlabs.com/en-us/articles/16300172-notability-subscription-faq",
+      },
+      pro: {
+        bestFor:
+          "经常在课堂或会议中录音，希望现场看到文字转写，并把笔记转为测验和闪卡的用户。",
+        difference:
+          "这个 Pro 档位按月计费，在 Plus 基础上提供实时录音转写、笔记问答，以及不限次数的测验和闪卡。",
+        sourceUrl: "https://www.notability.com/pricing",
+      },
+    },
+  },
+  todoist: {
+    summary:
+      "Todoist 是一款待办事项管理工具，可用来组织个人项目、安排任务日期和设置提醒。Pro 扩展个人项目容量，并提供日历布局、自定义提醒等规划工具。本页比较各地区 App Store 的个人 Pro 订阅价格，按月付和年付展示。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Todoist 官方套餐说明",
+    plans: {
+      "pro-monthly": {
+        bestFor:
+          "希望一个月一个月续订，并在日历中安排近期工作、学习任务或个人待办事项的用户。",
+        difference:
+          "这是按月计费的 Pro，与年付档位共用同一套功能，包含日历布局和自定义任务提醒。",
+        sourceUrl: "https://www.todoist.com/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "已经用 Todoist 长期管理多个个人项目，准备全年使用并希望一年续订一次的用户。",
+        difference:
+          "年付 Pro 一年续订一次，提供与月付相同的功能，包括最多 300 个个人项目和任务时长设置。",
+        sourceUrl: "https://www.todoist.com/pricing",
+      },
+    },
+  },
+  grammarly: {
+    summary:
+      "Grammarly 是提供语法、措辞和语气建议的英文写作工具。App Store 上的个人 Premium 订阅加入整句改写、语气建议、查重和生成式人工智能功能。页面按地区比较同一档位的月付和年付订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Grammarly 官方套餐说明",
+    plans: {
+      monthly: {
+        bestFor:
+          "近期需要集中修改英文邮件、报告或课程作业，希望按月订阅并使用整句改写建议的用户。",
+        difference:
+          "月付按月续订，提供与年付相同的个人 Premium 权益，包括整句改写和语气建议。",
+        sourceUrl:
+          "https://support.grammarly.com/hc/en-us/articles/33347704601613-Updating-the-Grammarly-Premium-plan-to-the-Grammarly-Pro-plan",
+      },
+      yearly: {
+        bestFor:
+          "长期用英文撰写邮件、文档或报告，经常使用语气建议和查重功能并偏好每年续订一次的用户。",
+        difference:
+          "年付每年续订一次，功能与月付 Premium 相同，包括查重和每月 1,000 次生成式人工智能提示。",
+        sourceUrl:
+          "https://support.grammarly.com/hc/en-us/articles/33347704601613-Updating-the-Grammarly-Premium-plan-to-the-Grammarly-Pro-plan",
+      },
+    },
+  },
+  "pollo-ai": {
+    summary:
+      "Pollo AI 是一款从文字、图片或参考视频生成短片和图像的创作工具，可用于制作社交视频、故事片段和设计素材。本页比较 App Store 个人订阅价格，月付 Lite 和 Pro 主要按生成额度区分，也有按周计费的 Premium 套餐。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Pollo AI 官方套餐说明",
+    plans: {
+      lite: {
+        bestFor:
+          "平时以生成少量图片或短片为主，需要一份固定月度额度来制作个人素材的创作者。",
+        difference:
+          "Lite 是按月计费的入门付费档，生成积分额度比 Pro 小，适合使用频率较低的项目。",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      pro: {
+        bestFor:
+          "经常根据同一组素材制作多版视频或图片，需要增加生成量的个人创作者。",
+        difference:
+          "Pro 是月付的较高档位，提供更大的生成积分额度，也支持比 Lite 更多的并行任务。",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      "weekly-premium": {
+        bestFor:
+          "计划在一周左右集中制作个人短片或配图，希望按周支付订阅费用的创作者。",
+        difference:
+          "Weekly Premium 以周为计费周期，App Store 把它与按月计费的 Lite 和 Pro 分开列出。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/pollo-ai-ai-video-image/id6740024098",
+      },
+    },
+  },
+  "invideo-ai": {
+    summary:
+      "invideo AI 是一款结合 AI 视频生成和时间线剪辑的工具，可根据脚本或自有素材制作带配音的视频。Plus、Max 和 Generative 的主要差别是每月生成积分的额度。本页对比 App Store 个人订阅价格，方便按预期出片频率选择套餐。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 invideo AI 官方套餐说明",
+    plans: {
+      generative: {
+        bestFor:
+          "正在制作多场景短片，需要为同一镜头反复生成素材、挑选合适版本的个人创作者。",
+        difference:
+          "Generative 的每月生成积分多于 Max，适合短片制作中镜头较多、反复试做的工作量。",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      max: {
+        bestFor:
+          "定期发布短视频，需要在同一个月内完成素材生成和多次修改的个人创作者。",
+        difference:
+          "Max 的每月积分高于 Plus，给经常制作短内容的创作者留出更多生成和修改素材的余量。",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      plus: {
+        bestFor:
+          "刚开始尝试把脚本做成视频，或每月只制作少量单条短片的个人创作者。",
+        difference:
+          "Plus 是三档中每月生成积分较少的一档，适合试做单个镜头或完成轻量短视频项目。",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+    },
+  },
+  anghami: {
+    summary:
+      "Anghami 是提供阿拉伯音乐和播客的串流平台，付费档位主要按可使用会员权益的账号数量区分。Plus 适用一个账号，Family 让同住家人分别保留自己的音乐库和推荐。本页比较通过 App Store 购买的个人及家庭订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Anghami 官方套餐说明",
+    plans: {
+      family: {
+        bestFor:
+          "同住家人都想使用会员功能，同时分别保留自己的歌单、收藏和音乐推荐。",
+        difference:
+          "Family 在一个订阅中最多包含六个独立的 Plus 账号，供同一住址的家庭成员使用。",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567548-Anghami-Family-Plan-Subscription-Guide",
+      },
+      plus: {
+        bestFor:
+          "用自己的账号听歌，通勤或外出时希望提前下载曲目，也不希望播放被广告打断。",
+        difference:
+          "Plus 仅适用于一个账号，提供无广告听歌、下载曲目离线播放和查看歌词等权益。",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567168-Overview-of-Anghami-Subscription-Plans",
+      },
+    },
+  },
+  mubi: {
+    summary:
+      "MUBI 是由编辑选片的电影串流服务，片单涵盖知名导演与新锐创作者的作品。常规串流会员有月付和年付，主要区别是续费周期。这里比较各地区 App Store 的个人月付订阅价格，供按月使用选片和下载功能的观众参考。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 MUBI 官方套餐说明",
+    plans: {
+      monthly: {
+        bestFor:
+          "想从策展片单发现不同地区和年代的电影，并希望按月决定是否续订的观众。",
+        difference:
+          "这档会员按月续订，可在线观看策展片库，也能通过 iPhone 或 iPad 应用下载影片离线观看。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/mubi-stream-great-cinema/id626148774",
+      },
+    },
+  },
+  dramabox: {
+    summary:
+      "DramaBox 是以连载短剧为主的流媒体服务，提供都市情感、家庭故事等不同题材，适合用手机分段追剧。Membership 以订阅周期提供剧集观看权限。本页比较各地区 Apple App Store 可核验的个人订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 DramaBox 官方套餐说明",
+    plans: {
+      membership: {
+        bestFor:
+          "同时追看多部剧情短剧，希望用同一个会员订阅观看不同系列的个人观众。",
+        difference:
+          "Membership 提供订阅期内多部短剧的观看权限，通过 Apple 购买时可在账户设置管理续订。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
+      },
+    },
+  },
+  boomplay: {
+    summary:
+      "Boomplay 是可串流音乐和播客的应用，收录非洲流行音乐等曲风，并提供专辑和策划歌单。个人订阅与免费收听的差别主要在播放广告、离线下载和订阅者专属歌单。本页比较 App Store 个人月度订阅在各地区的价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Boomplay 官方套餐说明",
+    plans: {
+      premium: {
+        bestFor:
+          "常用 Boomplay 听专辑或歌单，希望播放不中断，也会在没网时收听已下载音乐的听众。",
+        difference:
+          "月度订阅提供音乐无广告播放、不限量的离线音乐下载，以及仅订阅者可用的精选歌单。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/boomplay-music-live-stream/id1437251983",
+      },
+    },
+  },
+  goodshort: {
+    summary:
+      "GoodShort 提供原创短剧和小说改编短片，片库覆盖现代爱情、校园故事等题材，便于在零碎时间观看。这里比较按周续订的 Weekly VIP，以各地区 Apple App Store 可核验的个人订阅价格为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 GoodShort 官方套餐说明",
+    plans: {
+      "weekly-vip": {
+        bestFor:
+          "常在通勤或等候时观看小说改编短剧，希望按周安排会员订阅的个人观众。",
+        difference:
+          "Weekly VIP 采用一周一个计费周期，会员通过 Apple 账户续订，自动续订可在订阅设置中关闭。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/goodshort-short-dramas-hub/id6448176203",
+      },
+    },
+  },
+  reelshort: {
+    summary:
+      "ReelShort 是以原创竖屏迷你剧为主的流媒体应用，单集较短，涵盖爱情故事和逆袭题材。Subscription 是按订阅期付费的观看方式。本页比较各地区 Apple App Store 可核验的个人订阅价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 ReelShort 官方套餐说明",
+    plans: {
+      subscription: {
+        bestFor:
+          "喜欢在手机上连续观看竖屏迷你剧，并希望用 Apple 账户管理续订的个人观众。",
+        difference:
+          "Subscription 以订阅期提供剧集访问。通过 App Store 确认订阅后，Apple 账户负责扣款，可在账户订阅设置取消续订。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
+      },
+    },
+  },
 };
 
 const en: EditorialExpansion = {
@@ -688,6 +1246,564 @@ const en: EditorialExpansion = {
           "Members must meet local age and same-household requirements, which Google may verify periodically.",
         sourceUrl:
           "https://support.google.com/youtube/answer/7507349?hl=en-EN",
+      },
+    },
+  },
+  canva: {
+    summary:
+      "Canva is an online design tool for presentations, posters and social graphics. Pro and Business differ mainly in AI allowances and brand management, with ad performance insights on Business. This page compares verified prices for individual App Store subscriptions across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Canva plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "Solo creators who make posters, slide decks or social graphics and want access to premium templates and design assets.",
+        difference:
+          "Pro serves one user and includes premium templates, editing tools and AI features, with a lower AI allowance than Business.",
+        sourceUrl: "https://www.canva.com/pricing/",
+      },
+      business: {
+        bestFor:
+          "People who run a brand independently or create promotional assets and need ad insights and more room to use AI tools.",
+        difference:
+          "Business builds on Pro's templates and assets with a higher AI allowance, expanded brand controls and ad performance insights.",
+        sourceUrl: "https://www.canva.com/pricing/",
+      },
+    },
+  },
+  notion: {
+    summary:
+      "Notion brings notes, project documents and databases into one workspace. Compared with Free, Plus supports larger file uploads and retains page history for longer. This page compares verified prices for individual App Store subscriptions across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Notion plan guide",
+    plans: {
+      plus: {
+        bestFor:
+          "People who manage personal projects or reference libraries in Notion and frequently attach files or restore earlier pages.",
+        difference:
+          "Plus raises the limit for each file upload from 5 MB to 5 GB and extends page history from 7 days to 30 days compared with Free.",
+        sourceUrl: "https://www.notion.com/pricing",
+      },
+    },
+  },
+  capcut: {
+    summary:
+      "CapCut is a video editor for cutting footage, adding captions and working with templates. Standard and Pro differ mainly in which devices support paid features and which advanced tools are included. This page compares verified prices for individual App Store subscriptions across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "CapCut plan guide",
+    plans: {
+      standard: {
+        bestFor:
+          "Creators who edit and publish short videos mostly from their phones and want subscription features in the mobile app.",
+        difference:
+          "Standard benefits are primarily for the mobile app. CapCut includes paid desktop features in Pro.",
+        sourceUrl:
+          "https://www.capcut.com/help/valid-devices-for-standard-subscription",
+      },
+      pro: {
+        bestFor:
+          "Creators who move the same project between phone and computer and need paid editing tools on desktop.",
+        difference:
+          "Pro extends paid features to desktop and adds advanced editing tools for working across devices.",
+        sourceUrl:
+          "https://www.capcut.com/help/valid-devices-for-standard-subscription",
+      },
+    },
+  },
+  "adobe-lightroom": {
+    summary:
+      "Adobe Lightroom organizes and edits photos, with paid mobile tools such as masking, healing and photo sync. This page compares verified prices for individual App Store subscriptions, where the listed Lightroom Premium tiers differ in cloud storage capacity.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Adobe Lightroom plan guide",
+    plans: {
+      "premium-40gb": {
+        bestFor:
+          "People who edit mainly on a phone or tablet and keep a small library or recent shoots in the cloud.",
+        difference:
+          "The smaller in-app Premium tier comes with 40 GB of cloud storage for syncing a modest collection of originals.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/lightroom-photo-editor-video/id878783582",
+      },
+      "premium-100gb": {
+        bestFor:
+          "Frequent photo importers and RAW editors who want to sync a larger library across mobile devices.",
+        difference:
+          "This in-app subscription comes with 100 GB of cloud storage, leaving more space to store and sync originals for editing.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/lightroom-photo-editor-video/id878783582",
+      },
+    },
+  },
+  "microsoft-copilot": {
+    summary:
+      "Microsoft Copilot is a personal AI assistant for answering questions, writing and working with information. It is also built into Microsoft 365 apps. This page compares individual App Store prices for Personal and Premium, which differ mainly in AI usage limits and access to advanced Copilot features.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Microsoft plan guide",
+    plans: {
+      personal: {
+        bestFor:
+          "One person who wants to use Copilot while drafting documents in Word or putting together presentations in PowerPoint.",
+        difference:
+          "Microsoft 365 Personal includes Copilot in the productivity apps with lower AI usage limits than Premium.",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+      premium: {
+        bestFor:
+          "Individuals who use Copilot frequently to analyze complex material, research questions or work through long documents and presentations.",
+        difference:
+          "Microsoft 365 Premium raises Copilot usage limits and adds advanced AI features for the subscription owner.",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+    },
+  },
+  "character-ai": {
+    summary:
+      "Character.AI lets you chat with virtual characters, role-play and create stories. Its paid tiers differ mainly in access to premium chat styles, conversation memory and ads. This page compares verified App Store prices for individual subscriptions across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Character.AI plan guide",
+    plans: {
+      plus: {
+        bestFor:
+          "People who keep long conversations or ongoing stories and want consistent access to premium chat styles and memory tools.",
+        difference:
+          "Plus offers premium chat styles with no daily message quota, removes ads and unlocks the full set of memory tools. Lite has a daily quota for premium styles.",
+        sourceUrl:
+          "https://support.character.ai/hc/en-us/articles/56173313531675-About-c-ai-lite",
+      },
+    },
+  },
+  "le-chat": {
+    summary:
+      "Vibe, formerly Le Chat, is Mistral's AI assistant for questions, research, content creation and coding. Pro gives individuals more messages and web searches and expands what they can generate. This page compares verified prices for personal subscriptions billed through the App Store.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Mistral plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "Individuals who regularly research topics, organize findings or draft reports and need more messages and searches than Free includes.",
+        difference:
+          "Compared with Free, Pro includes more messages and web searches, faster responses and the ability to generate spreadsheets and slides.",
+        sourceUrl: "https://mistral.ai/pricing/",
+      },
+    },
+  },
+  runwayml: {
+    summary:
+      "Runway is a creative tool for generating images, video and audio. Standard and Pro mainly differ in monthly generation credits, while the legacy Unlimited plan also has a slower generation mode. This page compares verified prices for individual App Store subscriptions by region.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Runway plan guide",
+    plans: {
+      standard: {
+        bestFor:
+          "Individual creators who make short video drafts or try out image generation and have modest monthly usage.",
+        difference:
+          "The entry-level paid tier includes 625 monthly credits that can be spent on image, video or audio generation.",
+        sourceUrl:
+          "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
+      },
+      pro: {
+        bestFor:
+          "Individual creators who iterate on visuals, generate clips or add audio frequently and need a larger monthly generation allowance.",
+        difference:
+          "Pro raises the monthly allowance to 2,250 credits. Unused credits included with the subscription expire on the billing date.",
+        sourceUrl:
+          "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
+      },
+      unlimited: {
+        bestFor:
+          "Existing subscribers who use a slower generation queue to try multiple creative directions.",
+        difference:
+          "Unlimited's Explore Mode adds slower generation alongside the monthly credits, allowing subscribers to iterate and compare results.",
+        availabilityNote:
+          "Runway stopped offering Unlimited on June 1, 2026, and began moving existing subscribers to Max in stages on December 1, 2026.",
+        indexingStatus: "legacy",
+        sourceUrl:
+          "https://help.runwayml.com/hc/en-us/articles/52068047744019-Unlimited-plan-is-switching-to-Max",
+      },
+    },
+  },
+  "f1-tv": {
+    summary:
+      "F1 TV is Formula 1's official streaming service for live coverage, timing and race replays. Access focuses on timing data and replays, while Pro adds live track sessions and onboard feeds. This page compares verified prices for individual App Store subscriptions by region.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "F1 TV plan guide",
+    plans: {
+      access: {
+        bestFor:
+          "Fans who follow the race through live timing and watch the full replay afterwards.",
+        difference:
+          "Access includes live timing and race replays, with replay availability varying by region. Pro adds live track coverage and onboard feeds.",
+        sourceUrl:
+          "https://www.formula1.com/en/latest/article/f1-tv-launches-new-f1-tv-premium-subnoscription-tier.46ULoJHnve3zgO0pmiKzrF",
+      },
+      pro: {
+        bestFor:
+          "Fans who want to watch Grands Prix, qualifying and practice live and follow a driver's perspective during the race.",
+        difference:
+          "Pro adds ad-free live coverage of every track session, plus the ability to switch to driver onboard cameras or listen to team radio.",
+        availabilityNote:
+          "F1 TV Pro is available in selected countries and regions.",
+        sourceUrl:
+          "https://www.formula1.com/en/latest/article/f1-tv-launches-new-f1-tv-premium-subnoscription-tier.46ULoJHnve3zgO0pmiKzrF",
+      },
+    },
+  },
+  soundcloud: {
+    summary:
+      "SoundCloud streams music from independent artists and record labels. Paid listening tiers differ in catalog access and sound quality, with Go+ offering the full catalog and high-quality audio. This page compares verified regional prices for individual App Store listening subscriptions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "SoundCloud plan guide",
+    plans: {
+      "go-plus": {
+        bestFor:
+          "Listeners who frequently discover new music on SoundCloud and want to play subscriber tracks in full, listen offline and stream in high quality.",
+        difference:
+          "Go+ keeps Go's ad-free and offline listening benefits and adds access to the full catalog and high-quality audio.",
+        sourceUrl:
+          "https://help.soundcloud.com/hc/en-us/articles/360051072534-Choosing-the-Right-Subscription",
+      },
+    },
+  },
+  "microsoft-365": {
+    summary:
+      "Microsoft 365 offers subscriptions that combine productivity apps such as Word, Excel and PowerPoint with OneDrive storage. Consumer tiers differ in storage, how many people can use them, included apps and Copilot access. This page compares App Store subscription prices for individuals and households across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Microsoft 365 plan guide",
+    plans: {
+      basic: {
+        bestFor:
+          "One person who mainly needs OneDrive storage for photos and files and wants an ad-free Outlook inbox.",
+        difference:
+          "Basic includes 100 GB of OneDrive storage for one person and removes ads from eligible Outlook inboxes.",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/p/microsoft-365-basic/cfq7ttc0ktxs",
+      },
+      family: {
+        bestFor:
+          "Households where multiple people want their own copy of the productivity apps and separate cloud storage.",
+        difference:
+          "Family covers up to six people with 1 TB of OneDrive storage each. The subscription's Copilot benefits are reserved for the owner.",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+      personal: {
+        bestFor:
+          "One person who writes in Word, works in Excel and wants to keep files accessible across devices.",
+        difference:
+          "Personal includes 1 TB of OneDrive storage, desktop apps such as Word and Excel, and Copilot features for one person.",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+      premium: {
+        bestFor:
+          "People who use Microsoft 365 apps and frequently turn to Copilot for research or data analysis.",
+        difference:
+          "Premium builds on Family with higher Copilot limits and advanced research and analysis tools for the subscription owner.",
+        sourceUrl:
+          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      },
+    },
+  },
+  notability: {
+    summary:
+      "Notability combines handwritten notes, PDF annotation and audio recording. Paid individual tiers differ mainly in transcription, automatic summaries and study tools such as quizzes and flashcards. This page compares verified App Store prices by region and billing period.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Notability plan guide",
+    plans: {
+      "plus-yearly": {
+        bestFor:
+          "People who keep class recordings and handwritten notes in one app and prefer an annual subscription for reviewing them after class.",
+        difference:
+          "Plus is billed annually and includes post-recording transcription, handwriting-to-text conversion and a usage allowance for note summaries.",
+        sourceUrl:
+          "https://support.gingerlabs.com/en-us/articles/16300172-notability-subscription-faq",
+      },
+      pro: {
+        bestFor:
+          "People who record lectures or meetings regularly and want live transcripts and study materials generated from their notes.",
+        difference:
+          "This monthly Pro option adds live transcription, chat with your notes, and unlimited quizzes and flashcards to Plus.",
+        sourceUrl: "https://www.notability.com/pricing",
+      },
+    },
+  },
+  todoist: {
+    summary:
+      "Todoist is a task manager for organizing personal projects, scheduling tasks and setting reminders. Pro increases personal project capacity and adds planning tools like a calendar layout and custom reminders. This page compares regional App Store prices for the monthly and annual Pro subscriptions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Todoist plan guide",
+    plans: {
+      "pro-monthly": {
+        bestFor:
+          "People who prefer to renew one month at a time and use the calendar to schedule their upcoming tasks.",
+        difference:
+          "Monthly billing gives you the same Pro features as the annual option, including calendar layout and custom task reminders.",
+        sourceUrl: "https://www.todoist.com/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "People who already manage several ongoing projects in Todoist and prefer a single renewal each year.",
+        difference:
+          "Annual billing keeps the same Pro features as monthly billing, including up to 300 personal projects and task durations.",
+        sourceUrl: "https://www.todoist.com/pricing",
+      },
+    },
+  },
+  grammarly: {
+    summary:
+      "Grammarly gives writers feedback on grammar, wording and tone. The individual Premium subscription sold through the App Store adds full-sentence rewrites, tone suggestions, plagiarism checks and generative AI features. This page compares regional prices for the same tier on monthly and annual billing.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Grammarly plan guide",
+    plans: {
+      monthly: {
+        bestFor:
+          "People working on a near-term writing project who want sentence-level edits and prefer a monthly renewal.",
+        difference:
+          "Monthly billing includes the same individual Premium features as annual billing, such as full-sentence rewrites and tone suggestions.",
+        sourceUrl:
+          "https://support.grammarly.com/hc/en-us/articles/33347704601613-Updating-the-Grammarly-Premium-plan-to-the-Grammarly-Pro-plan",
+      },
+      yearly: {
+        bestFor:
+          "People who write emails, documents or reports in English throughout the year and prefer an annual renewal.",
+        difference:
+          "Annual billing gives you the same Premium feature set as monthly billing, including plagiarism checks and 1,000 generative AI prompts per month.",
+        sourceUrl:
+          "https://support.grammarly.com/hc/en-us/articles/33347704601613-Updating-the-Grammarly-Premium-plan-to-the-Grammarly-Pro-plan",
+      },
+    },
+  },
+  "pollo-ai": {
+    summary:
+      "Pollo AI creates short videos and images from text, photos, or reference footage for social posts, stories, and design projects. This page compares individual App Store subscriptions. The monthly Lite and Pro tiers mainly differ in generation capacity, and Weekly Premium bills on a weekly cycle.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Pollo AI plan guide",
+    plans: {
+      lite: {
+        bestFor:
+          "Creators who make a few personal images or clips at a time and want a set monthly allowance for their projects.",
+        difference:
+          "Lite is the entry-level monthly paid tier, with a smaller generation-credit allowance than Pro for less frequent use.",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      pro: {
+        bestFor:
+          "Individual creators who often generate several video or image variations from the same material and need more capacity.",
+        difference:
+          "Pro is the higher monthly tier, with a larger credit allowance and more simultaneous generation jobs than Lite.",
+        sourceUrl: "https://pollo.ai/hub/deevid-ai-vs-pollo-ai",
+      },
+      "weekly-premium": {
+        bestFor:
+          "Creators planning a week of focused work on a personal video or images who prefer a weekly subscription.",
+        difference:
+          "The App Store lists Weekly Premium as a weekly option alongside the separate monthly Lite and Pro plans.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/pollo-ai-ai-video-image/id6740024098",
+      },
+    },
+  },
+  "invideo-ai": {
+    summary:
+      "invideo AI combines AI video generation with timeline editing for creating narrated videos from a script or your own footage. Plus, Max, and Generative chiefly differ in their monthly generation credits. This page compares individual App Store subscription prices so you can match a tier to how often you create.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "invideo AI plan guide",
+    plans: {
+      generative: {
+        bestFor:
+          "Individual creators making a multi-scene short film who need to generate several versions of a shot before choosing one.",
+        difference:
+          "Generative includes more monthly generation credits than Max and is intended for short films with more shots and rounds of iteration.",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      max: {
+        bestFor:
+          "Individual creators who publish short videos regularly and need enough monthly capacity to generate and revise their footage.",
+        difference:
+          "Max offers more monthly credits than Plus, giving regular short-form creators more room to generate and revise footage.",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+      plus: {
+        bestFor:
+          "Individual creators who are trying script-to-video tools or make only a few standalone clips each month.",
+        difference:
+          "Plus has the smallest monthly generation-credit allowance of these three tiers and suits shot tests or lighter short-video projects.",
+        sourceUrl:
+          "https://invideo.io/faq/which-invideo-pricing-plan-is-best-for-ai-video-creators/",
+      },
+    },
+  },
+  anghami: {
+    summary:
+      "Anghami streams Arabic music and podcasts. Its paid plans differ mainly in how many accounts get member benefits. Plus covers one account, while Family lets members of the same household keep separate libraries and recommendations. This page compares App Store prices for individual and household subscriptions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Anghami plan guide",
+    plans: {
+      family: {
+        bestFor:
+          "Family members in the same household who want separate playlists, favorites and music recommendations.",
+        difference:
+          "One Family subscription covers up to six separate Plus accounts for members of the same household.",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567548-Anghami-Family-Plan-Subscription-Guide",
+      },
+      plus: {
+        bestFor:
+          "People who listen on their own account and want to download tracks for travel or listen without ads.",
+        difference:
+          "Plus applies to one account and adds ad-free listening, offline music downloads and on-screen lyrics.",
+        sourceUrl:
+          "https://support.anghami.com/hc/en-us/articles/360000567168-Overview-of-Anghami-Subscription-Plans",
+      },
+    },
+  },
+  mubi: {
+    summary:
+      "MUBI is a curated film streaming service featuring work from established and emerging directors. The standard streaming membership is available monthly or annually, with a different renewal interval for each. This page compares individual App Store prices for the monthly subscription across regions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "MUBI plan guide",
+    plans: {
+      monthly: {
+        bestFor:
+          "Viewers who want to explore curated films from different places and eras and prefer to renew one month at a time.",
+        difference:
+          "The monthly membership renews each month and includes streaming and offline film downloads in the iPhone and iPad apps.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/mubi-stream-great-cinema/id626148774",
+      },
+    },
+  },
+  dramabox: {
+    summary:
+      "DramaBox streams episodic short dramas for mobile viewing, including contemporary romance and family stories. Membership provides viewing access for a subscription term. This page compares verified prices for individual App Store subscriptions by region.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "DramaBox plan guide",
+    plans: {
+      membership: {
+        bestFor:
+          "Viewers who follow several short dramas and want to watch different series with one membership.",
+        difference:
+          "Membership provides access to multiple short dramas for the subscription term. If purchased through Apple, renewal is managed in the Apple Account settings.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
+      },
+    },
+  },
+  boomplay: {
+    summary:
+      "Boomplay streams music and podcasts, with genres such as Afrobeats and a selection of albums and curated playlists. Paying for the monthly subscription changes the listening experience through ad-free playback, offline music downloads and subscriber playlists. This page compares regional App Store prices for that individual subscription.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Boomplay plan guide",
+    plans: {
+      premium: {
+        bestFor:
+          "Regular listeners who play albums or playlists on Boomplay and want to listen without interruptions or an internet connection.",
+        difference:
+          "The monthly subscription offers ad-free music playback, unlimited offline music downloads and curated playlists for subscribers.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/boomplay-music-live-stream/id1437251983",
+      },
+    },
+  },
+  goodshort: {
+    summary:
+      "GoodShort streams original shorts and adaptations of novels, including contemporary romance and school stories suited to viewing in short sessions. This page compares the weekly renewal option, Weekly VIP, using verified App Store prices for individual subscriptions by region.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "GoodShort plan guide",
+    plans: {
+      "weekly-vip": {
+        bestFor:
+          "Viewers who watch novel adaptations on commutes or while waiting and prefer to subscribe a week at a time.",
+        difference:
+          "Weekly VIP has a weekly billing cycle. Renewals are billed through the Apple Account, and automatic renewal can be turned off in subscription settings.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/goodshort-short-dramas-hub/id6448176203",
+      },
+    },
+  },
+  reelshort: {
+    summary:
+      "ReelShort streams original vertical miniseries in short episodes, including romances and comeback stories. Its subscription provides viewing access for the membership term. This page compares verified regional App Store prices for individual subscriptions.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "ReelShort plan guide",
+    plans: {
+      subscription: {
+        bestFor:
+          "Viewers who like watching several episodes of a vertical series in a row on their phone and want to manage renewal through Apple.",
+        difference:
+          "Subscription offers access to series for a subscription term. The App Store charges the Apple Account after confirmation, and renewal can be cancelled in the account's subscription settings.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
       },
     },
   },

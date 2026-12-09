@@ -23,9 +23,11 @@ foreach ($case in $cases) {
 }
 $claude = Resolve-PlanSpec -ProductSpec $specs.claude -ItemName 'Claude Max 20x' -ProductName 'Claude'
 if ($claude.slug -ne 'max-20x') { throw 'Unrelated Claude matching regressed' }
-$newPlan = $specs.chatgpt.plans | Where-Object slug -eq 'pro-500'
-if ((Get-PlanPublishStatus $newPlan) -ne 'review') { throw 'New plan must remain review-only' }
-$anomaly = Get-AppStoreObservationAnomaly -CountryCurrency USD -ObservedCurrency USD -ConvertedUsd 500 -OriginalObservedPriceText '$500.00' -PlanSpec $newPlan
-if (!$anomaly.Flag -or $anomaly.Reason -notmatch 'manual identity') { throw 'New price must not auto-publish' }
+$pro500 = $specs.chatgpt.plans | Where-Object slug -eq 'pro-500'
+if ((Get-PlanPublishStatus $pro500) -ne 'published') { throw 'Pro 500 must remain published' }
+$inRange = Get-AppStoreObservationAnomaly -CountryCurrency USD -ObservedCurrency USD -ConvertedUsd 500 -OriginalObservedPriceText '$500.00' -PlanSpec $pro500
+if ($inRange.Flag) { throw 'Pro 500 price within its expected range should pass anomaly checks' }
+$belowRange = Get-AppStoreObservationAnomaly -CountryCurrency USD -ObservedCurrency USD -ConvertedUsd 200 -OriginalObservedPriceText '$200.00' -PlanSpec $pro500
+if (!$belowRange.Flag -or $belowRange.Reason -notmatch 'below the expected range for pro-500') { throw 'Pro 500 price below its expected range must be flagged' }
 if ((Get-PlanPublishStatus ($specs.chatgpt.plans | Where-Object slug -eq 'pro')) -ne 'published') { throw 'Existing plan behavior changed' }
-Write-Output "PASS: $($cases.Count) ChatGPT identity cases plus Claude compatibility. Pro 500 identity is independent and remains review-only."
+Write-Output "PASS: $($cases.Count) ChatGPT identity cases plus Claude compatibility. Pro 500 is published with its own expected price range."

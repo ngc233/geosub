@@ -95,3 +95,44 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - 来源：产品负责人在本轮开发会话中的明确批准（先确认 `500`，审核执行方案后答复「开干」）。
 - 放行范围：仅恢复具名的 5 个已上线页面（`/zh/ip-check`、`/en/ip-check`、`/zh/guides/claude-ban-ip`、`/zh/guides/chatgpt-downgrade`、`/zh/guides/cross-region-ip`），合计 196 条；不放开 10 个 staged 语言的 `noindex` 限制，不改变产品质量门禁、X Premium 待审状态或 LKG 校验规则。
 - 实施与发布约束：本 PR（PR 1）仅包含受保护政策文档更新，不改动代码或线上状态；代码、回归测试、发布门禁与 `2.43.1` 版本通过后续 PR 2 完成；生产前置回退至 `2.42.0`（窗口内上述 5 页会短暂下线）、升级 `2.43.1` 及 Bing IndexNow 推送均需分别取得产品负责人明确批准。
+
+### 2026-12-09 X Premium 解除索引待审核
+
+2026-12-09 产品负责人批准解除 x-premium 的代码级索引待审核，取代 APR-H-0008 中“保持当前索引状态”的部分。
+
+- 来源：产品负责人在本轮会话中的明确裁定，原话：“不退回，然后x放行”。其中“不退回”指 Grand Theft Auto VI 保持当前发布状态，本条不涉及该产品的任何变更。
+- 范围：删除 `isProductIndexReleaseHeld` 中对 x-premium 的登记，使其按现有质量门禁、中英文索引范围和套餐推广名单处理。质量为可收录时，中英文概览进入 sitemap，套餐页仍需进入推广名单。
+- 不包括：其他产品的索引状态、sitemap 预算上限、推广名单、评分规则、冻结实验、生产数据写入、推送、部署及 IndexNow 提交。
+- 状态：已批准并在本地实现。此登记不代表已经部署，生产生效时间以实际发布回执为准。
+
+### 2026-12-09 线上数据库备份本机留存（追认）
+
+内容任务执行时，执行方在没有事先单独批准的情况下，把 2026-12-09T18:49:25Z 的线上 PostgreSQL 备份复制到本机私有目录 `~/Library/Application Support/GeoSub/Backups/geosub_app_20261209T184925Z`，并在本机隔离恢复，用于读取套餐 slug、计算质量分数和比较 sitemap 输出。
+
+- 来源：产品负责人事后裁定，原话：“备份留着”。
+- 范围：追认这一次复制，并同意保留这份备份，供本机只读分析使用。
+- 不包括：以后再次从生产环境拉取备份、上传或共享备份、把备份或其中任何数据放进仓库，以及任何生产环境的恢复或写入。以后拉取须事先单独批准。
+
+### 2026-12-09 cross-spawn 定向升级
+
+2026-12-09 产品负责人批准将 cross-spawn 安全修复并入 2.44.4（`APR-2026-12-09-CROSS-SPAWN-7-1-1`）。
+
+- 产品负责人原话为“批准，单独一个提交并入 2.44.4”。
+- 范围仅限将 `ai-price-site/package-lock.json` 中的 cross-spawn 由 7.0.6 更新至 7.1.1，用于修复 CVE-2026-137199、CVE-2026-137198 和 CVE-2026-137197。
+- 本条不包括修改 `package.json`、升级直接依赖、更新其他包或后端依赖，也不授权推送或部署。
+
+### 2026-12-09 ChatGPT Pro 500 规格对齐
+
+2026-12-09 产品负责人确认 ChatGPT Pro 500 的已发布状态是有意为之（`APR-2026-12-09-CHATGPT-PRO-500-SPEC`）。
+
+- 产品负责人原话为“是我有意发布的，改代码规格去匹配线上”。
+- 范围仅限调整 `product-plan-specs.json` 中 `chatgpt/pro-500` 的审核限制，沿用现有字段使规格与已发布状态一致。本条取代 APR-H-0010 中“新增套餐最初为 review”对 Pro 500 的约束。
+- 本条不包括其他套餐、套餐推广名单、sitemap 规则或数据库写入。
+
+### 2026-12-09 Gemini Ultra 套餐显示名规格对齐
+
+2026-12-09 产品负责人确认保留 Gemini Ultra 套餐显示名的规格对齐提交。
+
+- 产品负责人原话为“确认保留这笔规格对齐提交  路线 A”。
+- Google One 套餐对照表列出 Ultra 的 5x 和 20x 两档。Google One 帮助中心明确列出 Google AI Ultra 5x (20 TB of storage) 与 Google AI Ultra 20x (30 TB of storage) 的对应关系。[Google One 套餐对照表](https://one.google.com/about/google-ai-plans/) · [Google One 帮助中心](https://support.google.com/googleone/answer/16476748?hl=en-GB)
+- 范围仅限 `geosub-backend/data/product-plan-specs.json` 的两个 `name` 字段，将 `gemini/ultra-20tb` 的显示名改为 `Google AI Ultra (5x / 20 TB)`，将 `gemini/ultra` 的显示名改为 `Google AI Ultra (20x / 30 TB)`。

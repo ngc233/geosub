@@ -137,7 +137,8 @@
         ],
         "sort_order": 50,
         "billing_cycle": "monthly",
-        "review_only": true
+        "expected_monthly_usd_min": 440,
+        "expected_monthly_usd_max": 590
       }
     ]
   },
@@ -241,7 +242,7 @@
       },
       {
         "slug": "ultra-20tb",
-        "name": "Google AI Ultra (20 TB)",
+        "name": "Google AI Ultra (5x / 20 TB)",
         "aliases": [
           "google ai ultra 20 tb",
           "google ai ultra (20 tb)"
@@ -252,7 +253,7 @@
       },
       {
         "slug": "ultra",
-        "name": "Google AI Ultra",
+        "name": "Google AI Ultra (20x / 30 TB)",
         "aliases": [
           "google ai ultra",
           "ai ultra",

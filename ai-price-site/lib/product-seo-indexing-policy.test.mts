@@ -6,6 +6,7 @@ import {
   getProductRobotsPolicy,
   getProductSeoGateMode,
   getProductSitemapDecision,
+  isProductIndexReleaseHeld,
 } from "./product-seo-indexing-policy.ts";
 
 test("product quality gate defaults to reversible enforcement", () => {
@@ -114,22 +115,24 @@ test("legacy renewal plans stay accessible but never enter search promotion", ()
   assert.equal(getPlanSitemapDecision("current", "enforce").included, true);
 });
 
-// Approved content-only release: editorial quality must not publish indexing.
-test("X Premium remains unindexed after quality improvement in either mode", () => {
-  for (const mode of ["observe", "enforce"] as const) {
-    for (const status of ["hold", "needs_work", "indexable"] as const) {
-      for (const locale of ["zh", "en", "ja"] as const) {
-        assert.deepEqual(getProductRobotsPolicy(locale, status, mode, "current", "x-premium"), { index: false, follow: true });
-      }
-      const decision = getProductSitemapDecision(status, mode, "x-premium");
-      assert.equal(decision.included, false);
-      assert.equal(decision.eligible, status === "indexable");
-      const promotion = getProductPlanSitemapPromotion({productSlug:"x-premium", qualityStatus:status, gateMode:mode, currentPlanCount:3, promotedProductSlugs:["x-premium"]});
-      assert.equal(promotion.includedPlanPages, 0);
-      assert.equal(promotion.productOverviewPages, 0);
-      assert.match(promotion.reason, /索引待审核/);
-    }
-  }
+// 2026-12-09 approval released the X Premium hold: it now follows the normal quality gate.
+test("X Premium follows the normal quality gate after index release", () => {
+  assert.equal(isProductIndexReleaseHeld("x-premium"), false);
+  assert.deepEqual(getProductRobotsPolicy("zh", "indexable", "enforce", "current", "x-premium"), { index: true, follow: true });
+  assert.deepEqual(getProductRobotsPolicy("en", "indexable", "enforce", "current", "x-premium"), { index: true, follow: true });
+  assert.deepEqual(getProductRobotsPolicy("ja", "indexable", "enforce", "current", "x-premium"), { index: false, follow: true });
+  assert.deepEqual(getProductRobotsPolicy("zh", "needs_work", "enforce", "current", "x-premium"), { index: false, follow: true });
+  const decision = getProductSitemapDecision("indexable", "enforce", "x-premium");
+  assert.equal(decision.included, true);
+  assert.equal(decision.label, "建议提交");
+  assert.equal(getProductSitemapDecision("needs_work", "enforce", "x-premium").included, false);
+  const waiting = getProductPlanSitemapPromotion({productSlug:"x-premium", qualityStatus:"indexable", gateMode:"enforce", currentPlanCount:3, promotedProductSlugs:[]});
+  assert.equal(waiting.state, "waiting");
+  assert.equal(waiting.productOverviewPages, 2);
+  assert.equal(waiting.includedPlanPages, 0);
+  const promoted = getProductPlanSitemapPromotion({productSlug:"x-premium", qualityStatus:"indexable", gateMode:"enforce", currentPlanCount:3, promotedProductSlugs:["x-premium"]});
+  assert.equal(promoted.state, "promoted");
+  assert.equal(promoted.includedPlanPages, 6);
   for (const slug of ["chatgpt", "claude", "gemini"]) {
     assert.deepEqual(getProductRobotsPolicy("zh", "indexable", "enforce", "current", slug), {index:true,follow:true});
     assert.equal(getProductSitemapDecision("indexable", "enforce", slug).included,true);

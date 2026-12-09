@@ -35,21 +35,25 @@ function defaultSystemdSearchDirsForPrefix(prefix = '', runtimeSystemdDir = unde
   ].filter(Boolean);
 }
 
-function queryHostSystemdUnitPath(defaultDirs) {
-  // Always trust PID 1's actual UnitPath over controller process environment variables.
-  try {
-    const res = spawnSync('systemctl', ['show', '--property=UnitPath', '--value'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    if (res.status === 0 && typeof res.stdout === 'string' && res.stdout.trim()) {
-      const parsed = parseSystemdWords(res.stdout.trim());
-      if (!parsed.invalid && parsed.words.length > 0) {
-        return parsed.words;
-      }
-    }
-  } catch {}
-  return defaultDirs;
+function queryHostSystemdUnitPath() {
+  // Host mode (/etc/systemd/system) must read PID 1's actual UnitPath and fail closed on error.
+  const res = spawnSync('systemctl', ['show', '--property=UnitPath', '--value'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (res.error) {
+    throw Error(`Failed to query systemd UnitPath: ${res.error.message}`);
+  }
+  if (res.status !== 0) {
+    const detail = typeof res.stderr === 'string' && res.stderr.trim() ? res.stderr.trim() : `exit ${res.status}`;
+    throw Error(`Failed to query systemd UnitPath (${detail})`);
+  }
+  const stdout = typeof res.stdout === 'string' ? res.stdout.trim() : '';
+  const parsed = parseSystemdWords(stdout);
+  if (!stdout || parsed.invalid || parsed.words.length === 0) {
+    throw Error('Failed to query systemd UnitPath: empty or invalid UnitPath output');
+  }
+  return parsed.words;
 }
 
 export function systemdSearchDirs(
@@ -63,7 +67,7 @@ export function systemdSearchDirs(
   } else if (Array.isArray(systemdDir)) {
     rawDirs = systemdDir;
   } else if (systemdDir === '/etc/systemd/system' && runtimeSystemdDir === undefined) {
-    rawDirs = queryHostSystemdUnitPath(defaultSystemdSearchDirsForPrefix(''));
+    rawDirs = queryHostSystemdUnitPath();
   } else if (typeof systemdDir === 'string' && systemdDir.endsWith('/etc/systemd/system')) {
     const prefix = systemdDir.slice(0, -'/etc/systemd/system'.length);
     rawDirs = defaultSystemdSearchDirsForPrefix(prefix, runtimeSystemdDir);
@@ -1404,7 +1408,13 @@ export function planTemporaryLiveDropIn({
   });
   const withTemp = effectiveSystemdService(baseUnitText, withTempDropIns, envOptions);
   if (!isCanonicalLiveServiceState(withTemp, baseUnitText, liveDir, controlRoot, envOptions)) {
-    throw Error(`Conflicting systemd drop-in override on ${unit}; effective service configuration cannot match template under ${liveDir}`);
+    const activeDropInPaths = withTempDropIns
+      .filter(d => d.path && d.path !== tempPath)
+      .map(d => d.path);
+    const sourceDetail = activeDropInPaths.length ? ` (active drop-ins: ${activeDropInPaths.join(', ')})` : '';
+    throw Error(
+      `Conflicting systemd drop-in override on ${unit}${sourceDetail}; effective service configuration cannot match template under ${liveDir}`,
+    );
   }
   return {
     action: 'retain',

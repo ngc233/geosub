@@ -1227,6 +1227,7 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
   assert.ok(discoveredDirs.includes(resolve(customHostDir)), 'systemdSearchDirs must honor PID 1 UnitPath');
   assert.ok(!discoveredDirs.includes(resolve(decoyControllerEnvDir)), 'controller process SYSTEMD_UNIT_PATH must not override PID 1 UnitPath');
 
+  const expectedConflictPath = resolve(join(customHostDir, `${unit}.d`, '30-host-unitpath.conf'));
   assert.throws(
     () =>
       planTemporaryLiveDropIn({
@@ -1237,8 +1238,35 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
         liveDir,
         controlRoot,
       }),
-    /Conflicting systemd drop-in override/,
+    err =>
+      /Conflicting systemd drop-in override/.test(err.message) &&
+      err.message.includes(expectedConflictPath),
+    'preflight conflict error must identify the offending drop-in file path',
   );
+
+  // 5) Host UnitPath query failure (nonzero exit or empty response) MUST stop preflight fail-closed instead of falling back
+  for (const brokenScript of [
+    '#!/bin/bash\necho "D-Bus unavailable" >&2\nexit 1\n',
+    '#!/bin/bash\nprintf "   \\n"\nexit 0\n',
+  ]) {
+    writeFileSync(join(mockBin, 'systemctl'), brokenScript, { mode: 0o755 });
+    const failProbe = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { systemdSearchDirs } from './geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs';
+         systemdSearchDirs('/etc/systemd/system');`,
+      ],
+      {
+        cwd: new URL('../../..', import.meta.url).pathname,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${mockBin}:${process.env.PATH || '/usr/bin:/bin'}` },
+      },
+    );
+    assert.notEqual(failProbe.status, 0, 'host UnitPath query failure must abort preflight');
+    assert.match(failProbe.stderr, /Failed to query systemd UnitPath/);
+  }
 });
 
 test('EnvironmentFile rejects wildcard overrides fail-closed, supports literal paths with spaces, and avoids double-expanding percent in systemctl show', t => {

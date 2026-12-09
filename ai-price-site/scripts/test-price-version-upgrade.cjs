@@ -21,7 +21,7 @@ const controllerChanges = {
   },
   "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs": {
     retained: "f26003d4a85c44b5052e9d3d7f3b76655fd4c0c5f16dad225ffce78fd328bab0",
-    candidate: "27e3a410ab718db993ee01507f2b3fea831a6854ef08808352332ecc7279ac93",
+    candidate: "23a2f617678a1fbbf89183ada78b53e907f2876777102284849544e8f77eb445",
   },
   "geosub-backend/deploy/linux-arm64/content-release-fence.cjs": {
     retained: "fc5ac7a283490ea7ec7b2427dfd244c2b81175c49ca4165f748a60ec1d79a8d6",
