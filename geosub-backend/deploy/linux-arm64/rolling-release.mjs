@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
 import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTaskTimers } from './component-release-lib.mjs';
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
@@ -188,55 +188,76 @@ function restoreTimers() {
 }
 function validateTaskUnits(release) {
   for (const timer of activeTimers()) {
-    const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', timer.replace('.timer', '.service'));
+    const unit = timer.replace('.timer', '.service');
+    const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', unit);
     if (optionalGrowthTimers.includes(timer) && operation === 'rollback' && !fs.existsSync(source)) continue;
-    const launch = taskLaunch(taskUnitText(fs.readFileSync(source, 'utf8'), release.dir, root));
+    const rawTemplate = fs.readFileSync(source, 'utf8');
+    const launch = taskLaunch(taskUnitText(rawTemplate, release.dir, root));
     run('sudo', ['-u', launch.user, 'test', '-x', launch.executable]);
     for (const script of launch.scripts) run('sudo', ['-u', launch.user, '/bin/bash', '-n', script]);
+    if (optionalGrowthTimers.includes(timer)) {
+      // Preflight drop-in overrides BEFORE content fence, migration, traffic switch or disk writes.
+      planTemporaryLiveDropIn({
+        systemdDir: '/etc/systemd/system',
+        unit,
+        baseUnitText: taskUnitText(rawTemplate, live, root),
+        liveDir: live,
+        controlRoot: root,
+      });
+    }
   }
 }
-function verifyOptionalLiveUnits(selectedTimers) {
-  for (const timer of selectedTimers) {
-    if (!optionalGrowthTimers.includes(timer)) continue;
-    const unit = timer.replace('.timer', '.service');
+function verifyOptionalLiveUnits(expectedUnits) {
+  for (const { unit, expected } of expectedUnits) {
     if (!fs.existsSync(`/etc/systemd/system/${unit}`)) continue;
     const execOut = read('systemctl', ['show', unit, '--property=ExecStart', '--value']);
     const wdOut = read('systemctl', ['show', unit, '--property=WorkingDirectory', '--value']);
     const envOut = read('systemctl', ['show', unit, '--property=Environment', '--value']);
     const execCount = (execOut.match(/path=/g) || []).length;
+    const argvMatch = execOut.match(/argv\[\]=([^;]+?)\s*;/);
+    const actualCmd = argvMatch ? argvMatch[1].trim() : '';
+    const envTokens = envOut.trim().split(/\s+/).filter(Boolean);
     if (
       execCount !== 1 ||
-      !execOut.includes(`${live}/`) ||
-      execOut.includes('/opt/geosub/geosub-backend/') ||
-      (wdOut !== live && !wdOut.startsWith(`${live}/`)) ||
-      !envOut.includes(`GEOSUB_ENV_FILE=${root}/task.env`)
+      actualCmd !== expected.execStarts[0] ||
+      wdOut !== expected.workingDirectory ||
+      !envTokens.includes(`GEOSUB_ENV_FILE=${root}/task.env`)
     ) {
-      throw Error(`Optional service ${unit} effective systemd configuration does not uniquely target ${live}`);
+      throw Error(`Optional service ${unit} effective systemd configuration differs from normalized template under ${live}`);
     }
   }
 }
 function taskUnits(release) {
-  run('install', ['-d', '-o', 'geosub', '-g', 'geosub', '-m', '0700', '/run/geosub']);
-  atomic(path.join(root, 'web-runtime.json'), JSON.stringify(webRuntime(release)) + '\n', 0o640);
-  atomic(path.join(root, 'web-runtime.env'), webRuntimeEnv(release), 0o640);
-  run('chown', ['root:geosub', path.join(root, 'web-runtime.json'), path.join(root, 'web-runtime.env')]);
   const selectedTimers = typeof activeTimers === 'function' ? activeTimers() : timers;
-  const installedOptional = [];
+  const pendingWrites = [];
+  const expectedOptionalUnits = [];
   for (const timer of ownedTaskTimers(selectedTimers, fs.existsSync(path.join(root, 'collector-state.json')))) {
     const unit = timer.replace('.timer', '.service');
     const source = path.join(release.dir, 'geosub-backend/deploy/linux-arm64/systemd', unit);
     if (typeof optionalGrowthTimers !== 'undefined' && optionalGrowthTimers.includes(timer) && !fs.existsSync(source)) continue;
     const text = taskUnitText(fs.readFileSync(source, 'utf8'), live, root);
+    if (typeof planTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
+      planTemporaryLiveDropIn({ systemdDir: '/etc/systemd/system', unit, baseUnitText: text, liveDir: live, controlRoot: root });
+      if (typeof effectiveSystemdService === 'function') {
+        expectedOptionalUnits.push({ unit, expected: effectiveSystemdService(text, []) });
+      }
+    }
+    pendingWrites.push({ timer, unit, text });
+  }
+  run('install', ['-d', '-o', 'geosub', '-g', 'geosub', '-m', '0700', '/run/geosub']);
+  atomic(path.join(root, 'web-runtime.json'), JSON.stringify(webRuntime(release)) + '\n', 0o640);
+  atomic(path.join(root, 'web-runtime.env'), webRuntimeEnv(release), 0o640);
+  run('chown', ['root:geosub', path.join(root, 'web-runtime.json'), path.join(root, 'web-runtime.env')]);
+  for (const { timer, unit, text } of pendingWrites) {
     atomic(`/etc/systemd/system/${unit}`, text, 0o644);
     if (typeof reconcileTemporaryLiveDropIn === 'function' && optionalGrowthTimers.includes(timer)) {
       reconcileTemporaryLiveDropIn({ systemdDir: '/etc/systemd/system', unit, baseUnitText: text, liveDir: live, controlRoot: root });
-      installedOptional.push(timer);
     }
   }
   atomic(path.join(root, 'task.env'), `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\n`, 0o640);
   run('chown', ['root:geosub', path.join(root, 'task.env')]);
   run('systemctl', ['daemon-reload']);
-  if (typeof verifyOptionalLiveUnits === 'function' && installedOptional.length) verifyOptionalLiveUnits(installedOptional);
+  if (typeof verifyOptionalLiveUnits === 'function' && expectedOptionalUnits.length) verifyOptionalLiveUnits(expectedOptionalUnits);
 }
 function installWeb(release) {
   const unit = `[Unit]\nDescription=GeoSub retained release ${release.id}\nAfter=network-online.target\n[Service]\nUser=geosub\nGroup=geosub\nWorkingDirectory=${release.app}\nExecStart=/bin/bash -c 'set -ae; source "${release.envFile}"; exec ${process.execPath} node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port ${release.port}'\nRestart=on-failure\nRestartSec=3\nEnvironment=NODE_ENV=production\nMemoryMax=2200M\nNoNewPrivileges=true\nPrivateTmp=true\n[Install]\nWantedBy=multi-user.target\n`;

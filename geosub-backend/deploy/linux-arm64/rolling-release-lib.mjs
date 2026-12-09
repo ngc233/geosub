@@ -1,17 +1,75 @@
 import contentContract from './content-release-contract.cjs';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, lstatSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, readdirSync, lstatSync, statSync, readlinkSync, realpathSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
 export const timers = ['exchange-rate-sync', 'price-pipeline', 'collector-jobs', 'discovery-scan', 'analytics-aggregation', 'operations-brief', 'db-backup', 'event-retention'].map(x => `geosub-${x}.timer`);
 export const optionalGrowthTimers = ['growth-bing-shadow', 'growth-google-shadow'].map(x => `geosub-${x}.timer`);
-export function installedOptionalTimers(systemdDir = '/etc/systemd/system', exists = existsSync) {
-  return optionalGrowthTimers.filter(timer =>
-    exists(join(systemdDir, timer)) &&
-    exists(join(systemdDir, timer.replace('.timer', '.service')))
-  );
+
+export function isMaskedSystemdUnit(unitPath) {
+  let st;
+  try {
+    st = lstatSync(unitPath);
+  } catch {
+    return false;
+  }
+  if (st.isSymbolicLink()) {
+    const rawTarget = readlinkSync(unitPath);
+    const resolvedTarget = resolve(dirname(unitPath), rawTarget);
+    if (rawTarget === '/dev/null' || resolvedTarget === '/dev/null') return true;
+    try {
+      if (realpathSync(unitPath) === '/dev/null') return true;
+      const targetStat = statSync(unitPath);
+      return targetStat.isFile() && targetStat.size === 0;
+    } catch {
+      return true;
+    }
+  }
+  return st.isFile() && st.size === 0;
 }
-export function managedTimers(systemdDir = '/etc/systemd/system', exists = existsSync) {
-  return [...timers, ...installedOptionalTimers(systemdDir, exists)];
+
+export function isInstalledUnmaskedUnit(unitPath, runtimeUnitPath = null) {
+  if (runtimeUnitPath && isMaskedSystemdUnit(runtimeUnitPath)) return false;
+  let st;
+  try {
+    st = lstatSync(unitPath);
+  } catch {
+    return false;
+  }
+  if (isMaskedSystemdUnit(unitPath)) return false;
+  if (st.isSymbolicLink()) {
+    try {
+      return statSync(unitPath).isFile();
+    } catch {
+      return false;
+    }
+  }
+  return st.isFile();
+}
+
+export function installedOptionalTimers(
+  systemdDir = '/etc/systemd/system',
+  runtimeSystemdDir = systemdDir === '/etc/systemd/system' ? '/run/systemd/system' : null,
+) {
+  return optionalGrowthTimers.filter(timer => {
+    const service = timer.replace('.timer', '.service');
+    return (
+      isInstalledUnmaskedUnit(
+        join(systemdDir, timer),
+        runtimeSystemdDir ? join(runtimeSystemdDir, timer) : null,
+      ) &&
+      isInstalledUnmaskedUnit(
+        join(systemdDir, service),
+        runtimeSystemdDir ? join(runtimeSystemdDir, service) : null,
+      )
+    );
+  });
+}
+
+export function managedTimers(
+  systemdDir = '/etc/systemd/system',
+  runtimeSystemdDir = systemdDir === '/etc/systemd/system' ? '/run/systemd/system' : null,
+) {
+  return [...timers, ...installedOptionalTimers(systemdDir, runtimeSystemdDir)];
 }
 export const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 export function parseUpgradeCommit(args) {
@@ -212,11 +270,22 @@ export function effectiveSystemdService(baseUnitText, dropIns = []) {
   };
 }
 
-export function isCanonicalLiveServiceState(effective, liveDir, controlRoot) {
+export function isCanonicalLiveServiceState(
+  effective,
+  expectedBaseUnitText,
+  liveDir,
+  controlRoot,
+) {
   safePath(liveDir);
   safePath(controlRoot);
+  const expected = effectiveSystemdService(expectedBaseUnitText, []);
+  if (expected.execStarts.length !== 1 || !expected.workingDirectory) return false;
   if (effective.execStarts.length !== 1) return false;
-  if (effective.envFile !== `${controlRoot}/task.env`) return false;
+  if (effective.execStarts[0] !== expected.execStarts[0]) return false;
+  if (effective.workingDirectory !== expected.workingDirectory) return false;
+  if (effective.envFile !== `${controlRoot}/task.env` || expected.envFile !== `${controlRoot}/task.env`) {
+    return false;
+  }
   if (
     effective.workingDirectory !== liveDir &&
     !effective.workingDirectory.startsWith(`${liveDir}/`)
@@ -255,47 +324,85 @@ export function liveSlotDropInText(normalizedUnitText, liveDir, controlRoot) {
   ].join('\n');
 }
 
-export function reconcileTemporaryLiveDropIn({
+function collectSystemdDropIns(systemdDir, unit, runtimeSystemdDir = null) {
+  // In systemd, drop-ins across /run/systemd/system/<unit>.d and /etc/systemd/system/<unit>.d
+  // merge by filename, with /etc overriding /run on identical filenames.
+  const byName = new Map();
+  for (const baseDir of [runtimeSystemdDir, systemdDir]) {
+    if (!baseDir) continue;
+    const dir = join(baseDir, `${unit}.d`);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir).filter(n => n.endsWith('.conf')).sort()) {
+      const full = join(dir, name);
+      if (isMaskedSystemdUnit(full)) {
+        byName.set(name, { name, text: '' });
+      } else {
+        byName.set(name, { name, text: readFileSync(full, 'utf8') });
+      }
+    }
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function planTemporaryLiveDropIn({
   systemdDir = '/etc/systemd/system',
+  runtimeSystemdDir = systemdDir === '/etc/systemd/system' ? '/run/systemd/system' : null,
   unit,
   baseUnitText,
   liveDir,
   controlRoot,
 }) {
   safePath(systemdDir);
+  if (runtimeSystemdDir) safePath(runtimeSystemdDir);
   safePath(liveDir);
   safePath(controlRoot);
   const dropInDir = join(systemdDir, `${unit}.d`);
   const tempName = '20-live-slot.conf';
   const tempPath = join(dropInDir, tempName);
-  const confs = existsSync(dropInDir)
-    ? readdirSync(dropInDir)
-        .filter(name => name.endsWith('.conf'))
-        .sort((a, b) => a.localeCompare(b))
-        .map(name => ({ name, text: readFileSync(join(dropInDir, name), 'utf8') }))
-    : [];
+  const confs = collectSystemdDropIns(systemdDir, unit, runtimeSystemdDir);
   const otherConfs = confs.filter(c => c.name !== tempName);
   const withoutTemp = effectiveSystemdService(baseUnitText, otherConfs);
 
-  if (isCanonicalLiveServiceState(withoutTemp, liveDir, controlRoot)) {
-    if (existsSync(tempPath)) {
-      rmSync(tempPath, { force: true });
-      if (existsSync(dropInDir) && readdirSync(dropInDir).length === 0) {
-        rmSync(dropInDir, { recursive: true, force: true });
-      }
-      return { action: 'removed', effective: withoutTemp };
-    }
-    return { action: 'clean', effective: withoutTemp };
+  if (isCanonicalLiveServiceState(withoutTemp, baseUnitText, liveDir, controlRoot)) {
+    return {
+      action: existsSync(tempPath) ? 'remove' : 'clean',
+      dropInDir,
+      tempPath,
+      dropInText: null,
+      effective: withoutTemp,
+    };
   }
 
   const dropInText = liveSlotDropInText(baseUnitText, liveDir, controlRoot);
-  atomic(tempPath, dropInText, 0o644);
   const withTemp = effectiveSystemdService(baseUnitText, [
     ...otherConfs,
     { name: tempName, text: dropInText },
   ]);
-  if (!isCanonicalLiveServiceState(withTemp, liveDir, controlRoot)) {
-    throw Error(`Conflicting systemd drop-in override on ${unit}; effective ExecStart cannot be bound to ${liveDir}`);
+  if (!isCanonicalLiveServiceState(withTemp, baseUnitText, liveDir, controlRoot)) {
+    throw Error(`Conflicting systemd drop-in override on ${unit}; effective ExecStart cannot match template under ${liveDir}`);
   }
-  return { action: 'retained', effective: withTemp };
+  return {
+    action: 'retain',
+    dropInDir,
+    tempPath,
+    dropInText,
+    effective: withTemp,
+  };
+}
+
+export function reconcileTemporaryLiveDropIn(options) {
+  // Always validate completely in memory BEFORE mutating any file on disk.
+  const plan = planTemporaryLiveDropIn(options);
+  if (plan.action === 'remove') {
+    rmSync(plan.tempPath, { force: true });
+    if (existsSync(plan.dropInDir) && readdirSync(plan.dropInDir).length === 0) {
+      rmSync(plan.dropInDir, { recursive: true, force: true });
+    }
+    return { action: 'removed', effective: plan.effective };
+  }
+  if (plan.action === 'clean') {
+    return { action: 'clean', effective: plan.effective };
+  }
+  atomic(plan.tempPath, plan.dropInText, 0o644);
+  return { action: 'retained', effective: plan.effective };
 }

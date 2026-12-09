@@ -6,10 +6,10 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {webRuntime,webRuntimeEnv,ownedTaskTimers} from './component-release-lib.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync, existsSync, lstatSync, readlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { retainAssets, route, timers, optionalGrowthTimers, installedOptionalTimers, managedTimers, effectiveSystemdService, reconcileTemporaryLiveDropIn, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
+import { retainAssets, route, timers, optionalGrowthTimers, installedOptionalTimers, managedTimers, effectiveSystemdService, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'geosub-release-'));
   t.after(() => rmSync(root, {
@@ -401,6 +401,25 @@ test('optional growth timers are included only when both timer and service units
   writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.timer'), '[Timer]\n');
   writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.service'), '[Service]\n');
   assert.deepEqual(installedOptionalTimers(systemdDir), optionalGrowthTimers);
+
+  // Persistent /dev/null symlink mask on service or timer MUST be preserved (never unmasked)
+  rmSync(join(systemdDir, 'geosub-growth-bing-shadow.service'));
+  symlinkSync('/dev/null', join(systemdDir, 'geosub-growth-bing-shadow.service'));
+  assert.deepEqual(installedOptionalTimers(systemdDir), ['geosub-growth-google-shadow.timer']);
+  assert.equal(lstatSync(join(systemdDir, 'geosub-growth-bing-shadow.service')).isSymbolicLink(), true);
+  assert.equal(readlinkSync(join(systemdDir, 'geosub-growth-bing-shadow.service')), '/dev/null');
+
+  // Empty 0-byte file mask on timer MUST also be excluded
+  rmSync(join(systemdDir, 'geosub-growth-google-shadow.timer'));
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.timer'), '');
+  assert.deepEqual(installedOptionalTimers(systemdDir), []);
+
+  // Runtime /run/systemd/system mask on an otherwise unmasked /etc service MUST also be excluded
+  const runtimeDir = join(fixture(t), 'run-systemd');
+  mkdirSync(runtimeDir, { recursive: true });
+  writeFileSync(join(systemdDir, 'geosub-growth-google-shadow.timer'), '[Timer]\n');
+  symlinkSync('/dev/null', join(runtimeDir, 'geosub-growth-google-shadow.service'));
+  assert.deepEqual(installedOptionalTimers(systemdDir, runtimeDir), []);
 });
 
 test('pauseTimers and restoreTimers preserve original active and enabled states for optional growth timers', async () => {
@@ -505,10 +524,22 @@ test('drop-in handoff keeps 20-live-slot.conf while 10-bash-launch.conf would re
   assert.ok(removed.effective.execStarts[0].includes(`${liveDir}/geosub-backend/`));
 
   // Case 3: A higher-priority conflicting drop-in (e.g. 30-conflict.conf) fails closed
+  //         in preflight AND never writes 20-live-slot.conf to disk!
   mkdirSync(dropInDir, { recursive: true });
   writeFileSync(
     join(dropInDir, '30-conflict.conf'),
     '[Service]\nExecStart=\nExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh growth_bing_shadow -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh\n',
+  );
+  assert.throws(
+    () =>
+      planTemporaryLiveDropIn({
+        systemdDir,
+        unit,
+        baseUnitText: normalizedBaseUnit,
+        liveDir,
+        controlRoot,
+      }),
+    /Conflicting systemd drop-in override/,
   );
   assert.throws(
     () =>
@@ -520,5 +551,44 @@ test('drop-in handoff keeps 20-live-slot.conf while 10-bash-launch.conf would re
         controlRoot,
       }),
     /Conflicting systemd drop-in override/,
+  );
+  assert.equal(existsSync(temp20Path), false, 'conflicting drop-in must reject before writing 20-live-slot.conf');
+
+  // Verify controller calls planTemporaryLiveDropIn inside validateTaskUnits BEFORE proxySwitch
+  const controllerCode = readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
+  const validateSection = controllerCode.slice(
+    controllerCode.indexOf('function validateTaskUnits(release) {'),
+    controllerCode.indexOf('function verifyOptionalLiveUnits('),
+  );
+  assert.ok(validateSection.includes('planTemporaryLiveDropIn('), 'validateTaskUnits must preflight drop-in conflicts before switch');
+  assert.ok(
+    controllerCode.indexOf('validateTaskUnits(release);') < controllerCode.indexOf('proxySwitch(attempt.target);'),
+    'upgrade preflight must precede traffic switch',
+  );
+  assert.ok(
+    controllerCode.indexOf('validateTaskUnits(attempt.target);') < controllerCode.indexOf('proxySwitch(attempt.target);'),
+    'rollback preflight must precede traffic switch',
+  );
+
+  // Case 4: Exact template command match — a drop-in under liveDir with altered task name/args/WorkingDirectory
+  //         MUST NOT be treated as matching the shipped service template!
+  rmSync(join(dropInDir, '30-conflict.conf'));
+  writeFileSync(
+    legacy10Path,
+    `[Service]\nExecStart=\nExecStart=/bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-system-task.sh WRONG_TASK_NAME -- /bin/bash ${liveDir}/geosub-backend/deploy/linux-arm64/run-growth-bing-shadow.sh --extra-flag\n`,
+  );
+  const wrongArgsResult = reconcileTemporaryLiveDropIn({
+    systemdDir,
+    unit,
+    baseUnitText: normalizedBaseUnit,
+    liveDir,
+    controlRoot,
+  });
+  assert.equal(wrongArgsResult.action, 'retained', 'must retain 20-live-slot.conf when 10-*.conf alters task arguments');
+  assert.equal(existsSync(temp20Path), true);
+  assert.equal(
+    wrongArgsResult.effective.execStarts[0],
+    effectiveSystemdService(normalizedBaseUnit, []).execStarts[0],
+    'retained 20-live-slot.conf restores exact template command',
   );
 });
