@@ -11,37 +11,51 @@ async function main() {
     `Refusing to run DB test against non-isolated database: ${url.pathname}`,
   );
 
-  const suffix = randomUUID().replaceAll("-", "").slice(0, 8);
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 6);
   const productSlug = `test-seo-tax-gap-${suffix}`;
-  const untaxedCode = `Z${suffix.slice(0, 3).toUpperCase()}`;
-
-  const taxedCountries = await prisma.$queryRaw<Array<{ id: string }>>`
-    SELECT c.id
-    FROM countries c
-    JOIN country_tax_profiles t
-      ON t.country_id = c.id
-     AND t.status = 'active'
-    ORDER BY c.code ASC
-    LIMIT 10
-  `;
-  assert(
-    taxedCountries.length >= 10,
-    `Expected at least 10 countries with active tax profiles, got ${taxedCountries.length}`,
-  );
-
+  const createdCountryIds: string[] = [];
   let createdProductId: string | null = null;
-  let createdCountryId: string | null = null;
 
   try {
+    const taxedCountryIds: string[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      const country = await prisma.country.create({
+        data: {
+          code: `T${i}${suffix.slice(0, 2).toUpperCase()}`,
+          nameZh: `测试含税区${i}-${suffix}`,
+          nameEn: `Test Taxed ${i} ${suffix}`,
+          currency: "USD",
+        },
+      });
+      createdCountryIds.push(country.id);
+      taxedCountryIds.push(country.id);
+      await prisma.$executeRaw`
+        INSERT INTO country_tax_profiles (
+          country_id,
+          tax_type,
+          display_note_zh,
+          display_note_en,
+          status
+        )
+        VALUES (
+          ${country.id}::uuid,
+          'VAT',
+          '含税',
+          'Tax included',
+          'active'
+        )
+      `;
+    }
+
     const untaxedCountry = await prisma.country.create({
       data: {
-        code: untaxedCode,
+        code: `U${suffix.slice(0, 3).toUpperCase()}`,
         nameZh: `测试无税区-${suffix}`,
         nameEn: `Test Untaxed ${suffix}`,
         currency: "USD",
       },
     });
-    createdCountryId = untaxedCountry.id;
+    createdCountryIds.push(untaxedCountry.id);
 
     const product = await prisma.product.create({
       data: {
@@ -77,10 +91,10 @@ async function main() {
     const now = new Date();
     await prisma.regionPrice.createMany({
       data: [
-        ...taxedCountries.map((country) => ({
+        ...taxedCountryIds.map((countryId) => ({
           productId: product.id,
           planId: publishedPlan.id,
-          countryId: country.id,
+          countryId,
           localPrice: 20,
           currency: "USD",
           priceUsd: 20,
@@ -136,8 +150,10 @@ async function main() {
     if (createdProductId) {
       await prisma.product.delete({ where: { id: createdProductId } }).catch(() => {});
     }
-    if (createdCountryId) {
-      await prisma.country.delete({ where: { id: createdCountryId } }).catch(() => {});
+    if (createdCountryIds.length > 0) {
+      await prisma.country
+        .deleteMany({ where: { id: { in: createdCountryIds } } })
+        .catch(() => {});
     }
     await prisma.$disconnect();
   }
