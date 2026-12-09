@@ -10,9 +10,14 @@ import {
   getProductEditorialCoverage,
 } from "./product-editorial-content.ts";
 import { readAdminReadModel } from "./admin-read-model-cache.ts";
+import {
+  classifyProductPlanPrices,
+  type CanonicalBillingPlatform,
+} from "./price-quality-classifier.ts";
 
 type TaxGapRow = {
   product_id: string;
+  billing_platform: string;
   missing_tax_profile_count: number;
 };
 
@@ -26,6 +31,7 @@ export type ProductSeoQualityAudit = ProductSeoQualityResult & {
   slug: string;
   title: string;
   category: string;
+  canonicalBillingPlatform?: CanonicalBillingPlatform;
   path: string;
   editPath: string;
   planCount: number;
@@ -35,6 +41,11 @@ export type ProductSeoQualityAudit = ProductSeoQualityResult & {
   countryCount: number;
   stalePriceCount: number;
   taxGapCount: number;
+  deterministicErrorCount?: number;
+  publishedOutlierCount?: number;
+  verifiedOfficialExtremeCount?: number;
+  expiredExceptionCount?: number;
+  outlierPlanCount?: number;
   completeSeoLocaleCount: number;
   requiredSeoLocaleCount: number;
 };
@@ -70,37 +81,36 @@ function countDuplicatePlanGroups(plans: Array<{ name: string }>) {
   return [...counts.values()].filter((count) => count > 1).length;
 }
 
-function median(values: number[]) {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1] + sorted[middle]) / 2
-    : sorted[middle];
-}
-
-function countPublishedOutliers(
+export function countPublishedOutliers(
+  productSlug: string,
   plans: Array<{
-    regionPrices: Array<{ priceUsd: unknown }>;
+    slug: string;
+    regionPrices: Array<{
+      priceUsd: unknown;
+      localPrice?: unknown;
+      currency?: string | null;
+      billingPlatform: CanonicalBillingPlatform;
+      dataQuality?: string | null;
+      country?: { code: string } | null;
+    }>;
   }>,
+  now = new Date(),
 ) {
-  return plans.reduce((total, plan) => {
-    const prices = plan.regionPrices
-      .map((price) => Number(price.priceUsd))
-      .filter(Number.isFinite);
-    const planMedian = median(prices.filter((price) => price >= 1));
-
-    return (
-      total +
-      prices.filter(
-        (price) =>
-          price < 1 ||
-          (prices.length >= 8 &&
-            planMedian !== null &&
-            (price < planMedian * 0.2 || price > planMedian * 3.5)),
-      ).length
-    );
-  }, 0);
+  return classifyProductPlanPrices({
+    productSlug,
+    now,
+    plans: plans.map((plan) => ({
+      slug: plan.slug,
+      regionPrices: plan.regionPrices.map((price) => ({
+        countryCode: price.country?.code || "",
+        priceUsd: price.priceUsd,
+        localPrice: price.localPrice,
+        currency: price.currency,
+        dataQuality: price.dataQuality,
+        billingPlatform: price.billingPlatform,
+      })),
+    })),
+  });
 }
 
 export async function getProductSeoQualityAudits({
@@ -133,11 +143,22 @@ export async function getProductSeoQualityAudits({
             regionPrices: {
               where: {
                 status: "PUBLISHED",
-                billingPlatform: "IOS",
+                billingPlatform: {
+                  in: ["IOS", "WEB"],
+                },
               },
               select: {
                 countryId: true,
+                country: {
+                  select: {
+                    code: true,
+                  },
+                },
+                billingPlatform: true,
+                localPrice: true,
+                currency: true,
                 priceUsd: true,
+                dataQuality: true,
                 lastCheckedAt: true,
               },
             },
@@ -152,27 +173,34 @@ export async function getProductSeoQualityAudits({
     prisma.$queryRaw<TaxGapRow[]>`
       SELECT
         price.product_id,
+        UPPER(price.billing_platform::text) AS billing_platform,
         COUNT(DISTINCT price.country_id) FILTER (
           WHERE tax.id IS NULL
         )::int AS missing_tax_profile_count
       FROM region_prices price
+      JOIN plans plan
+        ON plan.id = price.plan_id
+       AND plan.status::text = 'published'
       LEFT JOIN country_tax_profiles tax
         ON tax.country_id = price.country_id
        AND tax.status = 'active'
       WHERE price.status::text = 'published'
         AND price.billing_platform::text = 'ios'
-      GROUP BY price.product_id
+      GROUP BY price.product_id, UPPER(price.billing_platform::text)
     `,
     prisma.$queryRaw<Array<{ current_time: Date }>>`
       SELECT NOW() AS current_time
     `,
   ]);
 
-  const taxGapByProduct = new Map(
-    taxGapRows.map((row) => [row.product_id, row.missing_tax_profile_count]),
+  const taxGapByProductPlatform = new Map(
+    taxGapRows.map((row) => [
+      `${row.product_id}:${row.billing_platform}`,
+      row.missing_tax_profile_count,
+    ]),
   );
-  const staleBefore =
-    databaseClockRows[0].current_time.getTime() - 14 * 24 * 60 * 60 * 1000;
+  const databaseNow = databaseClockRows[0].current_time;
+  const staleBefore = databaseNow.getTime() - 14 * 24 * 60 * 60 * 1000;
 
   return products
     .map((product) => {
@@ -182,14 +210,43 @@ export async function getProductSeoQualityAudits({
           .filter(isCompleteProductSeoMeta)
           .map((item) => item.locale),
       ).size;
-      const prices = product.plans.flatMap((plan) => plan.regionPrices);
+
+      const normalizedPlans = product.plans.map((plan) => ({
+        ...plan,
+        regionPrices: plan.regionPrices.filter(
+          (price): price is typeof price & { billingPlatform: CanonicalBillingPlatform } =>
+            price.billingPlatform === "IOS" || price.billingPlatform === "WEB",
+        ),
+      }));
+
+      const priceQuality = countPublishedOutliers(
+        product.slug,
+        normalizedPlans,
+        databaseNow,
+      );
+      const canonicalPlatform = priceQuality.canonicalPlatform;
+      const planSelectedPrices = normalizedPlans.map((plan) => {
+        const planPlatform = priceQuality.planPlatforms[plan.slug] || canonicalPlatform;
+        return plan.regionPrices.filter((price) => price.billingPlatform === planPlatform);
+      });
+      const pricedPlanCount = planSelectedPrices.filter((rows) => rows.length > 0).length;
+      const prices = planSelectedPrices.flat();
       const countryCount = new Set(prices.map((price) => price.countryId)).size;
       const stalePriceCount = prices.filter(
         (price) =>
           !price.lastCheckedAt ||
           price.lastCheckedAt.getTime() < staleBefore,
       ).length;
-      const taxGapCount = taxGapByProduct.get(product.id) || 0;
+      // App Store tax profiles apply only to IOS countries; numerator & denominator must match.
+      const iosCountryCount = new Set(
+        prices
+          .filter((price) => price.billingPlatform === "IOS")
+          .map((price) => price.countryId),
+      ).size;
+      const taxGapCount =
+        iosCountryCount > 0
+          ? taxGapByProductPlatform.get(`${product.id}:IOS`) || 0
+          : 0;
       const legacyPlanCount = product.plans.filter(
         (plan) =>
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",
@@ -213,13 +270,18 @@ export async function getProductSeoQualityAudits({
         officialUrl: product.officialUrl,
         productDescription: editorialCoverage.summary,
         publishedPlanCount: product.plans.length,
+        pricedPlanCount,
         describedPlanCount: editorialCoverage.describedPlanCount,
         publishedPriceCount: prices.length,
         publishedCountryCount: countryCount,
+        taxEvaluatedCountryCount: iosCountryCount,
         stalePriceCount,
         missingTaxProfileCount: taxGapCount,
         duplicatePlanGroupCount: countDuplicatePlanGroups(product.plans),
-        publishedOutlierCount: countPublishedOutliers(product.plans),
+        deterministicErrorCount: priceQuality.deterministicErrorCount,
+        publishedOutlierCount: priceQuality.statisticalOutlierCount,
+        outlierPlanCount: priceQuality.outlierPlanCount,
+        verifiedOfficialExtremeCount: priceQuality.verifiedOfficialExtremeCount,
         requiredSeoLocaleCount: requiredProductSeoLocales.length,
         completeSeoLocaleCount,
       });
@@ -229,6 +291,7 @@ export async function getProductSeoQualityAudits({
         slug: product.slug,
         title: product.name,
         category: product.category,
+        canonicalBillingPlatform: canonicalPlatform,
         path: `/${product.category === ProductCategory.STREAMING ? "zh/streaming-pricing" : product.category === ProductCategory.SOFTWARE ? "zh/software-pricing" : "zh/ai-pricing"}/${product.slug}`,
         editPath: `/admin/products/${product.id}/edit`,
         planCount: product.plans.length,
@@ -238,6 +301,11 @@ export async function getProductSeoQualityAudits({
         countryCount,
         stalePriceCount,
         taxGapCount,
+        deterministicErrorCount: priceQuality.deterministicErrorCount,
+        publishedOutlierCount: priceQuality.statisticalOutlierCount,
+        verifiedOfficialExtremeCount: priceQuality.verifiedOfficialExtremeCount,
+        expiredExceptionCount: priceQuality.expiredExceptionCount,
+        outlierPlanCount: priceQuality.outlierPlanCount,
         completeSeoLocaleCount,
         requiredSeoLocaleCount: requiredProductSeoLocales.length,
         ...quality,

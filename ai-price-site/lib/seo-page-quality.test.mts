@@ -109,3 +109,44 @@ test("technical completeness cannot replace unique editorial value", () => {
   assert.match(result.issues.join("、"), /独特页面价值/);
   assert.match(result.issues.join("、"), /套餐缺少适用人群/);
 });
+
+test("isolated single-plan statistical outliers trigger verification warning without blocking entire product", () => {
+  const result = scoreProductSeoQuality({
+    ...healthyInput,
+    publishedPlanCount: 3,
+    describedPlanCount: 3,
+    publishedPriceCount: 100,
+    publishedCountryCount: 39,
+    publishedOutlierCount: 1,
+    outlierPlanCount: 1,
+    requiredSeoLocaleCount: 2,
+    completeSeoLocaleCount: 2,
+  });
+
+  assert.equal(result.status, "indexable");
+  assert.match(result.issues.join("、"), /待核验公开极端价格/);
+});
+
+test("deterministic errors and systemic unverified outliers always hold product indexing", () => {
+  const deterministic = scoreProductSeoQuality({
+    ...healthyInput,
+    deterministicErrorCount: 1,
+    requiredSeoLocaleCount: 2,
+    completeSeoLocaleCount: 2,
+  });
+  assert.equal(deterministic.status, "hold");
+  assert.match(deterministic.issues.join("、"), /确定性错误价格/);
+
+  const systemic = scoreProductSeoQuality({
+    ...healthyInput,
+    publishedPlanCount: 3,
+    describedPlanCount: 3,
+    publishedPriceCount: 60,
+    publishedOutlierCount: 3,
+    outlierPlanCount: 2,
+    requiredSeoLocaleCount: 2,
+    completeSeoLocaleCount: 2,
+  });
+  assert.equal(systemic.status, "hold");
+  assert.match(systemic.issues.join("、"), /公开极端价格/);
+});
