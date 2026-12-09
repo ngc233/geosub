@@ -137,7 +137,8 @@
         ],
         "sort_order": 50,
         "billing_cycle": "monthly",
-        "review_only": true
+        "expected_monthly_usd_min": 440,
+        "expected_monthly_usd_max": 590
       }
     ]
   },
