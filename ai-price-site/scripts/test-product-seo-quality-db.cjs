@@ -167,6 +167,14 @@ function loadTsModule(entryFile, prismaMock) {
         ],
       });
 
+      // Inserting a published region_price triggers promote_public_product_from_region_price_trigger
+      // to auto-promote draft/review plans to published. Move the plan back to REVIEW afterward
+      // (matching the real-world case where an admin unpublishes a plan while old prices remain).
+      await tx.plan.update({
+        where: { id: reviewPlan.id },
+        data: { status: "REVIEW" },
+      });
+
       const qualityData = loadTsModule("lib/product-seo-quality-data.ts", tx);
 
       const [beforeAudit] = await qualityData.getProductSeoQualityAudits({
