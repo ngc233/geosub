@@ -231,4 +231,62 @@ test("overview comparison matrix scopes mixed IOS/Web regions to canonical defau
   assert.match(cyclesEn.rows[1].usReferenceLabel, /\(one-time\)$/);
   assert.match(cyclesEn.rows[2].usReferenceLabel, /\(lifetime\)$/);
   assert.equal(cyclesEn.rows[3].usReferenceLabel, "$49.99");
+
+  // 1) Web annual product must NOT leak hardcoded "App Store 月付" into subheading or namingNote
+  assert.doesNotMatch(webAnnualZh.subheading, /App Store/);
+  assert.doesNotMatch(webAnnualZh.rows[0].namingNote, /App Store|月付/);
+  assert.match(webAnnualZh.rows[0].namingNote, /Web · 年付/);
+
+  // 2) Monthly + unknown cycle must NOT label the whole page as uniformly monthly
+  const monthlyPlusUnknown: SubscriptionProduct = {
+    ...orderA,
+    plans: [
+      iosMonthlyPlan,
+      {
+        slug: "premium",
+        name: "Microsoft 365 Premium",
+        billing: "unknown",
+        regions: [
+          { rank: 1, country: "United States", code: "US", priceUsd: 19.99, localPrice: "$19.99", tax: "", billingPlatform: "ios" },
+        ],
+      },
+    ],
+  };
+  const unknownZh = getProductOverviewComparisonModule("zh", monthlyPlusUnknown);
+  assert.ok(unknownZh);
+  assert.doesNotMatch(unknownZh.channelBoundaryBody, /本页统一按.*月付/);
+  assert.match(unknownZh.channelBoundaryBody, /未标注周期/);
+
+  // 3) Estimated price must NOT be labeled "最低价（已核验）" / "Lowest Verified"
+  const estimatedProduct: SubscriptionProduct = {
+    ...mixedProduct,
+    plans: [
+      {
+        slug: "plus",
+        name: "Character.AI+",
+        billing: "monthly",
+        regions: [
+          {
+            rank: 1,
+            country: "Turkey",
+            code: "TR",
+            priceUsd: 3.99,
+            localPrice: "₺149.99",
+            tax: "",
+            billingPlatform: "ios",
+            dataQuality: "estimated",
+          },
+        ],
+      },
+    ],
+  };
+  const estZh = getProductOverviewComparisonModule("zh", estimatedProduct);
+  const estEn = getProductOverviewComparisonModule("en", estimatedProduct);
+  assert.ok(estZh && estEn);
+  assert.equal(estZh.columns[3], "最低价");
+  assert.equal(estEn.columns[3], "Lowest Price");
+  assert.match(estZh.rows[0].lowestLabel, /估算/);
+  assert.match(estEn.rows[0].lowestLabel, /estimated/);
+  assert.doesNotMatch(estZh.channelBoundaryBody, /已核验/);
+  assert.doesNotMatch(estEn.channelBoundaryBody, /reviewed|verified/i);
 });
