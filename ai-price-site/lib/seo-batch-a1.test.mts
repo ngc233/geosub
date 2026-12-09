@@ -289,4 +289,37 @@ test("overview comparison matrix scopes mixed IOS/Web regions to canonical defau
   assert.match(estEn.rows[0].lowestLabel, /estimated/);
   assert.doesNotMatch(estZh.channelBoundaryBody, /已核验/);
   assert.doesNotMatch(estEn.channelBoundaryBody, /reviewed|verified/i);
+
+  // 4) Mixed-channel overview (e.g. Web Personal + iOS Monthly Premium on Copilot)
+  //    must never claim in any row's namingNote that "this page / 本页" only shows App Store prices
+  const mixedCopilot: SubscriptionProduct = {
+    ...orderA,
+    plans: [
+      {
+        slug: "personal",
+        name: "Microsoft 365 Personal",
+        billing: "yearly",
+        regions: [
+          { rank: 1, country: "United States", code: "US", priceUsd: 99.99, localPrice: "$99.99", tax: "", billingPlatform: "web" },
+        ],
+      },
+      {
+        slug: "premium",
+        name: "Microsoft 365 Premium",
+        billing: "monthly",
+        regions: [
+          { rank: 1, country: "United States", code: "US", priceUsd: 19.99, localPrice: "$19.99", tax: "", billingPlatform: "ios" },
+        ],
+      },
+    ],
+  };
+  const copilotZh = getProductOverviewComparisonModule("zh", mixedCopilot);
+  const copilotEn = getProductOverviewComparisonModule("en", mixedCopilot);
+  assert.ok(copilotZh && copilotEn);
+  for (const row of copilotZh.rows) {
+    assert.doesNotMatch(row.namingNote, /本页/);
+  }
+  for (const row of copilotEn.rows) {
+    assert.doesNotMatch(row.namingNote, /\bthis page\b/i);
+  }
 });

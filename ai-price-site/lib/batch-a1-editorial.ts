@@ -27,7 +27,7 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
           difference:
             "承接原独立 Copilot Pro（美区约 20 美元档）的高阶个人 AI 额度，同时包含最多 6 人共享的 Microsoft 365 应用与云存储（与 Family 共享人数一致，但高阶 Copilot AI 权益限主订阅账号本人使用）。",
           availabilityNote:
-            "本页仅展示 App Store 已核验的个人月付标价，不包含企业版 Copilot Business 或 Copilot Enterprise 席位计费。",
+            "本套餐按 App Store 已核验的个人月付标价整理，不包含企业版 Copilot Business 或 Copilot Enterprise 席位计费。",
           sourceUrl:
             "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
         },
@@ -147,7 +147,7 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
           difference:
             "Replaces the retired standalone Copilot Pro tier ($19.99/mo US web benchmark) with higher Copilot usage limits and advanced AI features alongside up to 6-person Microsoft 365 sharing (matching Family's seat count, with AI features scoped to the primary owner).",
           availabilityNote:
-            "Figures on this page reflect reviewed monthly App Store list prices only and do not include commercial Copilot Business or Enterprise seat licensing.",
+            "This plan reflects reviewed consumer monthly App Store list prices and excludes commercial Copilot Business or Enterprise seat licensing.",
           sourceUrl:
             "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
         },
@@ -206,7 +206,7 @@ export const batchA1Editorial: Record<"zh" | "en", Record<string, ProductEditori
           difference:
             "Expands monthly credits (2,250 credits/mo web benchmark), cloud storage, and creative tooling over Standard while remaining below top-tier heavy production plans.",
           availabilityNote:
-            "Runway's web annual plans typically discount monthly rates by ~20%, whereas this page tracks monthly App Store storefront prices within one consistent scope.",
+            "Runway's web annual plans typically discount monthly rates by ~20%, whereas this plan tracks monthly App Store storefront prices within one consistent scope.",
           sourceUrl: "https://runwayml.com/pricing",
         },
         unlimited: {
