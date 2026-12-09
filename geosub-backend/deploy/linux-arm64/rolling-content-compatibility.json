@@ -174261,8 +174261,38 @@
           "facts": false
         }
       ],
-      "reason": "2.44.6 Bing growth reader patch. 2.24.1 carries forward the exact previously audited retained reader scope; registered files differ only in VERSION. 2.24.0 candidate: preserve the reviewed reader and target scope after the VERSION-only contract change.",
-      "evidence": "All 35 contract inputs match e81cc40 apart from VERSION. Retained-file comparison and actual PG migration/content tests; release-readiness-2.24.0-2026-10-31.md."
+      "reason": "2.44.6 Bing growth reader patch. V4 Chinese overview entry: existing managed-content resolution, metadata, facts, editorial/FAQ slots, versions and storage remain intact. The candidate fingerprints the four new renderer/model dependencies; retained reader scopes and target/fact restrictions are preserved. Local real-PG readback and rollback tests are recorded separately from mock HTTP/CDN receipts.",
+      "evidence": "All 35 contract inputs match e81cc40 apart from VERSION. ai-price-site/docs/v4-product-canvas-local-review-2026-11-08.md",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ]
     },
     {
       "format": 2,
