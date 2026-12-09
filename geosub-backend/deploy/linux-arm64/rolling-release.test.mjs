@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync, rmSync, readdirSync, existsSync, lstatSync, readlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
-import { retainAssets, route, timers, optionalGrowthTimers, systemdSearchDirs, applySystemdUnitPathEnv, installedOptionalTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
+import { retainAssets, route, timers, optionalGrowthTimers, systemdSearchDirs, installedOptionalTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, checkMigrationChanges, safePath, contentRollbackCompatible, taskUnitText, taskLaunch, taskIsBusy, CLOUDFLARE_EDGE_RANGES } from './rolling-release-lib.mjs';
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'geosub-release-'));
   t.after(() => rmSync(root, {
@@ -1169,14 +1169,33 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
   rmSync(join(etcDir, 'bing-vendor-alias.service.d', '30-alias.conf'));
   rmSync(join(etcDir, 'bing-vendor-alias.service'));
 
-  // 4) Host effective UnitPath discovery via systemctl show --property=UnitPath --value and SYSTEMD_UNIT_PATH
-  assert.deepEqual(applySystemdUnitPathEnv('/custom/first:', ['/def/a', '/def/b']), ['/custom/first', '/def/a', '/def/b']);
-  assert.deepEqual(applySystemdUnitPathEnv(':/custom/last', ['/def/a', '/def/b']), ['/def/a', '/def/b', '/custom/last']);
-  assert.deepEqual(applySystemdUnitPathEnv('/only/one:/only/two', ['/def/a']), ['/only/one', '/only/two']);
+  // A vendor alias symlink in /usr/lib that is overridden by a standalone regular service in /etc is NOT an active alias
+  symlinkSync(unit, join(usrLibDir, 'overridden-vendor-alias.service'));
+  writeFileSync(join(etcDir, 'overridden-vendor-alias.service'), '[Service]\nExecStart=/bin/true\n');
+  mkdirSync(join(etcDir, 'overridden-vendor-alias.service.d'), { recursive: true });
+  writeFileSync(join(etcDir, 'overridden-vendor-alias.service.d', '30-unrelated.conf'), staleDropIn);
+  assert.equal(
+    planTemporaryLiveDropIn({
+      systemdDir: etcDir,
+      unit,
+      baseUnitText: normalizedBaseUnit,
+      liveDir,
+      controlRoot,
+    }).action,
+    'clean',
+    'vendor alias shadowed by a standalone /etc service must not block unrelated growth unit',
+  );
+  rmSync(join(etcDir, 'overridden-vendor-alias.service.d', '30-unrelated.conf'));
+  rmSync(join(etcDir, 'overridden-vendor-alias.service'));
+  rmSync(join(usrLibDir, 'overridden-vendor-alias.service'));
 
+  // 4) Host effective UnitPath discovery uses PID 1 (systemctl show --property=UnitPath --value),
+  //    ignoring any stray SYSTEMD_UNIT_PATH in the controller process environment
   const customHostDir = join(root, 'custom-host-unitpath');
+  const decoyControllerEnvDir = join(root, 'decoy-controller-env-unitpath');
   const mockBin = join(root, 'mock-systemctl-bin');
   mkdirSync(join(customHostDir, `${unit}.d`), { recursive: true });
+  mkdirSync(decoyControllerEnvDir, { recursive: true });
   mkdirSync(mockBin, { recursive: true });
   writeFileSync(join(customHostDir, `${unit}.d`, '30-host-unitpath.conf'), staleDropIn);
   writeFileSync(
@@ -1196,12 +1215,17 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
     {
       cwd: new URL('../../..', import.meta.url).pathname,
       encoding: 'utf8',
-      env: { ...process.env, SYSTEMD_UNIT_PATH: '', PATH: `${mockBin}:${process.env.PATH || '/usr/bin:/bin'}` },
+      env: {
+        ...process.env,
+        SYSTEMD_UNIT_PATH: decoyControllerEnvDir,
+        PATH: `${mockBin}:${process.env.PATH || '/usr/bin:/bin'}`,
+      },
     },
   );
   assert.equal(probe.status, 0, probe.stderr);
   const discoveredDirs = JSON.parse(probe.stdout.trim());
-  assert.ok(discoveredDirs.includes(resolve(customHostDir)), 'systemdSearchDirs must honor host systemctl UnitPath');
+  assert.ok(discoveredDirs.includes(resolve(customHostDir)), 'systemdSearchDirs must honor PID 1 UnitPath');
+  assert.ok(!discoveredDirs.includes(resolve(decoyControllerEnvDir)), 'controller process SYSTEMD_UNIT_PATH must not override PID 1 UnitPath');
 
   assert.throws(
     () =>
@@ -1217,7 +1241,7 @@ test('preflight honors host effective systemd UnitPath, system.control/transient
   );
 });
 
-test('EnvironmentFile wildcards distinguish mandatory vs optional zero-match globs, bracket classes, spaces, and mid-word quoting', t => {
+test('EnvironmentFile rejects wildcard overrides fail-closed, supports literal paths with spaces, and avoids double-expanding percent in systemctl show', t => {
   const root = fixture(t);
   const fhsRoot = join(root, 'chroot');
   const etcDir = join(fhsRoot, 'etc/systemd/system');
@@ -1233,11 +1257,15 @@ test('EnvironmentFile wildcards distinguish mandatory vs optional zero-match glo
 
   const emptyEnvDir = join(root, 'empty-env.d');
   mkdirSync(emptyEnvDir, { recursive: true });
-  const conf10 = join(dropInDir, '10-glob.conf');
+  const conf10 = join(dropInDir, '10-env.conf');
 
-  // 1) Mandatory wildcard matching 0 files (existing empty dir OR missing parent dir) MUST fail closed per systemd safe_glob (-ENOENT)
-  for (const pattern of [join(emptyEnvDir, '*.env'), join(root, 'no-such-dir', '*.env')]) {
-    writeFileSync(conf10, `[Service]\nEnvironmentFile=${pattern}\n`);
+  // 1) Managed GeoSub task units forbid wildcard EnvironmentFile= overrides (fail-closed before traffic switch)
+  for (const directive of [
+    `EnvironmentFile=${join(emptyEnvDir, '*.env')}`,
+    `EnvironmentFile=-${join(emptyEnvDir, '*.env')}`,
+    `EnvironmentFile=-${join(emptyEnvDir, '[a-z].env')}`,
+  ]) {
+    writeFileSync(conf10, `[Service]\n${directive}\n`);
     assert.throws(
       () =>
         planTemporaryLiveDropIn({
@@ -1248,43 +1276,11 @@ test('EnvironmentFile wildcards distinguish mandatory vs optional zero-match glo
           controlRoot,
         }),
       /Conflicting systemd drop-in override/,
-      `mandatory zero-match glob ${pattern} fails service start in systemd`,
+      directive,
     );
   }
 
-  // 2) Optional ('-') wildcard matching 0 files (existing empty dir OR missing parent dir) MUST succeed per systemd execute.c
-  for (const pattern of [join(emptyEnvDir, '*.env'), join(root, 'no-such-dir', '*.env')]) {
-    writeFileSync(conf10, `[Service]\nEnvironmentFile=-${pattern}\n`);
-    assert.equal(
-      planTemporaryLiveDropIn({
-        systemdDir: etcDir,
-        unit,
-        baseUnitText: normalizedBaseUnit,
-        liveDir,
-        controlRoot,
-      }).action,
-      'clean',
-      `optional zero-match glob -${pattern} is ignored in systemd`,
-    );
-  }
-
-  // 3) POSIX bracket character classes [a-z] and parent-directory wildcards (*.d/*.env)
-  writeFileSync(join(emptyEnvDir, 'a1.env'), 'GEOSUB_ENV_FILE=/opt/geosub/from-bracket-glob.env\n');
-  writeFileSync(conf10, `[Service]\nEnvironmentFile=-${join(root, '*-env.d', '[a-z]?.env')}\n`);
-  assert.throws(
-    () =>
-      planTemporaryLiveDropIn({
-        systemdDir: etcDir,
-        unit,
-        baseUnitText: normalizedBaseUnit,
-        liveDir,
-        controlRoot,
-      }),
-    /Conflicting systemd drop-in override/,
-  );
-  rmSync(join(emptyEnvDir, 'a1.env'));
-
-  // 4) Unquoted EnvironmentFile path containing spaces + mid-word quotes in Environment= (FOO="a b" GEOSUB_ENV_FILE="...")
+  // 2) Unquoted literal EnvironmentFile path containing spaces + mid-word quotes in Environment=
   const spacedDir = join(root, 'dir with spaces');
   mkdirSync(spacedDir, { recursive: true });
   writeFileSync(join(spacedDir, 'override.env'), 'GEOSUB_ENV_FILE=/opt/geosub/from-spaced-path.env\n');
@@ -1301,9 +1297,10 @@ test('EnvironmentFile wildcards distinguish mandatory vs optional zero-match glo
     /Conflicting systemd drop-in override/,
   );
 
+  // Unrelated Environment= variables containing '%' (e.g. URL-encoded credentials) must not fail unit parsing or systemctl show
   writeFileSync(
     conf10,
-    `[Service]\nEnvironment=NOTE="hello world" GEOSUB_ENV_FILE="${controlRoot}/task.env"\n`,
+    `[Service]\nEnvironment=HTTPS_PROXY="http://user:p%%40ss@127.0.0.1:8080" NOTE="hello world" GEOSUB_ENV_FILE="${controlRoot}/task.env"\n`,
   );
   assert.equal(
     planTemporaryLiveDropIn({
@@ -1315,4 +1312,18 @@ test('EnvironmentFile wildcards distinguish mandatory vs optional zero-match glo
     }).action,
     'clean',
   );
+
+  // Already-expanded systemctl show output containing literal '%' (e.g. %40 or %% from PID 1) must not be re-expanded
+  const showWithPercent = effectiveEnvFileFromSystemctlShow({
+    envOut: `HTTPS_PROXY=http://user:p%40ss@127.0.0.1:8080 TOKEN=100%raw GEOSUB_ENV_FILE=${controlRoot}/task.env`,
+    unsetOut: 'UNUSED_%VAR',
+  });
+  assert.equal(showWithPercent.envError, false);
+  assert.equal(showWithPercent.envFile, `${controlRoot}/task.env`);
+
+  const showLiteralPercentPath = effectiveEnvFileFromSystemctlShow({
+    envOut: 'GEOSUB_ENV_FILE=/opt/geosub/releases/%literal/task.env',
+  });
+  assert.equal(showLiteralPercentPath.envError, false);
+  assert.equal(showLiteralPercentPath.envFile, '/opt/geosub/releases/%literal/task.env');
 });

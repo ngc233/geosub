@@ -35,21 +35,8 @@ function defaultSystemdSearchDirsForPrefix(prefix = '', runtimeSystemdDir = unde
   ].filter(Boolean);
 }
 
-export function applySystemdUnitPathEnv(unitPathEnv, defaultDirs) {
-  if (!unitPathEnv) return null;
-  const prependDefault = unitPathEnv.startsWith(':');
-  const appendDefault = unitPathEnv.endsWith(':');
-  const custom = unitPathEnv.split(':').filter(Boolean);
-  return [
-    ...(prependDefault ? defaultDirs : []),
-    ...custom,
-    ...(appendDefault ? defaultDirs : []),
-  ];
-}
-
 function queryHostSystemdUnitPath(defaultDirs) {
-  const fromEnv = applySystemdUnitPathEnv(process.env.SYSTEMD_UNIT_PATH || '', defaultDirs);
-  if (fromEnv && fromEnv.length > 0) return fromEnv;
+  // Always trust PID 1's actual UnitPath over controller process environment variables.
   try {
     const res = spawnSync('systemctl', ['show', '--property=UnitPath', '--value'], {
       encoding: 'utf8',
@@ -697,9 +684,9 @@ function parseSystemdEnvFile(content) {
   return { entries, invalid: false, hasInvalidKey };
 }
 
-function hasUnescapedGlobChars(segment) {
-  for (let i = 0; i < segment.length; i++) {
-    const c = segment[i];
+function hasGlobMetaChars(pathStr) {
+  for (let i = 0; i < pathStr.length; i++) {
+    const c = pathStr[i];
     if (c === '\\') {
       i++;
       continue;
@@ -709,142 +696,7 @@ function hasUnescapedGlobChars(segment) {
   return false;
 }
 
-function unescapeGlobLiteral(segment) {
-  let out = '';
-  for (let i = 0; i < segment.length; i++) {
-    if (segment[i] === '\\' && i + 1 < segment.length) {
-      out += segment[i + 1];
-      i++;
-    } else {
-      out += segment[i];
-    }
-  }
-  return out;
-}
-
-function posixGlobSegmentToRegExp(segment) {
-  let rx = '^';
-  let i = 0;
-  const n = segment.length;
-  while (i < n) {
-    const c = segment[i];
-    if (c === '\\') {
-      const lit = i + 1 < n ? segment[i + 1] : '\\';
-      rx += '\\^$.|+?*()[]{}'.includes(lit) ? `\\${lit}` : lit;
-      i += 2;
-      continue;
-    }
-    if (c === '*') {
-      rx += '[^/]*';
-      i++;
-      continue;
-    }
-    if (c === '?') {
-      rx += '[^/]';
-      i++;
-      continue;
-    }
-    if (c === '[') {
-      let j = i + 1;
-      let negated = false;
-      if (j < n && (segment[j] === '!' || segment[j] === '^')) {
-        negated = true;
-        j++;
-      }
-      let cls = '';
-      if (j < n && segment[j] === ']') {
-        cls += '\\]';
-        j++;
-      }
-      let closed = false;
-      while (j < n) {
-        if (segment[j] === ']') {
-          closed = true;
-          j++;
-          break;
-        }
-        if (segment[j] === '\\') {
-          cls += '\\\\';
-          j++;
-        } else if (segment[j] === '/') {
-          closed = false;
-          break;
-        } else {
-          cls += segment[j];
-          j++;
-        }
-      }
-      if (closed) {
-        rx += `[${negated ? '^/' : ''}${cls}]`;
-        i = j;
-        continue;
-      }
-      rx += '\\[';
-      i++;
-      continue;
-    }
-    rx += '\\^$.|+()[]{}'.includes(c) ? `\\${c}` : c;
-    i++;
-  }
-  rx += '$';
-  return new RegExp(rx);
-}
-
-function expandPosixGlob(absPattern) {
-  // Mirrors systemd safe_glob(fn, 0, &pglob): returns sorted matched paths, or [] on GLOB_NOMATCH.
-  const segments = absPattern.split('/').filter(Boolean);
-  if (segments.length === 0) return ['/'];
-  let current = ['/'];
-
-  for (let idx = 0; idx < segments.length; idx++) {
-    const seg = segments[idx];
-    const isLast = idx === segments.length - 1;
-    const next = [];
-
-    if (!hasUnescapedGlobChars(seg)) {
-      const lit = unescapeGlobLiteral(seg);
-      for (const baseDir of current) {
-        const candidate = join(baseDir, lit);
-        try {
-          lstatSync(candidate);
-          if (!isLast && !statSync(candidate).isDirectory()) continue;
-          next.push(candidate);
-        } catch {}
-      }
-    } else {
-      const allowLeadingDot = seg.startsWith('.') || seg.startsWith('\\.');
-      const rx = posixGlobSegmentToRegExp(seg);
-      for (const baseDir of current) {
-        let names;
-        try {
-          if (!statSync(baseDir).isDirectory()) continue;
-          names = readdirSync(baseDir);
-        } catch {
-          continue;
-        }
-        for (const name of names) {
-          if (name === '.' || name === '..') continue;
-          if (name.startsWith('.') && !allowLeadingDot) continue;
-          if (!rx.test(name)) continue;
-          const candidate = join(baseDir, name);
-          if (!isLast) {
-            try {
-              if (!statSync(candidate).isDirectory()) continue;
-            } catch {
-              continue;
-            }
-          }
-          next.push(candidate);
-        }
-      }
-    }
-    if (next.length === 0) return [];
-    current = next;
-  }
-  return current.sort(asciiCompare);
-}
-
-function resolveEnvFilePaths(rawPath, optional, envOptions = {}) {
+function resolveLiteralEnvFilePath(rawPath, optional, envOptions = {}) {
   const { rootPrefix = '', isolatedTest = false } = envOptions;
   let mapped = rawPath;
   if (rootPrefix) {
@@ -867,10 +719,10 @@ function resolveEnvFilePaths(rawPath, optional, envOptions = {}) {
       mapped = join(rootPrefix, rawPath);
     }
   } else if (isolatedTest && optional && rawPath === '/etc/geosub/geosub.env') {
-    return { skippedIsolatedDefault: true, paths: [] };
+    return { skippedIsolatedDefault: true, path: null };
   }
 
-  return { paths: expandPosixGlob(mapped) };
+  return { skippedIsolatedDefault: false, path: mapped };
 }
 
 function compileSystemdEnvironment({
@@ -879,97 +731,120 @@ function compileSystemdEnvironment({
   environmentFiles,
   unsetEnvironment,
   envOptions = {},
+  specifiersExpanded = false,
 }) {
   const envMap = new Map();
   const passedFromManager = new Set();
   let envError = false;
+  const resolveToken = str =>
+    specifiersExpanded ? { value: str, unresolved: false } : expandDeterministicSpecifiers(str);
 
   for (const name of passEnvironment) {
-    const expanded = expandDeterministicSpecifiers(name);
-    if (expanded.unresolved) {
-      envError = true;
+    if (!specifiersExpanded && name.includes('%')) {
+      const expanded = resolveToken(name);
+      if (expanded.unresolved) {
+        envError = true;
+        continue;
+      }
+      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expanded.value)) {
+        passedFromManager.add(expanded.value);
+      }
       continue;
     }
-    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expanded.value)) {
-      passedFromManager.add(expanded.value);
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+      passedFromManager.add(name);
     }
   }
 
   for (const entry of envEntries) {
-    const expanded = expandDeterministicSpecifiers(entry);
-    if (expanded.unresolved) {
+    const eq = entry.indexOf('=');
+    if (eq <= 0) continue;
+    const rawKey = entry.slice(0, eq);
+    const rawVal = entry.slice(eq + 1);
+    const expandedKey = resolveToken(rawKey);
+    if (expandedKey.unresolved) {
       envError = true;
       continue;
     }
-    const eq = expanded.value.indexOf('=');
-    if (eq <= 0) continue;
-    const key = expanded.value.slice(0, eq);
+    const key = expandedKey.value;
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    const val = expanded.value.slice(eq + 1);
-    envMap.set(key, val);
+    if (key === 'GEOSUB_ENV_FILE') {
+      const expandedVal = resolveToken(rawVal);
+      if (expandedVal.unresolved) {
+        envError = true;
+        continue;
+      }
+      envMap.set(key, expandedVal.value);
+    } else {
+      envMap.set(key, rawVal);
+    }
     passedFromManager.delete(key);
   }
 
-  // Per systemd.exec(5) and src/core/execute.c (exec_context_load_environment):
-  // - Settings read from EnvironmentFile= override Environment=.
-  // - safe_glob returns -ENOENT when a pattern (literal or wildcard) matches zero files:
-  //   mandatory files (no '-' prefix) fail unit startup, while optional ('-') files are skipped.
+  // GeoSub managed task templates only use fixed literal EnvironmentFile= paths
+  // (EnvironmentFile=-/etc/geosub/geosub.env). Any wildcard EnvironmentFile= override
+  // fails closed in preflight rather than emulating glibc glob(7) in the release controller.
   for (const spec of environmentFiles) {
-    const expandedPath = expandDeterministicSpecifiers(spec.path);
-    if (expandedPath.unresolved) {
+    if (hasGlobMetaChars(spec.path)) {
       envError = true;
       continue;
     }
-    if (!expandedPath.value.startsWith('/')) {
+    if (!spec.path.startsWith('/')) {
       if (!spec.optional) envError = true;
       continue;
     }
-    const resolved = resolveEnvFilePaths(expandedPath.value, spec.optional, envOptions);
+    const resolved = resolveLiteralEnvFilePath(spec.path, spec.optional, envOptions);
     if (resolved.skippedIsolatedDefault) {
       continue;
     }
-    if (resolved.paths.length === 0) {
+    let content;
+    try {
+      content = readFileSync(resolved.path, 'utf8');
+    } catch {
       if (!spec.optional) envError = true;
       continue;
     }
-    for (const filePath of resolved.paths) {
-      let content;
-      try {
-        content = readFileSync(filePath, 'utf8');
-      } catch {
-        if (!spec.optional) envError = true;
-        continue;
-      }
-      const parsed = parseSystemdEnvFile(content);
-      if (parsed.invalid) {
-        if (!spec.optional) envError = true;
-        continue;
-      }
-      for (const [k, v] of parsed.entries) {
-        envMap.set(k, v);
-        passedFromManager.delete(k);
-      }
+    const parsed = parseSystemdEnvFile(content);
+    if (parsed.invalid) {
+      if (!spec.optional) envError = true;
+      continue;
+    }
+    for (const [k, v] of parsed.entries) {
+      envMap.set(k, v);
+      passedFromManager.delete(k);
     }
   }
 
   // Per systemd.exec(5), UnsetEnvironment= is applied as the final step after all sources.
   for (const item of unsetEnvironment) {
-    const expanded = expandDeterministicSpecifiers(item);
-    if (expanded.unresolved) {
-      envError = true;
-      continue;
-    }
-    const eq = expanded.value.indexOf('=');
+    const eq = item.indexOf('=');
     if (eq === -1) {
-      envMap.delete(expanded.value);
-      passedFromManager.delete(expanded.value);
-    } else if (eq > 0) {
-      const k = expanded.value.slice(0, eq);
-      const v = expanded.value.slice(eq + 1);
-      if (k === 'GEOSUB_ENV_FILE' && passedFromManager.has(k)) {
+      const expandedKey = resolveToken(item);
+      if (expandedKey.unresolved) {
         envError = true;
+        continue;
       }
-      if (envMap.get(k) === v) {
+      envMap.delete(expandedKey.value);
+      passedFromManager.delete(expandedKey.value);
+    } else if (eq > 0) {
+      const rawKey = item.slice(0, eq);
+      const rawVal = item.slice(eq + 1);
+      const expandedKey = resolveToken(rawKey);
+      if (expandedKey.unresolved) {
+        envError = true;
+        continue;
+      }
+      const k = expandedKey.value;
+      if (k !== 'GEOSUB_ENV_FILE') {
+        if (envMap.get(k) === rawVal) envMap.delete(k);
+        continue;
+      }
+      const expandedVal = resolveToken(rawVal);
+      if (expandedVal.unresolved || passedFromManager.has(k)) {
+        envError = true;
+        continue;
+      }
+      if (envMap.get(k) === expandedVal.value) {
         envMap.delete(k);
       }
     }
@@ -1015,12 +890,14 @@ export function effectiveEnvFileFromSystemctlShow({
       return { envFile: '', envError: true, ambiguousPassEnv: false };
     }
   }
+  // PID 1 has already expanded unit specifiers in systemctl show output.
   return compileSystemdEnvironment({
     passEnvironment: passParsed.words,
     envEntries: envParsed.words,
     environmentFiles,
     unsetEnvironment: unsetParsed.words,
     envOptions: resolvedEnvOptions,
+    specifiersExpanded: true,
   });
 }
 
@@ -1268,9 +1145,12 @@ function discoverSystemdUnitAliases(dirs, unitName, unitType, options = {}) {
       if (!d.isSymbolicLink() || d.name === unitName || !d.name.endsWith(`.${unitType}`)) continue;
       if (d.name.startsWith('.')) continue;
       try {
-        const rawTarget = readlinkSync(join(dir, d.name));
+        const entryPath = join(dir, d.name);
         const loaded = resolveLoadedSystemdUnit(dirs, d.name, { rootPrefix, virtualFiles });
-        if (loaded.state !== 'loaded') continue;
+        // Only treat d.name as an active alias if THIS directory's symlink is the actually loaded entry
+        // (not shadowed by a standalone regular unit or mask in a higher-precedence directory).
+        if (loaded.state !== 'loaded' || resolve(loaded.path) !== resolve(entryPath)) continue;
+        const rawTarget = readlinkSync(entryPath);
         if (
           basename(rawTarget) === unitName ||
           (loaded.resolvedPath && basename(loaded.resolvedPath) === unitName)
