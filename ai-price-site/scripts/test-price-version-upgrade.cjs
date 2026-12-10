@@ -46,7 +46,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/ProductCanvasOverview.tsx": {
     "retained": null,
-    "candidate": "9e62348047434bd8a45c019276f6f889044527df24adc8dfd102a5bbad894c3e"
+    "candidate": "2e3f830018907cf4a08bb07e80cc8bca34f983d5f57c61cf153da0c8c27ccb4a"
   },
   "ai-price-site/components/ProductCanvasPricing.tsx": {
     "retained": null,
@@ -62,7 +62,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPage.tsx": {
     "retained": null,
-    "candidate": "c5c4ac60d930c2df092ae0329265ff8a1929ec2486ecbfd28869c88c0ae640f2"
+    "candidate": "00eef877f4fb45eae63394076ee9670cfbcae81c2bc19cdec118f56f29185d57"
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,

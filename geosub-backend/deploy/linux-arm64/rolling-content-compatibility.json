@@ -175066,7 +175066,7 @@
     },
     {
       "format": 2,
-      "from": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "from": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
       "to": "1e4d8e96f9a4ef800ecee8f6fe96508840b69328e16a1d140204b984769cc465",
       "retainedCommit": "53954161bb60aa3848ac81d71724bbf090c680e1",
       "targets": [
@@ -175125,7 +175125,7 @@
     },
     {
       "format": 2,
-      "from": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "from": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
       "to": "520d60c216f452aa66e169ec832497d87f60256cca2267a7b69e1e6bbad77127",
       "retainedCommit": "ead5051bb786a6cc16d0791ad463667e9fe1b0b4",
       "targets": [
@@ -175175,7 +175175,7 @@
     },
     {
       "format": 2,
-      "from": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "from": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
       "to": "a8b3f27a57f495aadf779a2b1fbbb37b9a062a423e272370d5c6267f2eff1b71",
       "retainedCommit": "bfd0e1ae8120d27468711317c16cdb218e90ac4d",
       "targets": [
@@ -175234,7 +175234,7 @@
     },
     {
       "format": 2,
-      "from": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "from": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
       "to": "356052cd10f04487509a07484d5afac754b578b4a40124213d5ea82d7ae2ad20",
       "retainedCommit": "a3e1cf78ffe4f163384dfd578846feb4ba36a50f",
       "targets": [
@@ -175259,7 +175259,7 @@
     },
     {
       "format": 2,
-      "from": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "from": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
       "to": "2f1e0ffdc9d0cd88b9e0dd8f0e35a414f1cd318d2a99d12f4ab419609d84f1c2",
       "retainedCommit": "d4f80b96f59b443e297a15f956e6bde776b7e9eb",
       "targets": [
@@ -175300,6 +175300,20 @@
       ],
       "reason": "2.44.10 updates public search. The only change to the 2.44.9 managed-content reader inputs is VERSION.",
       "evidence": "Verified the 28 retained inputs against the exact Git tree and checked the directional rollback with the same target permissions as 2.44.9."
+    },
+    {
+      "format": 2,
+      "from": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
+      "to": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "retainedCommit": "84df0bfccadca727f31f52e9acba27c70f692cd8",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.44.11 candidate preserves reviewed reader and target scope for rollback to 2.44.10 (84df0bfc).",
+      "evidence": "Retained-file comparison between 84df0bfc (2.44.10) and 2.44.11: managed-content readers, store, registry, and fact tokens unchanged; ProductCanvasOverview and PlanCanvasPage only add read-only IpCheckPromoBanner."
     }
   ]
 }

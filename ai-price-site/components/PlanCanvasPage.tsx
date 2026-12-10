@@ -209,8 +209,7 @@ export default function PlanCanvasPage({
                 Object.entries(rates).map(([code, rate]) => [code, rate.rateDate]),
               )}
               afterSummary={
-                (locale === "zh" || locale === "en") &&
-                (categoryKey === "ai" || categoryKey === "streaming") ? (
+                locale === "zh" || locale === "en" ? (
                   <IpCheckPromoBanner locale={locale} />
                 ) : null
               }

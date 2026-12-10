@@ -616,10 +616,27 @@
   .gs-public-unified .gs-ip-pricing-strip-actions,
   .gs-ip-pricing-strip-legacy .gs-ip-pricing-strip-actions {
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
   }
   .gs-public-unified .gs-ip-pricing-strip-actions > *,
   .gs-ip-pricing-strip-legacy .gs-ip-pricing-strip-actions > * {
-    flex: 1 1 0;
+    width: 100%;
+    flex: 0 0 auto;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    padding-block: 8px;
+  }
+  .gs-public-unified .gs-ip-partner-row .gs-ip-accent-btn,
+  .gs-public-unified .gs-ip-partner-card .gs-ip-accent-btn {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    padding-block: 8px;
   }
 }
 
