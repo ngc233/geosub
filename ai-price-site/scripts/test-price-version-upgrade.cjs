@@ -42,7 +42,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/pricing-detail-adapter.ts": {
     "retained": "37e866260b652da563b5d24da1bede95c791ef08158c1d7b594d3bff3f9c946b",
-    "candidate": "40eaaeaf04a30a4b43cde4e81171d426b1d79dcd4560663db21b7c6f871bbf7b"
+    "candidate": "59be391a2adf7c16da2bd9fbd41f3c29fced5ce0799f32a6ba46ce5aae413ce6"
   },
   "ai-price-site/components/ProductCanvasOverview.tsx": {
     "retained": null,
