@@ -43,6 +43,7 @@ const priorityPlans = {
   notability: ["plus-yearly", "pro"],
   todoist: ["pro-monthly", "pro-yearly"],
   grammarly: ["monthly", "yearly"],
+  heygen: ["creator", "pro-1000", "pro-1500"],
   "pollo-ai": ["lite", "pro", "weekly-premium"],
   "invideo-ai": ["generative", "max", "plus"],
   anghami: ["family", "plus"],
@@ -88,6 +89,7 @@ const officialSourceHosts: Record<string, string[]> = {
   notability: ["support.gingerlabs.com", "www.notability.com"],
   todoist: ["www.todoist.com"],
   grammarly: ["support.grammarly.com"],
+  heygen: ["help.heygen.com", "apps.apple.com"],
   "pollo-ai": ["pollo.ai", "apps.apple.com"],
   "invideo-ai": ["invideo.io"],
   anghami: ["support.anghami.com"],
@@ -134,6 +136,19 @@ test("priority products have complete Chinese and English plan guidance", () => 
         );
       }
     }
+  }
+});
+
+
+test("HeyGen counts the three documented tiers and leaves Starter without guidance", () => {
+  const coverage = getProductEditorialCoverage("heygen", [
+    ...priorityPlans.heygen,
+    "starter",
+  ]);
+  assert.ok(coverage.summary);
+  assert.equal(coverage.describedPlanCount, 3);
+  for (const locale of ["zh", "en"] as const) {
+    assert.equal(getProductEditorialContent(locale, "heygen", "starter"), null);
   }
 });
 

@@ -714,6 +714,41 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  heygen: {
+    summary:
+      "HeyGen 是一款 AI 数字人视频制作和翻译工具，可以把脚本做成带配音的数字人视频，也可以将已有视频翻译成其他语言。本页比较各地区通过 App Store 购买的个人订阅价格。比较套餐时可以看单条成片时长、导出分辨率和每月积分，Creator 和 Pro 1000 的单条时长上限相同，Pro 1000 提供更高的导出分辨率和更多积分。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 HeyGen 官方套餐说明",
+    plans: {
+      creator: {
+        bestFor:
+          "定期制作数字人讲解短片或翻译少量已有视频，通常以全高清分辨率发布内容的个人创作者。",
+        difference:
+          "月付 Creator 每月含 600 积分，支持单条最长 30 分钟的视频和 1080p 导出。",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1000": {
+        bestFor:
+          "需要导出 4K 视频，或制作和翻译视频时经常用完 Creator 月度积分的个人创作者。",
+        difference:
+          "Pro 1000 每月含 1,000 积分，支持 4K 导出，单条视频时长上限仍为 30 分钟。",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1500": {
+        bestFor:
+          "同一个月内要分批制作多条数字人视频，或翻译多个版本并需要较大积分余量的创作者。",
+        difference:
+          "App Store 将 Pro 1500 列为独立月付档，每月含 1,500 积分，比 Pro 1000 多 500 积分。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
+      },
+    },
+  },
   "pollo-ai": {
     summary:
       "Pollo AI 是一款从文字、图片或参考视频生成短片和图像的创作工具，可用于制作社交视频、故事片段和设计素材。本页比较 App Store 个人订阅价格，月付 Lite 和 Pro 主要按生成额度区分，也有按周计费的 Premium 套餐。",
@@ -1614,6 +1649,41 @@ const en: EditorialExpansion = {
           "Annual billing gives you the same Premium feature set as monthly billing, including plagiarism checks and 1,000 generative AI prompts per month.",
         sourceUrl:
           "https://support.grammarly.com/hc/en-us/articles/33347704601613-Updating-the-Grammarly-Premium-plan-to-the-Grammarly-Pro-plan",
+      },
+    },
+  },
+  heygen: {
+    summary:
+      "HeyGen creates AI avatar videos from scripts and translates existing videos into other languages. This page compares regional App Store prices for individual subscriptions. Compare the plans on maximum video length, export resolution and monthly credits. Creator and Pro 1000 share the same maximum video length. Pro 1000 offers higher-resolution exports and more credits.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "What changes",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "View official HeyGen plans",
+    plans: {
+      creator: {
+        bestFor:
+          "Individual creators who make avatar explainers or translate a few videos and normally publish in full HD.",
+        difference:
+          "Monthly Creator includes 600 credits, supports videos up to 30 minutes long and exports at 1080p.",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1000": {
+        bestFor:
+          "Creators who need 4K exports or regularly use up their Creator credits making and translating videos.",
+        difference:
+          "Pro 1000 includes 1,000 monthly credits and supports 4K exports. The maximum video length stays at 30 minutes.",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1500": {
+        bestFor:
+          "Creators who need more monthly credits for several avatar videos or for translating multiple versions.",
+        difference:
+          "The App Store lists Pro 1500 as a separate monthly tier with 1,500 credits, 500 more than Pro 1000.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
       },
     },
   },
