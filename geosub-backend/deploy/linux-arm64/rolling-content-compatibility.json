@@ -174352,6 +174352,243 @@
       "reason": "2.44.6 Bing growth reader patch. v2.44.5 packages PR #157 optional growth timer management and fixes stripped controller UnitPath test probes; managed content readers and schema are unchanged from live v2.44.4@31d1fbba",
       "evidence": "All 35 contract inputs match e81cc40 apart from VERSION. Verified via v4/v5-content-compatibility tests and rollbackPlan against d4f80b96, 651707fc, dd23f18b, 985fc95f, a5ff1178, and live 31d1fbba",
       "retainedCommit": "31d1fbba5d9e57ac89823a5877f718e7d1bb3d20"
+    },
+    {
+      "format": 2,
+      "from": "25ba0be09807af9d14281dda18347e21a01dcea5402733dcfc343c1e7d2f017f",
+      "to": "520d60c216f452aa66e169ec832497d87f60256cca2267a7b69e1e6bbad77127",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ],
+      "retainedCommit": "ead5051bb786a6cc16d0791ad463667e9fe1b0b4",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "reason": "2.44.7 retains the existing reviewed reader and target scope after the VERSION-only content contract change.",
+      "evidence": "Compared all 35 content contract files against 2.44.6 Git objects; inherited the exact prior retained fingerprint. All 35 contract inputs match e81cc40 apart from VERSION. Retained-file comparison and actual PG migration/content tests; release-readiness-2.24.0-2026-10-31.md."
+    },
+    {
+      "format": 2,
+      "from": "25ba0be09807af9d14281dda18347e21a01dcea5402733dcfc343c1e7d2f017f",
+      "to": "356052cd10f04487509a07484d5afac754b578b4a40124213d5ea82d7ae2ad20",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs"
+      ],
+      "retainedCommit": "a3e1cf78ffe4f163384dfd578846feb4ba36a50f",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.44.7 retains the existing reviewed reader and target scope after the VERSION-only content contract change.",
+      "evidence": "Compared all 35 content contract files against 2.44.6 Git objects; inherited the exact prior retained fingerprint. All 35 contract inputs match e81cc40 apart from VERSION. Retained-file comparison and actual PG migration/content tests; release-readiness-2.24.0-2026-10-31.md."
+    },
+    {
+      "format": 2,
+      "from": "25ba0be09807af9d14281dda18347e21a01dcea5402733dcfc343c1e7d2f017f",
+      "to": "2f1e0ffdc9d0cd88b9e0dd8f0e35a414f1cd318d2a99d12f4ab419609d84f1c2",
+      "retainedCommit": "d4f80b96f59b443e297a15f956e6bde776b7e9eb",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.44.7 retains the existing reviewed reader and target scope after the VERSION-only content contract change.",
+      "evidence": "Compared all 35 content contract files against 2.44.6 Git objects; inherited the exact prior retained fingerprint. All 35 contract inputs match e81cc40 apart from VERSION. ai-price-site/docs/v4-product-canvas-local-review-2026-11-08.md",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ]
+    },
+    {
+      "format": 2,
+      "from": "25ba0be09807af9d14281dda18347e21a01dcea5402733dcfc343c1e7d2f017f",
+      "to": "8e24b803710ecf9d0a1d253f1a6f4e13a6812ec8d360e9939b487f6d5ad6d9ce",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "reason": "2.44.7 retains the existing reviewed reader and target scope after the VERSION-only content contract change.",
+      "evidence": "Compared all 35 content contract files against 2.44.6 Git objects; inherited the exact prior retained fingerprint. All 35 contract inputs match e81cc40 apart from VERSION. Verified via v4/v5-content-compatibility tests and rollbackPlan against d4f80b96, 651707fc, dd23f18b, 985fc95f, a5ff1178, and live 31d1fbba",
+      "retainedCommit": "31d1fbba5d9e57ac89823a5877f718e7d1bb3d20"
+    },
+    {
+      "format": 2,
+      "from": "25ba0be09807af9d14281dda18347e21a01dcea5402733dcfc343c1e7d2f017f",
+      "to": "2203ee82d07329eedce1db7566ac7d6bad09e95a8b1f2dcd6203ec10e686d07e",
+      "retainedCommit": "dc1502ca22979187d74f1f72bcda0f8a8b0d64d2",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "reason": "2.44.7 software discovery, Web pricing, and editorial release. All registered content contract inputs except VERSION match the retained 2.44.6 website.",
+      "evidence": "Compared all 35 inputs against dc1502c Git objects and verified the exact directional pair with content-release-contract.cjs."
     }
   ]
 }

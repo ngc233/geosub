@@ -1,4 +1,4 @@
-const publicPricingSections = ["ai-pricing", "streaming-pricing"] as const;
+const publicPricingSections = ["ai-pricing", "streaming-pricing", "software-pricing"] as const;
 const publicPricingLocales = ["zh", "en"] as const;
 
 export function getCollectionRevalidationPaths(

@@ -706,7 +706,7 @@ export async function getDashboardData(period: DashboardPeriod) {
         FROM sessionized_events event
         WHERE event.event_key = 'page_view'
           AND SPLIT_PART(COALESCE(event.page_path, ''), '?', 1)
-            ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/?$'
+            ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/?$'
         ORDER BY event.session_key, event.created_at, event.id
       ),
       detail_events AS MATERIALIZED (
@@ -716,7 +716,7 @@ export async function getDashboardData(period: DashboardPeriod) {
           event.created_at,
           CASE
             WHEN SPLIT_PART(COALESCE(event.page_path, ''), '?', 1)
-              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/[^/]+/?$'
+              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/[^/]+/?$'
             THEN SPLIT_PART(SPLIT_PART(event.page_path, '?', 1), '/', 4)
             ELSE NULL
           END AS product_slug
@@ -724,7 +724,7 @@ export async function getDashboardData(period: DashboardPeriod) {
         WHERE (
             event.event_key = 'page_view'
             AND SPLIT_PART(COALESCE(event.page_path, ''), '?', 1)
-              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/[^/]+/?$'
+              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/[^/]+/?$'
           )
           OR event.event_key = 'view_digital_service'
       ),

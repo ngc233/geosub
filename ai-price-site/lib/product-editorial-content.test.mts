@@ -9,6 +9,7 @@ import { resolveLegacyPricingPlanSlug } from "./legacy-pricing-plan-routes.ts";
 import { supportedSiteLocales } from "./site-locale.ts";
 
 const priorityPlans = {
+  "apple-music": ["individual", "family", "student"],
   chatgpt: ["go", "plus", "pro-5x", "pro"],
   claude: ["pro", "max-5x", "max-20x"],
   netflix: ["basic", "standard", "premium"],
@@ -43,6 +44,7 @@ const priorityPlans = {
   notability: ["plus-yearly", "pro"],
   todoist: ["pro-monthly", "pro-yearly"],
   grammarly: ["monthly", "yearly"],
+  heygen: ["creator", "pro-1000", "pro-1500"],
   "pollo-ai": ["lite", "pro", "weekly-premium"],
   "invideo-ai": ["generative", "max", "plus"],
   anghami: ["family", "plus"],
@@ -51,9 +53,15 @@ const priorityPlans = {
   boomplay: ["premium"],
   goodshort: ["weekly-vip"],
   reelshort: ["subscription"],
+  "1password": ["individual-monthly", "family-yearly"],
+  goodnotes: ["essential-yearly", "pro-yearly"],
+  strava: ["subscription", "family-yearly"],
+  vsco: ["plus-monthly", "plus-yearly", "pro-yearly"],
+  dropbox: ["plus-monthly", "plus-yearly"],
 };
 
 const officialSourceHosts: Record<string, string[]> = {
+  "apple-music": ["www.apple.com", "support.apple.com"],
   chatgpt: ["openai.com", "help.openai.com"],
   claude: ["support.anthropic.com"],
   netflix: ["help.netflix.com"],
@@ -88,6 +96,7 @@ const officialSourceHosts: Record<string, string[]> = {
   notability: ["support.gingerlabs.com", "www.notability.com"],
   todoist: ["www.todoist.com"],
   grammarly: ["support.grammarly.com"],
+  heygen: ["help.heygen.com", "apps.apple.com"],
   "pollo-ai": ["pollo.ai", "apps.apple.com"],
   "invideo-ai": ["invideo.io"],
   anghami: ["support.anghami.com"],
@@ -96,6 +105,11 @@ const officialSourceHosts: Record<string, string[]> = {
   boomplay: ["apps.apple.com"],
   goodshort: ["apps.apple.com"],
   reelshort: ["apps.apple.com"],
+  "1password": ["apps.apple.com", "support.1password.com"],
+  goodnotes: ["support.goodnotes.com"],
+  strava: ["support.strava.com"],
+  vsco: ["support.vsco.co"],
+  dropbox: ["apps.apple.com"],
 };
 
 const legacyRouteProducts = new Set([
@@ -134,6 +148,38 @@ test("priority products have complete Chinese and English plan guidance", () => 
         );
       }
     }
+  }
+});
+
+
+test("Apple Music editorial covers published Web monthly renewal plans", () => {
+  const plans = priorityPlans["apple-music"];
+  assert.equal(getProductEditorialCoverage("apple-music", plans).describedPlanCount, 3);
+
+  for (const locale of ["zh", "en"] as const) {
+    const student = getProductEditorialContent(locale, "apple-music", "student");
+    assert.ok(student);
+    if (locale === "zh") {
+      assert.match(student.summary, /官网（Web）公布的月度续订价格/);
+      assert.match(student.summary, /学生版仅覆盖 Apple 官方公布该档位的市场/);
+      assert.match(student.plan.difference, /重新验证资格/);
+    } else {
+      assert.match(student.summary, /monthly renewal prices published on the Apple Music website/);
+      assert.match(student.summary, /markets where Apple offers the plan/);
+      assert.match(student.plan.difference, /re-verification/);
+    }
+  }
+});
+
+test("HeyGen counts the three documented tiers and leaves Starter without guidance", () => {
+  const coverage = getProductEditorialCoverage("heygen", [
+    ...priorityPlans.heygen,
+    "starter",
+  ]);
+  assert.ok(coverage.summary);
+  assert.equal(coverage.describedPlanCount, 3);
+  for (const locale of ["zh", "en"] as const) {
+    assert.equal(getProductEditorialContent(locale, "heygen", "starter"), null);
   }
 });
 
@@ -260,5 +306,17 @@ test("ChatGPT Pro 500 has distinct bilingual content and preserves existing rout
   }
   for (const slug of ["go", "plus", "pro-5x", "pro", "pro-500"]) {
     assert.equal(resolveLegacyPricingPlanSlug("chatgpt", slug), slug);
+  }
+});
+
+test("Goodnotes omits the AI Pass add-on without published pricing", () => {
+  const coverage = getProductEditorialCoverage("goodnotes", [
+    ...priorityPlans.goodnotes,
+    "ai-pass",
+  ]);
+  assert.ok(coverage.summary);
+  assert.equal(coverage.describedPlanCount, 2);
+  for (const locale of ["zh", "en"] as const) {
+    assert.equal(getProductEditorialContent(locale, "goodnotes", "ai-pass"), null);
   }
 });

@@ -66,7 +66,7 @@ export function classifySearchEngineReferrer(
 export function isPricingSearchLandingPath(path?: string | null) {
   if (!path) return false;
   const pathname = path.split("?")[0];
-  return /^\/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)\/(ai-pricing|streaming-pricing)\/[^/]+(?:\/[^/]+)?\/?$/.test(
+  return /^\/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)\/(ai-pricing|streaming-pricing|software-pricing)\/[^/]+(?:\/[^/]+)?\/?$/.test(
     pathname,
   );
 }

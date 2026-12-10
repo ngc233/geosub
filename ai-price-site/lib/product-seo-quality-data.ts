@@ -1,10 +1,14 @@
 import { ProductCategory } from "@prisma/client";
 import { prisma } from "./prisma.ts";
 import {
+  countPlanPriceOutliers,
   scoreProductSeoQuality,
   type ProductSeoQualityResult,
 } from "./seo-page-quality.ts";
-import { getProductSeoEffectiveCopy } from "./product-seo-effective-copy.ts";
+import { getProductSeoEffectiveCopy, isCompleteProductSeoMeta } from "./product-seo-effective-copy.ts";
+import { getLowestOverviewPriceFact, getPrimaryProductBillingPlatform } from "./pricing-product-overview-copy.ts";
+import { getLocalizedCountryName } from "./country-name.ts";
+import { selectCurrentOrLegacyPlans } from "./current-plan-scope.ts";
 import {
   getPlanEditorialIndexingStatus,
   getProductEditorialCoverage,
@@ -39,27 +43,10 @@ export type ProductSeoQualityAudit = ProductSeoQualityResult & {
   requiredSeoLocaleCount: number;
 };
 
-const requiredProductSeoLocales = ["ZH", "EN"] as const;
-
-function isCompleteProductSeoMeta(meta: {
-  title: string;
-  description: string | null;
-  h1: string | null;
-  canonicalUrl: string | null;
-}) {
-  const titleLength = meta.title.trim().length;
-  const descriptionLength = meta.description?.trim().length || 0;
-  const h1Length = meta.h1?.trim().length || 0;
-
-  return (
-    titleLength >= 10 &&
-    titleLength <= 65 &&
-    descriptionLength >= 70 &&
-    descriptionLength <= 180 &&
-    h1Length >= 10 &&
-    Boolean(meta.canonicalUrl?.trim())
-  );
-}
+const requiredProductSeoLocales = [
+  { database: "ZH", site: "zh" },
+  { database: "EN", site: "en" },
+] as const;
 
 function countDuplicatePlanGroups(plans: Array<{ name: string }>) {
   const counts = new Map<string, number>();
@@ -70,36 +57,15 @@ function countDuplicatePlanGroups(plans: Array<{ name: string }>) {
   return [...counts.values()].filter((count) => count > 1).length;
 }
 
-function median(values: number[]) {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1] + sorted[middle]) / 2
-    : sorted[middle];
-}
-
 function countPublishedOutliers(
-  plans: Array<{
-    regionPrices: Array<{ priceUsd: unknown }>;
-  }>,
+  plans: Array<{ regionPrices: Array<{ priceUsd: unknown }> }>,
+  primaryPlatform: "ios" | "web" | null,
 ) {
   return plans.reduce((total, plan) => {
     const prices = plan.regionPrices
       .map((price) => Number(price.priceUsd))
       .filter(Number.isFinite);
-    const planMedian = median(prices.filter((price) => price >= 1));
-
-    return (
-      total +
-      prices.filter(
-        (price) =>
-          price < 1 ||
-          (prices.length >= 8 &&
-            planMedian !== null &&
-            (price < planMedian * 0.2 || price > planMedian * 3.5)),
-      ).length
-    );
+    return total + countPlanPriceOutliers(prices, primaryPlatform);
   }, 0);
 }
 
@@ -117,26 +83,33 @@ export async function getProductSeoQualityAudits({
         seoMetas: {
           where: {
             locale: {
-              in: [...requiredProductSeoLocales],
+              in: requiredProductSeoLocales.map(({ database }) => database),
             },
             status: "PUBLISHED",
+            planId: null,
+            articleId: null,
+            categoryId: null,
           },
+          orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
         },
         plans: {
           where: {
             status: "PUBLISHED",
           },
+          orderBy: { sortOrder: "asc" },
           select: {
             slug: true,
             name: true,
-            description: true,
+            billingCycle: true,
             regionPrices: {
               where: {
                 status: "PUBLISHED",
-                billingPlatform: "IOS",
+                billingPlatform: { in: ["IOS", "WEB"] },
               },
               select: {
                 countryId: true,
+                billingPlatform: true,
+                country: { select: { code: true, nameZh: true, nameEn: true } },
                 priceUsd: true,
                 lastCheckedAt: true,
               },
@@ -156,6 +129,9 @@ export async function getProductSeoQualityAudits({
           WHERE tax.id IS NULL
         )::int AS missing_tax_profile_count
       FROM region_prices price
+      JOIN plans plan
+        ON plan.id = price.plan_id
+       AND plan.status = 'published'
       LEFT JOIN country_tax_profiles tax
         ON tax.country_id = price.country_id
        AND tax.status = 'active'
@@ -176,40 +152,82 @@ export async function getProductSeoQualityAudits({
 
   return products
     .map((product) => {
-      const meta = product.seoMetas.find((item) => item.locale === "ZH");
-      const completeSeoLocaleCount = new Set(
-        product.seoMetas
-          .filter(isCompleteProductSeoMeta)
-          .map((item) => item.locale),
-      ).size;
-      const prices = product.plans.flatMap((plan) => plan.regionPrices);
+      const primaryPlatform = getPrimaryProductBillingPlatform(
+        product.plans.flatMap((plan) => plan.regionPrices.map((price) => price.billingPlatform)),
+      );
+      const plans = product.plans.map((plan) => ({
+        ...plan,
+        regionPrices: plan.regionPrices.filter(
+          (price) => price.billingPlatform.toLowerCase() === primaryPlatform,
+        ),
+      }));
+      const prices = plans.flatMap((plan) => plan.regionPrices);
       const countryCount = new Set(prices.map((price) => price.countryId)).size;
       const stalePriceCount = prices.filter(
         (price) =>
           !price.lastCheckedAt ||
           price.lastCheckedAt.getTime() < staleBefore,
       ).length;
-      const taxGapCount = taxGapByProduct.get(product.id) || 0;
+      const taxGapCount = primaryPlatform === "ios" ? taxGapByProduct.get(product.id) || 0 : 0;
       const legacyPlanCount = product.plans.filter(
         (plan) =>
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",
       ).length;
       const currentPlanCount = product.plans.length - legacyPlanCount;
-      const effectiveCopy = getProductSeoEffectiveCopy({
-        productName: product.name,
-        countryCount,
-        configuredTitle: meta?.title,
-        configuredDescription: meta?.description,
-        configuredH1: meta?.h1,
+      const overviewPlans = selectCurrentOrLegacyPlans(
+        plans.filter((plan) => plan.regionPrices.length > 0),
+        (plan) => getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
+      );
+      const overviewCountries = new Map(overviewPlans.flatMap((plan) =>
+        plan.regionPrices.map(({ country }) => [country.code, country] as const),
+      ));
+      const lowest = getLowestOverviewPriceFact(product.name, overviewPlans.map((plan) => ({
+        name: plan.name,
+        billing: plan.billingCycle.toLowerCase(),
+        regions: plan.regionPrices.map(({ country, priceUsd }) => ({
+          code: country.code,
+          country: country.code,
+          priceUsd: Number(priceUsd),
+        })),
+      })));
+      const localizedSeo = requiredProductSeoLocales.map(({ database, site }) => {
+        const country = lowest ? overviewCountries.get(lowest.country) : undefined;
+        const generated = getProductSeoEffectiveCopy({
+          locale: site,
+          category: product.category,
+          slug: product.slug,
+          productName: product.name,
+          billingChannel: primaryPlatform === "web" ? "Web" : "App Store",
+          planCount: overviewPlans.length,
+          regionCount: overviewCountries.size,
+          lowest: lowest && country ? {
+            ...lowest,
+            country: getLocalizedCountryName({
+              code: country.code,
+              locale: site,
+              nameZh: country.nameZh,
+              nameEn: country.nameEn,
+            }),
+          } : null,
+        });
+        const configured = product.seoMetas.find((item) => item.locale === database);
+        return {
+          generated,
+          configured,
+          complete: isCompleteProductSeoMeta(configured, generated, site),
+        };
       });
+      const completeSeoLocaleCount = localizedSeo.filter(({ complete }) => complete).length;
+      const [chineseSeo] = localizedSeo;
+      const searchCopy = chineseSeo.configured ?? chineseSeo.generated;
       const editorialCoverage = getProductEditorialCoverage(
         product.slug,
         product.plans.map((plan) => plan.slug),
       );
       const quality = scoreProductSeoQuality({
-        title: effectiveCopy.title,
-        description: effectiveCopy.description,
-        h1: effectiveCopy.h1,
+        title: searchCopy.title,
+        description: searchCopy.description,
+        h1: searchCopy.h1,
         officialUrl: product.officialUrl,
         productDescription: editorialCoverage.summary,
         publishedPlanCount: product.plans.length,
@@ -219,7 +237,7 @@ export async function getProductSeoQualityAudits({
         stalePriceCount,
         missingTaxProfileCount: taxGapCount,
         duplicatePlanGroupCount: countDuplicatePlanGroups(product.plans),
-        publishedOutlierCount: countPublishedOutliers(product.plans),
+        publishedOutlierCount: countPublishedOutliers(plans, primaryPlatform),
         requiredSeoLocaleCount: requiredProductSeoLocales.length,
         completeSeoLocaleCount,
       });

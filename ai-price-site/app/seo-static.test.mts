@@ -176,6 +176,13 @@ test("sitemap includes public subscription and article routes only", () => {
   assert.match(source, /\/zh\/ai-pricing/);
   assert.match(source, /\/en\/ai-pricing/);
   assert.match(source, /\/zh\/streaming-pricing/);
+  assert.match(source, /ProductCategory\.SOFTWARE/);
+  for (const locale of seoIndexableLocales) {
+    assert.ok(source.includes(`route("/${locale}/software-pricing"`));
+    const directory = readAppFile(`${locale}/software-pricing/page.tsx`);
+    assert.ok(directory.includes(`getPricingListMetadata("${locale}", "software")`));
+    assert.doesNotMatch(directory, /index:\s*false/);
+  }
   assert.match(source, /const planPath = `\$\{product\.slug\}\/\$\{plan\.slug\}`/);
   assert.doesNotMatch(source, /route\("\/(?:zh-tw|ja|ko|es|tr|ar|fr|it|de|pt)\//);
   assert.match(source, /`\/\$\{pathLocale\}\/guides\/\$\{article\.slug\}`/);
@@ -202,8 +209,7 @@ test("SEO indexing policy keeps accessible locales separate from promoted locale
     guideDetailPages: 100,
     currencyPairPages: 30,
   });
-  assert.ok(literalPaths.length > 0);
-  assert.ok(literalPaths.length <= 20);
+  assert.equal(literalPaths.length, 18);
 
   for (const path of literalPaths) {
     const locale = path.split("/")[1];

@@ -1,4 +1,4 @@
-import type { PreparedSiteLocale } from "./site-locale";
+import type { PreparedSiteLocale, SiteLocale } from "./site-locale";
 
 export type PublicSearchResultKind = "product" | "plan" | "article" | "tool";
 
@@ -14,7 +14,7 @@ export type PublicSearchResult = {
   articleId?: string;
   logoSlug?: string;
   officialUrl?: string;
-  category?: "ai" | "streaming";
+  category?: "ai" | "streaming" | "software";
 };
 
 type SearchResource = {
@@ -47,6 +47,31 @@ const productAliases: Record<string, string[]> = {
   "youtube-premium": ["youtube premium", "yt premium", "油管会员"],
   spotify: ["spotify premium"],
   "apple-music": ["apple music", "苹果音乐"],
+  "microsoft-365": [
+    "office",
+    "office 365",
+    "ms office",
+    "ms 365",
+    "microsoft office",
+    "word",
+    "excel",
+    "powerpoint",
+    "微软 365",
+    "微软办公",
+  ],
+  canva: ["canva pro", "canva 可画", "可画"],
+  notion: ["notion app", "notion labs", "notion 笔记"],
+  capcut: ["cap cut", "capcut pro", "剪映国际版", "国际版剪映"],
+  "1password": ["1 password", "onepassword", "one password", "1password 密码管理"],
+  goodnotes: ["good notes", "goodnotes 6", "goodnotes 笔记"],
+  notability: ["notability plus", "notability 笔记"],
+  todoist: ["todo ist", "todoist pro", "todoist 待办"],
+  grammarly: ["grammarly premium", "grammarly pro", "grammarly 语法"],
+  "adobe-lightroom": ["lightroom", "adobe lr", "lightroom mobile", "lightroom 手机版"],
+  strava: ["strava subscription", "strava 会员", "strava 运动记录"],
+  duolingo: ["duolingo plus", "super duolingo", "多邻国", "超级多邻国"],
+  dropbox: ["drop box", "dropbox plus", "dropbox 网盘"],
+  vsco: ["vsco photography", "vsco 会员", "vsco 滤镜"],
 };
 
 const resourceCopy: Record<PreparedSiteLocale, SearchResource[]> = {
@@ -209,6 +234,14 @@ export function scoreSearchText(query: string, values: Array<string | null | und
     );
   }
   return best;
+}
+
+export function getSearchPricingLocale(
+  locale: SiteLocale,
+  category: NonNullable<PublicSearchResult["category"]>,
+): SiteLocale {
+  // Software pricing currently has Chinese and English public routes.
+  return category === "software" && locale !== "zh" && locale !== "en" ? "en" : locale;
 }
 
 export function getProductSearchAliases(slug: string) {

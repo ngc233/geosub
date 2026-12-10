@@ -45,7 +45,7 @@ export type PlanPromotionRecommendation = {
 function extractPricingProductSlug(path: string) {
   const pathname = path.split("?", 1)[0].replace(/\/$/, "");
   const match = pathname.match(
-    /^\/[^/]+\/(?:ai-pricing|streaming-pricing)\/([^/]+)/,
+    /^\/[^/]+\/(?:ai-pricing|streaming-pricing|software-pricing)\/([^/]+)/,
   );
   return match?.[1]?.toLowerCase() || null;
 }

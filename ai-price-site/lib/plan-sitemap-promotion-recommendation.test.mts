@@ -102,6 +102,44 @@ test("promotion recommendations keep the current batch and rank waiting demand",
   );
 });
 
+test("software demand and conversion evidence attribute to the same product", () => {
+  const [recommendation] = buildPlanSitemapPromotionRecommendations({
+    audits: [{
+      ...audit("goodnotes-id", "goodnotes", "indexable"),
+      category: "SOFTWARE",
+      path: "/zh/software-pricing/goodnotes",
+    }],
+    demandSignals: [],
+    searchObservations: [{
+      engine: "bing",
+      periodStart: "2026-08-01",
+      periodEnd: "2026-08-14",
+      path: "/en/software-pricing/goodnotes/pro",
+      clicks: 2,
+      impressions: 80,
+    }],
+    trafficConversion: {
+      ...emptyTraffic,
+      topPages: [{
+        ...emptyTraffic.total,
+        engine: "google",
+        path: "/zh/software-pricing/goodnotes",
+        landingSessions: 3,
+        planSessions: 2,
+        commercialSessions: 1,
+      }],
+    },
+    gateMode: "enforce",
+    availablePageCapacity: 0,
+  });
+
+  assert.deepEqual(
+    [recommendation.productSlug, recommendation.externalImpressions, recommendation.externalClicks,
+      recommendation.landingSessions, recommendation.planSessions, recommendation.commercialSessions],
+    ["goodnotes", 80, 2, 3, 2, 1],
+  );
+});
+
 test("available budget is allocated to the strongest eligible candidate first", () => {
   const recommendations = buildPlanSitemapPromotionRecommendations({
     audits: [

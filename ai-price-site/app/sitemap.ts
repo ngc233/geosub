@@ -13,6 +13,7 @@ import {
   getPublishedArticles,
 } from "../lib/articles";
 import { prisma } from "../lib/prisma";
+import { getPricingSection } from "../lib/pricing-routes";
 import {
   siteLocaleDefinitions,
 } from "../lib/site-locale";
@@ -114,7 +115,7 @@ async function getProductRoutes(): Promise<MetadataRoute.Sitemap> {
     where: {
       status: PublishStatus.PUBLISHED,
       category: {
-        in: [ProductCategory.AI, ProductCategory.STREAMING],
+        in: [ProductCategory.AI, ProductCategory.STREAMING, ProductCategory.SOFTWARE],
       },
       regionPrices: {
         some: {
@@ -199,9 +200,8 @@ async function getProductRoutes(): Promise<MetadataRoute.Sitemap> {
         (gateMode === "observe" || sitemapEligibleProducts.has(product.id)),
     )
     .flatMap((product) => {
-      const isStreaming = product.category === ProductCategory.STREAMING;
-      const section = isStreaming ? "streaming-pricing" : "ai-pricing";
-      const productPriority = product.featured ? 0.9 : isStreaming ? 0.76 : 0.86;
+      const section = getPricingSection(product.category);
+      const productPriority = product.featured ? 0.9 : product.category === ProductCategory.AI ? 0.86 : 0.76;
       const productLastModified = latestSitemapDate(
         [
           product.updatedAt,
@@ -433,6 +433,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     route("/zh", "daily", 1),
     route("/zh/ai-pricing", "daily", 0.95),
     route("/zh/streaming-pricing", "daily", 0.82),
+    route("/zh/software-pricing", "daily", 0.76),
     route("/zh/guides", "weekly", 0.72),
     route("/zh/data-sources", "monthly", 0.64),
     route("/zh/about", "monthly", 0.45),
@@ -441,6 +442,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     route("/en", "daily", 0.72),
     route("/en/ai-pricing", "daily", 0.74),
     route("/en/streaming-pricing", "daily", 0.62),
+    route("/en/software-pricing", "daily", 0.56),
     route("/en/guides", "weekly", 0.48),
     route("/en/data-sources", "monthly", 0.42),
     route("/en/about", "monthly", 0.32),

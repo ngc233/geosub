@@ -66,7 +66,7 @@ export function parseAppleMusicOfficialOffers(payload,{countryCode,currency,fina
 const slugs = ['individual','family','student'];
 const monthlyPrices = {
   USD: /\$([0-9]+\.[0-9]{2})\s*\/month\b/gi,
-  BRL: /R\$\s*([0-9]+,[0-9]{2})\s+por\s+mês/gi,
+  BRL: /R\$\s*([0-9]+,[0-9]{2})(?:\s+por\s+mês|\s*\/\s*mês\b)/gi,
   TRY: /Ayda\s+sadece\s+([0-9]+,[0-9]{2})\s*TL/gi,
   JPY: /月額([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)円/g,
   EUR: /([0-9]+,[0-9]{2})\s*€\s*\/Monat\b/gi,
@@ -101,9 +101,17 @@ export function parseAppleMusicOfficialHtml(html, {countryCode,currency,finalUrl
     }
     const text=plain(headlines[0][1]);
     const prices=[...text.matchAll(monthlyPrices[currency])];
+    // Require a renewal amount when the Brazilian tile uses the slash suffix.
+    const paidIntro = currency==='BRL' && prices.some((match) => {
+      if(!match[0].includes('/')) return false;
+      const prefix=text.slice(0,match.index).split(/[.!?;]/).at(-1);
+      const suffix=text.slice(match.index+match[0].length);
+      return /\b(?:preço|valor|oferta)\s+(?:promocional|introdutóri[oa])\b/i.test(prefix)
+        || /^\s*,?\s*(?:durante|no primeiro|nos primeiros|por\s+[0-9]+\s+m(?:ês|eses))\b/i.test(suffix);
+    });
     // Only the official plan tile's explicit regular monthly amount counts.
     // FAQ, Apple One and trial cards elsewhere on the page never enter here.
-    if(prices.length!==1 || /\b(?:year|annual|Jahr|ano|yıl)\b|年額|年間/i.test(text)) {
+    if(prices.length!==1 || paidIntro || /\b(?:year|annual|Jahr|ano|yıl)\b|年額|年間/i.test(text)) {
       result.issues.push(`monthly_list_price_unclear:${slug}`);continue;
     }
     const amount=prices[0][1];

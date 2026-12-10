@@ -49,7 +49,9 @@ const sitemap = readFileSync(resolve(testDir, "../../sitemap.ts"), "utf8");
 test("admin SEO page scores real product data and visible decision content", () => {
   assert.match(page, /getCachedProductSeoQualityAudits/);
   assert.match(qualityData, /scoreProductSeoQuality/);
-  assert.match(qualityData, /billingPlatform:\s*"IOS"/);
+  assert.match(qualityData, /billingPlatform:\s*\{\s*in:\s*\["IOS", "WEB"\]/);
+  assert.match(qualityData, /getPrimaryProductBillingPlatform/);
+  assert.match(qualityData, /primaryPlatform === "ios" \? taxGapByProduct/);
   assert.match(qualityData, /lastCheckedAt/);
   assert.match(qualityData, /country_tax_profiles/);
   assert.match(qualityData, /missing_tax_profile_count/);

@@ -130,12 +130,12 @@ async function loadSeoTrafficConversionOverview(
         MIN(event.created_at) FILTER (
           WHERE event.event_key = 'page_view'
             AND SPLIT_PART(COALESCE(event.page_path, ''), '?', 1)
-              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/[^/]+(/[^/]+)?/?$'
+              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/[^/]+(/[^/]+)?/?$'
         ) AS pricing_at,
         MIN(event.created_at) FILTER (
           WHERE event.event_key = 'page_view'
             AND SPLIT_PART(COALESCE(event.page_path, ''), '?', 1)
-              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing)/[^/]+/[^/]+/?$'
+              ~ '^/(zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)/(ai-pricing|streaming-pricing|software-pricing)/[^/]+/[^/]+/?$'
         ) AS plan_page_at,
         MIN(event.created_at) FILTER (
           WHERE event.event_key IN (${planEvents})

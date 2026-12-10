@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
-import { parseOfficialWebPriceText } from "./lib/official-web-price-parsers.mjs";
-import { getOfficialWebParserVersion } from "./lib/official-web-price-parsers.mjs";
+import { parseAppleMusicOfficialHtml } from "./lib/apple-music-official-web.mjs";
+import { getOfficialWebParserVersion, parseOfficialWebPriceText } from "./lib/official-web-price-parsers.mjs";
 
 const cases = [
   {
@@ -52,6 +52,54 @@ for (const fixture of cases) {
     assert.ok(result.candidates.every((candidate) => candidate.price_type === "list_price"));
   });
 }
+
+const brazilContext = {
+  countryCode: "BR",
+  currency: "BRL",
+  finalUrl: "https://www.apple.com/br/apple-music/",
+};
+
+function brazilAppleMusicPlanTiles(individual) {
+  return `<html lang="pt-BR"><section id="plans">
+    <li id="individual"><h3>Individual</h3><p class="tile-headline">${individual}</p></li>
+    <li id="family"><h3>Família</h3><p class="tile-headline">3 meses grátis.<br> Após esse período, R$&nbsp;40,90 / mês.</p></li>
+    <li id="student"><h3>Universitária</h3><p class="tile-headline">R$&nbsp;12,90 por mês, 1 mês de graça.</p></li>
+  </section></html>`;
+}
+
+test("Apple Music Brazil reads the monthly renewal after a free trial with either official suffix", () => {
+  const html = brazilAppleMusicPlanTiles("3 meses grátis para novas assinaturas. Após esse período, R$&nbsp;23,90/mês.");
+  const result = parseAppleMusicOfficialHtml(html, brazilContext);
+
+  assert.equal(result.complete, true, result.issues.join(", "));
+  assert.equal(result.parser_version, "apple-music-official-web-v2");
+  assert.deepEqual(
+    result.candidates.map(({ plan_slug, raw_price, currency, billing_cycle, price_type }) =>
+      [plan_slug, raw_price, currency, billing_cycle, price_type]),
+    [
+      ["individual", 23.9, "BRL", "monthly", "list_price"],
+      ["family", 40.9, "BRL", "monthly", "list_price"],
+      ["student", 12.9, "BRL", "monthly", "list_price"],
+    ],
+  );
+});
+
+test("Apple Music Brazil keeps trial-only and ambiguous paid offers out of renewal evidence", () => {
+  for (const headline of [
+    "3 meses grátis para novas assinaturas.",
+    "R$ 0,00/mês.",
+    "R$ 1,90/mês nos primeiros três meses.",
+    "R$ 1,90/mês por 1 mês.",
+    "Preço promocional de R$ 1,90/mês.",
+    "Oferta introdutória para novas assinaturas: R$ 1,90 / mês.",
+    "R$ 1,90/mês por 3 meses. Depois, R$ 23,90/mês.",
+  ]) {
+    const result = parseAppleMusicOfficialHtml(brazilAppleMusicPlanTiles(headline), brazilContext);
+    assert.equal(result.complete, false, headline);
+    assert.equal(result.candidates.some(({ plan_slug }) => plan_slug === "individual"), false, headline);
+    assert.deepEqual(result.candidates.map(({ plan_slug }) => plan_slug), ["family", "student"]);
+  }
+});
 
 test("Apple Music rejects a market when a required plan is missing", () => {
   const result = parseOfficialWebPriceText({

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getPricingProductOverviewCopy,
+  getPrimaryProductBillingPlatform,
+  getProductOverviewChannel,
   getProductOverviewDecisionPlans,
   getProductOverviewRegionCount,
   getProductOverviewPriceFact,
@@ -168,4 +170,21 @@ test("overview cards and price facts exclude other platforms when iOS is availab
   assert.equal(plans[0].regions[0].billingPlatform, 'ios');
   assert.equal(getProductOverviewPriceFact(mixed)?.price, '$20.00');
   assert.equal(mixed.plans[0].regions.length, 3, 'Detail page retains all platforms');
+});
+
+test("overview platform selection scopes all plans to the same dataset", () => {
+  const ios = {
+    ...product.plans[0],
+    regions: product.plans[0].regions.map((region) => ({ ...region, billingPlatform: "ios" })),
+  };
+  const web = {
+    ...product.plans[1],
+    regions: product.plans[1].regions.map((region) => ({ ...region, billingPlatform: "web" })),
+  };
+  assert.equal(getPrimaryProductBillingPlatform(["WEB", "IOS"]), "ios");
+  assert.equal(getPrimaryProductBillingPlatform(["ANDROID", "WEB"]), "web");
+  assert.equal(getPrimaryProductBillingPlatform(["ANDROID", undefined]), null);
+  assert.deepEqual(getProductOverviewDecisionPlans({ ...product, plans: [web, ios] }), [ios]);
+  assert.deepEqual(getProductOverviewDecisionPlans({ ...product, plans: [web] }), [web]);
+  assert.equal(getProductOverviewChannel({ ...product, plans: [web] }), "Web");
 });

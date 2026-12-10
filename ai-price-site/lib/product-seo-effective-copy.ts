@@ -1,38 +1,55 @@
-export function getProductSeoEffectiveCopy({
-  productName,
-  countryCount,
-  configuredTitle,
-  configuredDescription,
-  configuredH1,
-  year = new Date().getFullYear(),
-}: {
-  productName: string;
-  countryCount: number;
-  configuredTitle?: string | null;
-  configuredDescription?: string | null;
-  configuredH1?: string | null;
-  year?: number;
-}) {
-  const coverage =
-    countryCount > 0
-      ? `${countryCount} 个国家和地区`
-      : "不同国家和地区";
-  const generatedTitle = `${productName}价格：全球各地区对比（${year}）`;
-  const generatedDescription = `比较 ${coverage}的 ${productName} App Store 订阅价格，查看各地区本地货币、美元折算、税费规则、汇率日期与购买力差异，帮助判断更合适的订阅地区。`;
-  const generatedH1 = `${productName} 全球订阅价格对比`;
-  const title = configuredTitle?.trim();
-  const description = configuredDescription?.trim();
-  const h1 = configuredH1?.trim();
+import { getPricingProductOverviewCopy } from "./pricing-product-overview-copy.ts";
+import { getPricingDetailPath } from "./pricing-routes.ts";
 
+type ProductSeoLocale = "zh" | "en";
+
+type ProductSeoMeta = {
+  title: string;
+  description: string | null;
+  h1: string | null;
+  canonicalUrl: string | null;
+};
+
+const chineseText = /\p{Script=Han}/u;
+
+export function isCompleteProductSeoMeta(
+  configured: ProductSeoMeta | undefined,
+  generated: ProductSeoMeta & { canonicalUrl: string },
+  locale: ProductSeoLocale,
+) {
+  const meta = configured ?? generated;
+  const canonicalPath = generated.canonicalUrl;
+  const title = meta.title.trim();
+  const description = meta.description?.trim() || "";
+  const h1 = meta.h1?.trim() || "";
+  const canonical = meta.canonicalUrl?.trim();
+  const matchesLanguage = (text: string) => locale === "zh"
+    ? chineseText.test(text)
+    : /[A-Za-z]/.test(text) && !chineseText.test(text);
+
+  return (
+    title.length >= 10 && title.length <= 65 &&
+    description.length >= 70 && description.length <= 180 &&
+    h1.length >= 10 &&
+    (canonical === canonicalPath || canonical === `https://geosub.org${canonicalPath}`) &&
+    [title, description, h1].every(matchesLanguage)
+  );
+}
+
+export function getProductSeoEffectiveCopy({
+  category,
+  slug,
+  ...input
+}: Parameters<typeof getPricingProductOverviewCopy>[0] & {
+  category: string;
+  slug: string;
+  locale: ProductSeoLocale;
+}) {
+  const copy = getPricingProductOverviewCopy(input);
   return {
-    title:
-      title && title.length >= 10 && title.length <= 65
-        ? title
-        : generatedTitle,
-    description:
-      description && description.length >= 70 && description.length <= 180
-        ? description
-        : generatedDescription,
-    h1: h1 && h1.length >= 10 ? h1 : generatedH1,
+    title: copy.metadataTitle,
+    description: copy.description,
+    h1: copy.pageTitle,
+    canonicalUrl: getPricingDetailPath(input.locale, category, slug),
   };
 }

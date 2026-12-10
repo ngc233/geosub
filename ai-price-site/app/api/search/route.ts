@@ -19,6 +19,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import {
   getProductSearchAliases,
+  getSearchPricingLocale,
   getSearchResources,
   scoreSearchText,
   type PublicSearchResult,
@@ -56,7 +57,7 @@ const getPublishedSearchProducts = unstable_cache(
     prisma.product.findMany({
       where: {
         status: PublishStatus.PUBLISHED,
-        category: { in: [ProductCategory.AI, ProductCategory.STREAMING] },
+        category: { in: [ProductCategory.AI, ProductCategory.STREAMING, ProductCategory.SOFTWARE] },
         plans: {
           some: {
             status: PublishStatus.PUBLISHED,
@@ -170,7 +171,7 @@ const getTopClickedProductSlugs = unstable_cache(
         )
         WHERE e."created_at" >= NOW() - INTERVAL '30 days'
           AND p."status" = 'published'
-          AND p."category" IN ('ai', 'streaming')
+          AND p."category" IN ('ai', 'streaming', 'software')
           AND COALESCE(e."locale", 'zh') = ${locale}
           AND COALESCE(e."page_path", '') NOT LIKE '/admin%'
           AND COALESCE(e."page_path", '') NOT LIKE '%tracking-test%'
@@ -194,6 +195,14 @@ const getTopClickedProductSlugs = unstable_cache(
   ["public-chrome-top-clicked-products-v1"],
   { revalidate: 900 },
 );
+
+function toPublicSearchCategory(category: ProductCategory): NonNullable<PublicSearchResult["category"]> {
+  if (category === ProductCategory.SOFTWARE) return "software";
+  if (category === ProductCategory.STREAMING) return "streaming";
+  return "ai";
+}
+
+const searchCategoryLabels = { ai: "AI", streaming: "Streaming", software: "Software" };
 
 function getPlanResultTitle(productName: string, planName: string) {
   const normalizedProductName = productName.trim().toLocaleLowerCase();
@@ -270,21 +279,23 @@ async function buildChromeSearchIndexUncached(
     target.set(targetId, [...(target.get(targetId) || []), alias.alias]);
   }
 
-  const detailPairs = await Promise.all(
-    products.map(async (p) => [p.slug, await getPublicPricingProduct(p.slug, normalizedLocale)] as const),
+  const pricingProducts = await Promise.all(
+    products.map(async (product) => {
+      const category = toPublicSearchCategory(product.category);
+      const pricingLocale = getSearchPricingLocale(normalizedLocale, category);
+      const detail = await getPublicPricingProduct(product.slug, pricingLocale);
+      return { product, detail, category, pricingLocale };
+    }),
   );
-  const detailsBySlug = new Map(detailPairs);
   const planLabel = (productName: string, plan: string) =>
     locale === "zh" ? getChinesePlanDisplayName(productName, plan) : plan;
 
   const entries: ChromeSearchCatalogEntry[] = [];
   const seenProductSlugs = new Set<string>();
 
-  for (const product of products) {
-    const detail = detailsBySlug.get(product.slug);
+  for (const { product, detail, category, pricingLocale } of pricingProducts) {
     if (!detail) continue;
-    const category = product.category === ProductCategory.STREAMING ? "streaming" : "ai";
-    const prodMin = minimumSearchPrice(detail, undefined, normalizedLocale);
+    const prodMin = minimumSearchPrice(detail, undefined, pricingLocale);
     if (prodMin) {
       seenProductSlugs.add(product.slug);
       entries.push({
@@ -292,7 +303,7 @@ async function buildChromeSearchIndexUncached(
         kind: "product",
         title: product.name,
         subtitle: `${planLabel(detail.name, prodMin.plan)} · ${lowestTag} · ${prodMin.country}`,
-        href: getPricingDetailPath(normalizedLocale, category, product.slug),
+        href: getPricingDetailPath(pricingLocale, category, product.slug),
         minimumUsd: prodMin.usd,
         cycle: prodMin.cycle,
         logoSlug: product.slug,
@@ -311,7 +322,7 @@ async function buildChromeSearchIndexUncached(
       getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
     );
     for (const plan of searchablePlans) {
-      const planMin = minimumSearchPrice(detail, plan.slug, normalizedLocale);
+      const planMin = minimumSearchPrice(detail, plan.slug, pricingLocale);
       if (!planMin) continue;
       const resultTitle = getPlanResultTitle(product.name, plan.name);
       entries.push({
@@ -319,7 +330,7 @@ async function buildChromeSearchIndexUncached(
         kind: "plan",
         title: planLabel(detail.name, planMin.plan),
         subtitle: `${planLabel(detail.name, planMin.plan)} · ${lowestTag} · ${planMin.country}`,
-        href: getPricingPlanPath(normalizedLocale, category, product.slug, plan.slug),
+        href: getPricingPlanPath(pricingLocale, category, product.slug, plan.slug),
         minimumUsd: planMin.usd,
         cycle: planMin.cycle,
         logoSlug: product.slug,
@@ -561,7 +572,8 @@ export async function GET(request: NextRequest) {
     }
 
     for (const product of products) {
-      const category = product.category === ProductCategory.STREAMING ? "streaming" : "ai";
+      const category = toPublicSearchCategory(product.category);
+      const pricingLocale = getSearchPricingLocale(normalizedLocale, category);
       const productScore = scoreSearchText(
         query,
         [
@@ -580,8 +592,8 @@ export async function GET(request: NextRequest) {
           id: `product:${product.id}`,
           kind: "product",
           title: product.name,
-          subtitle: product.provider || (category === "streaming" ? "Streaming" : "AI"),
-          href: getPricingDetailPath(normalizedLocale, category, product.slug),
+          subtitle: product.provider || searchCategoryLabels[category],
+          href: getPricingDetailPath(pricingLocale, category, product.slug),
           score: productScore + 20,
           productId: product.id,
           logoSlug: product.slug,
@@ -616,7 +628,7 @@ export async function GET(request: NextRequest) {
           kind: "plan",
           title: resultTitle,
           subtitle: product.name,
-          href: getPricingPlanPath(normalizedLocale, category, product.slug, plan.slug),
+          href: getPricingPlanPath(pricingLocale, category, product.slug, plan.slug),
           score: planScore + 10,
           productId: product.id,
           planId: plan.id,

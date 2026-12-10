@@ -4,6 +4,40 @@ import type { SiteLocale } from "./site-locale";
 type EditorialExpansion = Record<string, ProductEditorialContent>;
 
 const zh: EditorialExpansion = {
+  "apple-music": {
+    summary:
+      "本页比较 Apple Music 官网（Web）公布的月度续订价格，按个人、家庭和学生套餐分别列出。个人版供单人收听，家庭版通过家人共享供最多六位成员使用。学生版仅覆盖 Apple 官方公布该档位的市场，订阅时须验证学生资格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Apple 官方套餐说明",
+    plans: {
+      individual: {
+        bestFor:
+          "适合使用自己的 Apple 账户收听音乐、管理歌单并获取个性化推荐的个人用户。",
+        difference:
+          "个人版提供完整曲库和无广告收听。一份订阅覆盖一位用户，可在兼容设备或网页播放器使用。",
+        sourceUrl: "https://www.apple.com/apple-music/",
+      },
+      family: {
+        bestFor:
+          "适合多人共享一份月度订阅，同时希望分开保存歌单、收藏和个性化推荐的家庭。",
+        difference:
+          "通过 Apple 家人共享可供最多六位成员使用。每位成员拥有独立的音乐资料库和个性化推荐。",
+        sourceUrl: "https://support.apple.com/en-us/109339",
+      },
+      student: {
+        bestFor:
+          "适合在符合条件的高校就读、能验证学生资格且所在市场提供该套餐的学生。",
+        difference:
+          "学生版以优惠月费提供个人版的音乐权益，享受学生价最多 48 个月，期间需按要求重新验证资格。",
+        availabilityNote:
+          "学生资格结束、优惠期满或未按时重新验证后，订阅将按个人版价格续订。",
+        sourceUrl: "https://support.apple.com/en-us/106008",
+      },
+    },
+  },
   captions: {
     summary:
       "Captions 是面向短视频与社交内容的 AI 创作工具，覆盖字幕、翻译、配音和自动剪辑。App Store 内的套餐名称可能与官网当前的 Lite、Pro、Max 或 Scale 分层不同，因此本页按实际可购买的应用内套餐比较，不把不同平台的名称强行等同。",
@@ -714,6 +748,41 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  heygen: {
+    summary:
+      "HeyGen 是一款 AI 数字人视频制作和翻译工具，可以把脚本做成带配音的数字人视频，也可以将已有视频翻译成其他语言。本页比较各地区通过 App Store 购买的个人订阅价格。比较套餐时可以看单条成片时长、导出分辨率和每月积分，Creator 和 Pro 1000 的单条时长上限相同，Pro 1000 提供更高的导出分辨率和更多积分。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 HeyGen 官方套餐说明",
+    plans: {
+      creator: {
+        bestFor:
+          "定期制作数字人讲解短片或翻译少量已有视频，通常以全高清分辨率发布内容的个人创作者。",
+        difference:
+          "月付 Creator 每月含 600 积分，支持单条最长 30 分钟的视频和 1080p 导出。",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1000": {
+        bestFor:
+          "需要导出 4K 视频，或制作和翻译视频时经常用完 Creator 月度积分的个人创作者。",
+        difference:
+          "Pro 1000 每月含 1,000 积分，支持 4K 导出，单条视频时长上限仍为 30 分钟。",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1500": {
+        bestFor:
+          "同一个月内要分批制作多条数字人视频，或翻译多个版本并需要较大积分余量的创作者。",
+        difference:
+          "App Store 将 Pro 1500 列为独立月付档，每月含 1,500 积分，比 Pro 1000 多 500 积分。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
+      },
+    },
+  },
   "pollo-ai": {
     summary:
       "Pollo AI 是一款从文字、图片或参考视频生成短片和图像的创作工具，可用于制作社交视频、故事片段和设计素材。本页比较 App Store 个人订阅价格，月付 Lite 和 Pro 主要按生成额度区分，也有按周计费的 Premium 套餐。",
@@ -904,9 +973,186 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  "1password": {
+    summary:
+      "1Password 用来保存密码、通行密钥和其他登录资料，并可在多台设备上自动填写。本页比较 Apple App Store 应用内的个人月付和家庭年付订阅价格。两档的主要区别是使用人数和共享保险库：个人档为一个人使用，家庭档让每位成员保有自己的私人保险库，并可共同使用共享保险库。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 1Password 官方套餐说明",
+    plans: {
+      "individual-monthly": {
+        bestFor:
+          "一个人管理自己的登录资料，经常在手机、电脑与浏览器之间切换，需要自动填写账号和密码的用户。",
+        difference:
+          "个人档按月续订，供一个人使用，可在不同设备上同步资料，保存并自动填写密码、通行密钥和其他凭据。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/1password-password-manager/id1511601750",
+      },
+      "family-yearly": {
+        bestFor:
+          "想和家人共享部分资料，例如家庭网络密码，同时希望每个人的私人登录资料仍各自保存的用户。",
+        difference:
+          "家庭档按年续订，可供最多五人使用。每位成员有独立的私人保险库，并可在共享保险库里存放大家都需要使用的资料。",
+        sourceUrl:
+          "https://support.1password.com/explore/families/",
+      },
+    },
+  },
+  goodnotes: {
+    summary:
+      "Goodnotes 是一款手写笔记和文档批注工具，可用于课程笔记、手写草稿和整理 PDF。本页比较各地区 Apple App Store 个人应用内订阅价格。Essential 和 Pro 都按年续订，Essential 适合以笔记和整理为主的使用方式，Pro 则增加更丰富的协作功能和会议转写工具。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Goodnotes 官方套餐说明",
+    plans: {
+      "essential-yearly": {
+        bestFor:
+          "主要自己写手写笔记、做课堂记录或批注 PDF，希望持续整理多个笔记本和文件夹的个人用户。",
+        difference:
+          "Essential 按年续订，支持不限数量的笔记本和文件夹、跨平台同步，以及通过公开链接分享文档。",
+        sourceUrl:
+          "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features",
+      },
+      "pro-yearly": {
+        bestFor:
+          "经常与别人一起编辑笔记，或希望在会议过程中转写讨论内容并跟进实时摘要的个人用户。",
+        difference:
+          "Pro 按年续订，在 Essential 的基础上加入私密链接分享、实时协作，以及带实时摘要的云端会议转写。",
+        sourceUrl:
+          "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features",
+      },
+    },
+  },
+  strava: {
+    summary:
+      "Strava 是用于记录跑步、骑行等活动的运动应用，也提供路线规划和训练数据分析。本页比较各地区 Apple App Store 应用内的个人月付和家庭年付订阅价格。个人订阅给一个账号解锁订阅功能，家庭年付可由同一国家的亲友用各自账号共享一个订阅。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Strava 官方套餐说明",
+    plans: {
+      subscription: {
+        bestFor:
+          "一个人记录跑步或骑行训练，希望持续查看训练日志、对比路段成绩并规划路线的运动爱好者。",
+        difference:
+          "个人订阅按月续订，为一个账号开通训练日志、路段排行榜和路线规划工具，适合独立记录与分析自己的训练。",
+        sourceUrl:
+          "https://support.strava.com/en-us/articles/15402044-what-features-are-included-in-a-strava-subscription",
+      },
+      "family-yearly": {
+        bestFor:
+          "居住在同一国家的亲友希望一起订阅，每个人都用自己的 Strava 账号记录活动和查看训练数据。",
+        difference:
+          "家庭档按年续订，覆盖订阅发起人和最多另外三位成员。每位成员都可使用订阅功能，受邀者须与发起人居住在同一国家且当时没有有效订阅。",
+        sourceUrl:
+          "https://support.strava.com/en-us/articles/15401631-what-is-strava-s-family-plan",
+      },
+    },
+  },
+  vsco: {
+    summary:
+      "VSCO 是用于修饰照片和短视频的应用，提供滤镜预设、调色和编辑工具。本页比较各地区 Apple App Store 个人应用内订阅价格。Plus 提供同一档位的月付和年付选择，主要区别是续订周期。Pro 年付在 Plus 的基础上提供更多编辑工具和专属预设。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 VSCO 官方套餐说明",
+    plans: {
+      "plus-monthly": {
+        bestFor:
+          "主要在手机上给照片套用预设或给短视频做调色，希望按照每月的创作安排续订的个人用户。",
+        difference:
+          "按月续订的 Plus 包含胶片风格的 Film X 预设、照片和视频编辑功能，以及色相、饱和度与明度的调节工具。",
+        sourceUrl:
+          "https://support.vsco.co/en/articles/15351286-vsco-plus-membership",
+      },
+      "plus-yearly": {
+        bestFor:
+          "全年经常用手机处理照片或短视频，希望继续使用 Plus 预设和调色工具并按年续订的创作者。",
+        difference:
+          "年付与月付使用同一套 Plus 编辑功能，包括 Film X 预设和视频调色工具，两档差别在续订周期。",
+        sourceUrl:
+          "https://support.vsco.co/en/articles/15351286-vsco-plus-membership",
+      },
+      "pro-yearly": {
+        bestFor:
+          "经常精细调整色彩和画面风格，或想整理作品集并通过画廊展示系列照片的摄影与视频创作者。",
+        difference:
+          "Pro 年付在 Plus 基础上增加专属 Pro 预设、进阶照片和视频编辑功能，以及用于展示作品的 VSCO Galleries。",
+        sourceUrl:
+          "https://support.vsco.co/en/articles/12698420-vsco-pro-membership",
+      },
+    },
+  },
+  dropbox: {
+    summary:
+      "Dropbox 是用来存储、同步和共享文件的云端服务。个人 Plus 提供 2 TB 存储空间，以及文件版本记录与误删恢复工具。本页比较各地区 Apple App Store 的个人应用内订阅价格。这里的 Plus 月付和年付属于同一档位，存储额度相同，区别在计费和续订周期。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Dropbox 官方套餐说明",
+    plans: {
+      "plus-monthly": {
+        bestFor:
+          "需要在多台设备之间同步照片和工作文件，希望使用个人云盘并按月安排支出的用户。",
+        difference:
+          "月付 Plus 提供 2 TB 存储空间和 30 天文件版本记录，可找回误删文件并恢复以前的版本，订阅按月续订。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
+      },
+      "plus-yearly": {
+        bestFor:
+          "长期需要在设备之间同步和备份文件，希望维持相同的个人存储额度并按年安排订阅的用户。",
+        difference:
+          "年付 Plus 同样提供 2 TB 存储空间和 30 天文件版本记录，可找回误删文件并恢复以前的版本，订阅按年续订。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
+      },
+    },
+  },
 };
 
 const en: EditorialExpansion = {
+  "apple-music": {
+    summary:
+      "Compare the regular monthly renewal prices published on the Apple Music website by market and plan. Individual serves one listener. Family covers up to six people through Family Sharing. Student prices cover markets where Apple offers the plan, and subscribing requires verified student status.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Key differences",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Apple Music plan guide",
+    plans: {
+      individual: {
+        bestFor:
+          "One listener who wants to manage playlists and receive personalized recommendations on their own Apple Account.",
+        difference:
+          "A single subscription gives one listener access to the full catalog and ad-free music on compatible devices or in the web player.",
+        sourceUrl: "https://www.apple.com/apple-music/",
+      },
+      family: {
+        bestFor:
+          "Families who want one monthly subscription with separate libraries, playlists, and recommendations for each member.",
+        difference:
+          "Apple Family Sharing provides access for up to six people. Each person uses their own Apple Account and keeps their own music library and recommendations.",
+        sourceUrl: "https://support.apple.com/en-us/109339",
+      },
+      student: {
+        bestFor:
+          "Students enrolled in qualifying higher education who can verify their eligibility in a market where Apple offers the plan.",
+        difference:
+          "Student members get the Individual plan's music features at a reduced monthly rate for up to 48 months. Apple requires periodic re-verification.",
+        availabilityNote:
+          "The subscription renews as Individual when eligibility ends, the discount period expires, or verification lapses.",
+        sourceUrl: "https://support.apple.com/en-us/106008",
+      },
+    },
+  },
   captions: {
     summary:
       "Captions is an AI creation tool for social video, covering captions, translation, dubbing and automated editing. App Store tier names can differ from the current Lite, Pro, Max and Scale labels on the web, so this page compares the subscriptions actually offered in the app instead of treating unlike platform tiers as identical.",
@@ -1617,6 +1863,41 @@ const en: EditorialExpansion = {
       },
     },
   },
+  heygen: {
+    summary:
+      "HeyGen creates AI avatar videos from scripts and translates existing videos into other languages. This page compares regional App Store prices for individual subscriptions. Compare the plans on maximum video length, export resolution and monthly credits. Creator and Pro 1000 share the same maximum video length. Pro 1000 offers higher-resolution exports and more credits.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "What changes",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "View official HeyGen plans",
+    plans: {
+      creator: {
+        bestFor:
+          "Individual creators who make avatar explainers or translate a few videos and normally publish in full HD.",
+        difference:
+          "Monthly Creator includes 600 credits, supports videos up to 30 minutes long and exports at 1080p.",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1000": {
+        bestFor:
+          "Creators who need 4K exports or regularly use up their Creator credits making and translating videos.",
+        difference:
+          "Pro 1000 includes 1,000 monthly credits and supports 4K exports. The maximum video length stays at 30 minutes.",
+        sourceUrl:
+          "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
+      },
+      "pro-1500": {
+        bestFor:
+          "Creators who need more monthly credits for several avatar videos or for translating multiple versions.",
+        difference:
+          "The App Store lists Pro 1500 as a separate monthly tier with 1,500 credits, 500 more than Pro 1000.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
+      },
+    },
+  },
   "pollo-ai": {
     summary:
       "Pollo AI creates short videos and images from text, photos, or reference footage for social posts, stories, and design projects. This page compares individual App Store subscriptions. The monthly Lite and Pro tiers mainly differ in generation capacity, and Weekly Premium bills on a weekly cycle.",
@@ -1804,6 +2085,149 @@ const en: EditorialExpansion = {
           "Subscription offers access to series for a subscription term. The App Store charges the Apple Account after confirmation, and renewal can be cancelled in the account's subscription settings.",
         sourceUrl:
           "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
+      },
+    },
+  },
+  "1password": {
+    summary:
+      "1Password stores passwords, passkeys and other account details and fills them in across devices. This page compares regional App Store prices for the monthly Individual and annual Family in-app subscriptions. The Individual plan is for one person. The Family plan gives members separate private vaults and a vault for shared items.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "1Password plan guide",
+    plans: {
+      "individual-monthly": {
+        bestFor:
+          "People who manage their own logins and use autofill across phones, computers and browsers.",
+        difference:
+          "The Individual plan renews monthly and covers one person. It syncs credentials across devices and supports storing and filling passwords and passkeys.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/1password-password-manager/id1511601750",
+      },
+      "family-yearly": {
+        bestFor:
+          "Households that share some logins but want separate private vaults for each person's own accounts.",
+        difference:
+          "The annual Family plan covers up to five people. Each member has a private vault, and the shared vault holds items the household uses together.",
+        sourceUrl:
+          "https://support.1password.com/explore/families/",
+      },
+    },
+  },
+  goodnotes: {
+    summary:
+      "Goodnotes is a handwriting and document annotation app for taking notes and marking up PDFs. This page compares regional App Store prices for the personal in-app subscriptions. Essential and Pro both renew yearly. Pro extends the note-taking tools in Essential with more collaboration and meeting transcription features.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Goodnotes plan guide",
+    plans: {
+      "essential-yearly": {
+        bestFor:
+          "People who mainly work on their own notes and PDFs and want to keep notebooks organized across devices.",
+        difference:
+          "Essential renews yearly and includes unlimited notebooks and folders, cross-platform sync and document sharing by public link.",
+        sourceUrl:
+          "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features",
+      },
+      "pro-yearly": {
+        bestFor:
+          "People who frequently work on shared documents or want live transcription and summaries during meetings.",
+        difference:
+          "Pro renews yearly and adds private sharing links, real-time collaboration and cloud meeting transcription with live summaries to the Essential features.",
+        sourceUrl:
+          "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features",
+      },
+    },
+  },
+  strava: {
+    summary:
+      "Strava records activities such as running and cycling and offers tools for exploring routes and analyzing training. This page compares regional App Store prices for monthly Individual and annual Family in-app subscriptions. The difference is the number of people covered and how often the subscription renews.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Strava plan guide",
+    plans: {
+      subscription: {
+        bestFor:
+          "Runners and cyclists who want a training log, segment comparisons and route tools for their own activities.",
+        difference:
+          "The monthly Individual subscription covers one account and includes a training log, segment leaderboards and route planning.",
+        sourceUrl:
+          "https://support.strava.com/en-us/articles/15402044-what-features-are-included-in-a-strava-subscription",
+      },
+      "family-yearly": {
+        bestFor:
+          "Friends or family members in the same country who want subscription features on their separate Strava accounts.",
+        difference:
+          "The annual Family Plan covers the organizer and up to three others. Invitees must live in the same country as the organizer and cannot have an active Strava subscription when joining.",
+        sourceUrl:
+          "https://support.strava.com/en-us/articles/15401631-what-is-strava-s-family-plan",
+      },
+    },
+  },
+  vsco: {
+    summary:
+      "VSCO is a photo and video editor with presets and color adjustments. This page compares regional App Store prices for personal in-app subscriptions. Monthly and yearly Plus provide the same Plus editing features on different renewal cycles. Yearly Pro adds exclusive presets and more advanced editing tools.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "VSCO plan guide",
+    plans: {
+      "plus-monthly": {
+        bestFor:
+          "Mobile editors who use presets for photos or adjust colors in short videos and prefer to renew a month at a time.",
+        difference:
+          "Monthly Plus renews each month and includes Film X presets, photo and video editing, and color controls for hue, saturation and lightness.",
+        sourceUrl:
+          "https://support.vsco.co/en/articles/15351286-vsco-plus-membership",
+      },
+      "plus-yearly": {
+        bestFor:
+          "Creators who regularly edit photos and videos on mobile and want the Plus tools with a yearly renewal.",
+        difference:
+          "Yearly Plus includes the same Plus presets and editing tools as Monthly Plus, including Film X and video color controls. It renews once a year.",
+        sourceUrl:
+          "https://support.vsco.co/en/articles/15351286-vsco-plus-membership",
+      },
+      "pro-yearly": {
+        bestFor:
+          "Photographers and editors who want more control over their edits or a way to present a series of images in galleries.",
+        difference:
+          "Yearly Pro adds exclusive Pro Presets, advanced photo and video editing, and VSCO Galleries to the Plus features.",
+        sourceUrl:
+          "https://support.vsco.co/en/articles/12698420-vsco-pro-membership",
+      },
+    },
+  },
+  dropbox: {
+    summary:
+      "Dropbox stores, syncs and shares files across devices. The personal Plus plan includes 2 TB of storage and access to file version history and recovery. This page compares regional App Store prices for personal in-app subscriptions. Monthly and yearly Plus have the same storage allowance and differ in how often they renew.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Dropbox plan guide",
+    plans: {
+      "plus-monthly": {
+        bestFor:
+          "People who sync photos and files across devices and prefer a personal storage subscription that renews monthly.",
+        difference:
+          "Monthly Plus provides 2 TB of storage and 30 days of file version history and recovery. The subscription renews each month.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
+      },
+      "plus-yearly": {
+        bestFor:
+          "People who expect to keep using their personal cloud storage to sync and back up files throughout the year.",
+        difference:
+          "Yearly Plus provides the same 2 TB of storage and 30 days of file version history and recovery as Monthly Plus, with one renewal per year.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
       },
     },
   },

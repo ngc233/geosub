@@ -27,6 +27,17 @@ test("shared pricing cache accepts only canonical public GET and HEAD routes", (
     ),
     true,
   );
+  for (const path of [
+    "/zh/software-pricing",
+    "/zh/software-pricing/goodnotes",
+    "/en/software-pricing/goodnotes/pro",
+  ]) {
+    assert.equal(shouldCachePublicPricingResponse(request("GET", path)), true);
+  }
+  assert.equal(
+    shouldCachePublicPricingResponse(request("GET", "/en/software-pricing/goodnotes", "?platform=web")),
+    false,
+  );
   assert.equal(
     shouldCachePublicPricingResponse(request("POST", "/zh/ai-pricing")),
     false,

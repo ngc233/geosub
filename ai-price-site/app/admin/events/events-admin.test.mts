@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,11 @@ import {
   buildSearchGapQueue,
   type SearchDemandTerm,
 } from "../../../lib/search-opportunity.ts";
+
+import { pageNameZh } from "../dashboard-formatters.ts";
+
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
 
 const eventsDir = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(eventsDir, "../../..");
@@ -47,6 +53,40 @@ test("event analytics filters production traffic with bounded dates", () => {
   assert.match(analytics, /not-found/);
   assert.match(analytics, /unknown-device/);
   assert.match(analytics, /automated/);
+});
+
+test("events without an explicit product id attribute software links to the product", () => {
+  const code = ts.transpileModule(readProjectFile("lib/admin-event-analytics.ts"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const exports = {} as typeof import("../../../lib/admin-event-analytics.ts");
+  new Function("require", "exports", code)(
+    (name: string) => name === "./prisma" ? { adminPrisma: {} } : require(name),
+    exports,
+  );
+  const product = { id: "software-id", slug: "goodnotes" };
+  const slugsById = new Map([[product.id, product.slug], ["other-id", "chatgpt"]]);
+  const knownSlugs = new Set(slugsById.values());
+  const softwareUrl = "/zh/software-pricing/goodnotes";
+  assert.equal(exports.inferEventProductSlug({ pagePath: softwareUrl }, slugsById, knownSlugs), "goodnotes");
+  assert.equal(
+    exports.inferEventProductSlug({ pagePath: "/en/software-pricing/goodnotes/pro?currency=USD" }, slugsById, knownSlugs),
+    "goodnotes",
+  );
+  assert.equal(
+    exports.inferEventProductSlug({ productId: "other-id", pagePath: softwareUrl }, slugsById, knownSlugs),
+    "chatgpt",
+  );
+  assert.equal(
+    exports.inferEventProductSlug({ pagePath: "/zh/software-pricing/unpublished" }, slugsById, knownSlugs),
+    null,
+  );
+  assert.match(JSON.stringify(exports.buildAdminEventWhere(exports.parseAdminEventFilters({}), product)), /"contains":"\/software-pricing\/goodnotes"/);
+  assert.equal(pageNameZh(softwareUrl), "goodnotes 软件价格页");
+  assert.equal(pageNameZh("/en/software-pricing"), "英文软件定价列表页");
 });
 
 test("event log page supports operational filters pagination and export", () => {

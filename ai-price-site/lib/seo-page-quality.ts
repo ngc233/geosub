@@ -36,6 +36,29 @@ function textLength(value?: string | null) {
   return value?.trim().length || 0;
 }
 
+function median(values: number[]) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
+}
+
+export function countPlanPriceOutliers(
+  prices: readonly number[],
+  primaryPlatform: "ios" | "web" | null,
+) {
+  const isWeb = primaryPlatform === "web";
+  const upperMultiplier = isWeb ? 4 : 3.5;
+  const planMedian = median(prices.filter((price) => isWeb ? price > 0 : price >= 1));
+  return prices.filter((price) => {
+    if (isWeb ? price <= 0 : price < 1) return true;
+    if (prices.length < 8 || planMedian === null) return false;
+    return price > planMedian * upperMultiplier || (!isWeb && price < planMedian * 0.2);
+  }).length;
+}
+
 export function scoreProductSeoQuality(
   input: ProductSeoQualityInput,
 ): ProductSeoQualityResult {

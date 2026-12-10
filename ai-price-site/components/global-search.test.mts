@@ -3,9 +3,13 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   getProductSearchAliases,
+  getSearchPricingLocale,
   normalizeSearchText,
   scoreSearchText,
 } from "../lib/public-search.ts";
+
+import { matchChromeSearchCatalog } from "../lib/public-chrome-search.ts";
+import { getPricingDetailPath } from "../lib/pricing-routes.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -22,6 +26,45 @@ test("public search matches compact names, aliases and non-Latin queries", () =>
   assert.ok(getProductSearchAliases("hbo-max").includes("hbomax"));
 });
 
+test("standard and Chrome searches match software brands and Office aliases", () => {
+  const products = [
+    { slug: "microsoft-365", name: "Microsoft 365" },
+    { slug: "canva", name: "Canva" },
+    { slug: "notion", name: "Notion" },
+  ];
+  const entries = products.map(({ slug, name }) => ({
+    id: slug,
+    kind: "product" as const,
+    title: name,
+    subtitle: "",
+    href: getPricingDetailPath("zh", "software", slug),
+    minimumUsd: 1,
+    logoSlug: slug,
+    terms: [name, slug, ...getProductSearchAliases(slug)],
+  }));
+  const lookupCases = {
+    "microsoft-365": ["office", "office 365", "ms office", "ms 365", "word", "excel", "powerpoint", "微软 365"],
+    canva: ["canva", "可画"],
+    notion: ["notion", "notion 笔记"],
+  };
+
+  for (const [slug, queries] of Object.entries(lookupCases)) {
+    for (const query of queries) {
+      const standardHits = entries.filter((entry) => scoreSearchText(query, entry.terms) === 120);
+      assert.ok(standardHits.some((entry) => entry.logoSlug === slug), query);
+      assert.equal(matchChromeSearchCatalog(entries, query)[0]?.href, `/zh/software-pricing/${slug}`);
+    }
+  }
+});
+
+test("software search results link to the nearest supported canonical locale", () => {
+  assert.equal(getSearchPricingLocale("zh", "software"), "zh");
+  assert.equal(getSearchPricingLocale("en", "software"), "en");
+  assert.equal(getSearchPricingLocale("ja", "software"), "en");
+  assert.equal(getSearchPricingLocale("ja", "ai"), "ja");
+  assert.equal(getSearchPricingLocale("ja", "streaming"), "ja");
+});
+
 test("public search tolerates cautious product-name typos", () => {
   assert.ok(scoreSearchText("chatgtp", ["ChatGPT"]) >= 60);
   assert.ok(scoreSearchText("netlfix", ["Netflix"]) >= 60);
@@ -35,6 +78,8 @@ test("public search API exposes only published customer-facing records", async (
   const api = await source("app/api/search/route.ts");
 
   assert.match(api, /status:\s*PublishStatus\.PUBLISHED/);
+  assert.match(api, /category:\s*\{\s*in:\s*\[ProductCategory\.AI,\s*ProductCategory\.STREAMING,\s*ProductCategory\.SOFTWARE\]/);
+  assert.equal(api.match(/getPublishedSearchProducts\(\)/g)?.length, 2);
   assert.match(api, /status:\s*ArticleStatus\.PUBLISHED/);
   assert.match(api, /noindex:\s*false/);
   assert.match(api, /deletedAt:\s*null/);
