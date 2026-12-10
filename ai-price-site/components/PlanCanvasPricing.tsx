@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductPlan, RegionPrice } from "../lib/public-pricing-model";
 import { getPlanStats } from "../lib/public-pricing-model";
@@ -174,9 +175,28 @@ export function PlanKeycapSwitcher({
   const currency = rates[preferred] > 0 ? preferred : "USD";
   const rate = rates[currency] ?? 1;
 
+  const router = useRouter();
+  const prefetched = useRef(new Set<string>());
+  function prefetchOnce(href: string) {
+    if (prefetched.current.has(href)) return;
+    prefetched.current.add(href);
+    router.prefetch(href);
+  }
+  const [pending, setPending] = useState<{ fromSlug: string; target: string } | null>(null);
+  if (pending && pending.fromSlug !== activeSlug) setPending(null);
+  const pendingTarget = pending?.fromSlug === activeSlug ? pending.target : null;
+
   return (
     <nav className="gs-plan-keycaps" aria-label={copy.plan.keycapAria}>
-      <Link href={overviewHref} className="gs-plan-keycap gs-plan-keycap-overview">
+      <Link
+        href={overviewHref}
+        prefetch={false}
+        onPointerEnter={() => prefetchOnce(overviewHref)}
+        onFocus={() => prefetchOnce(overviewHref)}
+        onNavigate={() => setPending({ fromSlug: activeSlug, target: overviewHref })}
+        data-pending-active={pendingTarget ? pendingTarget === overviewHref : undefined}
+        className="gs-plan-keycap gs-plan-keycap-overview"
+      >
         <PublicIcon name="ArrowLeft" size={16} />
         <span>{copy.plan.keycapOverview}</span>
       </Link>
@@ -185,7 +205,8 @@ export function PlanKeycapSwitcher({
         const active = option.slug === activeSlug;
         const formattedPrice =
           option.minUsd !== null ? formatPublicPrice(option.minUsd * rate, currency, intlLocale) : null;
-        if (!option.href) {
+        const { href } = option;
+        if (!href) {
           return (
             <span key={option.slug} className="gs-plan-keycap gs-plan-keycap-disabled" aria-disabled="true">
               <span>{option.label}</span>
@@ -196,7 +217,12 @@ export function PlanKeycapSwitcher({
         return (
           <Link
             key={option.slug}
-            href={option.href}
+            href={href}
+            prefetch={false}
+            onPointerEnter={() => prefetchOnce(href)}
+            onFocus={() => prefetchOnce(href)}
+            onNavigate={() => setPending(active ? null : { fromSlug: activeSlug, target: option.slug })}
+            data-pending-active={pendingTarget ? pendingTarget === option.slug : undefined}
             aria-current={active ? "page" : undefined}
             className="gs-plan-keycap"
             data-cheaper={option.hasDiscount ? "true" : undefined}

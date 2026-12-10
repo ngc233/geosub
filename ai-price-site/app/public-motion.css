@@ -5,6 +5,7 @@
 .gs-public-unified :is([data-gs-ui="button"],[data-gs-ui="icon-button"]) { transition:scale var(--gs-motion-fast) var(--gs-motion-ease),transform var(--gs-motion-fast) var(--gs-motion-ease),box-shadow var(--gs-motion-fast) var(--gs-motion-ease),color var(--gs-motion-fast) var(--gs-motion-ease),border-color var(--gs-motion-fast) var(--gs-motion-ease),background-color var(--gs-motion-fast) var(--gs-motion-ease); }
 .gs-public-unified :is([data-gs-ui="button"],[data-gs-ui="icon-button"]):enabled:active,
 .gs-public-unified :is([data-gs-motion-card],.gs-country-index-card):active { scale:var(--gs-motion-press); }
+@media (prefers-reduced-motion:no-preference) { .gs-public-unified :is(a.gs-plan-keycap,.gs-segments > button):active { scale:var(--gs-motion-press); } }
 .gs-public-unified .gs-disclosure-chevron { transition:rotate var(--gs-motion-base) var(--gs-motion-ease); }
 .gs-public-unified [data-gs-disclosure][data-open="true"] > .gs-disclosure-header .gs-disclosure-chevron { rotate:180deg; }
 .gs-public-unified :is(.gs-expand-more-chevron,.gs-canvas-faq-chevron) { transition:rotate var(--gs-motion-fast) var(--gs-motion-ease); }

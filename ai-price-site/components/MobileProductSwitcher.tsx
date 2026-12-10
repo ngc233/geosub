@@ -5,19 +5,26 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import BrandIcon from "./BrandIcon";
 import { getProductNavigationCopy } from "../lib/product-navigation-copy";
-import type { SiteLocale } from "../lib/site-locale";
 import {
   getProductHref,
   type ProductNavCategory,
   type ProductNavItem,
+  type ProductSidebarProps,
+  ProductSidebarView,
 } from "./ProductSidebar";
 
-type MobileProductSwitcherProps = {
-  products: ProductNavItem[];
-  currentSlug: string;
-  basePath?: string;
-  locale?: SiteLocale;
-};
+function useProductSelection(currentSlug: string) {
+  const [pending, setPending] = useState<{ fromSlug: string; target: string } | null>(null);
+  if (pending && pending.fromSlug !== currentSlug) setPending(null);
+  const selectedSlug = pending?.fromSlug === currentSlug ? pending.target : currentSlug;
+  const selectProduct = (target: string) => setPending({ fromSlug: currentSlug, target });
+  return { selectedSlug, selectProduct };
+}
+
+export function DesktopProductSwitcher(props: ProductSidebarProps) {
+  const { selectedSlug, selectProduct } = useProductSelection(props.currentSlug);
+  return <ProductSidebarView {...props} selectedSlug={selectedSlug} onSelect={selectProduct} />;
+}
 
 function categoryLabel(
   category: ProductNavCategory,
@@ -33,12 +40,13 @@ export default function MobileProductSwitcher({
   currentSlug,
   basePath,
   locale = "zh",
-}: MobileProductSwitcherProps) {
+}: ProductSidebarProps) {
+  const { selectedSlug, selectProduct } = useProductSelection(currentSlug);
   const copy = getProductNavigationCopy(locale);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const currentProduct =
-    products.find((product) => product.slug === currentSlug) || products[0];
+    products.find((product) => product.slug === selectedSlug) || products[0];
 
   useEffect(() => {
     function handleOutside(event: Event) {
@@ -129,7 +137,7 @@ export default function MobileProductSwitcher({
 
                 <div className="grid gap-1.5">
                   {categoryProducts.map((product) => {
-                    const active = product.slug === currentSlug;
+                    const active = product.slug === selectedSlug;
 
                     return (
                       <Link
@@ -140,6 +148,7 @@ export default function MobileProductSwitcher({
                         data-track-button={product.slug}
                         data-track-placement="product_sidebar_mobile"
                         onClick={() => setOpen(false)}
+                        onNavigate={() => selectProduct(product.slug)}
                         role="menuitem"
                         className={[
                           "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-black transition",

@@ -12,19 +12,19 @@ import type { DbPricingProduct } from "../lib/db-pricing-types.ts";
 // Execute the real listing/card components. Only routing and the unrelated logo
 // renderer are adapted for static rendering; price, cycle and copy logic is real.
 const require = createRequire(import.meta.url);
-const modules = new Map<string, unknown>();
-function load(file: string): { default: ComponentType<Record<string, unknown>> } {
+function load(file: string, mocks: Record<string, unknown> = {}, modules = new Map<string, unknown>()): Record<string, ComponentType<Record<string, unknown>>> {
   if (modules.has(file)) return modules.get(file) as ReturnType<typeof load>;
   const testModule = { exports: {} };
   modules.set(file, testModule.exports);
   const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   vm.runInNewContext(code, { exports: testModule.exports, module: testModule, Intl, URL, require: (name: string) => {
+    if (name in mocks) return mocks[name];
     if (name === "next/link") return function StaticLink({ children, ...props }: Record<string, unknown>) { return createElement("a", props, children as string); };
     if (name === "./BrandIcon" || name === "./HomepageCountryFlag") return () => null;
     if (name.startsWith(".")) {
       const base = resolve(dirname(file), name);
       const target = [base, `${base}.ts`, `${base}.tsx`].find(p => existsSync(p));
-      if (target) return load(target);
+      if (target) return load(target, mocks, modules);
     }
     return require(name);
   } });
@@ -113,4 +113,36 @@ test("listing keeps cycle order, suppresses lone cycle heading, and renders 4-co
   assert.deepEqual(hrefs(multiPlanCard), ["/zh/ai-pricing/multi-plan-test"]);
   assert.match(multiPlanCard, /对比 2 个套餐与地区价格/);
   assert.match(multiPlanCard, /共 2 个套餐/);
+});
+
+test("only direct plan links prefetch and each destination warms once per canvas", () => {
+  type LinkProps = { href: string; className?: string; "data-gs-ui"?: string; prefetch?: boolean; onPointerEnter?: () => void; onFocus?: () => void };
+  const links: LinkProps[] = [];
+  const calls: string[] = [];
+  const mocks = {
+    "next/link": (props: LinkProps) => { links.push(props); return null; },
+    "next/navigation": { useRouter: () => ({ prefetch: (href: string) => calls.push(href) }) },
+    "./SharePriceModal": () => null,
+  };
+  const product = load(resolve(import.meta.dirname, "ProductCanvasPricing.tsx"), mocks).default;
+  const keycaps = load(resolve(import.meta.dirname, "PlanCanvasPricing.tsx"), mocks).PlanKeycapSwitcher;
+  const overviewHref = "/fixture", href = "/fixture/pro", rates = { USD: 1 };
+  const rows = ["US", "JP", "CA", "FR", "DE", "KR", "GB"].map(code => ({ code, country: code, cells: [{ usd: 2 }] }));
+  const plan = { slug: "pro", href, name: "Pro", cycle: "monthly", coverage: rows.length, saving: null, lowest: { ...rows[0], usd: 2 } };
+  renderToStaticMarkup(createElement(product, { model: { plans: [plan], defaultPlan: 0, rows }, rates }));
+  renderToStaticMarkup(createElement(keycaps, { overviewHref, activeSlug: "pro", options: [{ ...plan, label: "Pro", minUsd: 2 }], rates }));
+  assert.deepEqual(calls, []);
+  const direct = links.filter(link => link["data-gs-ui"] === "button" || link.className === "gs-product-plan-link" || link.className?.includes("gs-plan-keycap"));
+  assert.deepEqual(direct.map(link => link.href), [href, href, overviewHref, href]);
+  for (const link of [direct[1], direct[2]]) link.onFocus!();
+  assert.deepEqual(calls, [href, overviewHref]);
+  for (const link of direct) {
+    assert.equal(link.prefetch, false);
+    link.onPointerEnter!();
+    link.onFocus!();
+  }
+  assert.deepEqual(calls, [href, overviewHref, href]);
+  const regions = links.filter(link => link.href.includes("#region-"));
+  assert.equal(regions.length, rows.length);
+  assert.ok(regions.every(link => link.prefetch === false && !link.onPointerEnter && !link.onFocus));
 });

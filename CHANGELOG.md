@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.44.9 - Unreleased
+
+- Show the selected plan or product as soon as navigation begins and start the progress bar after 40 ms. Prefetch plan keycaps and primary plan links once per destination on hover or focus. Use canonical paths for the header logo and homepage category cards.
+- Debounce public search requests by 120 ms while showing cached results immediately.
+
 ## 2.44.8 - Unreleased
 
 - Reduce pricing-detail database work while preserving published price fields, observation evidence, and price freshness. Aggregate pending observations per plan and select the latest qualifying observation before reading its public metadata. This also reduces the database work needed to build the live search catalog.

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { productSaving, sortProductRows } from "../lib/product-canvas-order";
 import type { ProductCanvasModel } from "../lib/product-canvas";
@@ -47,6 +48,13 @@ export default function ProductCanvasPricing({
   locale?: CanvasLocale;
 }) {
   usePageDisplayRates(rates);
+  const router = useRouter();
+  const prefetched = useRef(new Set<string>());
+  function prefetchOnce(href: string) {
+    if (prefetched.current.has(href)) return;
+    prefetched.current.add(href);
+    router.prefetch(href);
+  }
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
   const defaultCurrency = canvasDefaultCurrency(locale, rates);
@@ -169,7 +177,14 @@ export default function ProductCanvasPricing({
                 {featured.channel}
               </p>
             )}
-            <Link href={featured.href} prefetch={false} data-gs-ui="button" data-gs-variant="primary">
+            <Link
+              href={featured.href}
+              prefetch={false}
+              onPointerEnter={() => prefetchOnce(featured.href)}
+              onFocus={() => prefetchOnce(featured.href)}
+              data-gs-ui="button"
+              data-gs-variant="primary"
+            >
               {copy.product.viewPlanRegions(featured.name)}
               <PublicIcon name="ArrowRight" size={16} />
             </Link>
@@ -264,6 +279,8 @@ export default function ProductCanvasPricing({
                     <Link
                       href={plan.href}
                       prefetch={false}
+                      onPointerEnter={() => prefetchOnce(plan.href)}
+                      onFocus={() => prefetchOnce(plan.href)}
                       className="gs-product-plan-link"
                       data-track-event="select_plan"
                       data-track-name="Open plan country pricing"

@@ -32,6 +32,8 @@ test("expired CNY renders USD and the existing visible warning in HomepagePricin
   vm.runInNewContext(code, { module: testModule, exports: testModule.exports, require: (name: string) => name in overrides ? overrides[name] : require(name), Intl });
   const render = (at: Date) => renderToStaticMarkup(createElement(testModule.exports.default, { products, rates: homepageDisplayRates(source.rates, at), map: { land: "", points: {} } }));
   const fresh = render(now);
+  assert.match(fresh, /href="\/zh\/ai-pricing"/);
+  assert.match(fresh, /href="\/zh\/streaming-pricing"/);
   assert.match(fresh, /折合为 CNY/); assert.doesNotMatch(fresh, /CNY 汇率不可用/);
   const expired = render(new Date(now.getTime() + 18 * 3_600_000 + 1));
   assert.match(expired, /折合为 USD/);

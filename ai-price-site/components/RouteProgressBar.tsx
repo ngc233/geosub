@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ROUTE_PROGRESS_START_EVENT } from "../lib/route-progress";
 
-const START_DELAY_MS = 120;
+const START_DELAY_MS = 40;
 const FINISH_DELAY_MS = 180;
 const SAFETY_TIMEOUT_MS = 12_000;
 
