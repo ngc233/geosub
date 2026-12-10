@@ -53,6 +53,11 @@ const priorityPlans = {
   boomplay: ["premium"],
   goodshort: ["weekly-vip"],
   reelshort: ["subscription"],
+  "1password": ["individual-monthly", "family-yearly"],
+  goodnotes: ["essential-yearly", "pro-yearly"],
+  strava: ["subscription", "family-yearly"],
+  vsco: ["plus-monthly", "plus-yearly", "pro-yearly"],
+  dropbox: ["plus-monthly", "plus-yearly"],
 };
 
 const officialSourceHosts: Record<string, string[]> = {
@@ -100,6 +105,11 @@ const officialSourceHosts: Record<string, string[]> = {
   boomplay: ["apps.apple.com"],
   goodshort: ["apps.apple.com"],
   reelshort: ["apps.apple.com"],
+  "1password": ["apps.apple.com", "support.1password.com"],
+  goodnotes: ["support.goodnotes.com"],
+  strava: ["support.strava.com"],
+  vsco: ["support.vsco.co"],
+  dropbox: ["apps.apple.com"],
 };
 
 const legacyRouteProducts = new Set([
@@ -296,5 +306,17 @@ test("ChatGPT Pro 500 has distinct bilingual content and preserves existing rout
   }
   for (const slug of ["go", "plus", "pro-5x", "pro", "pro-500"]) {
     assert.equal(resolveLegacyPricingPlanSlug("chatgpt", slug), slug);
+  }
+});
+
+test("Goodnotes omits the AI Pass add-on without published pricing", () => {
+  const coverage = getProductEditorialCoverage("goodnotes", [
+    ...priorityPlans.goodnotes,
+    "ai-pass",
+  ]);
+  assert.ok(coverage.summary);
+  assert.equal(coverage.describedPlanCount, 2);
+  for (const locale of ["zh", "en"] as const) {
+    assert.equal(getProductEditorialContent(locale, "goodnotes", "ai-pass"), null);
   }
 });
