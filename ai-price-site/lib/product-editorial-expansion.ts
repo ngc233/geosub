@@ -4,6 +4,40 @@ import type { SiteLocale } from "./site-locale";
 type EditorialExpansion = Record<string, ProductEditorialContent>;
 
 const zh: EditorialExpansion = {
+  "apple-music": {
+    summary:
+      "本页比较 Apple Music 官网（Web）公布的月度续订价格，按个人、家庭和学生套餐分别列出。个人版供单人收听，家庭版通过家人共享供最多六位成员使用。学生版仅覆盖 Apple 官方公布该档位的市场，订阅时须验证学生资格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Apple 官方套餐说明",
+    plans: {
+      individual: {
+        bestFor:
+          "适合使用自己的 Apple 账户收听音乐、管理歌单并获取个性化推荐的个人用户。",
+        difference:
+          "个人版提供完整曲库和无广告收听。一份订阅覆盖一位用户，可在兼容设备或网页播放器使用。",
+        sourceUrl: "https://www.apple.com/apple-music/",
+      },
+      family: {
+        bestFor:
+          "适合多人共享一份月度订阅，同时希望分开保存歌单、收藏和个性化推荐的家庭。",
+        difference:
+          "通过 Apple 家人共享可供最多六位成员使用。每位成员拥有独立的音乐资料库和个性化推荐。",
+        sourceUrl: "https://support.apple.com/en-us/109339",
+      },
+      student: {
+        bestFor:
+          "适合在符合条件的高校就读、能验证学生资格且所在市场提供该套餐的学生。",
+        difference:
+          "学生版以优惠月费提供个人版的音乐权益，享受学生价最多 48 个月，期间需按要求重新验证资格。",
+        availabilityNote:
+          "学生资格结束、优惠期满或未按时重新验证后，订阅将按个人版价格续订。",
+        sourceUrl: "https://support.apple.com/en-us/106008",
+      },
+    },
+  },
   captions: {
     summary:
       "Captions 是面向短视频与社交内容的 AI 创作工具，覆盖字幕、翻译、配音和自动剪辑。App Store 内的套餐名称可能与官网当前的 Lite、Pro、Max 或 Scale 分层不同，因此本页按实际可购买的应用内套餐比较，不把不同平台的名称强行等同。",
@@ -942,6 +976,40 @@ const zh: EditorialExpansion = {
 };
 
 const en: EditorialExpansion = {
+  "apple-music": {
+    summary:
+      "Compare the regular monthly renewal prices published on the Apple Music website by market and plan. Individual serves one listener. Family covers up to six people through Family Sharing. Student prices cover markets where Apple offers the plan, and subscribing requires verified student status.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Key differences",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Apple Music plan guide",
+    plans: {
+      individual: {
+        bestFor:
+          "One listener who wants to manage playlists and receive personalized recommendations on their own Apple Account.",
+        difference:
+          "A single subscription gives one listener access to the full catalog and ad-free music on compatible devices or in the web player.",
+        sourceUrl: "https://www.apple.com/apple-music/",
+      },
+      family: {
+        bestFor:
+          "Families who want one monthly subscription with separate libraries, playlists, and recommendations for each member.",
+        difference:
+          "Apple Family Sharing provides access for up to six people. Each person uses their own Apple Account and keeps their own music library and recommendations.",
+        sourceUrl: "https://support.apple.com/en-us/109339",
+      },
+      student: {
+        bestFor:
+          "Students enrolled in qualifying higher education who can verify their eligibility in a market where Apple offers the plan.",
+        difference:
+          "Student members get the Individual plan's music features at a reduced monthly rate for up to 48 months. Apple requires periodic re-verification.",
+        availabilityNote:
+          "The subscription renews as Individual when eligibility ends, the discount period expires, or verification lapses.",
+        sourceUrl: "https://support.apple.com/en-us/106008",
+      },
+    },
+  },
   captions: {
     summary:
       "Captions is an AI creation tool for social video, covering captions, translation, dubbing and automated editing. App Store tier names can differ from the current Lite, Pro, Max and Scale labels on the web, so this page compares the subscriptions actually offered in the app instead of treating unlike platform tiers as identical.",

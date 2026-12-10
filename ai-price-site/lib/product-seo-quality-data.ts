@@ -1,6 +1,7 @@
 import { ProductCategory } from "@prisma/client";
 import { prisma } from "./prisma.ts";
 import {
+  countPlanPriceOutliers,
   scoreProductSeoQuality,
   type ProductSeoQualityResult,
 } from "./seo-page-quality.ts";
@@ -56,36 +57,15 @@ function countDuplicatePlanGroups(plans: Array<{ name: string }>) {
   return [...counts.values()].filter((count) => count > 1).length;
 }
 
-function median(values: number[]) {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1] + sorted[middle]) / 2
-    : sorted[middle];
-}
-
 function countPublishedOutliers(
-  plans: Array<{
-    regionPrices: Array<{ priceUsd: unknown }>;
-  }>,
+  plans: Array<{ regionPrices: Array<{ priceUsd: unknown }> }>,
+  primaryPlatform: "ios" | "web" | null,
 ) {
   return plans.reduce((total, plan) => {
     const prices = plan.regionPrices
       .map((price) => Number(price.priceUsd))
       .filter(Number.isFinite);
-    const planMedian = median(prices.filter((price) => price >= 1));
-
-    return (
-      total +
-      prices.filter(
-        (price) =>
-          price < 1 ||
-          (prices.length >= 8 &&
-            planMedian !== null &&
-            (price < planMedian * 0.2 || price > planMedian * 3.5)),
-      ).length
-    );
+    return total + countPlanPriceOutliers(prices, primaryPlatform);
   }, 0);
 }
 
@@ -257,7 +237,7 @@ export async function getProductSeoQualityAudits({
         stalePriceCount,
         missingTaxProfileCount: taxGapCount,
         duplicatePlanGroupCount: countDuplicatePlanGroups(product.plans),
-        publishedOutlierCount: countPublishedOutliers(plans),
+        publishedOutlierCount: countPublishedOutliers(plans, primaryPlatform),
         requiredSeoLocaleCount: requiredProductSeoLocales.length,
         completeSeoLocaleCount,
       });

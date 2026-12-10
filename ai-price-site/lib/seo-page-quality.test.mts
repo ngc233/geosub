@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scoreProductSeoQuality } from "./seo-page-quality.ts";
+import { countPlanPriceOutliers, scoreProductSeoQuality } from "./seo-page-quality.ts";
 
 const healthyInput = {
   title: "ChatGPT Plus 全球价格对比",
@@ -108,4 +108,24 @@ test("technical completeness cannot replace unique editorial value", () => {
   );
   assert.match(result.issues.join("、"), /独特页面价值/);
   assert.match(result.issues.join("、"), /套餐缺少适用人群/);
+});
+
+test("Web renewals retain high-price and nonpositive gates without the App Store lower bounds", () => {
+  const medianSamples = Array<number>(8).fill(9.49);
+
+  assert.equal(countPlanPriceOutliers([...medianSamples, 0.74, 1.84], "web"), 0);
+  assert.equal(countPlanPriceOutliers([...medianSamples, 0.74, 1.84], "ios"), 2);
+  assert.equal(countPlanPriceOutliers([...medianSamples, 33.38], "web"), 0);
+  assert.equal(countPlanPriceOutliers([...medianSamples, 33.38], "ios"), 1);
+  assert.equal(countPlanPriceOutliers([0, -0.5, 0.74], "web"), 2);
+  assert.equal(countPlanPriceOutliers([0, -0.5, 0.74], "ios"), 3);
+  assert.equal(countPlanPriceOutliers([...Array<number>(8).fill(0.75), 3.01], "web"), 1);
+});
+
+test("the Web and App Store upper limits include their exact boundaries", () => {
+  const prices = Array<number>(8).fill(10);
+  assert.equal(countPlanPriceOutliers([...prices, 40], "web"), 0);
+  assert.equal(countPlanPriceOutliers([...prices, 40.01], "web"), 1);
+  assert.equal(countPlanPriceOutliers([...prices, 35], "ios"), 0);
+  assert.equal(countPlanPriceOutliers([...prices, 35.01], "ios"), 1);
 });

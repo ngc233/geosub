@@ -9,6 +9,7 @@ import { resolveLegacyPricingPlanSlug } from "./legacy-pricing-plan-routes.ts";
 import { supportedSiteLocales } from "./site-locale.ts";
 
 const priorityPlans = {
+  "apple-music": ["individual", "family", "student"],
   chatgpt: ["go", "plus", "pro-5x", "pro"],
   claude: ["pro", "max-5x", "max-20x"],
   netflix: ["basic", "standard", "premium"],
@@ -55,6 +56,7 @@ const priorityPlans = {
 };
 
 const officialSourceHosts: Record<string, string[]> = {
+  "apple-music": ["www.apple.com", "support.apple.com"],
   chatgpt: ["openai.com", "help.openai.com"],
   claude: ["support.anthropic.com"],
   netflix: ["help.netflix.com"],
@@ -139,6 +141,25 @@ test("priority products have complete Chinese and English plan guidance", () => 
   }
 });
 
+
+test("Apple Music editorial covers published Web monthly renewal plans", () => {
+  const plans = priorityPlans["apple-music"];
+  assert.equal(getProductEditorialCoverage("apple-music", plans).describedPlanCount, 3);
+
+  for (const locale of ["zh", "en"] as const) {
+    const student = getProductEditorialContent(locale, "apple-music", "student");
+    assert.ok(student);
+    if (locale === "zh") {
+      assert.match(student.summary, /官网（Web）公布的月度续订价格/);
+      assert.match(student.summary, /学生版仅覆盖 Apple 官方公布该档位的市场/);
+      assert.match(student.plan.difference, /重新验证资格/);
+    } else {
+      assert.match(student.summary, /monthly renewal prices published on the Apple Music website/);
+      assert.match(student.summary, /markets where Apple offers the plan/);
+      assert.match(student.plan.difference, /re-verification/);
+    }
+  }
+});
 
 test("HeyGen counts the three documented tiers and leaves Starter without guidance", () => {
   const coverage = getProductEditorialCoverage("heygen", [
