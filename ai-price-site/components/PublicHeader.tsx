@@ -306,7 +306,7 @@ export default function PublicHeader({
     >
       <div className="gs-header-inner">
         <Link
-          href={resolvedLocale === "zh" ? "/zh/" : withSiteLocale("/", resolvedLocale)}
+          href={withSiteLocale("/", resolvedLocale)}
           aria-label={copy.homeAria}
           className="gs-brand"
         >

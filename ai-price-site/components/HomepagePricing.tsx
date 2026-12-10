@@ -337,7 +337,7 @@ export default function HomepagePricing({
                   </div>
                   <Link
                     className="gs-home-category-link"
-                    href={`/${locale}/${kind === "ai" ? "ai-pricing" : "streaming-pricing"}/`}
+                    href={`/${locale}/${kind === "ai" ? "ai-pricing" : "streaming-pricing"}`}
                   >
                     <div className="gs-home-category-title">
                       <h3>{kind === "ai" ? copy.common.ai : copy.common.streaming}</h3>

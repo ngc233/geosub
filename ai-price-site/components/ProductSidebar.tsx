@@ -13,7 +13,7 @@ export type ProductNavItem = {
   officialUrl?: string | null;
 };
 
-type ProductSidebarProps = {
+export type ProductSidebarProps = {
   products: ProductNavItem[];
   currentSlug: string;
   basePath?: string;
@@ -37,12 +37,16 @@ export function getProductHref(product: ProductNavItem, basePath?: string) {
   return `${path}/${product.slug}`;
 }
 
-export default function ProductSidebar({
+export { DesktopProductSwitcher as default } from "./MobileProductSwitcher";
+
+export function ProductSidebarView({
   products,
   currentSlug,
+  selectedSlug,
   basePath,
   locale = "zh",
-}: ProductSidebarProps) {
+  onSelect,
+}: ProductSidebarProps & { selectedSlug: string; onSelect: (slug: string) => void }) {
   const copy = getProductNavigationCopy(locale);
   const categoryLabels: Record<ProductNavCategory, string> = {
     ai: copy.ai,
@@ -84,12 +88,14 @@ export default function ProductSidebar({
 
                 <div className="space-y-1">
                   {list.map((product) => {
-                    const active = product.slug === currentSlug;
+                    const active = product.slug === selectedSlug;
+                    const switching = selectedSlug !== currentSlug && (active || product.slug === currentSlug);
 
                     return (
                       <Link
                         key={product.slug}
                         href={getProductHref(product, basePath)}
+                        onNavigate={() => onSelect(product.slug)}
                         data-track-event="click_digital_service_sidebar"
                         data-track-name="Switch digital service"
                         data-track-button={product.slug}
@@ -98,7 +104,7 @@ export default function ProductSidebar({
                           active
                             ? "bg-zinc-100/80 font-semibold text-zinc-950 before:bg-zinc-900 before:opacity-100 dark:bg-zinc-800/70 dark:text-white dark:before:bg-zinc-100"
                             : "text-zinc-600 before:opacity-0 hover:bg-zinc-50 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
-                        }`}
+                        }${switching ? " transition-none! before:transition-none!" : ""}`}
                       >
                         <BrandIcon
                           product={product}

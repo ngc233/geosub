@@ -14,7 +14,7 @@ const adminLink = readFileSync(
 
 test("global route progress is mounted once and follows GeoSub styling", () => {
   assert.match(layout, /<RouteProgressBar\s*\/>/);
-  assert.match(progressBar, /START_DELAY_MS = 120/);
+  assert.match(progressBar, /START_DELAY_MS = 40/);
   assert.match(progressBar, /bg-lime-500/);
   assert.match(progressBar, /motion-reduce:transition-none/);
   assert.match(progressBar, /destination\.origin !== window\.location\.origin/);

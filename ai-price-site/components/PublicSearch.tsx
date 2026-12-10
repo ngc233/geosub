@@ -326,7 +326,7 @@ export default function PublicSearch({
     if (!open || trimmed.length < 1) return;
     const controller = new AbortController();
     const cacheKey = `${resolvedLocale}:${trimmed.toLowerCase()}`;
-    (async () => {
+    const timer = window.setTimeout(async () => {
       try {
         const response = await fetch(
           `/api/search?locale=${resolvedLocale}&view=chrome&q=${encodeURIComponent(trimmed)}`,
@@ -348,8 +348,11 @@ export default function PublicSearch({
           setStatus(copy.failed);
         }
       }
-    })();
-    return () => controller.abort();
+    }, 120);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, open, retry, copy, resolvedLocale]);
 
   useEffect(() => {

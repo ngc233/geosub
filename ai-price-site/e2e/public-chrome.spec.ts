@@ -74,6 +74,30 @@ for(const width of [1280,390])for(const colorScheme of ["light","dark"] as const
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 }
+test("search waits for a typing pause and shows cached matches immediately", async ({ page }) => {
+  const queries: string[] = [];
+  const result = { id: "gemini", kind: "product", title: "Gemini", subtitle: "", href: "/zh/ai-pricing/gemini", minimumUsd: 1 };
+  await page.route("**/api/search?**", route => {
+    queries.push(new URL(route.request().url()).searchParams.get("q")!);
+    return route.fulfill({ json: { results: [result] } });
+  });
+  await page.goto("/zh", { waitUntil: "networkidle" });
+  await page.keyboard.press("/");
+  const input = page.getByRole("combobox", { name: "搜索产品或国家" });
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+  await input.fill("ge");
+  await page.clock.runFor(100);
+  await input.fill("gem");
+  await page.clock.runFor(119);
+  expect(queries).toEqual([]);
+  await page.clock.runFor(1);
+  await expect(page.getByRole("option")).toContainText("Gemini");
+  expect(queries).toEqual(["gem"]);
+  await input.fill("");
+  await input.fill("GEM");
+  expect(await page.getByRole("option").textContent()).toContain("Gemini");
+});
 test("search: three groups, arrow selection, navigation, error and empty states",async({page})=>{
   const fixture=["product","plan","country"].map((kind,i)=>({id:kind,kind,title:`测试${kind}`,subtitle:"仅测试交互",href:["/zh/ai-pricing/chatgpt","/zh/ai-pricing/chatgpt/plus","/zh/countries/india"][i],minimumUsd:i+1,cycle:"monthly"}));
   await page.route("**/api/search?**",r=>r.fulfill({json:{results:fixture}}));await page.goto("/zh",{waitUntil:"networkidle"});await page.keyboard.press("/");

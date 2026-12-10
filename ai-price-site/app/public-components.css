@@ -746,18 +746,18 @@
 .gs-public-unified .gs-plan-intro .gs-plan-description { color: var(--gs-text-secondary); font-size: var(--gs-body-compact-size); max-width: var(--gs-article-max-width); margin: 0; }
 .gs-public-unified .gs-plan-keycaps { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-4); padding: var(--gs-space-4); background: var(--gs-subtle); border: var(--gs-border-width) solid var(--gs-border); border-radius: var(--gs-radius-control); max-width: 100%; align-self: flex-start; }
 .gs-public-unified .gs-plan-keycap-divider { width: var(--gs-border-width); height: var(--gs-space-16); background: var(--gs-border-strong); margin-inline: var(--gs-space-4); flex-shrink: 0; }
-.gs-public-unified .gs-plan-keycap-divider:has(+ [aria-current="page"]) { opacity: 0; }
+.gs-public-unified .gs-plan-keycap-divider:has(+ :is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"])) { opacity: 0; }
 .gs-public-unified .gs-plan-keycap { display: inline-flex; align-items: center; justify-content: center; gap: var(--gs-space-6); min-height: var(--gs-space-36); padding: 0 var(--gs-space-12); border-radius: var(--gs-radius-segment); border: var(--gs-border-width) solid transparent; font-size: var(--gs-metadata-size); font-weight: var(--gs-weight-emphasis); color: var(--gs-text-secondary); text-decoration: none; white-space: nowrap; }
-.gs-public-unified a.gs-plan-keycap:hover:not([aria-current="page"]) { color: var(--gs-text); background: var(--gs-surface); border-color: var(--gs-border); }
-.gs-public-unified .gs-plan-keycap[aria-current="page"] { background: var(--gs-surface); border-color: var(--gs-border-strong); box-shadow: var(--gs-shadow-card-hover); color: var(--gs-text); font-weight: var(--gs-weight-strong); }
+.gs-public-unified a.gs-plan-keycap:hover:not(:is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"])) { color: var(--gs-text); background: var(--gs-surface); border-color: var(--gs-border); }
+.gs-public-unified .gs-plan-keycap:is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"]) { background: var(--gs-surface); border-color: var(--gs-border-strong); box-shadow: var(--gs-shadow-card-hover); color: var(--gs-text); font-weight: var(--gs-weight-strong); }
 .gs-public-unified .gs-plan-keycap-price { font-family: var(--gs-font-price); font-variant-numeric: tabular-nums; font-size: var(--gs-noncritical-caption-size); font-weight: var(--gs-weight-emphasis); color: var(--gs-text-muted); }
-.gs-public-unified .gs-plan-keycap[aria-current="page"][data-cheaper="true"] .gs-plan-keycap-price { color: var(--gs-low); font-weight: var(--gs-weight-strong); }
-.gs-public-unified .gs-plan-keycap[aria-current="page"]:not([data-cheaper="true"]) .gs-plan-keycap-price { color: var(--gs-text-secondary); }
+.gs-public-unified .gs-plan-keycap:is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"])[data-cheaper="true"] .gs-plan-keycap-price { color: var(--gs-low); font-weight: var(--gs-weight-strong); }
+.gs-public-unified .gs-plan-keycap:is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"]):not([data-cheaper="true"]) .gs-plan-keycap-price { color: var(--gs-text-secondary); }
 .gs-public-unified .gs-plan-keycap-disabled { color: var(--gs-text-muted); opacity: var(--gs-disabled-opacity); cursor: not-allowed; }
 @media (prefers-color-scheme: dark) {
   .gs-public-unified .gs-plan-keycaps { background: var(--gs-surface); }
-  .gs-public-unified a.gs-plan-keycap:hover:not([aria-current="page"]) { background: var(--gs-subtle); }
-  .gs-public-unified .gs-plan-keycap[aria-current="page"] { background: var(--gs-subtle); border-color: var(--gs-border-strong); }
+  .gs-public-unified a.gs-plan-keycap:hover:not(:is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"])) { background: var(--gs-subtle); }
+  .gs-public-unified .gs-plan-keycap:is([aria-current="page"]:not([data-pending-active="false"]), [data-pending-active="true"]) { background: var(--gs-subtle); border-color: var(--gs-border-strong); }
 }
 .gs-public-unified .gs-plan-summary { display: flex; flex-wrap: wrap; gap: var(--gs-space-16); margin-top: calc(-1 * var(--gs-space-12)); }
 .gs-public-unified .gs-plan-panel { min-width: 0; background: var(--gs-surface); border: var(--gs-border-width) solid var(--gs-border); border-radius: var(--gs-radius-panel); padding: var(--gs-space-24); }
