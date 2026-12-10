@@ -38,6 +38,7 @@ const productAliases: Record<string, string[]> = {
   disney: ["disney plus", "迪士尼", "迪士尼+"],
   "hbo-max": ["hbo", "hbo max", "hbomax", "max", "华纳流媒体"],
   copilot: ["microsoft copilot", "ms copilot", "bing chat"],
+  "microsoft-copilot": ["copilot", "microsoft copilot", "ms copilot", "bing chat"],
   poe: ["quora poe"],
   "character-ai": ["character ai", "characterai", "c ai", "c.ai"],
   midjourney: ["mid journey"],
@@ -50,6 +51,7 @@ const productAliases: Record<string, string[]> = {
   "microsoft-365": [
     "office",
     "office 365",
+    "office365",
     "ms office",
     "ms 365",
     "microsoft office",
@@ -220,10 +222,14 @@ export function scoreSearchText(query: string, values: Array<string | null | und
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length < minLength) return 0;
 
-  let best = 0;
-  for (const value of values) {
-    const normalizedValue = normalizeSearchText(value || "");
-    if (!normalizedValue) continue;
+  const tokens = query.trim()
+    .split(/\s+|(?<=\p{Script=Latin})(?=\p{Script=Han})|(?<=\p{Script=Han})(?=\p{Script=Latin})/u)
+    .map(normalizeSearchText).filter(Boolean);
+  const candidates = values.map((value) => normalizeSearchText(value || "")).filter(Boolean);
+  if (tokens.length > 1 && !tokens.every((token) => candidates.some((value) => value.includes(token)))) return 0;
+
+  let best = tokens.length > 1 ? 55 : 0;
+  for (const normalizedValue of candidates) {
     if (normalizedValue === normalizedQuery) best = Math.max(best, 120);
     else if (normalizedValue.startsWith(normalizedQuery)) best = Math.max(best, 95);
     else if (normalizedValue.includes(normalizedQuery)) best = Math.max(best, 75);

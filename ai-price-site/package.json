@@ -1,6 +1,6 @@
 {
   "name": "ai-price-site",
-  "version": "2.44.9",
+  "version": "2.44.10",
   "private": true,
   "engines": {
     "node": ">=22 <23"

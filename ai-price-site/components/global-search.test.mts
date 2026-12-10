@@ -57,6 +57,69 @@ test("standard and Chrome searches match software brands and Office aliases", ()
   }
 });
 
+test("Office prefixes and mixed queries return only the matching brand and its relevant plans", () => {
+  function product(slug: string, title: string, tiers: string[]) {
+    const aliases = getProductSearchAliases(slug);
+    return {
+      id: slug, kind: "product" as const, title, subtitle: "最低 · 埃及", href: `/${slug}`,
+      minimumUsd: 2, logoSlug: slug, terms: [...aliases, title, slug, ...tiers], aliasCount: aliases.length,
+    };
+  }
+  function plan(parent: ReturnType<typeof product>, slug: string, label: string, extra = "") {
+    const title = `${parent.title} ${label}`;
+    return {
+      ...parent, kind: "plan" as const, id: `${parent.id}-${slug}`, title, href: `${parent.href}/${slug}`,
+      terms: [title, slug, extra, ...getProductSearchAliases(parent.id)],
+    };
+  }
+  const office = product("microsoft-365", "Microsoft 365", ["Basic", "基础版", "Personal", "个人版", "Family", "家庭版"]);
+  const apple = product("apple-music", "Apple Music", ["Family", "家庭版"]);
+  const spotify = product("spotify", "Spotify", ["Family", "家庭版"]);
+  const catalog = [
+    apple, spotify, office, plan(apple, "family", "家庭版"), plan(spotify, "family", "家庭版"),
+    plan(office, "basic", "基础版"), plan(office, "personal", "Personal", "个人版"), plan(office, "family", "家庭版"),
+    plan(office, "premium", "高级版"),
+  ];
+  for (const query of ["off", "offic", "office", "office 365", "office365"]) {
+    const hits = matchChromeSearchCatalog(catalog, query);
+    assert.deepEqual(hits.map(hit => hit.id), [
+      office.id, office.id + "-basic", office.id + "-personal", office.id + "-family",
+    ], query);
+    assert.deepEqual(hits.map((result) => result.kind), ["product", "plan", "plan", "plan"], query);
+    assert.ok(hits.every((result) => result.logoSlug === office.id), query);
+    const label = /365/.test(query) ? "Office 365" : "Office";
+    assert.equal(hits[0].subtitle, `${label} · ${office.subtitle}`, query);
+  }
+  for (const [query, tier] of Object.entries({
+    "office family": "family", "office 家庭": "family", office家庭: "family", 家庭office: "family",
+    "office personal": "personal", office个人: "personal",
+  })) {
+    const hits = matchChromeSearchCatalog(catalog, query);
+    assert.deepEqual(hits.map((result) => result.id), [office.id, `${office.id}-${tier}`], query);
+  }
+  assert.equal(matchChromeSearchCatalog([office], "基础版")[0]?.subtitle, office.subtitle);
+});
+
+test("brand aliases add a subtitle hint while direct hits keep their original subtitle and price", () => {
+  const entry = {
+    id: "netflix", kind: "product" as const, title: "Netflix", subtitle: "标准版 · 最低 · 巴西",
+    href: "/zh/streaming-pricing/netflix", minimumUsd: 3.25, logoSlug: "netflix",
+    terms: ["奈飞", "网飞", "Netflix"], aliasCount: 2,
+  };
+  const [alias] = matchChromeSearchCatalog([entry], "奈飞");
+  assert.equal(alias.subtitle, `奈飞 · ${entry.subtitle}`);
+  assert.equal(alias.minimumUsd, entry.minimumUsd);
+  assert.equal(alias.title, entry.title);
+  assert.equal(matchChromeSearchCatalog([entry], "netf")[0].subtitle, entry.subtitle);
+  for (const slug of ["microsoft-copilot", "copilot"]) {
+    assert.equal(scoreSearchText("bing chat", getProductSearchAliases(slug)), 120);
+  }
+  assert.equal(scoreSearchText("copilot", getProductSearchAliases("microsoft-copilot")), 120);
+  assert.equal(scoreSearchText("off", ["office"]), 95);
+  assert.equal(scoreSearchText("ffi", ["office"]), 75);
+  assert.equal(scoreSearchText("office pro", ["Spotify Pro", "pro"]), 0);
+});
+
 test("software search results link to the nearest supported canonical locale", () => {
   assert.equal(getSearchPricingLocale("zh", "software"), "zh");
   assert.equal(getSearchPricingLocale("en", "software"), "en");
@@ -88,6 +151,7 @@ test("public search API exposes only published customer-facing records", async (
   assert.match(api, /MAX_QUERY_LENGTH\s*=\s*80/);
   assert.match(api, /MAX_RESULTS\s*=\s*10/);
   assert.match(api, /getPlanResultTitle/);
+  assert.doesNotMatch(api, /(?:product|plan)\.description\b/, "official/offers in descriptions must not become search terms");
   assert.match(api, /officialUrl:\s*true/);
   assert.match(api, /unstable_cache/);
   assert.match(api, /public-search-products-v1/);

@@ -98,6 +98,47 @@ test("search waits for a typing pause and shows cached matches immediately", asy
   await input.fill("GEM");
   expect(await page.getByRole("option").textContent()).toContain("Gemini");
 });
+test("search keeps the previous list and reconciles local catalog matches with the server", async ({ page }) => {
+  const requests: Array<[string, string | null]> = [];
+  const product = {
+    id: "grok", kind: "product", title: "Grok", subtitle: "", logoSlug: "grok",
+    href: "/zh/ai-pricing/grok", minimumUsd: 1,
+  };
+  await page.route("**/api/search?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const query = params.get("q")!;
+    requests.push([query, params.get("includeIndex")]);
+    if (query === "g") return route.fulfill({ json: { results: [product] } });
+    if (query === "gr") return route.fulfill({ json: {
+      results: [{ ...product, title: "Grok server" }], entries: [{ ...product, terms: ["Grok"] }],
+    } });
+    return route.fulfill({ json: { results: [] } });
+  });
+  await page.goto("/zh", { waitUntil: "networkidle" });
+  await page.keyboard.press("/");
+  const input = page.getByRole("combobox", { name: "搜索产品或国家" });
+  const title = page.getByRole("option").locator("strong");
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+
+  await input.fill("g");
+  await page.clock.runFor(120);
+  await expect(title).toHaveText("Grok");
+  await input.fill("gr");
+  expect(await title.textContent()).toBe("Grok");
+  await expect(page.getByRole("status").filter({ hasText: "正在搜索" })).toBeVisible();
+  await page.clock.runFor(120);
+  await expect(title).toHaveText("Grok server");
+
+  await input.fill("gro");
+  expect(await title.textContent()).toBe("Grok");
+  expect(requests).toEqual([["g", "1"], ["gr", "1"]]);
+  await page.clock.runFor(120);
+  await expect(page.getByRole("status").filter({ hasText: "没有找到" })).toBeVisible();
+  await expect(title).toHaveCount(0);
+  expect(requests.at(-1)).toEqual(["gro", null]);
+});
+
 test("search: three groups, arrow selection, navigation, error and empty states",async({page})=>{
   const fixture=["product","plan","country"].map((kind,i)=>({id:kind,kind,title:`测试${kind}`,subtitle:"仅测试交互",href:["/zh/ai-pricing/chatgpt","/zh/ai-pricing/chatgpt/plus","/zh/countries/india"][i],minimumUsd:i+1,cycle:"monthly"}));
   await page.route("**/api/search?**",r=>r.fulfill({json:{results:fixture}}));await page.goto("/zh",{waitUntil:"networkidle"});await page.keyboard.press("/");

@@ -20,6 +20,7 @@ export type ChromeSearchResult = {
 
 export type ChromeSearchCatalogEntry = ChromeSearchResult & {
   terms: string[];
+  aliasCount?: number; // Product aliases occupy the first terms in the catalog entry.
 };
 
 export type ChromePopularItem = {
@@ -54,11 +55,21 @@ export function matchChromeSearchCatalog(
   const query = rawQuery.trim();
   if (!query) return [];
 
+  const resultSubtitle = (entry: ChromeSearchCatalogEntry) => {
+    if (entry.kind !== "product" || scoreSearchText(query, [entry.title, entry.logoSlug], 1)) return entry.subtitle;
+    const alias = entry.terms.slice(0, entry.aliasCount)
+      .map((term) => ({ term, score: scoreSearchText(query, [term], 1) }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score)[0]?.term;
+    if (!alias) return entry.subtitle;
+    const label = /^[a-z][a-z0-9 ]*$/.test(alias) ? alias[0].toUpperCase() + alias.slice(1) : alias;
+    return [label, entry.subtitle].filter(Boolean).join(" · ");
+  };
   const stripTerms = (entry: ChromeSearchCatalogEntry): ChromeSearchResult => ({
     id: entry.id,
     kind: entry.kind,
     title: entry.title,
-    subtitle: entry.subtitle,
+    subtitle: resultSubtitle(entry),
     href: entry.href,
     minimumUsd: entry.minimumUsd,
     cycle: entry.cycle,
@@ -74,7 +85,12 @@ export function matchChromeSearchCatalog(
       const boost = entry.kind === "product" ? 20 : 10;
       return [{ entry, score: base + boost }];
     })
-    .sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title));
+    .sort((a, b) => {
+      if (a.score !== b.score) return b.score - a.score;
+      if (a.entry.kind !== b.entry.kind) return a.entry.kind === "product" ? -1 : 1;
+      // Equally relevant plans keep their published catalog order on both client and server.
+      return a.entry.kind === "plan" ? 0 : a.entry.title.localeCompare(b.entry.title, "en");
+    });
 
   const topSlugs = new Set(
     [...new Set(scoredProductsAndPlans.map((item) => item.entry.logoSlug).filter(Boolean))].slice(0, 3),
@@ -93,7 +109,7 @@ export function matchChromeSearchCatalog(
       const score = scoreSearchText(query, entry.terms, 1);
       return score > 0 ? [{ entry, score }] : [];
     })
-    .sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title))
+    .sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title, "en"))
     .slice(0, 3)
     .map((item) => stripTerms(item.entry));
 

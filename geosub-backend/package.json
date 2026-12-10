@@ -1,6 +1,6 @@
 {
   "name": "geosub-backend-tools",
-  "version": "2.44.9",
+  "version": "2.44.10",
   "private": true,
   "type": "module",
   "scripts": {
