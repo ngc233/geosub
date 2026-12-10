@@ -136,3 +136,21 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - 产品负责人原话为“确认保留这笔规格对齐提交  路线 A”。
 - Google One 套餐对照表列出 Ultra 的 5x 和 20x 两档。Google One 帮助中心明确列出 Google AI Ultra 5x (20 TB of storage) 与 Google AI Ultra 20x (30 TB of storage) 的对应关系。[Google One 套餐对照表](https://one.google.com/about/google-ai-plans/) · [Google One 帮助中心](https://support.google.com/googleone/answer/16476748?hl=en-GB)
 - 范围仅限 `geosub-backend/data/product-plan-specs.json` 的两个 `name` 字段，将 `gemini/ultra-20tb` 的显示名改为 `Google AI Ultra (5x / 20 TB)`，将 `gemini/ultra` 的显示名改为 `Google AI Ultra (20x / 30 TB)`。
+
+### 2026-12-10 软件收录、双语元数据、Web 主平台评分与站内搜索
+
+- 产品负责人原话为“按推荐方案做”。
+- 批准范围为按前台实际生效的中英文元数据评估基础 SEO、将达标软件产品中英文概览和软件目录纳入 sitemap、按单一主计费平台计算 SEO 质量分、将软件纳入站内搜索并修正路径归属，以及补齐有官方依据的 HeyGen 双语决策文案。 [REQ]
+- 本条范围不包括更改 sitemap 预算、套餐推广名单、生产数据写入、合并 PR、部署或提交 IndexNow。 [BND]
+
+### 2026-12-10 Web 低价门禁、Apple Music 与五款软件文案并入 2.44.7
+
+- 产品负责人原话为“(Recommended) 一并补进 2.44.7 一次发版（补 Spotify/Apple Music 极端价口径+文案+巴西解析，再补 1Password 等 5 个 90 分软件文案，合计约 +34 条 URL）”。
+- 批准范围为校准通过多样本稳定性门禁的纯 Web 低价区评分，补充 Apple Music 中英文套餐文案，兼容巴西官网的 `/mês` 月费后缀，并将 1Password、Goodnotes、Strava、VSCO 和 Dropbox 有官方依据的双语套餐文案纳入 2.44.7。 [REQ]
+- 本条范围不包括 App Store 异常价格阈值、Apple Music 解析器版本号、生产数据写入、合并 PR、部署或提交 IndexNow。 [BND]
+
+### 2026-12-10 Web 高价阈值校准及拆分双 PR
+
+- 产品负责人原话为“(Recommended) 把纯 Web 高端上限从 3.5x 微调到 4.0x 放行 Spotify（+34 条 URL），然后直接拆双 PR 推送”。
+- 批准范围仅限将纯 Web 的高端异常阈值由套餐中位数的 `3.5x` 调至 `4.0x`，以容纳丹麦 Spotify Family 的官方含税月费 `DKK 229`。按受保护文件隔离规则推送政策与发布两个新分支到 `origin`，各建一个指向 `main` 的 PR，并查询 GitHub Checks。 [REQ]
+- 本条范围不包括 App Store 价格门禁、合并 PR、生产网站或采集器部署、生产数据写入或提交 IndexNow。 [BND]
