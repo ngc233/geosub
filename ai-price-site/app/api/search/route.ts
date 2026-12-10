@@ -15,7 +15,7 @@ import {
 } from "../../../lib/public-chrome-search";
 import { selectCurrentOrLegacyPlans } from "../../../lib/current-plan-scope";
 import { ArticleStatus, Locale, Prisma, ProductCategory, PublishStatus } from "@prisma/client";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import {
   getProductSearchAliases,
@@ -70,7 +70,6 @@ const getPublishedSearchProducts = unstable_cache(
         slug: true,
         name: true,
         provider: true,
-        description: true,
         officialUrl: true,
         category: true,
         plans: {
@@ -82,7 +81,6 @@ const getPublishedSearchProducts = unstable_cache(
             id: true,
             slug: true,
             name: true,
-            description: true,
             billingCycle: true,
           },
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -279,14 +277,20 @@ async function buildChromeSearchIndexUncached(
     target.set(targetId, [...(target.get(targetId) || []), alias.alias]);
   }
 
-  const pricingProducts = await Promise.all(
-    products.map(async (product) => {
+  const pricingProducts = [];
+  for (let start = 0; start < products.length; start += 6) {
+    const batch = products.slice(start, start + 6);
+    const details = await Promise.allSettled(batch.map(async (product) => {
       const category = toPublicSearchCategory(product.category);
       const pricingLocale = getSearchPricingLocale(normalizedLocale, category);
       const detail = await getPublicPricingProduct(product.slug, pricingLocale);
       return { product, detail, category, pricingLocale };
-    }),
-  );
+    }));
+    for (const result of details) {
+      if (result.status === "rejected") throw result.reason;
+      pricingProducts.push(result.value);
+    }
+  }
   const planLabel = (productName: string, plan: string) =>
     locale === "zh" ? getChinesePlanDisplayName(productName, plan) : plan;
 
@@ -295,6 +299,8 @@ async function buildChromeSearchIndexUncached(
 
   for (const { product, detail, category, pricingLocale } of pricingProducts) {
     if (!detail) continue;
+    const aliases = [...getProductSearchAliases(product.slug), ...(productAliasesById.get(product.id) || [])];
+    const productTerms = [...aliases, product.name, product.slug, product.provider || ""].filter(Boolean);
     const prodMin = minimumSearchPrice(detail, undefined, pricingLocale);
     if (prodMin) {
       seenProductSlugs.add(product.slug);
@@ -307,14 +313,8 @@ async function buildChromeSearchIndexUncached(
         minimumUsd: prodMin.usd,
         cycle: prodMin.cycle,
         logoSlug: product.slug,
-        terms: [
-          product.name,
-          product.slug,
-          product.provider || "",
-          product.description || "",
-          ...getProductSearchAliases(product.slug),
-          ...(productAliasesById.get(product.id) || []),
-        ].filter(Boolean),
+        aliasCount: aliases.length,
+        terms: productTerms,
       });
     }
 
@@ -325,20 +325,24 @@ async function buildChromeSearchIndexUncached(
       const planMin = minimumSearchPrice(detail, plan.slug, pricingLocale);
       if (!planMin) continue;
       const resultTitle = getPlanResultTitle(product.name, plan.name);
+      const title = planLabel(detail.name, planMin.plan);
+      const planNames = [title, plan.name];
+      if (locale === "zh" && /\bpersonal\b/i.test(plan.name)) planNames.push("个人版");
+      productTerms.push(...planNames);
       entries.push({
         id: `plan:${plan.id}`,
         kind: "plan",
-        title: planLabel(detail.name, planMin.plan),
-        subtitle: `${planLabel(detail.name, planMin.plan)} · ${lowestTag} · ${planMin.country}`,
+        title,
+        subtitle: `${title} · ${lowestTag} · ${planMin.country}`,
         href: getPricingPlanPath(pricingLocale, category, product.slug, plan.slug),
         minimumUsd: planMin.usd,
         cycle: planMin.cycle,
         logoSlug: product.slug,
         terms: [
           resultTitle,
-          plan.name,
+          ...planNames,
           plan.slug,
-          plan.description || "",
+          ...aliases,
           `${product.name} ${plan.name}`,
           `${product.slug}-${plan.slug}`,
           ...(planAliasesById.get(plan.id) || []),
@@ -362,6 +366,7 @@ async function buildChromeSearchIndexUncached(
         : game.meta.englishTitle || game.meta.title;
     const platText = editionMap[game.bestVariant.platform] ?? gameNames[game.bestVariant.platform];
     const edText = editionMap[game.bestVariant.edition] ?? gameNames[game.bestVariant.edition];
+    const aliases = [...game.meta.searchAliases, ...(productAliasesById.get(game.id) || [])];
     entries.push({
       id: `product:${game.id}`,
       kind: "product",
@@ -370,14 +375,14 @@ async function buildChromeSearchIndexUncached(
       href: `/${locale}/games/${game.slug}`,
       minimumUsd: game.bestVariant.lowestUsd,
       logoSlug: game.slug,
+      aliasCount: aliases.length,
       terms: [
+        ...aliases,
         game.meta.title,
         game.name,
         game.slug,
         game.meta.englishTitle || "",
         game.meta.publisher,
-        ...game.meta.searchAliases,
-        ...(productAliasesById.get(game.id) || []),
       ].filter(Boolean),
     });
   }
@@ -399,6 +404,7 @@ async function buildChromeSearchIndexUncached(
       if (!cheapest) continue;
       const minCountry = getLocalizedRegionName(cheapest.countryCode, locale) ?? cheapest.countryCode;
       const href = getPricingDetailPath(normalizedLocale, cheapest.category, slug);
+      const aliases = getProductSearchAliases(slug);
       seenProductSlugs.add(slug);
       entries.push({
         id: `product:fixture-${slug}`,
@@ -409,7 +415,8 @@ async function buildChromeSearchIndexUncached(
         minimumUsd: cheapest.amount,
         cycle: "monthly",
         logoSlug: slug,
-        terms: [cheapest.productName, slug, ...getProductSearchAliases(slug)],
+        aliasCount: aliases.length,
+        terms: [...aliases, cheapest.productName, slug],
       });
     }
   }
@@ -474,24 +481,80 @@ async function buildChromeSearchIndexUncached(
   return { entries, popular };
 }
 
-const getCachedChromeSearchIndex = unstable_cache(
-  buildChromeSearchIndexUncached,
-  ["public-chrome-search-index-v3"],
-  { revalidate: 300, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
+const FRESH_MS = 300_000;
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+type Snapshot = { payload: ChromeSearchIndexPayload; freshUntil: number; generation: string };
+type IndexSlot = Omit<Snapshot, "payload"> & { payload?: ChromeSearchIndexPayload; refreshing?: Promise<ChromeSearchIndexPayload> };
+const indexSlots = new Map<CanvasLocale, IndexSlot>();
+const builds = new Map<string, Promise<Snapshot>>();
+const getSearchIndexGeneration = unstable_cache(
+  async () => crypto.randomUUID(),
+  ["public-chrome-search-generation-v1"],
+  { revalidate: false, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
 );
+let generationRead: Promise<string> | undefined;
+let buildQueue = Promise.resolve();
+let warmupScheduled = false;
+
+// Serialize locale builds so a warmup and a cold request share the same six-read budget.
+function rebuild(locale: CanvasLocale, generation: string): Promise<Snapshot> {
+  const key = locale + ":" + generation;
+  const existing = builds.get(key);
+  if (existing) return existing;
+  const build = buildQueue.then(async () => ({
+    generation,
+    payload: await buildChromeSearchIndexUncached(locale),
+    freshUntil: Date.now() + FRESH_MS,
+  })).finally(() => builds.delete(key));
+  builds.set(key, build);
+  buildQueue = build.then(() => {}, () => {});
+  return build;
+}
+
+function getCachedChromeSearchIndex(locale: CanvasLocale, generation: string) {
+  // Keep one disk entry per locale. The reader checks its generation before reuse.
+  return unstable_cache(
+    () => rebuild(locale, generation),
+    ["public-chrome-search-index-v3", "snapshot-v2", locale],
+    { revalidate: 300, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
+  )();
+}
 
 async function loadChromeSearchIndex(locale: CanvasLocale): Promise<ChromeSearchIndexPayload> {
-  if (isHomepageFixtureEnabled()) {
-    return buildChromeSearchIndexUncached(locale);
+  if (isHomepageFixtureEnabled()) return buildChromeSearchIndexUncached(locale);
+  // An explicit pricing publication invalidates even a fresh in-process snapshot.
+  // Waiters may share the next read, which starts after their request arrived.
+  if (generationRead) await generationRead;
+  generationRead ??= getSearchIndexGeneration().finally(() => { generationRead = undefined; });
+  const generation = await generationRead;
+  const previous = indexSlots.get(locale);
+  const slot: IndexSlot = previous?.generation === generation ? previous : { generation, freshUntil: 0 };
+  const now = Date.now();
+  if (slot.payload && now < slot.freshUntil) return slot.payload;
+  indexSlots.set(locale, slot);
+  if (!slot.refreshing) {
+    slot.refreshing = getCachedChromeSearchIndex(locale, generation)
+      // Next can return a stale disk entry while starting rebuild() in the background.
+      .then(snapshot => snapshot.generation === generation && snapshot.freshUntil > Date.now()
+        ? snapshot : rebuild(locale, generation))
+      .then(snapshot => {
+        Object.assign(slot, snapshot);
+        return snapshot.payload;
+      }).finally(() => { delete slot.refreshing; });
+    void slot.refreshing.catch(() => console.warn("[public-search] index refresh failed"));
   }
-  return getCachedChromeSearchIndex(locale);
+  if (slot.payload && now < slot.freshUntil - FRESH_MS + MAX_AGE_MS) return slot.payload;
+  return slot.refreshing;
 }
 
 function json(data: unknown, status = 200) {
+  const cache = status === 200 && !isHomepageFixtureEnabled()
+    ? "public, max-age=0, s-maxage=60, stale-while-revalidate=300" : "private, no-store";
   return NextResponse.json(data, {
     status,
     headers: {
-      "Cache-Control": "private, no-store",
+      "Cache-Control": cache,
+      "CDN-Cache-Control": cache,
       "X-Robots-Tag": "noindex, nofollow",
     },
   });
@@ -504,6 +567,12 @@ function getArticleLocale(locale: PreparedSiteLocale) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!warmupScheduled && process.env.NODE_ENV === "production" && !isHomepageFixtureEnabled()) {
+    warmupScheduled = true;
+    after(async () => {
+      for (const locale of ["zh", "en"] as const) await loadChromeSearchIndex(locale).catch(() => {});
+    });
+  }
   const query = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, MAX_QUERY_LENGTH);
   const requestedLocale = request.nextUrl.searchParams.get("locale");
   const locale: PreparedSiteLocale = isPreparedSiteLocale(requestedLocale) ? requestedLocale : "zh";
@@ -512,7 +581,7 @@ export async function GET(request: NextRequest) {
     try {
       return json({ popular: await getPopularSearches(locale) });
     } catch {
-      return json({ popular: [] });
+      return json({ popular: [] }, 503);
     }
   }
 
@@ -542,6 +611,7 @@ export async function GET(request: NextRequest) {
       return json({
         query,
         results: matchChromeSearchCatalog(index.entries, query),
+        ...(request.nextUrl.searchParams.get("includeIndex") === "1" && { entries: index.entries }),
       });
     } catch (error) {
       console.warn(
@@ -580,7 +650,6 @@ export async function GET(request: NextRequest) {
           product.name,
           product.slug,
           product.provider,
-          product.description,
           ...getProductSearchAliases(product.slug),
           ...(productAliasesById.get(product.id) || []),
         ],
@@ -611,7 +680,6 @@ export async function GET(request: NextRequest) {
           [
             plan.name,
             plan.slug,
-            plan.description,
             `${product.name} ${plan.name}`,
             `${product.slug}-${plan.slug}`,
             ...(planAliasesById.get(plan.id) || []),

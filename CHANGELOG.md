@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.44.10 - Unreleased
+
+- Show public search suggestions from a locale-specific catalog while the server validates the query. Match product aliases and localized plan names, including Office family and personal plans, and show the matching alias on product results.
+- Limit concurrent pricing-detail reads to six, refresh the search index in the background, and allow public search responses to be cached by a CDN for 60 seconds. Publishing a price invalidates the origin search index so its minimum reflects the new price.
+
 ## 2.44.9 - Unreleased
 
 - Show the selected plan or product as soon as navigation begins and start the progress bar after 40 ms. Prefetch plan keycaps and primary plan links once per destination on hover or focus. Use canonical paths for the header logo and homepage category cards.

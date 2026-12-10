@@ -9,7 +9,9 @@ import {
   type CanvasLocale,
 } from "../lib/canvas-ui-copy";
 import {
+  matchChromeSearchCatalog,
   type ChromePopularItem,
+  type ChromeSearchCatalogEntry,
   type ChromeSearchResult,
 } from "../lib/public-chrome-search";
 import { PublicDialog } from "./PublicControls";
@@ -247,6 +249,7 @@ function getDefaultPopularForLocale(locale: CanvasLocale): ChromePopularItem[] {
 
 // Module-level result cache for 0ms repeat-query feedback while still revalidating against /api/search.
 const queryResultCache = new Map<string, ChromeSearchResult[]>();
+const catalogCache = new Map<CanvasLocale, ChromeSearchCatalogEntry[]>();
 let pendingSlashShortcut = false;
 let activeHeaderShortcutCount = 0;
 
@@ -328,13 +331,15 @@ export default function PublicSearch({
     const cacheKey = `${resolvedLocale}:${trimmed.toLowerCase()}`;
     const timer = window.setTimeout(async () => {
       try {
+        const includeIndex = catalogCache.has(resolvedLocale) ? "" : "&includeIndex=1";
         const response = await fetch(
-          `/api/search?locale=${resolvedLocale}&view=chrome&q=${encodeURIComponent(trimmed)}`,
+          `/api/search?locale=${resolvedLocale}&view=chrome&q=${encodeURIComponent(trimmed)}${includeIndex}`,
           { signal: controller.signal },
         );
         if (!response.ok) throw new Error("unavailable");
         const data = await response.json();
         if (controller.signal.aborted) return;
+        if (Array.isArray(data.entries) && data.entries.length > 0) catalogCache.set(resolvedLocale, data.entries);
         const nextResults: ChromeSearchResult[] = Array.isArray(data.results) ? data.results : [];
         if (nextResults.length > 0) queryResultCache.set(cacheKey, nextResults);
         else queryResultCache.delete(cacheKey);
@@ -370,13 +375,10 @@ export default function PublicSearch({
       return;
     }
     const cached = queryResultCache.get(`${resolvedLocale}:${trimmed.toLowerCase()}`);
-    if (cached && cached.length > 0) {
-      setResults(cached);
-      setStatus("");
-    } else {
-      setResults([]);
-      setStatus(copy.pending);
-    }
+    const catalog = catalogCache.get(resolvedLocale);
+    const matches = cached ?? (catalog && matchChromeSearchCatalog(catalog, trimmed));
+    if (matches) setResults(matches);
+    setStatus(matches?.length ? "" : copy.pending);
     setRetry((old) => old + 1);
     input.current?.focus();
   };
