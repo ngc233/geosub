@@ -42,10 +42,17 @@ for (const population of ["eligible", "internal", "automation", "unclassified"] 
   test(`real POST keeps legacy PV and atomically writes only ${population} v2 counters`, async () => {
     const h = handler(); const response = await h.POST(request({ pagePath: path, measurementVersion: measurement.PAGE_VIEW_MEASUREMENT_VERSION, population, account: "must-not-be-stored" }));
     assert.equal(response.status, 204); assert.equal(h.transactions.length, 1);
-    const writes = h.transactions[0]; assert.equal(writes.length, 4);
-    assert.deepEqual(Array.from(writes, (x) => x.create.metricKey), [aggregate.AGGREGATE_PAGE_VIEW_METRIC, aggregate.AGGREGATE_PAGE_VIEW_METRIC, measurement.PAGE_VIEW_POPULATION_METRICS[population], measurement.PAGE_VIEW_POPULATION_METRICS[population]]);
-    for (let i = 0; i < writes.length; i += 2) {
+    const writes = h.transactions[0]; assert.equal(writes.length, 6);
+    assert.deepEqual(Array.from(writes, (x) => x.create.metricKey), [aggregate.AGGREGATE_PAGE_VIEW_METRIC, aggregate.AGGREGATE_PAGE_VIEW_METRIC, measurement.PAGE_VIEW_POPULATION_METRICS[population], measurement.PAGE_VIEW_POPULATION_METRICS[population], aggregate.AGGREGATE_PAGE_VIEW_METRIC, measurement.PAGE_VIEW_POPULATION_METRICS[population]]);
+    for (let i = 0; i < 4; i += 2) {
       assert.equal(writes[i].create.dimensionKey, "global"); assert.equal(writes[i + 1].create.dimensionKey, path);
+    }
+    for (const { create } of writes.slice(4)) {
+      assert.equal(create.dimensionType, "utc_hour");
+      assert.match(create.dimensionKey, /^(?:[01][0-9]|2[0-3])$/);
+      assert.equal(create.dimensionKey, writes[4].create.dimensionKey);
+      assert.equal(create.metadata.storage, "hourly_utc_aggregate_only");
+      assert.equal(create.metadata.identifiers, "none");
     }
     assert.ok(writes.every(x => x.update.metricValue.increment === 1));
     assert.doesNotMatch(JSON.stringify(writes), /must-not-be-stored|"account"|"cookie"|sessionId|ipAddress/);
