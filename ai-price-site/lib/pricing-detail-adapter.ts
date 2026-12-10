@@ -459,6 +459,59 @@ export async function getPricingDetailProduct(
   includeFormalFacts = false,
 ) {
   const rows = await prisma.$queryRaw<PricingDetailRow[]>`
+    WITH target_product AS (
+      SELECT *
+      FROM products
+      WHERE slug = ${productSlug}
+        AND status = 'published'
+        AND category IN ('ai'::product_category, 'streaming'::product_category, 'software'::product_category)
+    ),
+    pending_by_plan AS MATERIALIZED (
+      SELECT po.plan_id, COUNT(*) AS pending_observation_count
+      FROM price_observations po
+      JOIN target_product p ON p.id = po.product_id
+      WHERE po.status = 'pending'
+      GROUP BY po.plan_id
+    ),
+    published_price_keys AS (
+      SELECT DISTINCT rp.product_id, rp.plan_id, rp.country_id, rp.billing_platform
+      FROM target_product p
+      JOIN region_prices rp ON rp.product_id = p.id
+      JOIN plans pl ON pl.id = rp.plan_id AND pl.product_id = p.id
+      WHERE pl.status = 'published'
+        AND rp.status = 'published'
+        AND rp.price_usd IS NOT NULL
+    ),
+    latest_observation_ids AS MATERIALIZED (
+      SELECT price_key.*, latest.id
+      FROM published_price_keys price_key
+      CROSS JOIN LATERAL (
+        -- The existing index orders observations by time within each price type.
+        -- Look beyond the formal price's type, as the latest evidence can have any type.
+        SELECT candidate.id
+        FROM unnest(enum_range(NULL::price_type)) AS observation_type(value)
+        CROSS JOIN LATERAL (
+          SELECT po.id, po.observed_at, po.created_at
+          FROM price_observations po
+          WHERE po.product_id = price_key.product_id
+            AND po.plan_id = price_key.plan_id
+            AND po.country_id = price_key.country_id
+            AND po.billing_platform = price_key.billing_platform
+            AND po.price_type = observation_type.value
+            AND (
+              po.status = 'approved'
+              OR (
+                po.status = 'ignored'
+                AND po.raw_payload ->> 'auto_review_reason_code' = 'superseded_by_published_price'
+              )
+            )
+          ORDER BY po.observed_at DESC, po.created_at DESC
+          LIMIT 1
+        ) candidate
+        ORDER BY candidate.observed_at DESC, candidate.created_at DESC
+        LIMIT 1
+      ) latest
+    )
     SELECT
       p.slug AS product_slug,
       p.name AS product_name,
@@ -472,7 +525,9 @@ export async function getPricingDetailProduct(
       pl.billing_cycle::text AS billing_cycle,
       pl.description AS plan_description,
       pl.sort_order AS plan_sort_order,
-      COALESCE(pending.pending_observation_count, 0)::int AS pending_observation_count,
+      COALESCE((
+        SELECT pending_observation_count FROM pending_by_plan WHERE plan_id = pl.id
+      ), 0)::int AS pending_observation_count,
 
       c.code AS country_code,
       c.name_zh AS country_name_zh,
@@ -481,7 +536,7 @@ export async function getPricingDetailProduct(
 
       rp.id AS price_record_id,
       rp.price_type::text AS price_type,
-      formal_observation.raw_payload ->> 'fx_rate_date' AS formal_fx_rate_date,
+      formal_observation.fx_rate_date AS formal_fx_rate_date,
       rp.local_price,
       rp.currency,
       rp.price_usd,
@@ -508,27 +563,19 @@ export async function getPricingDetailProduct(
       rp.availability_note,
       rp.billing_platform::text AS billing_platform,
       rp.last_checked_at,
-      latest_observation.raw_payload ->> 'fx_rate_date' AS fx_rate_date,
+      latest_observation.fx_rate_date,
       latest_observation.reviewed_at,
       source.name AS source_name,
       latest_observation.source_url,
-      CASE WHEN latest_observation.raw_price = rp.local_price
-        AND latest_observation.currency = rp.currency
-        AND latest_observation.source_id = rp.primary_source_id
-        AND latest_observation.status = 'approved'
-        AND NOT latest_observation.anomaly_flag
-        AND latest_observation.confidence_score >= 80
-        AND jsonb_typeof(latest_observation.raw_payload #> '{raw_snapshot,inAppPurchases}') = 'array'
-        AND UPPER(latest_observation.raw_payload #>> '{raw_snapshot,country}') = c.code
-        AND latest_observation.raw_payload #>> '{raw_snapshot,planSpecSlug}' = pl.slug
-        THEN latest_observation.id::text ELSE NULL END AS observation_id,
+      latest_observation.observation_id,
       rp.confidence_score,
       rp.data_quality::text AS data_quality
     FROM products p
     JOIN plans pl ON pl.product_id = p.id
     LEFT JOIN region_prices rp
       ON rp.product_id = p.id
-      AND rp.plan_id = pl.id
+      -- Keep the product-scoped scan order for same-price ranks. The plan PK is never null.
+      AND rp.plan_id IS NOT DISTINCT FROM pl.id
       AND rp.status = 'published'
       AND rp.price_usd IS NOT NULL
     LEFT JOIN countries c ON c.id = rp.country_id
@@ -543,31 +590,34 @@ export async function getPricingDetailProduct(
       AND NOT (p.slug IN ('spotify', 'apple-music') AND rp.billing_platform = 'web')
     LEFT JOIN LATERAL (
       SELECT
-        po.id, po.source_id, po.raw_price, po.currency, po.status, po.anomaly_flag, po.confidence_score,
-        po.raw_payload,
-        po.source_url,
+        po.raw_payload ->> 'fx_rate_date' AS fx_rate_date,
         COALESCE(
           NULLIF(po.raw_payload ->> 'approved_at', '')::timestamptz,
           NULLIF(po.raw_payload ->> 'auto_approved_at', '')::timestamptz,
           po.updated_at
-        ) AS reviewed_at
-      FROM price_observations po
-      WHERE po.product_id = p.id
-        AND po.plan_id = pl.id
-        AND po.country_id = rp.country_id
-        AND po.billing_platform = rp.billing_platform
-        AND (
-          po.status = 'approved'
-          OR (
-            po.status = 'ignored'
-            AND po.raw_payload ->> 'auto_review_reason_code' = 'superseded_by_published_price'
-          )
-        )
-      ORDER BY po.observed_at DESC, po.created_at DESC
+        ) AS reviewed_at,
+        po.source_url,
+        CASE WHEN po.raw_price = rp.local_price
+          AND po.currency = rp.currency
+          AND po.source_id = rp.primary_source_id
+          AND po.status = 'approved'
+          AND NOT po.anomaly_flag
+          AND po.confidence_score >= 80
+          THEN CASE WHEN jsonb_typeof(po.raw_payload #> '{raw_snapshot,inAppPurchases}') = 'array'
+            AND UPPER(po.raw_payload #>> '{raw_snapshot,country}') = c.code
+            AND po.raw_payload #>> '{raw_snapshot,planSpecSlug}' = pl.slug
+            THEN po.id::text END
+        END AS observation_id
+      FROM latest_observation_ids latest
+      JOIN price_observations po ON po.id = latest.id
+      WHERE latest.product_id = p.id
+        AND latest.plan_id = pl.id
+        AND latest.country_id = rp.country_id
+        AND latest.billing_platform = rp.billing_platform
       LIMIT 1
     ) latest_observation ON TRUE
     LEFT JOIN LATERAL (
-      SELECT po.raw_payload FROM price_observations po
+      SELECT po.raw_payload ->> 'fx_rate_date' AS fx_rate_date FROM price_observations po
       WHERE ${includeFormalFacts} AND p.slug='claude' AND po.product_id=rp.product_id AND po.plan_id=rp.plan_id
         AND po.country_id=rp.country_id AND po.billing_platform=rp.billing_platform
         AND po.price_type=rp.price_type AND po.raw_price=rp.local_price AND po.currency=rp.currency
@@ -575,13 +625,6 @@ export async function getPricingDetailProduct(
         AND po.status='approved' AND NOT po.anomaly_flag AND po.confidence_score>=80
       ORDER BY po.created_at DESC LIMIT 1
     ) formal_observation ON TRUE
-    LEFT JOIN LATERAL (
-      SELECT COUNT(*) AS pending_observation_count
-      FROM price_observations po
-      WHERE po.product_id = p.id
-        AND po.plan_id = pl.id
-        AND po.status = 'pending'
-    ) pending ON TRUE
     WHERE p.slug = ${productSlug}
       AND p.status = 'published'
       AND p.category IN ('ai'::product_category, 'streaming'::product_category, 'software'::product_category)
