@@ -189,6 +189,7 @@ export function buildAdminEventWhere(
         { buttonKey: { startsWith: `${product.slug}:` } },
         { pagePath: { contains: `/ai-pricing/${product.slug}` } },
         { pagePath: { contains: `/streaming-pricing/${product.slug}` } },
+        { pagePath: { contains: `/software-pricing/${product.slug}` } },
       ],
     });
   }
@@ -292,7 +293,7 @@ export function inferEventProductSlug(
   if (buttonSlug && knownSlugs.has(buttonSlug)) return buttonSlug;
 
   const pathSlug = event.pagePath?.match(
-    /^\/(?:zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)\/(?:ai-pricing|streaming-pricing)\/([^/?#]+)/,
+    /^\/(?:zh-tw|zh|en|ja|ko|es|tr|ar|fr|it|de|pt)\/(?:ai-pricing|streaming-pricing|software-pricing)\/([^/?#]+)/,
   )?.[1];
 
   return pathSlug && knownSlugs.has(pathSlug) ? pathSlug : null;

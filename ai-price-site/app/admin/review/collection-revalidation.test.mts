@@ -23,6 +23,17 @@ test("collection revalidation covers sitemap, product and plan paths", () => {
   assert.equal(new Set(paths).size, paths.length);
 });
 
+test("software collection updates revalidate the bilingual lists, product and plan", () => {
+  const paths = getCollectionRevalidationPaths("goodnotes", ["pro"]);
+
+  for (const locale of ["zh", "en"]) {
+    const section = `/${locale}/software-pricing`;
+    assert.ok(paths.includes(section));
+    assert.ok(paths.includes(`${section}/goodnotes`));
+    assert.ok(paths.includes(`${section}/goodnotes/pro`));
+  }
+});
+
 test("collection revalidation omits detail routes without a product slug", () => {
   const paths = getCollectionRevalidationPaths(null, ["premium"]);
 

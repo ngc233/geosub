@@ -121,8 +121,10 @@ export function pageNameZh(pagePath?: string | null) {
   if (path === "/zh/ai-pricing") return "AI 定价列表页";
   if (path === "/zh/ai-pricing/chatgpt") return "ChatGPT 价格页";
   if (path === "/zh/streaming-pricing") return "流媒体定价列表页";
+  if (path === "/zh/software-pricing") return "软件定价列表页";
   if (path === "/en/ai-pricing") return "英文 AI 定价列表页";
   if (path === "/en/streaming-pricing") return "英文流媒体定价列表页";
+  if (path === "/en/software-pricing") return "英文软件定价列表页";
 
   if (path.startsWith("/zh/ai-pricing/")) {
     const slug = path.split("/").filter(Boolean).pop() || "数字服务";
@@ -142,6 +144,12 @@ export function pageNameZh(pagePath?: string | null) {
   if (path.startsWith("/en/streaming-pricing/")) {
     const slug = path.split("/").filter(Boolean).pop() || "streaming service";
     return `${slug} 英文流媒体价格页`;
+  }
+
+  if (path.startsWith("/zh/software-pricing/") || path.startsWith("/en/software-pricing/")) {
+    const slug = path.split("/").filter(Boolean).pop();
+    const language = path.startsWith("/en/") ? "英文" : "";
+    return `${slug} ${language}软件价格页`;
   }
 
   if (path.startsWith("/zh/articles/")) return "文章详情页";
