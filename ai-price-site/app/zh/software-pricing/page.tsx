@@ -4,10 +4,7 @@ import { getPricingListMetadata } from "../../../lib/pricing-list-seo";
 
 export const revalidate = 1800;
 
-export const metadata = {
-  ...getPricingListMetadata("zh", "software"),
-  robots: { index: false, follow: false },
-};
+export const metadata = getPricingListMetadata("zh", "software");
 
 export default async function SoftwarePricingPage() {
   return <PricingListPage locale="zh" category="software" />;

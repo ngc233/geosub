@@ -18,6 +18,7 @@ import {
 import { getProductSeoQualityAudits } from "../lib/product-seo-quality-data.ts";
 import { indexableStaticGuidePaths, retiredGuideSlugs } from "../lib/public-launch-routes.ts";
 import { prisma } from "../lib/prisma.ts";
+import { getPricingSection } from "../lib/pricing-routes.ts";
 import {
   isPlanSitemapPromotedProduct,
   seoIndexableLocales,
@@ -71,7 +72,7 @@ async function getProductPaths() {
     where: {
       status: PublishStatus.PUBLISHED,
       category: {
-        in: [ProductCategory.AI, ProductCategory.STREAMING],
+        in: [ProductCategory.AI, ProductCategory.STREAMING, ProductCategory.SOFTWARE],
       },
       regionPrices: {
         some: {
@@ -106,10 +107,7 @@ async function getProductPaths() {
         (gateMode === "observe" || eligibleProducts.has(product.id)),
     )
     .flatMap((product) => {
-      const section =
-        product.category === ProductCategory.STREAMING
-          ? "streaming-pricing"
-          : "ai-pricing";
+      const section = getPricingSection(product.category);
 
       const productPaths = seoIndexableLocales.map(
         (locale) =>

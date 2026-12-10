@@ -2,8 +2,9 @@ import { selectCurrentOrLegacyPlans } from "./current-plan-scope.ts";
 import type { SiteLocale } from "./site-locale.ts";
 import {
   formatUsd,
-  getPlanStats,
   getDefaultPlanRegions,
+  type ProductPlan,
+  type RegionPrice,
   type SubscriptionProduct,
 } from "./public-pricing-model.ts";
 import { getPlanDisplayName } from "./pricing-labels.ts";
@@ -61,26 +62,35 @@ export function getProductOverviewChannel(product: SubscriptionProduct) {
 export function getProductOverviewPriceFact(
   product: SubscriptionProduct,
 ): ProductOverviewPriceFact | null {
-  const decisionPlans = getProductOverviewDecisionPlans(product);
-  const monthlyPlans = decisionPlans.filter(
-    (plan) => plan.billing === "monthly",
-  );
-  const comparablePlans = monthlyPlans.length > 0 ? monthlyPlans : decisionPlans;
+  return getLowestOverviewPriceFact(product.name, getProductOverviewDecisionPlans(product));
+}
 
+type OverviewPricedPlan = Pick<ProductPlan, "name"> & {
+  billing: string;
+  regions: ReadonlyArray<Pick<RegionPrice, "code" | "country" | "priceUsd">>;
+};
+
+export function getLowestOverviewPriceFact(
+  productName: string,
+  plans: readonly OverviewPricedPlan[],
+): ProductOverviewPriceFact | null {
+  const pricedPlans = plans.filter((plan) => plan.regions.length > 0);
+  const monthlyPlans = pricedPlans.filter((plan) => plan.billing === "monthly");
+  const comparablePlans = monthlyPlans.length ? monthlyPlans : pricedPlans;
   const lowest = comparablePlans
-    .map((plan) => ({ plan, stats: getPlanStats(plan) }))
-    .sort(
-      (left, right) =>
-        left.stats.minRegion.priceUsd - right.stats.minRegion.priceUsd,
-    )[0];
+    .map((plan) => ({
+      plan,
+      region: [...plan.regions].sort(
+        (a, b) => a.priceUsd - b.priceUsd || a.code.localeCompare(b.code),
+      )[0],
+    }))
+    .sort((a, b) => a.region.priceUsd - b.region.priceUsd)[0];
 
-  if (!lowest) return null;
-
-  return {
-    planName: getPlanDisplayName(product.name, lowest.plan.name),
-    country: lowest.stats.minRegion.country,
-    price: formatUsd(lowest.stats.minRegion.priceUsd),
-  };
+  return lowest ? {
+    planName: getPlanDisplayName(productName, lowest.plan.name),
+    country: lowest.region.country,
+    price: formatUsd(lowest.region.priceUsd),
+  } : null;
 }
 
 const overviewCopy = {

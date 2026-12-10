@@ -4,7 +4,10 @@ import {
   scoreProductSeoQuality,
   type ProductSeoQualityResult,
 } from "./seo-page-quality.ts";
-import { getProductSeoEffectiveCopy } from "./product-seo-effective-copy.ts";
+import { getProductSeoEffectiveCopy, isCompleteProductSeoMeta } from "./product-seo-effective-copy.ts";
+import { getLowestOverviewPriceFact } from "./pricing-product-overview-copy.ts";
+import { getLocalizedCountryName } from "./country-name.ts";
+import { selectCurrentOrLegacyPlans } from "./current-plan-scope.ts";
 import {
   getPlanEditorialIndexingStatus,
   getProductEditorialCoverage,
@@ -39,27 +42,10 @@ export type ProductSeoQualityAudit = ProductSeoQualityResult & {
   requiredSeoLocaleCount: number;
 };
 
-const requiredProductSeoLocales = ["ZH", "EN"] as const;
-
-function isCompleteProductSeoMeta(meta: {
-  title: string;
-  description: string | null;
-  h1: string | null;
-  canonicalUrl: string | null;
-}) {
-  const titleLength = meta.title.trim().length;
-  const descriptionLength = meta.description?.trim().length || 0;
-  const h1Length = meta.h1?.trim().length || 0;
-
-  return (
-    titleLength >= 10 &&
-    titleLength <= 65 &&
-    descriptionLength >= 70 &&
-    descriptionLength <= 180 &&
-    h1Length >= 10 &&
-    Boolean(meta.canonicalUrl?.trim())
-  );
-}
+const requiredProductSeoLocales = [
+  { database: "ZH", site: "zh" },
+  { database: "EN", site: "en" },
+] as const;
 
 function countDuplicatePlanGroups(plans: Array<{ name: string }>) {
   const counts = new Map<string, number>();
@@ -117,19 +103,24 @@ export async function getProductSeoQualityAudits({
         seoMetas: {
           where: {
             locale: {
-              in: [...requiredProductSeoLocales],
+              in: requiredProductSeoLocales.map(({ database }) => database),
             },
             status: "PUBLISHED",
+            planId: null,
+            articleId: null,
+            categoryId: null,
           },
+          orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
         },
         plans: {
           where: {
             status: "PUBLISHED",
           },
+          orderBy: { sortOrder: "asc" },
           select: {
             slug: true,
             name: true,
-            description: true,
+            billingCycle: true,
             regionPrices: {
               where: {
                 status: "PUBLISHED",
@@ -137,6 +128,7 @@ export async function getProductSeoQualityAudits({
               },
               select: {
                 countryId: true,
+                country: { select: { code: true, nameZh: true, nameEn: true } },
                 priceUsd: true,
                 lastCheckedAt: true,
               },
@@ -176,12 +168,6 @@ export async function getProductSeoQualityAudits({
 
   return products
     .map((product) => {
-      const meta = product.seoMetas.find((item) => item.locale === "ZH");
-      const completeSeoLocaleCount = new Set(
-        product.seoMetas
-          .filter(isCompleteProductSeoMeta)
-          .map((item) => item.locale),
-      ).size;
       const prices = product.plans.flatMap((plan) => plan.regionPrices);
       const countryCount = new Set(prices.map((price) => price.countryId)).size;
       const stalePriceCount = prices.filter(
@@ -195,21 +181,59 @@ export async function getProductSeoQualityAudits({
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",
       ).length;
       const currentPlanCount = product.plans.length - legacyPlanCount;
-      const effectiveCopy = getProductSeoEffectiveCopy({
-        productName: product.name,
-        countryCount,
-        configuredTitle: meta?.title,
-        configuredDescription: meta?.description,
-        configuredH1: meta?.h1,
+      const overviewPlans = selectCurrentOrLegacyPlans(
+        product.plans.filter((plan) => plan.regionPrices.length > 0),
+        (plan) => getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
+      );
+      const overviewCountries = new Map(overviewPlans.flatMap((plan) =>
+        plan.regionPrices.map(({ country }) => [country.code, country] as const),
+      ));
+      const lowest = getLowestOverviewPriceFact(product.name, overviewPlans.map((plan) => ({
+        name: plan.name,
+        billing: plan.billingCycle.toLowerCase(),
+        regions: plan.regionPrices.map(({ country, priceUsd }) => ({
+          code: country.code,
+          country: country.code,
+          priceUsd: Number(priceUsd),
+        })),
+      })));
+      const localizedSeo = requiredProductSeoLocales.map(({ database, site }) => {
+        const country = lowest ? overviewCountries.get(lowest.country) : undefined;
+        const generated = getProductSeoEffectiveCopy({
+          locale: site,
+          category: product.category,
+          slug: product.slug,
+          productName: product.name,
+          planCount: overviewPlans.length,
+          regionCount: overviewCountries.size,
+          lowest: lowest && country ? {
+            ...lowest,
+            country: getLocalizedCountryName({
+              code: country.code,
+              locale: site,
+              nameZh: country.nameZh,
+              nameEn: country.nameEn,
+            }),
+          } : null,
+        });
+        const configured = product.seoMetas.find((item) => item.locale === database);
+        return {
+          generated,
+          configured,
+          complete: isCompleteProductSeoMeta(configured, generated, site),
+        };
       });
+      const completeSeoLocaleCount = localizedSeo.filter(({ complete }) => complete).length;
+      const [chineseSeo] = localizedSeo;
+      const searchCopy = chineseSeo.configured ?? chineseSeo.generated;
       const editorialCoverage = getProductEditorialCoverage(
         product.slug,
         product.plans.map((plan) => plan.slug),
       );
       const quality = scoreProductSeoQuality({
-        title: effectiveCopy.title,
-        description: effectiveCopy.description,
-        h1: effectiveCopy.h1,
+        title: searchCopy.title,
+        description: searchCopy.description,
+        h1: searchCopy.h1,
         officialUrl: product.officialUrl,
         productDescription: editorialCoverage.summary,
         publishedPlanCount: product.plans.length,

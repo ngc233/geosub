@@ -1,51 +1,45 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getProductSeoEffectiveCopy } from "./product-seo-effective-copy.ts";
+import { getProductSeoEffectiveCopy, isCompleteProductSeoMeta } from "./product-seo-effective-copy.ts";
+import { getPricingProductOverviewCopy } from "./pricing-product-overview-copy.ts";
 
-test("generated product SEO copy represents the public fallback", () => {
-  const copy = getProductSeoEffectiveCopy({
-    productName: "ChatGPT",
-    countryCount: 39,
-    year: 2026,
-  });
+const input = {
+  category: "software",
+  slug: "canva",
+  productName: "Canva",
+  planCount: 2,
+  regionCount: 36,
+  lowest: null,
+  year: 2026,
+};
 
-  assert.equal(copy.title, "ChatGPT价格：全球各地区对比（2026）");
-  assert.match(copy.description, /39 个国家和地区/);
-  assert.match(copy.description, /税费规则、汇率日期与购买力差异/);
-  assert.ok(copy.description.length >= 70);
-  assert.equal(copy.h1, "ChatGPT 全球订阅价格对比");
+test("unconfigured SEO counts the published overview's localized default fields", () => {
+  for (const locale of ["zh", "en"] as const) {
+    const page = getPricingProductOverviewCopy({ ...input, locale });
+    const generated = getProductSeoEffectiveCopy({ ...input, locale });
+    assert.deepEqual(generated, {
+      title: page.metadataTitle,
+      description: page.description,
+      h1: page.pageTitle,
+      canonicalUrl: `/${locale}/software-pricing/canva`,
+    });
+    assert.equal(isCompleteProductSeoMeta(undefined, generated, locale), true);
+    assert.equal(
+      isCompleteProductSeoMeta(undefined, { ...generated, description: "short" }, locale),
+      false,
+    );
+  }
 });
 
-test("complete configured copy remains authoritative", () => {
-  const copy = getProductSeoEffectiveCopy({
-    productName: "ChatGPT",
-    countryCount: 39,
-    configuredTitle: " ChatGPT 全球订阅价格与地区差异 ",
-    configuredDescription:
-      " 比较 ChatGPT 在不同国家和地区的 App Store 月度订阅价格、当地货币、美元折算、税费规则、汇率日期与购买力差异，帮助选择适合自己的套餐和订阅地区。 ",
-    configuredH1: " ChatGPT 全球订阅价格与套餐对比 ",
-  });
-
-  assert.deepEqual(copy, {
-    title: "ChatGPT 全球订阅价格与地区差异",
-    description:
-      "比较 ChatGPT 在不同国家和地区的 App Store 月度订阅价格、当地货币、美元折算、税费规则、汇率日期与购买力差异，帮助选择适合自己的套餐和订阅地区。",
-    h1: "ChatGPT 全球订阅价格与套餐对比",
-  });
-});
-
-test("incomplete legacy copy cannot override the complete public fallback", () => {
-  const copy = getProductSeoEffectiveCopy({
-    productName: "ChatGPT",
-    countryCount: 39,
-    year: 2026,
-    configuredTitle: "ChatGPT",
-    configuredDescription: "Compare ChatGPT Plus prices across countries.",
-    configuredH1: "ChatGPT",
-  });
-
-  assert.equal(copy.title, "ChatGPT价格：全球各地区对比（2026）");
-  assert.match(copy.description, /39 个国家和地区/);
-  assert.ok(copy.description.length >= 70);
-  assert.equal(copy.h1, "ChatGPT 全球订阅价格对比");
+test("a configured record must pass on its own, with the correct language and canonical", () => {
+  const zh = getProductSeoEffectiveCopy({ ...input, locale: "zh" });
+  const en = getProductSeoEffectiveCopy({ ...input, locale: "en" });
+  assert.equal(isCompleteProductSeoMeta(zh, zh, "zh"), true);
+  assert.equal(isCompleteProductSeoMeta({ ...en, canonicalUrl: zh.canonicalUrl }, zh, "zh"), false);
+  assert.equal(isCompleteProductSeoMeta({ ...zh, canonicalUrl: en.canonicalUrl }, en, "en"), false);
+  assert.equal(isCompleteProductSeoMeta({ ...zh, description: null }, zh, "zh"), false);
+  assert.equal(isCompleteProductSeoMeta({ ...zh, title: "短标题" }, zh, "zh"), false);
+  assert.equal(isCompleteProductSeoMeta({ ...zh, canonicalUrl: null }, zh, "zh"), false);
+  assert.equal(isCompleteProductSeoMeta({ ...zh, canonicalUrl: "https://example.com" + zh.canonicalUrl }, zh, "zh"), false);
+  assert.equal(isCompleteProductSeoMeta({ ...zh, canonicalUrl: "https://geosub.org" + zh.canonicalUrl }, zh, "zh"), true);
 });
