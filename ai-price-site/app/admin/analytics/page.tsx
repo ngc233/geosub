@@ -27,9 +27,11 @@ export default async function AnalyticsPage({
   let data: TrafficSnapshot | null = null;
   let partnerData: PartnerAnalyticsSnapshot | null = null;
   if (tab === "overview") {
+    // The readers bind the same offset-qualified instant even in non-UTC database sessions.
+    const capturedAt = new Date();
     const [trafficResult, partnerResult] = await Promise.allSettled([
-      readAdminTraffic(),
-      readAdminPartnerAnalytics(),
+      readAdminTraffic(capturedAt),
+      readAdminPartnerAnalytics(capturedAt),
     ]);
     if (trafficResult.status === "fulfilled") {
       data = trafficResult.value;

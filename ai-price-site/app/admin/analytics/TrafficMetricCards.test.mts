@@ -51,6 +51,8 @@ test('CSV preserves zero, missing reason and visitor-scoped session definition',
  assert.match(model.trafficCsv(data.days,data.capturedAt),/"2026-11-04","0","yes"/);
  Reflect.deleteProperty(data.days[0],'pv');
  const csv=model.trafficCsv(model.validateTrafficSnapshot(data).days,data.capturedAt);
+ const offsetCsv=model.trafficCsv(data.days,'2026-11-04T21:15:00-05:00');
+ assert.match(offsetCsv,/"no","2026-11-04T21:15:00-05:00"/, 'Nov 4 is already a complete UTC day');
  assert.match(csv,/sessions_consented_visitor_scoped/);assert.match(csv,/"","no","返回数据缺少 PV 字段"/);
 });
 

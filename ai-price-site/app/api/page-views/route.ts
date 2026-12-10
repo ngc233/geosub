@@ -3,6 +3,7 @@ import {
   AGGREGATE_PAGE_VIEW_METRIC,
   AGGREGATE_PAGE_VIEW_SOURCE,
   getUtcStatDate,
+  getUtcStatHourKey,
   normalizeAggregatePagePath,
 } from "../../../lib/aggregate-page-views";
 import { prisma } from "../../../lib/prisma";
@@ -96,7 +97,7 @@ function isSameOriginBrowserRequest(request: NextRequest, pagePath: string) {
 
 function buildDailyStatInput(
   statDate: Date,
-  dimensionType: "global" | "page",
+  dimensionType: "global" | "page" | "utc_hour",
   dimensionKey: string,
   metricKey = AGGREGATE_PAGE_VIEW_METRIC,
 ) {
@@ -143,7 +144,9 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 202 });
   }
 
-  const statDate = getUtcStatDate();
+  const now = new Date();
+  const statDate = getUtcStatDate(now);
+  const utcHourKey = getUtcStatHourKey(now);
   const metadata = {
     generatedBy: AGGREGATE_PAGE_VIEW_SOURCE,
     storage: "daily_aggregate_only",
@@ -201,6 +204,17 @@ export async function POST(request: NextRequest) {
           where: { statDate_metricKey_dimensionType_dimensionKey: identity },
           update: { metricValue: { increment: 1 } },
           create: { ...identity, metricValue: 1, label: dimensionKey, metadata: populationMetadata },
+        });
+      }),
+      ...[AGGREGATE_PAGE_VIEW_METRIC, populationMetric].map((metric) => {
+        const key = buildDailyStatInput(statDate, "utc_hour", utcHourKey, metric);
+        return prisma.dailyStat.upsert({
+          where: { statDate_metricKey_dimensionType_dimensionKey: key },
+          update: { metricValue: { increment: 1 } },
+          create: {
+            ...key, metricValue: 1, label: utcHourKey,
+            metadata: { ...(metric === populationMetric ? populationMetadata : metadata), storage: "hourly_utc_aggregate_only" },
+          },
         });
       }),
     ]);

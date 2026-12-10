@@ -10,6 +10,7 @@ import {
   validatePartnerAnalyticsSnapshot,
 } from "./admin-partner-model.ts";
 import { ADMIN_PARTNER_SQL } from "./admin-partner-query.ts";
+import { PARTNER_CLICK_PLACEMENTS } from "./partner-click-tracking.ts";
 
 const require = createRequire(import.meta.url);
 const { Client } = require("pg");
@@ -61,6 +62,15 @@ test("validatePartnerAnalyticsSnapshot accepts valid snapshot and rejects invali
   assert.equal(valid.ranges[0].clicks, 100);
   assert.equal(valid.ranges[0].impressions, null);
 
+  const day = { date: "2026-12-05", clicks: 0, impressions: null };
+  assert.deepEqual(validatePartnerAnalyticsSnapshot({ ...valid, days: [day] }).days, [day]);
+  for (const days of [[day, day], [{ ...day, clicks: -1 }], [{ ...day, impressions: -1 }]]) {
+    assert.throws(() => validatePartnerAnalyticsSnapshot({ ...valid, days }));
+  }
+  assert.throws(() => validatePartnerAnalyticsSnapshot({
+    ...valid,
+    ranges: [{ ...valid.ranges[0], prevClickDays: 8 }],
+  }));
   assert.throws(() => validatePartnerAnalyticsSnapshot({}));
   assert.throws(() =>
     validatePartnerAnalyticsSnapshot({
@@ -160,7 +170,7 @@ test(
         assert.equal(today.consentedClicks, 35);
         assert.equal(today.impressions, null);
         assert.equal(formatPartnerCtr(today.clicks, today.impressions), "未采集");
-        assert.equal(today.placements.length, 4);
+        assert.deepEqual(today.placements.map(({ placement }) => placement), PARTNER_CLICK_PLACEMENTS);
         assert.equal(
           today.placements.reduce((sum, p) => sum + p.clicks, 0),
           100,
@@ -183,6 +193,31 @@ test(
         const verdict = today.placements.find((p) => p.placement === "ip_check_verdict")!;
         assert.equal(verdict.impressions, 250);
         assert.equal(formatPartnerCtr(verdict.clicks, verdict.impressions), "10.0%");
+      });
+      await t.test("complete UTC periods include real zeroes and only global daily counters", async () => {
+        await db.query(`
+          INSERT INTO daily_stats VALUES
+            ('2026-11-22', 'cookieless_partner_clicks_v1', 8, 'global', 'global'),
+            ('2026-11-22', 'cookieless_partner_impressions_v1', 40, 'global', 'global'),
+            ('2026-11-30', 'cookieless_partner_clicks_v1', 5, 'global', 'global'),
+            ('2026-11-30', 'cookieless_partner_clicks_v1', 5, 'partner_placement', 'product_overview_banner'),
+            ('2026-11-30', 'cookieless_partner_clicks_v1', 5, 'utc_hour', '23'),
+            ('2026-12-01', 'cookieless_partner_impressions_v1', 0, 'global', 'global');
+        `);
+        const snapshot = await read();
+        const week = snapshot.ranges.find((r) => r.range === 7)!;
+        assert.deepEqual([week.clicks, week.impressions, week.clickDays, week.impressionDays], [5, 0, 7, 1]);
+        assert.deepEqual([week.prevClicks, week.prevImpressions, week.prevClickDays, week.prevImpressionDays], [8, 40, 7, 1]);
+        assert.equal(week.placements.find(p => p.placement === "product_overview_banner")?.clicks, 5);
+        const days = snapshot.days!;
+        assert.equal(days.length, 14);
+        assert.equal(days[0].date, "2026-11-22");
+        assert.deepEqual(days.at(-1), { date: "2026-12-05", clicks: 0, impressions: null });
+        assert.deepEqual(days.find(day => day.date === "2026-12-01"), { date: "2026-12-01", clicks: 0, impressions: 0 });
+        assert.deepEqual(days.find(day => day.date === "2026-11-30"), { date: "2026-11-30", clicks: 5, impressions: null });
+        const quarter = snapshot.ranges.find(r => r.range === 90)!;
+        assert.equal(quarter.clickDays, 14);
+        assert.equal(quarter.prevClicks, null);
       });
     } finally {
       await db.query("ROLLBACK");

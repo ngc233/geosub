@@ -16,6 +16,12 @@ export interface PartnerPageSummary {
   impressions: number | null;
 }
 
+export interface PartnerDay {
+  date: string;
+  clicks: number;
+  impressions: number | null;
+}
+
 export interface PartnerRangeSummary {
   range: number;
   start: string;
@@ -23,6 +29,11 @@ export interface PartnerRangeSummary {
   clicks: number;
   impressions: number | null;
   impressionDays: number;
+  clickDays?: number;
+  prevClicks?: number | null;
+  prevImpressions?: number | null;
+  prevClickDays?: number;
+  prevImpressionDays?: number;
   consentedClicks: number;
   placements: PartnerPlacementSummary[];
   topPages: PartnerPageSummary[];
@@ -34,6 +45,8 @@ export interface PartnerAnalyticsSnapshot {
   timezone: "UTC";
   source?: string;
   ranges: PartnerRangeSummary[];
+  /** Completed UTC days with tracking evidence, including the previous 90-day window. */
+  days?: PartnerDay[];
   diagnostics?: PartnerTrackingDiagnosticsSnapshot;
 }
 
@@ -59,6 +72,21 @@ export function validatePartnerAnalyticsSnapshot(
     throw new Error("合作推广统计快照格式错误");
   }
 
+  if (data.days !== undefined) {
+    if (!Array.isArray(data.days)) throw new Error("合作推广日期序列无效");
+    const dates = new Set<string>();
+    for (const day of data.days) {
+      if (
+        !day || typeof day.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day.date) ||
+        dates.has(day.date) || !isNonNegativeSafeInt(day.clicks) ||
+        !isNullableNonNegativeSafeInt(day.impressions)
+      ) {
+        throw new Error("合作推广日期数据无效");
+      }
+      dates.add(day.date);
+    }
+  }
+
   for (const row of data.ranges) {
     if (
       !row ||
@@ -68,6 +96,12 @@ export function validatePartnerAnalyticsSnapshot(
       !isNonNegativeSafeInt(row.clicks) ||
       !isNullableNonNegativeSafeInt(row.impressions) ||
       !isNonNegativeSafeInt(row.impressionDays) ||
+      [row.clickDays, row.prevClickDays, row.prevImpressionDays].some(
+        (count) => count !== undefined && (!isNonNegativeSafeInt(count) || count > row.range),
+      ) ||
+      [row.prevClicks, row.prevImpressions].some(
+        (count) => count !== undefined && !isNullableNonNegativeSafeInt(count),
+      ) ||
       !isNonNegativeSafeInt(row.consentedClicks) ||
       !Array.isArray(row.placements) ||
       !Array.isArray(row.topPages)

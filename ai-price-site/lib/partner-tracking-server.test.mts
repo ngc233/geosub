@@ -242,7 +242,7 @@ test("API handler rejects invalid placement and excluded paths with 400 without 
   assert.equal(rows.size, 0);
 });
 
-test("concurrent clicks and impressions keep 3 dimensions consistent and archive by UTC day boundary", async () => {
+test("concurrent clicks and impressions keep 4 dimensions consistent and archive by UTC day boundary", async () => {
   resetPartnerTrackingRuntimeForTest();
   const { db, rows } = createInMemoryDailyStatDb();
   const limiter = new PartnerTrackingRateLimiter({ globalLimit: 300, placementLimit: 120 });
@@ -283,6 +283,7 @@ test("concurrent clicks and impressions keep 3 dimensions consistent and archive
   }
   assert.equal(placementSum, 20);
   assert.equal(pageSum, 20);
+  assert.equal(rows.get(`2026-12-05|${PARTNER_CLICK_METRIC}|utc_hour|23`)?.metricValue, 20);
 
   // Impression on day2 archives under 2026-12-06 UTC
   const impRes = await processPartnerTrackingPost(
@@ -294,6 +295,7 @@ test("concurrent clicks and impressions keep 3 dimensions consistent and archive
     { db, now: () => day2 },
   );
   assert.equal(impRes.status, 204);
+  assert.equal(rows.get(`2026-12-06|${PARTNER_IMPRESSION_METRIC}|utc_hour|00`)?.metricValue, 1);
   assert.equal(
     rows.get(`2026-12-06|${PARTNER_IMPRESSION_METRIC}|global|global`)?.metricValue,
     1,
