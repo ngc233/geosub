@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.44.7 - Unreleased
+
+- Evaluate effective Chinese and English product SEO fields, validate published overrides, and include eligible software overviews and both software directories in the sitemap.
+- Score prices on the product's primary billing platform. Count positive official Web renewal prices in lower-priced regions and set the Web upper limit to 4.0 times the plan median. This accommodates tax-inclusive Nordic list prices such as Spotify Family at DKK 229 per month in Denmark in the 184-market comparison. App Store price and tax rules remain unchanged.
+- Include software products and aliases in public search, and attribute software pricing visits and conversions to the correct product.
+- Add Chinese and English decision guidance for HeyGen, Apple Music, 1Password, Dropbox, Goodnotes, Strava, and VSCO. Accept the Brazilian Apple Music monthly renewal suffix `/mês` with the existing v2 collector parser.
+- The retained backup produces 260 sitemap URLs, 34 more than the 226 on the 2.44.6 baseline. All original URLs remain, and the additions include both Spotify overview pages.
+- No SQL or Prisma migration or backfill. The exact website rollback target is the retained 2.44.6 build at `dc1502c`, with no database restore required. The collector parser change is included in the candidate for a separate collector rollout.
+
 ## 2.44.6 - 2026-12-09
 
 - Restore the latest Bing Webmaster snapshot on the admin Growth page. Accept API-key and continuity diagnostics, validate the complete provider series, and display the latest 91 calendar days with their observed counts.
