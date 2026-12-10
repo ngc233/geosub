@@ -5,7 +5,7 @@ import {
   type ProductSeoQualityResult,
 } from "./seo-page-quality.ts";
 import { getProductSeoEffectiveCopy, isCompleteProductSeoMeta } from "./product-seo-effective-copy.ts";
-import { getLowestOverviewPriceFact } from "./pricing-product-overview-copy.ts";
+import { getLowestOverviewPriceFact, getPrimaryProductBillingPlatform } from "./pricing-product-overview-copy.ts";
 import { getLocalizedCountryName } from "./country-name.ts";
 import { selectCurrentOrLegacyPlans } from "./current-plan-scope.ts";
 import {
@@ -124,10 +124,11 @@ export async function getProductSeoQualityAudits({
             regionPrices: {
               where: {
                 status: "PUBLISHED",
-                billingPlatform: "IOS",
+                billingPlatform: { in: ["IOS", "WEB"] },
               },
               select: {
                 countryId: true,
+                billingPlatform: true,
                 country: { select: { code: true, nameZh: true, nameEn: true } },
                 priceUsd: true,
                 lastCheckedAt: true,
@@ -148,6 +149,9 @@ export async function getProductSeoQualityAudits({
           WHERE tax.id IS NULL
         )::int AS missing_tax_profile_count
       FROM region_prices price
+      JOIN plans plan
+        ON plan.id = price.plan_id
+       AND plan.status = 'published'
       LEFT JOIN country_tax_profiles tax
         ON tax.country_id = price.country_id
        AND tax.status = 'active'
@@ -168,21 +172,30 @@ export async function getProductSeoQualityAudits({
 
   return products
     .map((product) => {
-      const prices = product.plans.flatMap((plan) => plan.regionPrices);
+      const primaryPlatform = getPrimaryProductBillingPlatform(
+        product.plans.flatMap((plan) => plan.regionPrices.map((price) => price.billingPlatform)),
+      );
+      const plans = product.plans.map((plan) => ({
+        ...plan,
+        regionPrices: plan.regionPrices.filter(
+          (price) => price.billingPlatform.toLowerCase() === primaryPlatform,
+        ),
+      }));
+      const prices = plans.flatMap((plan) => plan.regionPrices);
       const countryCount = new Set(prices.map((price) => price.countryId)).size;
       const stalePriceCount = prices.filter(
         (price) =>
           !price.lastCheckedAt ||
           price.lastCheckedAt.getTime() < staleBefore,
       ).length;
-      const taxGapCount = taxGapByProduct.get(product.id) || 0;
+      const taxGapCount = primaryPlatform === "ios" ? taxGapByProduct.get(product.id) || 0 : 0;
       const legacyPlanCount = product.plans.filter(
         (plan) =>
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",
       ).length;
       const currentPlanCount = product.plans.length - legacyPlanCount;
       const overviewPlans = selectCurrentOrLegacyPlans(
-        product.plans.filter((plan) => plan.regionPrices.length > 0),
+        plans.filter((plan) => plan.regionPrices.length > 0),
         (plan) => getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
       );
       const overviewCountries = new Map(overviewPlans.flatMap((plan) =>
@@ -204,6 +217,7 @@ export async function getProductSeoQualityAudits({
           category: product.category,
           slug: product.slug,
           productName: product.name,
+          billingChannel: primaryPlatform === "web" ? "Web" : "App Store",
           planCount: overviewPlans.length,
           regionCount: overviewCountries.size,
           lowest: lowest && country ? {
@@ -243,7 +257,7 @@ export async function getProductSeoQualityAudits({
         stalePriceCount,
         missingTaxProfileCount: taxGapCount,
         duplicatePlanGroupCount: countDuplicatePlanGroups(product.plans),
-        publishedOutlierCount: countPublishedOutliers(product.plans),
+        publishedOutlierCount: countPublishedOutliers(plans),
         requiredSeoLocaleCount: requiredProductSeoLocales.length,
         completeSeoLocaleCount,
       });

@@ -39,11 +39,26 @@ export type ProductOverviewPriceFact = {
   price: string;
 };
 
+export function getPrimaryProductBillingPlatform(platforms: readonly (string | undefined)[]) {
+  const available = new Set(platforms.map((platform) => platform?.toLowerCase()));
+  if (available.has("ios")) return "ios";
+  if (available.has("web")) return "web";
+  return null;
+}
+
 export function getProductOverviewDecisionPlans(
   product: SubscriptionProduct,
 ) {
+  const primaryPlatform = getPrimaryProductBillingPlatform(
+    product.plans.flatMap((plan) => plan.regions.map((region) => region.billingPlatform)),
+  );
   const publishedPlans = product.plans
-    .map((plan) => ({ ...plan, regions: getDefaultPlanRegions(plan) }))
+    .map((plan) => ({
+      ...plan,
+      regions: primaryPlatform
+        ? plan.regions.filter((region) => region.billingPlatform?.toLowerCase() === primaryPlatform)
+        : getDefaultPlanRegions(plan),
+    }))
     .filter((plan) => plan.regions.length > 0);
   return selectCurrentOrLegacyPlans(publishedPlans, (plan) =>
     getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",

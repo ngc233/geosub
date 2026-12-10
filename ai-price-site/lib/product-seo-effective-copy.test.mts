@@ -43,3 +43,20 @@ test("a configured record must pass on its own, with the correct language and ca
   assert.equal(isCompleteProductSeoMeta({ ...zh, canonicalUrl: "https://example.com" + zh.canonicalUrl }, zh, "zh"), false);
   assert.equal(isCompleteProductSeoMeta({ ...zh, canonicalUrl: "https://geosub.org" + zh.canonicalUrl }, zh, "zh"), true);
 });
+
+test("Web overview defaults use the Web prices shown on each localized page", () => {
+  for (const locale of ["zh", "en"] as const) {
+    const generated = getProductSeoEffectiveCopy({
+      ...input,
+      locale,
+      category: "streaming",
+      slug: "spotify",
+      productName: "Spotify",
+      billingChannel: "Web",
+      lowest: { country: locale === "zh" ? "土耳其" : "Türkiye", planName: "Spotify Premium", price: "$4.52" },
+    });
+    assert.match(generated.description, /Web/);
+    assert.doesNotMatch(generated.description, /App Store/);
+    assert.equal(isCompleteProductSeoMeta(undefined, generated, locale), true);
+  }
+});
