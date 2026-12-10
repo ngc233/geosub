@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.45.0 - Unreleased
+
+- Add an App Store catalog for 10 AI products and 33 monthly or annual plans, with official artwork, search aliases, and plan guidance in Chinese and English.
+- The catalog seed registers products and plans for review and schedules daily and weekly App Store collection. The existing software catalog produces byte-identical SQL.
+- Storefront checks matched all 33 plans in the US, Türkiye, and Nigeria, and 30 in India. Apple returned 404 for Dreamina in India, so its three Indian prices remain unavailable.
+
 ## 2.44.10 - Unreleased
 
 - Show public search suggestions from a locale-specific catalog while the server validates the query. Match product aliases and localized plan names, including Office family and personal plans, and show the matching alias on product results.

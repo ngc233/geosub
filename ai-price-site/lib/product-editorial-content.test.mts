@@ -58,6 +58,16 @@ const priorityPlans = {
   strava: ["subscription", "family-yearly"],
   vsco: ["plus-monthly", "plus-yearly", "pro-yearly"],
   dropbox: ["plus-monthly", "plus-yearly"],
+  dreamina: ["basic", "standard", "advanced"],
+  elevenlabs: ["creator", "creator-yearly"],
+  udio: ["standard", "pro", "standard-yearly", "pro-yearly"],
+  "github-copilot": ["pro", "pro-plus", "max"],
+  gamma: ["plus", "plus-yearly"],
+  pika: ["standard", "pro", "pro-yearly"],
+  "luma-dream-machine": ["lite", "plus", "unlimited"],
+  ideogram: ["basic", "plus", "pro", "basic-yearly", "plus-yearly", "pro-yearly"],
+  opusclip: ["starter", "pro", "pro-yearly"],
+  "otter-ai": ["pro", "pro-yearly", "business", "business-yearly"],
 };
 
 const officialSourceHosts: Record<string, string[]> = {
@@ -110,6 +120,16 @@ const officialSourceHosts: Record<string, string[]> = {
   strava: ["support.strava.com"],
   vsco: ["support.vsco.co"],
   dropbox: ["apps.apple.com"],
+  dreamina: ["dreamina.capcut.com"],
+  elevenlabs: ["elevenlabs.io"],
+  udio: ["help.udio.com"],
+  "github-copilot": ["github.com"],
+  gamma: ["gamma.app"],
+  pika: ["pika.art"],
+  "luma-dream-machine": ["lumalabs.ai"],
+  ideogram: ["docs.ideogram.ai", "ideogram.ai"],
+  opusclip: ["www.opus.pro"],
+  "otter-ai": ["otter.ai"],
 };
 
 const legacyRouteProducts = new Set([
