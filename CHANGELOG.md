@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.44.8 - Unreleased
+
+- Reduce pricing-detail database work while preserving published price fields, observation evidence, and price freshness. Aggregate pending observations per plan and select the latest qualifying observation before reading its public metadata. This also reduces the database work needed to build the live search catalog.
+- The release keeps the 2.44.7 sitemap at 260 URLs and adds no database migration, index, or backfill. The retained production 2.44.6 build (`dc1502c`) and the 2.44.7 main candidate (`d73f997`) have exact content-reader rollback registrations.
+
 ## 2.44.7 - Unreleased
 
 - Evaluate effective Chinese and English product SEO fields, validate published overrides, and include eligible software overviews and both software directories in the sitemap.
