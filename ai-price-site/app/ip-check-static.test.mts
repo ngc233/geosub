@@ -248,18 +248,23 @@ test("partner ad placements are wired with cookieless + consented click tracking
   assert.equal(isValidPartnerClickPlacement(null), false);
 
   const bannerSrc = readFileSync(resolve(siteDir, "components", "IpCheckPromoBanner.tsx"), "utf8");
+  const overviewSrc = readFileSync(resolve(siteDir, "components", "ProductCanvasOverview.tsx"), "utf8");
   const clientSrc = readFileSync(resolve(siteDir, "components", "IpCheckClient.tsx"), "utf8");
   const guideSrc = readFileSync(resolve(siteDir, "components", "IpGuidePage.tsx"), "utf8");
   const trackedSrc = readFileSync(resolve(siteDir, "components", "PartnerTrackedLink.tsx"), "utf8");
+  const cssSrc = readFileSync(resolve(siteDir, "app", "public-ip-check.css"), "utf8");
   const analyticsProviderSrc = readFileSync(
     resolve(siteDir, "components", "analytics", "AnalyticsProvider.tsx"),
     "utf8",
   );
 
-  assert.match(bannerSrc, /placement="pricing_card_banner"/);
+  assert.match(bannerSrc, /placement\s*=\s*"pricing_card_banner"/);
+  assert.match(overviewSrc, /placement="product_overview_banner"/);
   assert.match(clientSrc, /placement="ip_check_verdict"/);
   assert.match(clientSrc, /placement="ip_check_bottom"/);
   assert.match(guideSrc, /placement="ip_guide_card"/);
+  assert.match(cssSrc, /flex-direction:\s*column/);
+  assert.match(cssSrc, /white-space:\s*normal/);
   assert.match(trackedSrc, /\/api\/partner-clicks/);
   assert.match(trackedSrc, /\/api\/partner-impressions/);
   assert.match(trackedSrc, /credentials:\s*"omit"/);

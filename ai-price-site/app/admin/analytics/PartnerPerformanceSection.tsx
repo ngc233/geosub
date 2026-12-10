@@ -15,6 +15,7 @@ import {
 
 const SHORT_PLACEMENT_LABELS: Record<PartnerClickPlacement, string> = {
   pricing_card_banner: "价格页横幅",
+  product_overview_banner: "产品总览页横幅",
   ip_check_verdict: "IP 检测结论区",
   ip_check_bottom: "IP 检测底部",
   ip_guide_card: "防封指南推荐卡",

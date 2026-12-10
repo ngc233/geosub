@@ -3,6 +3,7 @@ import PublicIcon from "./PublicIcon";
 import PartnerTrackedLink from "./PartnerTrackedLink";
 import TrackedLink from "./analytics/TrackedLink";
 import { ANALYTICS_EVENTS } from "../lib/analytics-events";
+import type { PartnerClickPlacement } from "../lib/partner-click-tracking";
 import {
   appendPartnerUtmParams,
   getIpPartnerRecommendation,
@@ -11,13 +12,16 @@ import {
 export default function IpCheckPromoBanner({
   locale,
   legacy = false,
+  placement = "pricing_card_banner",
 }: {
   locale: "zh" | "en";
   legacy?: boolean;
+  placement?: PartnerClickPlacement;
 }) {
   const isEn = locale === "en";
   const ipCheckHref = `/${locale}/ip-check`;
   const partner = getIpPartnerRecommendation();
+  const isOverview = placement === "product_overview_banner";
 
   return (
     <aside
@@ -37,9 +41,9 @@ export default function IpCheckPromoBanner({
         <TrackedLink
           href={ipCheckHref}
           eventKey={ANALYTICS_EVENTS.CLICK_INTERNAL_LINK}
-          eventName="IP Check Banner Internal Link"
-          buttonKey="pricing_banner_ip_check"
-          placement="pricing_card_banner"
+          eventName={isOverview ? "IP Check Overview Banner Internal Link" : "IP Check Banner Internal Link"}
+          buttonKey={isOverview ? "overview_banner_ip_check" : "pricing_banner_ip_check"}
+          placement={placement}
           source="ip_check_promo_banner"
           data-gs-ui={legacy ? undefined : "button"}
           className={legacy ? "gs-ip-legacy-ghost-btn" : "gs-ip-strip-btn"}
@@ -47,10 +51,10 @@ export default function IpCheckPromoBanner({
           <span>{isEn ? "Check IP" : "自检 IP"}</span>
         </TrackedLink>
         <PartnerTrackedLink
-          href={appendPartnerUtmParams(partner.url, "pricing_card_banner")}
-          placement="pricing_card_banner"
-          buttonKey="pricing_banner_partner_cta"
-          eventName="IP Partner Click (Pricing Banner)"
+          href={appendPartnerUtmParams(partner.url, placement)}
+          placement={placement}
+          buttonKey={isOverview ? "overview_banner_partner_cta" : "pricing_banner_partner_cta"}
+          eventName={isOverview ? "IP Partner Click (Overview Banner)" : "IP Partner Click (Pricing Banner)"}
           target="_blank"
           rel="sponsored noopener noreferrer"
           data-gs-ui={legacy ? undefined : "button"}

@@ -10,6 +10,7 @@ import BrandIcon from "./BrandIcon";
 import ProductCanvasPricing from "./ProductCanvasPricing";
 import TrackedLink from "./analytics/TrackedLink";
 import PublicIcon from "./PublicIcon";
+import IpCheckPromoBanner from "./IpCheckPromoBanner";
 
 /** The legacy renderer owns content resolution and passes its unchanged facts,
  * schema and editorial slots. Shared across unified locales (zh / en).
@@ -142,6 +143,11 @@ export default function ProductCanvasOverview({
               </div>
             }
           />
+          {locale === "zh" || locale === "en" ? (
+            <div style={{ marginTop: "var(--gs-space-16)" }}>
+              <IpCheckPromoBanner locale={locale} placement="product_overview_banner" />
+            </div>
+          ) : null}
           <div className="gs-product-related">{children}</div>
         </div>
       </main>
