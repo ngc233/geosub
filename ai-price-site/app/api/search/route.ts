@@ -483,42 +483,60 @@ async function buildChromeSearchIndexUncached(
 
 const FRESH_MS = 300_000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-type Snapshot = { payload: ChromeSearchIndexPayload; freshUntil: number };
-type IndexSlot = { payload?: ChromeSearchIndexPayload; freshUntil: number; refreshing?: Promise<ChromeSearchIndexPayload> };
+type Snapshot = { payload: ChromeSearchIndexPayload; freshUntil: number; generation: string };
+type IndexSlot = Omit<Snapshot, "payload"> & { payload?: ChromeSearchIndexPayload; refreshing?: Promise<ChromeSearchIndexPayload> };
 const indexSlots = new Map<CanvasLocale, IndexSlot>();
-const builds = new Map<CanvasLocale, Promise<Snapshot>>();
+const builds = new Map<string, Promise<Snapshot>>();
+const getSearchIndexGeneration = unstable_cache(
+  async () => crypto.randomUUID(),
+  ["public-chrome-search-generation-v1"],
+  { revalidate: false, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
+);
+let generationRead: Promise<string> | undefined;
 let buildQueue = Promise.resolve();
 let warmupScheduled = false;
 
 // Serialize locale builds so a warmup and a cold request share the same six-read budget.
-function rebuild(locale: CanvasLocale): Promise<Snapshot> {
-  const existing = builds.get(locale);
+function rebuild(locale: CanvasLocale, generation: string): Promise<Snapshot> {
+  const key = locale + ":" + generation;
+  const existing = builds.get(key);
   if (existing) return existing;
   const build = buildQueue.then(async () => ({
+    generation,
     payload: await buildChromeSearchIndexUncached(locale),
     freshUntil: Date.now() + FRESH_MS,
-  })).finally(() => builds.delete(locale));
-  builds.set(locale, build);
+  })).finally(() => builds.delete(key));
+  builds.set(key, build);
   buildQueue = build.then(() => {}, () => {});
   return build;
 }
 
-const getCachedChromeSearchIndex = unstable_cache(
-  rebuild,
-  ["public-chrome-search-index-v3", "snapshot-v1"],
-  { revalidate: 300, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
-);
+function getCachedChromeSearchIndex(locale: CanvasLocale, generation: string) {
+  // Keep one disk entry per locale. The reader checks its generation before reuse.
+  return unstable_cache(
+    () => rebuild(locale, generation),
+    ["public-chrome-search-index-v3", "snapshot-v2", locale],
+    { revalidate: 300, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
+  )();
+}
 
 async function loadChromeSearchIndex(locale: CanvasLocale): Promise<ChromeSearchIndexPayload> {
   if (isHomepageFixtureEnabled()) return buildChromeSearchIndexUncached(locale);
-  const slot: IndexSlot = indexSlots.get(locale) ?? { freshUntil: 0 };
+  // An explicit pricing publication invalidates even a fresh in-process snapshot.
+  // Waiters may share the next read, which starts after their request arrived.
+  if (generationRead) await generationRead;
+  generationRead ??= getSearchIndexGeneration().finally(() => { generationRead = undefined; });
+  const generation = await generationRead;
+  const previous = indexSlots.get(locale);
+  const slot: IndexSlot = previous?.generation === generation ? previous : { generation, freshUntil: 0 };
   const now = Date.now();
   if (slot.payload && now < slot.freshUntil) return slot.payload;
   indexSlots.set(locale, slot);
   if (!slot.refreshing) {
-    slot.refreshing = getCachedChromeSearchIndex(locale)
+    slot.refreshing = getCachedChromeSearchIndex(locale, generation)
       // Next can return a stale disk entry while starting rebuild() in the background.
-      .then(snapshot => snapshot.freshUntil > Date.now() ? snapshot : rebuild(locale))
+      .then(snapshot => snapshot.generation === generation && snapshot.freshUntil > Date.now()
+        ? snapshot : rebuild(locale, generation))
       .then(snapshot => {
         Object.assign(slot, snapshot);
         return snapshot.payload;

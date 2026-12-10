@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
@@ -6,6 +7,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as search from "../../../lib/public-search.ts";
 import * as chrome from "../../../lib/public-chrome-search.ts";
+import { PUBLIC_PRICING_NAVIGATION_CACHE_TAG } from "../../../lib/public-pricing-cache.ts";
 import * as labels from "../../../lib/pricing-labels.ts";
 import * as routes from "../../../lib/pricing-routes.ts";
 
@@ -15,7 +17,7 @@ const source = ts.transpileModule(readFileSync(new URL("./route.ts", import.meta
 const fiveMinutes = 300_000;
 const oneDay = 86_400_000;
 const shared = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
-type Snapshot = { freshUntil: number; payload: chrome.ChromeSearchIndexPayload };
+type Snapshot = { generation: string; freshUntil: number; payload: chrome.ChromeSearchIndexPayload };
 type ResponseBody = { entries?: chrome.ChromeSearchCatalogEntry[]; results: chrome.ChromeSearchResult[] };
 
 function product(slug: string, name: string, plans: string[] = [], description = "") {
@@ -27,7 +29,7 @@ function product(slug: string, name: string, plans: string[] = [], description =
 function handler(production = false) {
   const state = {
     now: 0, fixture: false, fail: false, cacheReads: 0, builds: 0, active: 0, peak: 0,
-    price: 12, gate: Promise.resolve(), locales: new Set<string>(),
+    price: 12, gate: Promise.resolve(), generationGate: Promise.resolve(), locales: new Set<string>(),
     products: [product("microsoft-365", "Microsoft 365", ["Basic", "Personal", "Family"])],
     after: [] as (() => Promise<void>)[],
   };
@@ -41,13 +43,34 @@ function handler(production = false) {
   };
   // Model Next's disk SWR: the caller can receive an old payload even as the callback rebuilds it.
   const disk = new Map<string, Snapshot>();
-  function unstable_cache(build: (locale: string) => Promise<Snapshot>, [key]: string[]) {
+  let generation: Promise<string | Snapshot> | undefined;
+  function expireTag(tag: string) {
+    if (tag !== PUBLIC_PRICING_NAVIGATION_CACHE_TAG) return;
+    generation = undefined;
+    disk.clear();
+  }
+  function unstable_cache(build: () => Promise<string | Snapshot>, keyParts: string[], options: { tags?: string[] }) {
+    const [key] = keyParts;
+    if (key === "public-chrome-search-generation-v1") {
+      assert.ok(options.tags?.includes(PUBLIC_PRICING_NAVIGATION_CACHE_TAG));
+      return async () => {
+        const observed = generation ??= build();
+        await state.generationGate;
+        return observed;
+      };
+    }
     if (key !== "public-chrome-search-index-v3") return build;
-    return async (locale: string) => {
+    assert.ok(options.tags?.includes(PUBLIC_PRICING_NAVIGATION_CACHE_TAG));
+    const cacheKey = JSON.stringify(keyParts);
+    return async () => {
       state.cacheReads++;
-      const previous = disk.get(locale);
+      const previous = disk.get(cacheKey);
       if (previous && state.now < previous.freshUntil) return previous;
-      const refreshing = build(locale).then(snapshot => { disk.set(locale, snapshot); return snapshot; });
+      const refreshing = build().then(snapshot => {
+        assert.ok(typeof snapshot === "object", "expected a catalog snapshot");
+        disk.set(cacheKey, snapshot);
+        return snapshot;
+      });
       if (!previous) return refreshing;
       void refreshing.catch(() => {});
       return previous;
@@ -55,6 +78,7 @@ function handler(production = false) {
   }
   const imports: Record<string, unknown> = {
     server: { NextResponse: Response, after: (work: () => Promise<void>) => state.after.push(work) },
+    "public-pricing-cache": { PUBLIC_PRICING_NAVIGATION_CACHE_TAG },
     cache: { unstable_cache }, client: { PublishStatus: {}, ProductCategory: {}, Locale: {}, Prisma: { sql: () => "" } },
     prisma: { prisma: db }, "public-search": search, "pricing-labels": labels, "pricing-routes": routes,
     "site-locale": { isPreparedSiteLocale: () => true, normalizeSiteLocale: (value: string) => value },
@@ -66,22 +90,24 @@ function handler(production = false) {
     "pricing-product-store": { getPublicPricingProduct: async (slug: string, locale: string) => {
       state.peak = Math.max(state.peak, ++state.active);
       state.locales.add(locale);
+      const usd = state.price;
       try {
         await state.gate;
-        return state.products.find(row => row.slug === slug);
+        const product = state.products.find(row => row.slug === slug);
+        return product && { ...product, usd };
       } finally { state.active--; }
     } },
-    "public-chrome-search": { ...chrome, minimumSearchPrice: (p: ReturnType<typeof product>, slug?: string) =>
-      ({ usd: state.price, country: "CA", cycle: "monthly", plan: p.plans.find(plan => plan.slug === slug)?.name || p.name }) },
+    "public-chrome-search": { ...chrome, minimumSearchPrice: (p: ReturnType<typeof product> & { usd: number }, slug?: string) =>
+      ({ usd: p.usd, country: "CA", cycle: "monthly", plan: p.plans.find(plan => plan.slug === slug)?.name || p.name }) },
   };
   const route = {} as { GET: (request: { nextUrl: URL }) => Promise<Response> };
   runInNewContext(source, {
-    exports: route, Date: { now: () => state.now }, process: { env: { NODE_ENV: production ? "production" : "test" } },
+    exports: route, crypto: webcrypto, Date: { now: () => state.now }, process: { env: { NODE_ENV: production ? "production" : "test" } },
     console: { warn() {} }, require: (id: string) => imports[id.split("/").at(-1)!] ?? {},
   });
   const get = (params = "index=1", locale = "zh") =>
     route.GET({ nextUrl: new URL(`http://localhost/api/search?view=chrome&locale=${locale}&${params}`) });
-  return { state, get };
+  return { state, get, expireTag };
 }
 
 function headers(response: Response, expected: string) {
@@ -107,6 +133,79 @@ test("chrome GET serves the previous snapshot while exactly one disk and process
   gate.resolve();
   await tick();
   assert.equal(await price(), 18);
+  assert.equal(state.builds, 2);
+});
+
+test("publishing a lower price invalidates a fresh, prewarmed search index", async () => {
+  const { state, get, expireTag } = handler(true);
+  const price = async () => (await (await get("q=office")).json()).results[0].minimumUsd;
+  state.price = 19.99;
+  await get("q=");
+  await state.after[0]();
+  assert.equal(await price(), 19.99);
+  state.price = 18.40;
+  expireTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG);
+  assert.equal(await price(), 18.40);
+  assert.equal(state.builds, 3); // Initial zh/en warmup, then one fresh zh catalog.
+});
+
+test("a query after publication rechecks a tag read that started before publication", async () => {
+  const { state, get, expireTag } = handler();
+  const price = async () => (await (await get("q=office")).json()).results[0].minimumUsd;
+  state.price = 19.99;
+  assert.equal(await price(), 19.99);
+  const gate = Promise.withResolvers<void>();
+  state.generationGate = gate.promise;
+  const previous = price();
+  await tick();
+  state.price = 18.40;
+  expireTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG);
+  const current = price();
+  gate.resolve();
+  assert.equal(await previous, 19.99);
+  assert.equal(await current, 18.40);
+});
+
+for (const phase of ["cold build", "background refresh"]) {
+  test(`price invalidation isolates the next query from an in-flight ${phase}`, async () => {
+    const { state, get, expireTag } = handler();
+    const price = async () => (await (await get("q=office")).json()).results[0].minimumUsd;
+    state.price = 19.99;
+    if (phase === "background refresh") {
+      assert.equal(await price(), 19.99);
+      state.now = fiveMinutes;
+    }
+    const gate = Promise.withResolvers<void>();
+    state.gate = gate.promise;
+    const oldQuery = price();
+    await tick();
+    assert.equal(state.active, 1);
+    state.price = 18.40;
+    expireTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG);
+    const newQuery = price();
+    await tick();
+    gate.resolve();
+    assert.equal(await oldQuery, 19.99);
+    assert.equal(await newQuery, 18.40);
+    assert.equal(await price(), 18.40);
+    assert.equal(state.builds, phase === "cold build" ? 2 : 3);
+  });
+}
+
+test("a late disk write for a revoked generation cannot become the next query's fresh price", async () => {
+  const { state, get, expireTag } = handler();
+  const price = async () => (await (await get("q=office")).json()).results[0].minimumUsd;
+  const gate = Promise.withResolvers<void>();
+  state.price = 19.99;
+  state.gate = gate.promise;
+  const oldQuery = price();
+  await tick();
+  assert.equal(state.active, 1);
+  state.price = 18.40;
+  expireTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG);
+  gate.resolve();
+  assert.equal(await oldQuery, 19.99); // The old build writes to the stable disk key after invalidation.
+  assert.equal(await price(), 18.40);
   assert.equal(state.builds, 2);
 });
 
