@@ -9,6 +9,7 @@ import {
   getObservedCurrency,
   parsePriceNumber,
   resolvePlanSpec,
+  selectBestItemPerPlan,
 } from "./collect-app-store-prices.mjs";
 import {
   buildSoftwareCatalogSql,
@@ -329,4 +330,198 @@ test("catalog CLI works through a collector-live directory symlink and defaults 
   for (const [args, expected] of [[[], catalog], [["--catalog", aiCatalogPath], aiCatalog]]) {
     assert.equal(execFileSync(process.execPath, [cli, ...args], { encoding: "utf8" }), buildSoftwareCatalogSql(expected));
   }
+});
+
+const aiBatch2 = JSON.parse(fs.readFileSync(path.join(path.dirname(defaultCatalogPath), "ai-catalog-batch2.json"), "utf8"));
+
+test("second AI batch has 10 ordered products and 30 canonical subscriptions", () => {
+  validateSoftwareCatalog(aiBatch2, planSpecs);
+  assert.equal(aiBatch2.version, 1);
+  assert.equal(aiBatch2.category, "ai");
+  assert.equal(aiBatch2.catalog_source, "ai-catalog-batch2");
+  assert.deepEqual(aiBatch2.products.map(({slug}) => slug), [
+    "adobe-firefly", "wispr-flow", "lovable", "quillbot", "monica",
+    "you-com", "plaud", "speechify", "viggle", "recraft",
+  ]);
+  assert.equal(aiBatch2.products.flatMap(({plans}) => plans).length, 30);
+  for (const [index, product] of aiBatch2.products.entries()) {
+    assert.equal(product.category, "ai");
+    assert.equal(product.sort_order, 555 + index * 5);
+    assert.equal(product.app_store.collector_enabled, true);
+    const spec = planSpecs[product.slug];
+    assert.equal(spec.exact_plan_aliases, true);
+    assert.equal(spec.evidence_url, `https://apps.apple.com/us/app/id${product.app_store.id}`);
+    assert.deepEqual(spec.plans.map(({slug, name, billing_cycle, sort_order}) => ({
+      slug, name, billing_cycle, sort_order,
+    })), product.plans);
+    const midpoints = new Map();
+    for (const [i, plan] of spec.plans.entries()) {
+      assert.equal(plan.sort_order, 10 * (i + 1));
+      const midpoint = (plan.expected_monthly_usd_min + plan.expected_monthly_usd_max) / 2;
+      assert(midpoint > (midpoints.get(plan.billing_cycle) ?? 0), `${product.slug}/${plan.slug}`);
+      midpoints.set(plan.billing_cycle, midpoint);
+    }
+  }
+});
+
+test("second AI seed uses the official source, review lifecycle, and a separate catalog payload", () => {
+  const sql = buildSoftwareCatalogSql(aiBatch2);
+  assert.match(sql, /'ai'::product_category/);
+  assert.equal(sql.match(/'review'::publish_status/g)?.length, 2);
+  assert.match(sql, /JOIN price_sources source ON source\.source_key = 'apple-app-store'/);
+  assert.match(sql, /product\.id,\s*source\.id,\s*'ai_pricing',\s*variant\.schedule/);
+  assert.match(sql, /'collector_kind', 'app_store',\s*'collector_runtime', 'mjs'/);
+  assert.doesNotMatch(sql, /'price_check'/);
+  const seenSlugs = new Set();
+  for (const batch of [aiBatch2, aiCatalog, catalog]) {
+    const generated = buildSoftwareCatalogSql(batch);
+    assert.ok(generated.includes(`'created_from', '${batch.catalog_source}'`));
+    const payload = generated.match(/VALUES \(\$software_catalog\$([\s\S]*?)\$software_catalog\$::jsonb\)/);
+    assert.ok(payload, batch.catalog_source);
+    assert.deepEqual(JSON.parse(payload[1]), batch.products);
+    for (const {slug} of batch.products) {
+      assert(!seenSlugs.has(slug), slug);
+      seenSlugs.add(slug);
+    }
+  }
+});
+
+// Apple public purchase sections captured on 2026-12-11 UTC, in US, TR, IN, NG, BR, JP order.
+// Each row contains the App Store title, expected plan (null for exclusions), and six prices.
+// Arrays retain every repeated title/price on the page. A null price means the SKU was absent.
+const batch2StorefrontItems = {
+  "adobe-firefly": [
+    ["Adobe Firefly Mobile Monthly", "mobile", "$4.99", "₺229,99", "₹\u00a0499", "₦\u00a07,900.00", "R$\u00a024,90", "¥800"],
+    ["Adobe Firefly Mobile Yearly", "mobile-yearly", "$49.99", "₺2.299,99", "₹\u00a04,999", "₦\u00a079,900.00", "R$\u00a0249,90", "¥8,000"],
+    ["1,500 Credits", null, ["$14.99", "$149.99"], ["₺799,99", "₺7.999,99"], ["₹\u00a01,499", "₹\u00a014,900"], ["₦\u00a024,900.00", "₦\u00a0249,900.00"], ["R$\u00a099,90", "R$\u00a0999,90"], ["¥2,500", "¥25,000"]],
+    ["3,000 Credits", null, ["$29.99", "$299.99"], ["₺1.499,99", "₺14.999,99"], ["₹\u00a02,999", "₹\u00a029,900"], ["₦\u00a049,900.00", "₦\u00a0499,900.00"], ["R$\u00a01.999,90", "R$\u00a0199,90"], ["¥5,000", "¥50,000"]],
+    ["5,000 Credits", null, ["$49.99", "$499.99"], ["₺2.499,99", "₺24.999,99"], ["₹\u00a04,999", "₹\u00a049,900"], ["₦\u00a0799,900.00", "₦\u00a079,900.00"], ["R$\u00a0299,90", "R$\u00a02.999,90"], ["¥8,000", "¥80,000"]],
+    ["500 Credits", null, ["$4.99", "$49.99"], ["₺249,99", "₺2.499,99"], ["₹\u00a0499", "₹\u00a04,999"], ["₦\u00a07,900.00", "₦\u00a079,900.00"], ["R$\u00a0299,90", "R$\u00a029,90"], ["¥800", "¥8,000"]],
+  ],
+  "wispr-flow": [
+    ["Pro Monthly Plan", "pro", "$15.00", "₺250,00", "₹\u00a0400", "₦\u00a024,900.00", "R$\u00a030,00", "¥1,200"],
+    ["Pro Annual Plan", "pro-yearly", "$143.99", "₺2.399,99", "₹\u00a03,849", "₦\u00a0229,900.00", "R$\u00a0289,00", "¥11,500"],
+    ["Annual Student Plan", null, "$72.00", "₺1.199,00", "₹\u00a01,900", "₦\u00a0119,900.00", "R$\u00a0143,90", "¥5,780"],
+    ["Monthly Student Plan", null, "$7.49", "₺125,00", "₹\u00a0200", "₦\u00a011,900.00", "R$\u00a015,00", "¥600"],
+    ["Pro Weekly Plan", null, "$4.49", "₺199,99", "₹\u00a0499", "₦\u00a06,900.00", "R$\u00a029,90", "¥700"],
+  ],
+  "lovable": [
+    ["Pro Plan", "pro", "$39.99", "₺2.499,99", "₹\u00a03,999", "₦\u00a069,900.00", "R$\u00a0249,90", "¥6,000"],
+    ["Business Plan", "business", "$79.99", "₺4.999,99", "₹\u00a07,900", "₦\u00a0129,900.00", "R$\u00a0499,90", "¥13,000"],
+    ["100 Credits (Mobile Business)", null, "$79.99", "₺4.999,99", "₹\u00a07,900", "₦\u00a0129,900.00", "R$\u00a0499,90", "¥13,000"],
+    ["100 Credits (Mobile Pro)", null, "$39.99", "₺2.499,99", "₹\u00a03,999", "₦\u00a069,900.00", "R$\u00a0249,90", "¥6,000"],
+    ["25 Credits (Mobile Business)", null, "$19.99", "₺1.299,99", "₹\u00a01,999", "₦\u00a029,900.00", "R$\u00a0129,90", "¥3,000"],
+    ["25 Credits (Mobile Pro)", null, "$9.99", "₺599,99", "₹\u00a0999", "₦\u00a014,900.00", "R$\u00a059,90", "¥1,500"],
+    ["50 Credits (Mobile Business)", null, "$39.99", "₺2.499,99", "₹\u00a03,999", "₦\u00a069,900.00", "R$\u00a0249,90", "¥6,000"],
+    ["50 Credits (Mobile Pro)", null, "$19.99", "₺1.299,99", "₹\u00a01,999", "₦\u00a029,900.00", "R$\u00a0129,90", "¥3,000"],
+  ],
+  "quillbot": [
+    ["Monthly Plan", "premium", "$19.99", "₺349,00", "₹\u00a0799", "₦\u00a013,900.00", "R$\u00a049,90", "¥3,090"],
+    ["Annual Plan", "premium-yearly", "$99.99", "₺1.799,00", "₹\u00a03,999", "₦\u00a069,900.00", "R$\u00a0249,90", "¥15,400"],
+    ["Semi-Annual Plan", null, "$79.99", "₺1.399,99", "₹\u00a03,299", "₦\u00a055,900.00", "R$\u00a0199,90", "¥12,400"],
+  ],
+  "monica": [
+    ["Monica Pro Monthly", "pro", "$9.99", "₺399,99", "₹\u00a0999", "₦\u00a014,900.00", "R$\u00a049,90", "¥1,500"],
+    ["Monica Pro+ Monthly", "pro-plus", "$19.99", "₺799,99", "₹\u00a01,999", "₦\u00a029,900.00", "R$\u00a099,90", "¥3,000"],
+    ["Unlimited Monthly", "unlimited", "$24.99", "₺999,99", "₹\u00a02,499", "₦\u00a039,900.00", "R$\u00a0129,90", "¥3,500"],
+    ["Monica Pro Yearly", "pro-yearly", ["$99.00", "$99.00"], ["₺3.999,99", "₺3.999,99"], ["₹\u00a09,900", "₹\u00a09,900"], ["₦\u00a0149,900.00", "₦\u00a0149,900.00"], ["R$\u00a0499,90", "R$\u00a0499,90"], ["¥14,000", "¥14,000"]],
+    ["Monica Pro+ Yearly", "pro-plus-yearly", "$199.00", "₺7.999,99", "₹\u00a019,900", "₦\u00a0299,900.00", "R$\u00a0999,90", "¥30,000"],
+    ["Unlimited Yearly", "unlimited-yearly", "$199.00", "₺7.999,99", "₹\u00a019,900", "₦\u00a0299,900.00", "R$\u00a0999,90", "¥30,000"],
+    ["Monica Pro Weekly", null, "$4.99", "₺199,99", "₹\u00a0499", "₦\u00a07,900.00", "R$\u00a024,90", "¥700"],
+  ],
+  "you-com": [
+    ["YouPro (Monthly)", "pro", "$19.99", "₺799,99", "₹\u00a01,999", "₦\u00a029,900.00", "R$\u00a099,90", "¥3,000"],
+    ["YouPro (Annual)", "pro-yearly", "$179.99", "₺6.999,99", "₹\u00a019,900", "₦\u00a0299,900.00", "R$\u00a0999,90", "¥25,000"],
+  ],
+  "plaud": [
+    ["Pro Plan(Monthly)", "pro", "$17.99", "₺799,99", "₹\u00a01,999", "₦\u00a029,900.00", "R$\u00a0129,90", "¥3,000"],
+    ["Pro Plan(Annually)", "pro-yearly", ["$99.99", "$99.99"], ["₺4.499,99", "₺4.499,99", "₺4.999,99"], ["₹\u00a09,900", "₹\u00a09,900", "₹\u00a09,900"], ["₦\u00a0149,900.00", "₦\u00a0149,900.00", "₦\u00a0149,900.00"], ["R$\u00a0599,00", "R$\u00a0599,00", "R$\u00a0599,90"], ["¥16,800", "¥16,800", "¥15,000"]],
+    ["Annual Unlimited", "unlimited-yearly", "$239.99", "₺9.999,99", "₹\u00a024,900", "₦\u00a0399,900.00", "R$\u00a01.499,90", "¥40,000"],
+    ["120 Minutes Package", null, "$2.99", "₺199,99", "₹\u00a0299", "₦\u00a04,900.00", "R$\u00a019,90", "¥500"],
+    ["20,000 Credit Pack", null, null, null, null, "₦\u00a0299,900.00", null, null],
+    ["600 Minutes Package", null, "$12.99", "₺799,99", "₹\u00a01,299", null, "R$\u00a079,90", "¥2,000"],
+    ["Unlimited Plan(Annually)", null, ["$239.99", "$239.99"], ["₺9.999,99", "₺12.999,99"], ["₹\u00a024,900", "₹\u00a024,900"], ["₦\u00a0399,900.00", "₦\u00a0399,900.00"], ["R$\u00a01.499,90", "R$\u00a01.499,90"], ["¥40,000", "¥40,000"]],
+    ["Unlimited Plan(Monthly)", null, ["$29.99", "$23.99"], "₺1.299,99", "₹\u00a02,999", "₦\u00a049,900.00", "R$\u00a0149,90", "¥5,000"],
+  ],
+  "speechify": [
+    ["Speechify Premium", "premium-yearly", "$159.99", "₺4.999,99", "₹\u00a014,900", "₦\u00a0129,900.00", "R$\u00a0799,90", "¥22,000"],
+    ["$160 Donation No HD voices", null, "$9.99", "₺66,99", null, "₦\u00a03,600.00", null, null],
+    ["Dyslexia Donation", null, "$139.99", "₺7.999,99", "₹\u00a014,900", null, null, null],
+    ["Premium", null, ["$139.99", "$139.99", "$139.99", "$139.99"], ["₺3.499,99", "₺3.499,99", "₺7.999,99", "₺3.499,99", "₺949,99"], ["₹\u00a014,900", "₹\u00a04,999", "₹\u00a014,900", "₹\u00a011,900"], ["₦\u00a069,900.00", "₦\u00a0229,900.00", "₦\u00a069,900.00", "₦\u00a049,900.00", "₦\u00a069,900.00", "₦\u00a027,900.00"], ["R$\u00a0399,90", "R$\u00a0399,90", "R$\u00a029,90", "R$\u00a0159,90", "R$\u00a0399,90", "R$\u00a0999,90", "R$\u00a0119,90"], ["¥20,000", "¥20,000", "¥22,000", "¥9,000", "¥22,000"]],
+    ["Premium Monthly", null, ["$11.99", "$24.99"], "₺299,99", ["₹\u00a01,199", "₹\u00a0899"], "₦\u00a05,900.00", "R$\u00a033,99", "¥2,000"],
+    ["Speechify Library", null, "$24.99", "₺1.499,99", ["₹\u00a02,499", "₹\u00a02,999"], "₦\u00a039,900.00", "R$\u00a0149,90", ["¥4,000", "¥2,500", "¥5,000"]],
+  ],
+  "viggle": [
+    ["Viggle Pro Plan - Monthly", "pro", "$9.99", "₺399,99", "₹\u00a0999", "₦\u00a014,900.00", "R$\u00a049,90", "¥1,500"],
+    ["Live Plan - Monthly", "live", "$24.99", "₺999,99", "₹\u00a02,499", null, "R$\u00a0129,90", "¥4,000"],
+    ["Live Max Plan - Monthly", "live-max", "$79.99", "₺3.499,99", "₹\u00a07,900", "₦\u00a0129,900.00", "R$\u00a0399,90", "¥13,000"],
+    ["Live Max Plan - Yearly", "live-max-yearly", "$769.00", "₺34.999,99", "₹\u00a079,900", "₦\u00a01,299,000.00", "R$\u00a03.999,90", "¥120,000"],
+    ["Extra credits", null, ["$3.00", "$6.00"], "₺199,99", "₹\u00a0299", ["₦\u00a04,900.00", "₦\u00a09,900.00"], "R$\u00a019,90", "¥500"],
+    ["Extra credits for Live", null, null, "₺999,99", "₹\u00a01,499", "₦\u00a024,900.00", "R$\u00a099,90", "¥2,500"],
+    ["Live Plan - Yearly", null, null, null, null, "₦\u00a0399,900.00", null, null],
+    ["Pro Plan - Weekly", null, "$4.99", "₺229,99", "₹\u00a0499", "₦\u00a07,900.00", "R$\u00a029,90", "¥800"],
+    ["Pro Plan - Yearly", null, "$95.90", "₺3.999,99", "₹\u00a09,900", null, "R$\u00a0499,90", "¥15,000"],
+    ["Viggle Pro Plan - Yearly", null, ["$95.90", "$95.99"], ["₺4.999,99", "₺4.999,99"], ["₹\u00a09,900", "₹\u00a09,900"], ["₦\u00a0149,900.00", "₦\u00a0149,900.00"], ["R$\u00a0599,90", "R$\u00a0599,90"], ["¥15,000", "¥15,000"]],
+  ],
+  "recraft": [
+    ["Basic 1k (Monthly)", "basic", "$11.99", "₺599,99", "₹\u00a01,199", "₦\u00a019,900.00", "R$\u00a079,90", "¥2,000"],
+    ["Pro 2k (Monthly)", "pro-2k", "$20.00", "₺999,99", "₹\u00a01,999", null, "R$\u00a0129,90", "¥3,000"],
+    ["Pro 4k (Monthly)", "pro-4k", "$40.00", "₺1.999,99", "₹\u00a03,999", "₦\u00a069,900.00", "R$\u00a0249,90", null],
+    ["Basic 1k (Yearly)", "basic-yearly", "$119.99", null, null, null, "R$\u00a0799,90", "¥20,000"],
+    ["Pro 2k (Yearly)", "pro-2k-yearly", "$191.99", null, null, "₦\u00a0299,900.00", "R$\u00a01.199,90", null],
+    ["Pro 4k (Yearly)", "pro-4k-yearly", "$384.99", "₺19.999,99", "₹\u00a039,900", "₦\u00a0599,900.00", null, "¥60,000"],
+    ["1600 Credits", null, "$16.00", "₺999,99", "₹\u00a01,499", "₦\u00a024,900.00", "R$\u00a099,90", "¥2,500"],
+    ["200 Credits", null, "$2.00", "₺119,99", "₹\u00a0199", "₦\u00a03,200.00", "R$\u00a012,90", "¥300"],
+    ["400 Credits", null, "$4.00", "₺249,99", "₹\u00a0399", "₦\u00a06,900.00", "R$\u00a024,90", "¥600"],
+    ["800 Credits", null, "$8.00", "₺499,99", "₹\u00a0799", "₦\u00a012,900.00", "R$\u00a049,90", "¥1,300"],
+    ["Pro 8k (Monthly)", null, null, "₺3.999,99", "₹\u00a07,900", "₦\u00a0129,900.00", null, "¥13,000"],
+    ["Pro 8k (Yearly)", null, null, "₺39.999,99", "₹\u00a079,900", "₦\u00a01,199,000.00", "R$\u00a04.999,90", "¥120,000"],
+  ],
+};
+
+test("six regional purchase lists select only the eligible second-batch plans without price ties or anomalies", () => {
+  // Quote units per USD. Frankfurter 2026-12-10; NGN from Open ER 2026-12-11.
+  const markets = [
+    ["US", "USD", 1], ["TR", "TRY", 51.098], ["IN", "INR", 92.78],
+    ["NG", "NGN", 1376.980312], ["BR", "BRL", 5.7119], ["JP", "JPY", 161.2],
+  ];
+  const coveredPlans = new Set();
+  let selectedOffers = 0;
+  let capturedItems = 0;
+  for (const [product, rows] of Object.entries(batch2StorefrontItems)) {
+    const spec = planSpecs[product];
+    for (const [index, [region, countryCurrency, rate]] of markets.entries()) {
+      const items = [];
+      const expectedSlugs = new Set();
+      for (const [name, expectedSlug, ...prices] of rows) {
+        const price = prices[index];
+        if (price === null) continue;
+        const resolved = resolvePlanSpec(spec, name);
+        assert.equal(resolved?.slug ?? null, expectedSlug, `${product}/${region}: ${name}`);
+        if (resolved) expectedSlugs.add(expectedSlug);
+        for (const priceText of Array.isArray(price) ? price : [price]) {
+          items.push({name, priceText});
+        }
+      }
+      const {selected, invalidPlanSlugs} = selectBestItemPerPlan(items, spec, countryCurrency);
+      assert.deepEqual(invalidPlanSlugs, [], `${product}/${region}`);
+      assert.deepEqual(new Set(selected.keys()), expectedSlugs, `${product}/${region}`);
+      capturedItems += items.length;
+      selectedOffers += selected.size;
+      for (const [slug, entry] of selected) {
+        assert.equal(entry.currency, countryCurrency);
+        assert.ok(entry.priceSelection.variantCount >= 1);
+        const anomaly = evaluateObservationAnomaly({
+          countryCurrency, observedCurrency: entry.currency,
+          convertedUsd: Number((entry.rawPrice / rate).toFixed(2)),
+          originalPriceText: entry.item.priceText, planSpec: entry.planSpec, priceSelection: entry.priceSelection,
+        });
+        assert.equal(anomaly.flag, false, `${product}/${slug}/${region}: ${anomaly.reason}`);
+        coveredPlans.add(`${product}/${slug}`);
+      }
+    }
+  }
+  assert.equal(capturedItems, 456);
+  assert.equal(selectedOffers, 170);
+  assert.equal(coveredPlans.size, 30);
 });

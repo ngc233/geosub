@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.46.0 - Unreleased
+
+- Add 30 App Store subscription plans across Adobe Firefly, Wispr Flow, Lovable, QuillBot, Monica, You.com, Plaud, Speechify, Viggle, and Recraft. The batch seed registers the products and plans for review and binds 20 collection jobs to the Apple App Store source.
+- Add official artwork, search aliases, and Chinese and English plan comparisons. The catalog uses exact purchase titles and leaves unlisted regional offers empty.
+- Register one-way content-reader rollback compatibility from 2.46.0 to the 2.45.1 production baseline (`d31bcb1`), 2.45.0 (`5bcf506`), and the retained rollback targets.
+
 ## 2.45.1 - Unreleased
 
 This release candidate has not been deployed to production.
