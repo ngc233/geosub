@@ -646,7 +646,7 @@
       "anchor": "publish_product"
     },
     "price_review": {
-      "path": "geosub-backend/sql/schema/006_price_observation_review_functions.sql",
+      "path": "geosub-backend/sql/schema/064_price_review_platform_isolation.sql",
       "anchor": "approve_price_observation"
     },
     "lifecycle_sql": {
@@ -1739,6 +1739,14 @@
       "tables": [
         "plans",
         "products"
+      ]
+    },
+    {
+      "path": "geosub-backend/sql/schema/064_price_review_platform_isolation.sql",
+      "classification": "schema_or_function_definition",
+      "tables": [
+        "price_observations",
+        "region_prices"
       ]
     }
   ],
