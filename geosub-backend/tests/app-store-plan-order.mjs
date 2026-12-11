@@ -106,17 +106,27 @@ export async function verifyAppStorePlanOrder(db) {
     assert.equal(after.get(key)?.decision, differentCycles ? "auto_approve" : "manual_review", key);
   }
 
-  // Manus ranks Pro below its legacy Plus tier while its Pro price midpoint is higher.
-  // Report that catalog discrepancy explicitly; exclude it only from the all-other-plans check.
+  const manus = catalogSamples.filter(fixture => fixture.product === "manus");
+  assert.deepEqual(Object.fromEntries(manus.map(fixture => [fixture.plan, fixture.rank])),
+    { basic: 10, plus: 20, pro: 30 }, "Manus monthly plan order");
+  // Replay the previous catalog ranks with the same reviewer, prices and sampling intervals.
+  const previousManusRanks = { basic: 10, plus: 30, pro: 20 };
+  const oldManus = await collectDecisions(db, manus.map(fixture => ({
+    ...fixture, rank: previousManusRanks[fixture.plan],
+  })));
+  const oldManusConflicts = [...oldManus].filter(([, row]) => row.reason_code === conflict)
+    .map(([key]) => key).sort();
+  assert.deepEqual(oldManusConflicts, ["manus/plus", "manus/pro"]);
+  for (const key of oldManusConflicts) assert.equal(oldManus.get(key).decision, "manual_review", key);
+  assert.equal(oldManus.get("manus/basic").reason_code, consensus);
+
   const remainingCatalogConflicts = [];
   for (const fixture of catalogSamples) {
     const key = fixture.product + "/" + fixture.plan;
     const row = after.get(key);
-    if (row.reason_code === conflict && ["manus/plus", "manus/pro"].includes(key)) {
-      remainingCatalogConflicts.push(key);
-    } else {
-      assert.equal(row.reason_code, consensus, key);
-    }
+    if (row.reason_code === conflict) remainingCatalogConflicts.push(key);
+    assert.equal(row.reason_code, consensus, key);
+    assert.equal(row.decision, "auto_approve", key);
   }
   return {
     catalogProducts: Object.keys(catalog).length,
@@ -124,7 +134,8 @@ export async function verifyAppStorePlanOrder(db) {
     catalogObservationsPerRun: catalogSamples.length * 3,
     originalOrderConflicts: originalConflicts.length,
     remainingOriginalOrderConflicts: 0,
-    remainingCatalogConflicts: remainingCatalogConflicts.sort(),
+    previousManusOrderConflicts: oldManusConflicts,
+    remainingCatalogConflicts,
     syntheticControls: controls.length,
   };
 }

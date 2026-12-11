@@ -184,13 +184,33 @@ SELECT
 FROM latest_by_quote;")"
 IFS='|' read -r fx_currencies fx_latest fx_stale <<< "$fx_state"
 
-collector_state="$(psql_scalar "SELECT
+collector_state="$(psql_scalar "WITH live_runs AS (
+  SELECT run.job_id,
+    CASE
+      WHEN run.raw_payload ->> 'state' = 'queued_from_admin'
+        THEN COALESCE(run.raw_payload ->> 'dispatch_mode', 'spawn') <> 'queue'
+          AND run.started_at < NOW() - INTERVAL '3 minutes'
+      WHEN run.raw_payload ->> 'state' = 'worker_claimed'
+        THEN COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'worker_claimed_at', 'timestamptz')
+          THEN (run.raw_payload ->> 'worker_claimed_at')::timestamptz END, run.started_at)
+          < NOW() - INTERVAL '3 minutes'
+      ELSE COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'runner_started_at', 'timestamptz')
+        THEN (run.raw_payload ->> 'runner_started_at')::timestamptz END, run.started_at)
+        < NOW() - INTERVAL '20 minutes'
+    END AS stale
+  FROM collector_job_runs run
+  WHERE run.status = 'running'
+)
+SELECT
   COALESCE(MAX(started_at)::text, 'missing') || '|' ||
   COUNT(*) FILTER (WHERE status = 'succeeded' AND started_at >= NOW() - INTERVAL '24 hours')::text || '|' ||
   COUNT(*) FILTER (WHERE status = 'failed' AND started_at >= NOW() - INTERVAL '24 hours')::text || '|' ||
-  COUNT(*) FILTER (WHERE status = 'running' AND started_at < NOW() - INTERVAL '20 minutes')::text
+  (SELECT COUNT(*) FROM live_runs WHERE stale)::text || '|' ||
+  (SELECT COUNT(*) FROM collector_jobs job
+   WHERE job.status = 'active' AND job.next_run_at < NOW() - INTERVAL '2 hours'
+     AND NOT EXISTS (SELECT 1 FROM live_runs WHERE job_id = job.id AND NOT stale))::text AS collector_state
 FROM collector_job_runs;")"
-IFS='|' read -r collector_latest collector_succeeded_24h collector_failed_24h collector_stale_running <<< "$collector_state"
+IFS='|' read -r collector_latest collector_succeeded_24h collector_failed_24h collector_stale_running overdue_collector_jobs <<< "$collector_state"
 
 collector_failure_rows="$(psql_rows "SELECT
   COALESCE(product.slug, 'unknown'),
@@ -231,10 +251,6 @@ missing_task_success="$(psql_scalar "WITH expected(task_key, max_age_hours) AS (
   SELECT 1 FROM system_task_runs run WHERE run.task_key = expected.task_key
   AND run.status = 'succeeded' AND run.finished_at >= NOW() - make_interval(hours => expected.max_age_hours)
 );")"
-overdue_collector_jobs="$(psql_scalar "SELECT COUNT(*) FROM collector_jobs job
-WHERE job.status = 'active' AND job.next_run_at < NOW() - INTERVAL '2 hours'
-AND NOT EXISTS (SELECT 1 FROM collector_job_runs run WHERE run.job_id = job.id
-AND run.status = 'running' AND run.started_at >= NOW() - INTERVAL '20 minutes');")"
 unrecovered_collector_jobs="$(psql_scalar "SELECT COUNT(*) FROM (
 SELECT DISTINCT ON (run.job_id) run.status FROM collector_job_runs run JOIN collector_jobs job ON job.id = run.job_id WHERE job.status <> 'archived' ORDER BY run.job_id, run.started_at DESC, run.id DESC
 ) latest WHERE status = 'failed';")"

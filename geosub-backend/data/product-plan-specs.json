@@ -336,7 +336,7 @@
           "manus pro",
           "pro"
         ],
-        "sort_order": 20,
+        "sort_order": 30,
         "price_selection_strategy": "lowest_in_expected_range",
         "expected_monthly_usd_min": 12,
         "expected_monthly_usd_max": 140
@@ -350,7 +350,7 @@
           "manus plus monthly",
           "manus plus - monthly"
         ],
-        "sort_order": 30,
+        "sort_order": 20,
         "expected_monthly_usd_min": 8,
         "expected_monthly_usd_max": 70
       }
