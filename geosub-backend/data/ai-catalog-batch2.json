@@ -1,0 +1,348 @@
+{
+  "version": 1,
+  "category": "ai",
+  "catalog_source": "ai-catalog-batch2",
+  "scope": "Official App Store AI subscriptions (Batch 2, 10 products)",
+  "products": [
+    {
+      "slug": "adobe-firefly",
+      "name": "Adobe Firefly",
+      "category": "ai",
+      "provider": "Adobe Inc.",
+      "description": "Compare Adobe Firefly subscription prices across regional App Store listings.",
+      "official_url": "https://www.adobe.com/products/firefly/plans.html",
+      "sort_order": 555,
+      "app_store": {
+        "id": "6742595426",
+        "bundle_id": "com.adobe.firefly.ios",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "mobile",
+          "name": "Adobe Firefly Mobile",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "mobile-yearly",
+          "name": "Adobe Firefly Mobile (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "wispr-flow",
+      "name": "Wispr Flow",
+      "category": "ai",
+      "provider": "Wispr AI INC",
+      "description": "Compare Wispr Flow subscription prices across regional App Store listings.",
+      "official_url": "https://wisprflow.ai/pricing",
+      "sort_order": 560,
+      "app_store": {
+        "id": "6497229487",
+        "bundle_id": "com.wispr.flowapp",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "Wispr Flow Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Wispr Flow Pro (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "lovable",
+      "name": "Lovable",
+      "category": "ai",
+      "provider": "Lovable Labs Incorporated",
+      "description": "Compare Lovable subscription prices across regional App Store listings.",
+      "official_url": "https://lovable.dev/pricing",
+      "sort_order": 565,
+      "app_store": {
+        "id": "6757471107",
+        "bundle_id": "dev.lovable.build",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "Lovable Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "business",
+          "name": "Lovable Business",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "quillbot",
+      "name": "QuillBot",
+      "category": "ai",
+      "provider": "QuillBot, a Learneo Inc. business",
+      "description": "Compare QuillBot subscription prices across regional App Store listings.",
+      "official_url": "https://quillbot.com/upgrade",
+      "sort_order": 570,
+      "app_store": {
+        "id": "6463116243",
+        "bundle_id": "com.quillbot.app",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "premium",
+          "name": "QuillBot Premium",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "premium-yearly",
+          "name": "QuillBot Premium (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "monica",
+      "name": "Monica",
+      "category": "ai",
+      "provider": "BUTTERFLY EFFECT PTE. LTD.",
+      "description": "Compare Monica subscription prices across regional App Store listings.",
+      "official_url": "https://monica.im/pricing",
+      "sort_order": 575,
+      "app_store": {
+        "id": "6450770590",
+        "bundle_id": "im.monica.app.monica",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "Monica Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-plus",
+          "name": "Monica Pro+",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "unlimited",
+          "name": "Monica Unlimited",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Monica Pro (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        },
+        {
+          "slug": "pro-plus-yearly",
+          "name": "Monica Pro+ (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 50
+        },
+        {
+          "slug": "unlimited-yearly",
+          "name": "Monica Unlimited (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 60
+        }
+      ]
+    },
+    {
+      "slug": "you-com",
+      "name": "You.com",
+      "category": "ai",
+      "provider": "SuSea, Inc.",
+      "description": "Compare You.com subscription prices across regional App Store listings.",
+      "official_url": "https://you.com/plans",
+      "sort_order": 580,
+      "app_store": {
+        "id": "1600782099",
+        "bundle_id": "org.you.ios.Fennec",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "YouPro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "YouPro (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "plaud",
+      "name": "Plaud",
+      "category": "ai",
+      "provider": "PLAUD LLC",
+      "description": "Compare Plaud subscription prices across regional App Store listings.",
+      "official_url": "https://www.plaud.ai/pages/plaud-ai-membership",
+      "sort_order": 585,
+      "app_store": {
+        "id": "6450364080",
+        "bundle_id": "ai.plaud.ios.plaud",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "Plaud Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Plaud Pro (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        },
+        {
+          "slug": "unlimited-yearly",
+          "name": "Plaud Unlimited (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "speechify",
+      "name": "Speechify",
+      "category": "ai",
+      "provider": "Speechify Inc.",
+      "description": "Compare Speechify subscription prices across regional App Store listings.",
+      "official_url": "https://speechify.com/pricing/",
+      "sort_order": 590,
+      "app_store": {
+        "id": "1209815023",
+        "bundle_id": "com.cliffweitzman.speechifyMobile2",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "premium-yearly",
+          "name": "Speechify Premium (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 10
+        }
+      ]
+    },
+    {
+      "slug": "viggle",
+      "name": "Viggle",
+      "category": "ai",
+      "provider": "WarpEngine Canada Inc.",
+      "description": "Compare Viggle subscription prices across regional App Store listings.",
+      "official_url": "https://viggle.ai/pricing",
+      "sort_order": 595,
+      "app_store": {
+        "id": "6503272013",
+        "bundle_id": "com.warpengine.viggle",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "Viggle Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "live",
+          "name": "Viggle Live",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "live-max",
+          "name": "Viggle Live Max",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "live-max-yearly",
+          "name": "Viggle Live Max (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        }
+      ]
+    },
+    {
+      "slug": "recraft",
+      "name": "Recraft",
+      "category": "ai",
+      "provider": "Recraft, Inc.",
+      "description": "Compare Recraft subscription prices across regional App Store listings.",
+      "official_url": "https://www.recraft.ai/pricing",
+      "sort_order": 600,
+      "app_store": {
+        "id": "6502416347",
+        "bundle_id": "ai.recraft",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "basic",
+          "name": "Recraft Basic",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-2k",
+          "name": "Recraft Pro 2K",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "pro-4k",
+          "name": "Recraft Pro 4K",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "basic-yearly",
+          "name": "Recraft Basic (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        },
+        {
+          "slug": "pro-2k-yearly",
+          "name": "Recraft Pro 2K (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 50
+        },
+        {
+          "slug": "pro-4k-yearly",
+          "name": "Recraft Pro 4K (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 60
+        }
+      ]
+    }
+  ]
+}

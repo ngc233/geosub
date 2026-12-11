@@ -1821,5 +1821,415 @@
         "expected_monthly_usd_max": 450
       }
     ]
+  },
+  "adobe-firefly": {
+    "name": "Adobe Firefly",
+    "app_store_id": "6742595426",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6742595426",
+    "plans": [
+      {
+        "slug": "mobile",
+        "name": "Adobe Firefly Mobile",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Adobe Firefly Mobile Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 2.5,
+        "expected_monthly_usd_max": 15
+      },
+      {
+        "slug": "mobile-yearly",
+        "name": "Adobe Firefly Mobile (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Adobe Firefly Mobile Yearly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 25,
+        "expected_monthly_usd_max": 120
+      }
+    ]
+  },
+  "wispr-flow": {
+    "name": "Wispr Flow",
+    "app_store_id": "6497229487",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6497229487",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "Wispr Flow Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro Monthly Plan"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 2.5,
+        "expected_monthly_usd_max": 30
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Wispr Flow Pro (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro Annual Plan"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 25,
+        "expected_monthly_usd_max": 260
+      }
+    ]
+  },
+  "lovable": {
+    "name": "Lovable",
+    "app_store_id": "6757471107",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6757471107",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "Lovable Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro Plan"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 20,
+        "expected_monthly_usd_max": 85
+      },
+      {
+        "slug": "business",
+        "name": "Lovable Business",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Business Plan"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 45,
+        "expected_monthly_usd_max": 165
+      }
+    ]
+  },
+  "quillbot": {
+    "name": "QuillBot",
+    "app_store_id": "6463116243",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6463116243",
+    "plans": [
+      {
+        "slug": "premium",
+        "name": "QuillBot Premium",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Monthly Plan"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 35
+      },
+      {
+        "slug": "premium-yearly",
+        "name": "QuillBot Premium (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Annual Plan"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 25,
+        "expected_monthly_usd_max": 180
+      }
+    ]
+  },
+  "monica": {
+    "name": "Monica",
+    "app_store_id": "6450770590",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6450770590",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "Monica Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Monica Pro Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 22
+      },
+      {
+        "slug": "pro-plus",
+        "name": "Monica Pro+",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Monica Pro+ Monthly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 42
+      },
+      {
+        "slug": "unlimited",
+        "name": "Monica Unlimited",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Unlimited Monthly"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 11,
+        "expected_monthly_usd_max": 55
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Monica Pro (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Monica Pro Yearly"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 45,
+        "expected_monthly_usd_max": 190
+      },
+      {
+        "slug": "pro-plus-yearly",
+        "name": "Monica Pro+ (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Monica Pro+ Yearly"
+        ],
+        "sort_order": 50,
+        "expected_monthly_usd_min": 90,
+        "expected_monthly_usd_max": 360
+      },
+      {
+        "slug": "unlimited-yearly",
+        "name": "Monica Unlimited (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Unlimited Yearly"
+        ],
+        "sort_order": 60,
+        "expected_monthly_usd_min": 95,
+        "expected_monthly_usd_max": 380
+      }
+    ]
+  },
+  "you-com": {
+    "name": "You.com",
+    "app_store_id": "1600782099",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id1600782099",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "YouPro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "YouPro (Monthly)"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 42
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "YouPro (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "YouPro (Annual)"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 85,
+        "expected_monthly_usd_max": 340
+      }
+    ]
+  },
+  "plaud": {
+    "name": "Plaud",
+    "app_store_id": "6450364080",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6450364080",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "Plaud Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro Plan(Monthly)"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 9,
+        "expected_monthly_usd_max": 45
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Plaud Pro (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro Plan(Annually)"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 55,
+        "expected_monthly_usd_max": 220
+      },
+      {
+        "slug": "unlimited-yearly",
+        "name": "Plaud Unlimited (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Annual Unlimited"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 130,
+        "expected_monthly_usd_max": 460
+      }
+    ]
+  },
+  "speechify": {
+    "name": "Speechify",
+    "app_store_id": "1209815023",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id1209815023",
+    "plans": [
+      {
+        "slug": "premium-yearly",
+        "name": "Speechify Premium (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Speechify Premium"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 45,
+        "expected_monthly_usd_max": 290
+      }
+    ]
+  },
+  "viggle": {
+    "name": "Viggle",
+    "app_store_id": "6503272013",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6503272013",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "Viggle Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Viggle Pro Plan - Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 24
+      },
+      {
+        "slug": "live",
+        "name": "Viggle Live",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Live Plan - Monthly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 12,
+        "expected_monthly_usd_max": 55
+      },
+      {
+        "slug": "live-max",
+        "name": "Viggle Live Max",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Live Max Plan - Monthly"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 40,
+        "expected_monthly_usd_max": 165
+      },
+      {
+        "slug": "live-max-yearly",
+        "name": "Viggle Live Max (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Live Max Plan - Yearly"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 420,
+        "expected_monthly_usd_max": 1450
+      }
+    ]
+  },
+  "recraft": {
+    "name": "Recraft",
+    "app_store_id": "6502416347",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6502416347",
+    "plans": [
+      {
+        "slug": "basic",
+        "name": "Recraft Basic",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Basic 1k (Monthly)"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 6,
+        "expected_monthly_usd_max": 28
+      },
+      {
+        "slug": "pro-2k",
+        "name": "Recraft Pro 2K",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro 2k (Monthly)"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 10,
+        "expected_monthly_usd_max": 45
+      },
+      {
+        "slug": "pro-4k",
+        "name": "Recraft Pro 4K",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro 4k (Monthly)"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 20,
+        "expected_monthly_usd_max": 85
+      },
+      {
+        "slug": "basic-yearly",
+        "name": "Recraft Basic (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Basic 1k (Yearly)"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 60,
+        "expected_monthly_usd_max": 240
+      },
+      {
+        "slug": "pro-2k-yearly",
+        "name": "Recraft Pro 2K (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro 2k (Yearly)"
+        ],
+        "sort_order": 50,
+        "expected_monthly_usd_min": 100,
+        "expected_monthly_usd_max": 380
+      },
+      {
+        "slug": "pro-4k-yearly",
+        "name": "Recraft Pro 4K (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro 4k (Yearly)"
+        ],
+        "sort_order": 60,
+        "expected_monthly_usd_min": 200,
+        "expected_monthly_usd_max": 760
+      }
+    ]
   }
 }

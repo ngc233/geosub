@@ -1504,6 +1504,356 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  "adobe-firefly": {
+    summary:
+      "Adobe Firefly 可在手机上用文字提示生成图像，也能编辑已有图片。本页只比较 Adobe 官方 iOS 应用内的 Mobile 月付和年付订阅。桌面端 Creative Cloud 网页套餐的应用权益与生成积分额度可能与 Mobile 不同。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Adobe Firefly 官方 App Store 内购列表",
+    plans: {
+      mobile: {
+        bestFor:
+          "希望用手机为一次活动生成配图，接下来是否继续使用还要看项目安排的创作者。",
+        difference:
+          "Mobile Monthly 按月续订，适合按一个月的创作需求核算开支。结账时可查当期包含的生成积分。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/adobe-firefly-ai-generator/id6742595426",
+      },
+      "mobile-yearly": {
+        bestFor:
+          "全年持续在手机上制作视觉素材，已了解自己通常要消耗多少生成积分的创作者。",
+        difference:
+          "Mobile Yearly 是同一移动档位的年付选项。比较各地区续费时看整年的金额，积分发放周期另以应用内说明为准。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/adobe-firefly-ai-generator/id6742595426",
+      },
+    },
+  },
+  "wispr-flow": {
+    summary:
+      "Wispr Flow 把口述内容转成可编辑的文字，可用来写邮件、消息或初稿。Pro 面向经常听写、容易用完免费字数的人。App Store 分别列出月付和年付的 Pro，选择时可以用平时的听写频率来衡量合适的续订周期。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Wispr Flow 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "集中几周口述采访笔记、草拟长邮件，想先看日常听写能节省多少打字时间的人。",
+        difference:
+          "Pro 月付提供不限字数的听写，可逐月决定是否续订。适合先体验一个完整工作月再评估长期需求。",
+        sourceUrl:
+          "https://wisprflow.ai/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "每天口述消息和工作文稿，已确定会在全年持续使用听写工具的作者或专业人士。",
+        difference:
+          "Pro 年付延长的是计费周期，核心仍是 Pro 的不限字数听写。把整年标价与预计会使用的月数一起比较。",
+        sourceUrl:
+          "https://wisprflow.ai/pricing",
+      },
+    },
+  },
+  lovable: {
+    summary:
+      "Lovable 可按自然语言描述创建和修改网站与应用，工作区用积分支付构建等操作。本页比较应用内按月续订的 Pro 与 Business。独立发布项目时可看自定义域名，团队采用统一身份登录时还要核对工作区管理功能。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Lovable 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "准备把原型发布到自有域名，并按月迭代页面或功能的独立开发者和小型项目团队。",
+        difference:
+          "Pro 支持为项目连接自定义域名，并为工作区提供构建用量。按项目的开发节奏选择合适的月度额度。",
+        sourceUrl:
+          "https://docs.lovable.dev/introduction/subscription-plans",
+      },
+      business: {
+        bestFor:
+          "由多人参与开发、需要同事用统一身份登录，并希望集中管理工作区访问权限的团队。",
+        difference:
+          "Business 在 Pro 的发布功能上增加工作区单点登录。两档都是月付，有统一登录要求时应优先核对这项能力。",
+        sourceUrl:
+          "https://docs.lovable.dev/introduction/subscription-plans",
+      },
+    },
+  },
+  quillbot: {
+    summary:
+      "QuillBot 提供改写和语法检查工具，适合对照同一句话的不同表达。Premium 增加了改写模式。本页比较该档的月付与年付订阅，短期交稿可按项目月份核算，长期写作则可结合全年修改文稿的频率比较。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 QuillBot 官方套餐说明",
+    plans: {
+      premium: {
+        bestFor:
+          "正在修改一篇论文或一组求职文书，希望在交稿前集中使用多种改写模式的人。",
+        difference:
+          "Monthly Plan 为按月续订的 Premium，可在一个编辑周期中切换改写模式，对照措辞与语气。",
+        sourceUrl:
+          "https://quillbot.com/upgrade",
+      },
+      "premium-yearly": {
+        bestFor:
+          "整个学年都要润色文章，或工作中每周需要反复修改报告、邮件和长文的写作者。",
+        difference:
+          "Annual Plan 将同一 Premium 档改为按年续订，适合跨多个写作项目使用。比较时看年度续费总额。",
+        sourceUrl:
+          "https://quillbot.com/upgrade",
+      },
+    },
+  },
+  monica: {
+    summary:
+      "Monica 将模型对话、写作和文档处理放在一个助手中。其 iOS 内购把 Pro、Pro+ 和 Unlimited 分别列为月付与年付。网页套餐的名称可能不同，选择前可在应用中按自己常用的模型核对查询次数、积分和使用限制。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Monica 官方 App Store 内购列表",
+    plans: {
+      pro: {
+        bestFor:
+          "主要用 Monica 起草邮件、处理日常问答，想先用一个月估算查询量的个人。",
+        difference:
+          "Pro Monthly 是这三档中的基础付费月订阅。可先将常用模型的查询额度与自己的一个月用量对照。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "pro-plus": {
+        bestFor:
+          "经常在多个模型间切换，正在评估基础 Pro 的查询和积分安排是否够用的人。",
+        difference:
+          "Pro+ Monthly 是独立于 Pro 的进阶月付条目，适合先按月核对两档在具体模型与积分上的差异。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      unlimited: {
+        bestFor:
+          "工作高峰连续数周需要密集使用模型，愿意先核对各项使用条件再订阅的用户。",
+        difference:
+          "Unlimited Monthly 是本页最高档的月付条目。具体模型仍可能受查询频率或积分规则约束，需查看应用内条款。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "pro-yearly": {
+        bestFor:
+          "日常持续使用 Monica，并已按实际用量确认基础 Pro 能覆盖全年工作习惯的人。",
+        difference:
+          "Pro Yearly 按年续订基础 Pro。比较时查看完整年度费用，并单独核对应用中查询或积分的刷新周期。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "pro-plus-yearly": {
+        bestFor:
+          "长期在多个模型之间对照回答，并已在应用中确认 Pro+ 权益适合自己的用户。",
+        difference:
+          "Pro+ Yearly 保留中间档位、改为按年结算。核对完整的 Pro+ 名称，可与同为年付的 Pro 和 Unlimited 区分。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "unlimited-yearly": {
+        bestFor:
+          "全年从事密集文档处理或模型对话，已核对 Unlimited 各项限制并计划长期使用的人。",
+        difference:
+          "Unlimited Yearly 按年结算本页最高档。比较各地区时使用整年金额，并查看常用工具各自的实际用量规则。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+    },
+  },
+  "you-com": {
+    summary:
+      "You.com 可在对话中结合网页检索回答问题，适合查找资料并回看引用来源。本页比较官方 iOS 应用列出的 YouPro 月付与年付。研究项目的持续时间、所用模型与查询需求，可帮助判断哪种续订周期合适。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 You.com 官方 App Store 内购列表",
+    plans: {
+      pro: {
+        bestFor:
+          "要为短期研究项目搜索资料、比较说法和检查引用来源，准备逐月安排预算的人。",
+        difference:
+          "YouPro (Monthly) 按月续订应用内的 YouPro，便于在集中调研阶段结束时重新评估订阅需求。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+      },
+      "pro-yearly": {
+        bestFor:
+          "每周都要搜集行业资料或复核文章来源，并已确定会全年使用这款搜索工具的人。",
+        difference:
+          "YouPro (Annual) 是同一档位的年付条目。比较各地区标价时应对照完整年度续订金额。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+      },
+    },
+  },
+  plaud: {
+    summary:
+      "Plaud 会员可将录音转写为文字并整理摘要。本页比较 App Store 公开页可稳定区分的 Pro 月付、Pro 年付和 Annual Unlimited 年付会员标价。录音设备机身和一次性购买的转写分钟包不计入会员价格。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Plaud 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "每月有一批采访或会议录音要整理，希望按月比较实际时长与转写配额的用户。",
+        difference:
+          "Pro 月付按月续订，并有每月转写分钟额度。可用近期录音的合计时长判断这一档是否够用。",
+        sourceUrl:
+          "https://support.plaud.ai/hc/en-us/articles/11476636337295-What-s-the-difference-between-Extra-Minutes-and-the-Starter-Pro-and-Unlimited-plans",
+      },
+      "pro-yearly": {
+        bestFor:
+          "全年固定录制课程、访谈或例会，录音量通常在 Pro 每月转写额度内的人。",
+        difference:
+          "Pro 年付按年结算，转写分钟仍按月分配。比较年度费用时，也要看录音最多的单月是否会超过额度。",
+        sourceUrl:
+          "https://support.plaud.ai/hc/en-us/articles/11476636337295-What-s-the-difference-between-Extra-Minutes-and-the-Starter-Pro-and-Unlimited-plans",
+      },
+      "unlimited-yearly": {
+        bestFor:
+          "全年处理大量长会议或长访谈，预计会经常超过 Pro 月度转写分钟额度的人。",
+        difference:
+          "Annual Unlimited 是按年续订的高用量会员，区别在于可转写的时长。官方说明另列单日可处理的上限。",
+        sourceUrl:
+          "https://support.plaud.ai/hc/en-us/articles/11476636337295-What-s-the-difference-between-Extra-Minutes-and-the-Starter-Pro-and-Unlimited-plans",
+      },
+    },
+  },
+  speechify: {
+    summary:
+      "Speechify 可把网页、文档和图书读出声。App Store 的月付档有多组同名不同价的旧内购条目，本页仅比较标题与价格均可唯一识别的 Speechify Premium 年度订阅标价，便于对照不同地区的同一档位。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Speechify 官方套餐说明",
+    plans: {
+      "premium-yearly": {
+        bestFor:
+          "常年通过听读消化书籍和论文，需要比基础朗读更多的语音选择和播放速度的人。",
+        difference:
+          "年度 Premium 提供更多朗读声音和更高的播放速度。本页使用 Speechify Premium 这一内购标题比较整年订阅费用。",
+        sourceUrl:
+          "https://speechify.com/pricing/",
+      },
+    },
+  },
+  viggle: {
+    summary:
+      "Viggle 可根据参考动作制作角色短片，也可让角色跟随镜头实时表演。本页比较 Pro、Live、Live Max 月付及 Live Max 年付。App Store 上同名的 Pro 年付条目有多个价格并列，暂不纳入自动比价。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Viggle 官方 App Store 内购列表",
+    plans: {
+      pro: {
+        bestFor:
+          "准备在短期项目中用参考动作制作角色片段，主要工作是生成和剪辑视频的创作者。",
+        difference:
+          "Viggle Pro 按月续订，适合按生成短片的需要评估。同周期另外列有面向实时角色表演的 Live 系列。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+      live: {
+        bestFor:
+          "想在一段时间内试播虚拟角色，让角色跟随镜头前的动作和表情实时表演的人。",
+        difference:
+          "Live Plan 按月续订，适合评估实时角色动画。若要进行较长直播，应对照应用内 Live 与 Live Max 的单场限制。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+      "live-max": {
+        bestFor:
+          "一个月内有多场较长的角色直播，需要先核对单场时长是否覆盖排练与正式演出的人。",
+        difference:
+          "Live Max 是 Live 系列中的高阶月付档。两档都按月续订，选择前可对照单场直播时长和自己的排期。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+      "live-max-yearly": {
+        bestFor:
+          "全年定期直播同一组虚拟角色，已用实际节目确认 Live Max 能满足单场需求的团队。",
+        difference:
+          "Live Max 年付提供同一实时表演档位的年度计费选项。比较跨地区的标价时使用完整年度订阅金额。",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+    },
+  },
+  recraft: {
+    summary:
+      "Recraft 可生成和编辑位图与矢量图，套餐以积分规格区分。部分地区的 App Store 公开列表仅展示前 10 项内购。个别地区未列出的高阶或年付档位会留空，不补默认值。比较时请同时核对规格名称与计费周期。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Recraft 官方套餐说明",
+    plans: {
+      basic: {
+        bestFor:
+          "每月制作少量插画或图标，想先按照实际使用的设计工具估算积分消耗的用户。",
+        difference:
+          "Basic 1k 是本页起步的月付积分档。不同模型和编辑操作的扣点不同，可先记录完成一幅作品的实际用量。",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-2k": {
+        bestFor:
+          "经常为一套视觉素材生成多个草案，预计 Basic 规格不足、希望按月调整预算的人。",
+        difference:
+          "Pro 2k 是介于 Basic 1k 与 Pro 4k 之间的月付积分档，适合对照同一组设计任务的预计扣点量。",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-4k": {
+        bestFor:
+          "一个项目月内要反复生成多个系列的插图、替换素材并测试设计变体的创作者。",
+        difference:
+          "Pro 4k 是本页月付选项中较大的积分规格，适合对照集中制作期间的用量。4k 标在套餐名中表示积分档。",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "basic-yearly": {
+        bestFor:
+          "每个月都有少量固定的图标或插图任务，已确认 Basic 规格足够并打算全年使用的人。",
+        difference:
+          "Basic 1k 年付保留入门积分档，按年度续订。可先用一个常规月份的任务量核对规格，再比较整年费用。",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-2k-yearly": {
+        bestFor:
+          "全年都在更新品牌视觉素材，已核对平时的设计迭代量落在中档积分规格内的团队。",
+        difference:
+          "Pro 2k 年付把中档积分规格改为按年续订。与同周期的 Pro 4k 比较时，可用每月实际扣点判断所需规格。",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-4k-yearly": {
+        bestFor:
+          "全年大量制作视觉素材，每个制作周期都需要多轮图像生成或矢量编辑的设计团队。",
+        difference:
+          "Pro 4k 年付是本页整年续订的较大积分规格。评估它与年付 Pro 2k 的差异时，要同时对照实际用量与整年总额。",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+    },
+  },
 };
 
 const en: EditorialExpansion = {
@@ -3004,6 +3354,356 @@ const en: EditorialExpansion = {
           "Business Yearly renews annually and includes the Business activity logs and usage analytics. Check the seat count when comparing renewal amounts.",
         sourceUrl:
           "https://otter.ai/pricing",
+      },
+    },
+  },
+  "adobe-firefly": {
+    summary:
+      "Adobe Firefly lets you generate images from a prompt and edit existing pictures on your phone. This comparison covers only the Mobile monthly and yearly subscriptions in Adobe’s official iOS app. Desktop Creative Cloud web plans can include different apps and generative credit allowances.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Adobe Firefly in-app purchases on the App Store",
+    plans: {
+      mobile: {
+        bestFor:
+          "Creators making images on a phone for a single campaign who want to review their subscription when the project ends.",
+        difference:
+          "Mobile Monthly renews one month at a time. Check the included generative credits against the images you expect to make that month.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/adobe-firefly-ai-generator/id6742595426",
+      },
+      "mobile-yearly": {
+        bestFor:
+          "Creators making visuals on their phones throughout the year who already know how many credits their usual projects consume.",
+        difference:
+          "Mobile Yearly gives the Mobile tier an annual billing term. Compare the full renewal charge and check the in-app schedule for credit allocation separately.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/adobe-firefly-ai-generator/id6742595426",
+      },
+    },
+  },
+  "wispr-flow": {
+    summary:
+      "Wispr Flow turns speech into editable text for emails, messages and drafts. Pro is intended for people who dictate regularly and would run into the free word allowance. The App Store lists Pro with monthly and annual renewal options.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Wispr Flow plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "People dictating interview notes or lengthy emails during a busy month who want to see how well speech fits their writing routine.",
+        difference:
+          "Monthly Pro provides unlimited dictation and renews one month at a time, giving you a full working month to gauge how often you use it.",
+        sourceUrl:
+          "https://wisprflow.ai/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "Writers and professionals who dictate messages and documents every day and expect that habit to continue across the year.",
+        difference:
+          "Annual Pro offers the same unlimited dictation with one yearly renewal. Compare the annual charge with the number of months you expect to dictate.",
+        sourceUrl:
+          "https://wisprflow.ai/pricing",
+      },
+    },
+  },
+  lovable: {
+    summary:
+      "Lovable builds and edits websites and apps from natural-language requests and uses workspace credits for tasks such as building. Both iOS subscriptions compared here renew monthly. Custom domains are relevant to publishing a project, while single sign-on matters to teams managing access.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Lovable plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "Independent builders and small teams that want to publish a prototype on their own domain and keep iterating each month.",
+        difference:
+          "Pro supports custom domains and includes a workspace allowance for building. Check that the monthly allocation fits your release schedule.",
+        sourceUrl:
+          "https://docs.lovable.dev/introduction/subscription-plans",
+      },
+      business: {
+        bestFor:
+          "Teams building together that need colleagues to sign in through a shared identity provider and administrators to manage access.",
+        difference:
+          "Business adds workspace single sign-on to the publishing features in Pro. Both subscriptions renew monthly, so compare the access controls your team needs.",
+        sourceUrl:
+          "https://docs.lovable.dev/introduction/subscription-plans",
+      },
+    },
+  },
+  quillbot: {
+    summary:
+      "QuillBot offers paraphrasing and grammar tools for comparing different ways to phrase a passage. Premium adds rewriting modes. Its monthly and annual subscriptions give occasional editors and people who revise drafts all year different billing options for the same tier.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "QuillBot plan guide",
+    plans: {
+      premium: {
+        bestFor:
+          "Writers revising a paper or a set of applications who want several paraphrasing modes for the period leading up to a deadline.",
+        difference:
+          "The Monthly Plan gives you Premium rewriting modes for a month at a time, useful when you need to compare wording and tone within one editing cycle.",
+        sourceUrl:
+          "https://quillbot.com/upgrade",
+      },
+      "premium-yearly": {
+        bestFor:
+          "Students editing throughout the academic year and professionals who revise reports, correspondence or long-form writing every week.",
+        difference:
+          "The Annual Plan renews the same Premium tier once a year, covering multiple writing projects with a single annual renewal charge.",
+        sourceUrl:
+          "https://quillbot.com/upgrade",
+      },
+    },
+  },
+  monica: {
+    summary:
+      "Monica brings model chat, writing and document tools into one assistant. Its iOS purchases list Pro, Pro+ and Unlimited with monthly and yearly terms. Web plan names can differ. Check the app’s terms for query allowances, credits and limits on the models you use.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Monica in-app purchases on the App Store",
+    plans: {
+      pro: {
+        bestFor:
+          "People drafting emails and answering everyday questions with Monica who want one billing month to measure their usage.",
+        difference:
+          "Pro Monthly is the entry paid tier among the three iOS offers compared here. Check its allowance for the models you use against a typical month.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "pro-plus": {
+        bestFor:
+          "Frequent model switchers assessing whether the query and credit allowances on the base Pro tier meet their needs.",
+        difference:
+          "Pro+ Monthly is the intermediate monthly offer. Compare its in-app model allowances and credit allocation with Pro before choosing between them.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      unlimited: {
+        bestFor:
+          "People with a few weeks of intensive model use ahead who want to review the limits for that workload before subscribing.",
+        difference:
+          "Unlimited Monthly is the top monthly offer compared here. Individual tools and models can still have credit or query limits under the in-app terms.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "pro-yearly": {
+        bestFor:
+          "People using Monica regularly who have checked their usage and expect the base Pro tier to cover their work throughout the year.",
+        difference:
+          "Pro Yearly bills the base tier annually. Compare the full annual charge and check the app separately for when query or credit allowances refresh.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "pro-plus-yearly": {
+        bestFor:
+          "People comparing responses across models year-round who have confirmed that the in-app Pro+ terms suit their work.",
+        difference:
+          "Pro+ Yearly bills the intermediate tier annually. The plus sign distinguishes this renewal from the base Pro offer over the same term.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+      "unlimited-yearly": {
+        bestFor:
+          "People processing documents or chatting with models heavily year-round who have checked the Unlimited terms for their specific tools.",
+        difference:
+          "Unlimited Yearly is the top tier on an annual term. Compare the full-year charge, then check how each tool you use counts queries or consumes credits.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/monica-ai-ultimate-ai-assist/id6450770590",
+      },
+    },
+  },
+  "you-com": {
+    summary:
+      "You.com combines conversational AI with web research so readers can ask questions and trace answers back to their sources. The official iOS app lists monthly and annual YouPro subscriptions. Consider the length of a research project and your use of model-based searches when choosing a billing term.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "You.com in-app purchases on the App Store",
+    plans: {
+      pro: {
+        bestFor:
+          "Researchers working on a short project who want to gather sources, compare accounts and inspect citations on a monthly budget.",
+        difference:
+          "YouPro (Monthly) renews the in-app YouPro subscription each month, making it possible to review the subscription as soon as a research sprint ends.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+      },
+      "pro-yearly": {
+        bestFor:
+          "People who gather industry research or verify article sources every week and expect to use the search assistant throughout the year.",
+        difference:
+          "YouPro (Annual) bills the same in-app tier for a full year. Use the annual renewal amount when comparing the purchase across storefronts.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+      },
+    },
+  },
+  plaud: {
+    summary:
+      "Plaud memberships turn recordings into transcripts and summaries. The public App Store listing reliably identifies the three offers compared here as monthly Pro, annual Pro and Annual Unlimited. Recording hardware and one-time packs of transcription minutes are excluded from the membership prices.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Plaud plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "People transcribing a batch of interviews or meetings who want to compare their actual recording time with a monthly allowance.",
+        difference:
+          "Monthly Pro renews each month and comes with a monthly transcription allowance. Add up the duration of your recent recordings to assess the fit.",
+        sourceUrl:
+          "https://support.plaud.ai/hc/en-us/articles/11476636337295-What-s-the-difference-between-Extra-Minutes-and-the-Starter-Pro-and-Unlimited-plans",
+      },
+      "pro-yearly": {
+        bestFor:
+          "People recording classes, interviews or meetings year-round whose workload usually fits the monthly Pro transcription allowance.",
+        difference:
+          "Annual Pro bills once a year while the transcription allowance is allocated monthly. Check your busiest month as well as the full-year cost.",
+        sourceUrl:
+          "https://support.plaud.ai/hc/en-us/articles/11476636337295-What-s-the-difference-between-Extra-Minutes-and-the-Starter-Pro-and-Unlimited-plans",
+      },
+      "unlimited-yearly": {
+        bestFor:
+          "People transcribing lengthy meetings or interviews throughout the year who expect to exceed the Pro monthly allowance regularly.",
+        difference:
+          "Annual Unlimited is the higher-volume annual membership. Its distinction is the amount of audio you can transcribe, with a daily ceiling in Plaud’s terms.",
+        sourceUrl:
+          "https://support.plaud.ai/hc/en-us/articles/11476636337295-What-s-the-difference-between-Extra-Minutes-and-the-Starter-Pro-and-Unlimited-plans",
+      },
+    },
+  },
+  speechify: {
+    summary:
+      "Speechify reads web pages, documents and books aloud. The App Store has several legacy monthly purchases that share names but have different prices. This comparison covers only the annual Speechify Premium subscription, whose title and price identify a single offer on the listing.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Speechify plan guide",
+    plans: {
+      "premium-yearly": {
+        bestFor:
+          "Readers who listen to books and papers throughout the year and want more voice choices and a wider range of playback speeds.",
+        difference:
+          "Annual Premium expands the voice selection and available listening speeds. The app lists this yearly purchase under the title Speechify Premium.",
+        sourceUrl:
+          "https://speechify.com/pricing/",
+      },
+    },
+  },
+  viggle: {
+    summary:
+      "Viggle animates characters using reference motion or a live camera feed. This page compares monthly Pro, Live and Live Max, plus annual Live Max. Multiple equally frequent prices appear under the same Pro yearly title in the App Store, so it is excluded from automated comparisons.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Viggle in-app purchases on the App Store",
+    plans: {
+      pro: {
+        bestFor:
+          "Video makers using reference motion to create character clips for a short project, with most of their time spent producing and editing clips.",
+        difference:
+          "Viggle Pro is the monthly offer to consider for generated clips. The app lists the Live series separately for creators focused on real-time performances.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+      live: {
+        bestFor:
+          "Performers testing a virtual character over a few weeks who want it to follow their movements and expressions on camera in real time.",
+        difference:
+          "Live Plan is the monthly Live subscription. For longer broadcasts, compare the session limits shown for Live and Live Max in the app.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+      "live-max": {
+        bestFor:
+          "Creators planning several extended character streams in a month who need to check that each session can cover rehearsals and performances.",
+        difference:
+          "Live Max is the higher monthly Live tier. Compare the session allowance shown in the app with your planned stream length before subscribing.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+      "live-max-yearly": {
+        bestFor:
+          "Teams running a regular programme of character streams throughout the year that have tested Live Max against the length of a typical show.",
+        difference:
+          "Yearly Live Max is the annual billing option for the same live-performance tier. Compare the full annual renewal across App Store regions.",
+        sourceUrl:
+          "https://apps.apple.com/us/app/viggle-ai-meme-dance-maker/id6503272013",
+      },
+    },
+  },
+  recraft: {
+    summary:
+      "Recraft generates and edits raster and vector images. Its plans come in different credit sizes. Some regional App Store pages show only the first ten in-app purchases. Higher tiers or annual offers missing from a regional listing are left blank, with no default value filled in.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Recraft plan guide",
+    plans: {
+      basic: {
+        bestFor:
+          "Designers making a small number of illustrations or icons who want to measure the credits used by their preferred tools over a month.",
+        difference:
+          "Basic 1k is the entry monthly credit tier compared here. Credit use varies by tool and model, so measure a typical illustration before choosing a tier.",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-2k": {
+        bestFor:
+          "Designers generating several drafts for each asset who expect to outgrow Basic and want to review their budget month by month.",
+        difference:
+          "Pro 2k is the intermediate monthly credit tier between Basic 1k and Pro 4k. Compare the credits needed for the same set of design tasks.",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-4k": {
+        bestFor:
+          "Creators generating several series of illustrations and repeatedly testing asset variants during one concentrated production month.",
+        difference:
+          "Pro 4k is the larger monthly credit tier in this comparison. The 4k label identifies the credit tier, so estimate your needs from the tools you use.",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "basic-yearly": {
+        bestFor:
+          "People making a predictable, modest number of assets each month who have confirmed that Basic is sufficient for a full year of design work.",
+        difference:
+          "Basic 1k Yearly renews the entry credit tier annually. Match the tier to a typical month’s production first, then compare its full annual charge.",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-2k-yearly": {
+        bestFor:
+          "Teams refreshing a brand’s visual assets year-round whose typical rounds of design revisions fit the intermediate credit tier.",
+        difference:
+          "Pro 2k Yearly bills the intermediate credit tier annually. Use recorded monthly credit consumption when comparing it with annual Pro 4k.",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
+      },
+      "pro-4k-yearly": {
+        bestFor:
+          "Design teams producing assets at high volume throughout the year, with repeated image generation or vector edits in each production cycle.",
+        difference:
+          "Pro 4k Yearly is the larger credit tier on an annual term. Use both your credit consumption and the full-year charge to compare it with annual Pro 2k.",
+        sourceUrl:
+          "https://www.recraft.ai/pricing",
       },
     },
   },

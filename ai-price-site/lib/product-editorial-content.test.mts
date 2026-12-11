@@ -68,6 +68,16 @@ const priorityPlans = {
   ideogram: ["basic", "plus", "pro", "basic-yearly", "plus-yearly", "pro-yearly"],
   opusclip: ["starter", "pro", "pro-yearly"],
   "otter-ai": ["pro", "pro-yearly", "business", "business-yearly"],
+  "adobe-firefly": ["mobile", "mobile-yearly"],
+  "wispr-flow": ["pro", "pro-yearly"],
+  lovable: ["pro", "business"],
+  quillbot: ["premium", "premium-yearly"],
+  monica: ["pro", "pro-plus", "unlimited", "pro-yearly", "pro-plus-yearly", "unlimited-yearly"],
+  "you-com": ["pro", "pro-yearly"],
+  plaud: ["pro", "pro-yearly", "unlimited-yearly"],
+  speechify: ["premium-yearly"],
+  viggle: ["pro", "live", "live-max", "live-max-yearly"],
+  recraft: ["basic", "pro-2k", "pro-4k", "basic-yearly", "pro-2k-yearly", "pro-4k-yearly"],
 };
 
 const officialSourceHosts: Record<string, string[]> = {
@@ -130,6 +140,16 @@ const officialSourceHosts: Record<string, string[]> = {
   ideogram: ["docs.ideogram.ai", "ideogram.ai"],
   opusclip: ["www.opus.pro"],
   "otter-ai": ["otter.ai"],
+  "adobe-firefly": ["apps.apple.com"],
+  "wispr-flow": ["wisprflow.ai"],
+  lovable: ["docs.lovable.dev"],
+  quillbot: ["quillbot.com"],
+  monica: ["apps.apple.com"],
+  "you-com": ["apps.apple.com"],
+  plaud: ["support.plaud.ai"],
+  speechify: ["speechify.com"],
+  viggle: ["apps.apple.com"],
+  recraft: ["www.recraft.ai"],
 };
 
 const legacyRouteProducts = new Set([
