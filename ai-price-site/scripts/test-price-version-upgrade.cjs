@@ -247,13 +247,17 @@ async function main() {
         "sql/schema/060_formal_price_versions.sql", "sql/schema/061_app_store_review_isolation.sql",
         "sql/schema/062_game_offers.sql", "sql/schema/063_software_auto_publication_gate.sql",
         "sql/schema/064_price_review_platform_isolation.sql",
+        "sql/schema/065_app_store_plan_order_guard.sql",
       ]);
     assert.deepEqual(after.prisma.filter(row => !beforeRegistry.prisma.some(oldRow => oldRow.id === row.id))
       .map(row => row.migration_name), [
         "20261031090000_formal_price_versions", "20261101110000_app_store_review_isolation",
         "20261211093000_price_review_platform_isolation",
+        "20261211101500_app_store_plan_order_guard",
       ]);
     run("psql", psqlArgs(path.join(root, "geosub-backend/tests/price-review-platform-isolation.sql")));
+    run(process.execPath, [path.join(root, "geosub-backend/tests/app-store-plan-order.mjs")]);
+    run(process.execPath, [path.join(root, "geosub-backend/tests/node-app-store-collection.mjs")]);
     for (const row of beforeRegistry.sql) assert(after.sql.some(value => JSON.stringify(value) === JSON.stringify(row)));
     for (const row of beforeRegistry.prisma) assert(after.prisma.some(value => JSON.stringify(value) === JSON.stringify(row)));
     checks++;

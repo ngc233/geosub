@@ -1748,6 +1748,13 @@
         "price_observations",
         "region_prices"
       ]
+    },
+    {
+      "path": "geosub-backend/sql/schema/065_app_store_plan_order_guard.sql",
+      "classification": "schema_or_function_definition",
+      "tables": [
+        "price_observations"
+      ]
     }
   ],
   "resolvedConflicts": [

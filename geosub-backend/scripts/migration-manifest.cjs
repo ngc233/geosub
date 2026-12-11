@@ -60,6 +60,7 @@ const prismaMigrations = Object.freeze([
   "20261031090000_formal_price_versions",
   "20261101110000_app_store_review_isolation",
   "20261211093000_price_review_platform_isolation",
+  "20261211101500_app_store_plan_order_guard",
 ]);
 const prismaBaselineMigrations = Object.freeze(prismaMigrations.slice(0, 2));
 
