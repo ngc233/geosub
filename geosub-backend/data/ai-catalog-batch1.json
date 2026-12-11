@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "category": "ai",
+  "catalog_source": "ai-catalog-batch1",
+  "scope": "Official App Store AI subscriptions (Batch 1, 10 products)",
+  "products": [
+    {
+      "slug": "dreamina",
+      "name": "Dreamina",
+      "category": "ai",
+      "provider": "ByteDance Pte. Ltd.",
+      "description": "Compare Dreamina subscription prices across regional App Store listings.",
+      "official_url": "https://dreamina.capcut.com/",
+      "sort_order": 460,
+      "app_store": {
+        "id": "6749606485",
+        "bundle_id": "com.lemon.dreamina",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "basic",
+          "name": "Dreamina Basic",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "standard",
+          "name": "Dreamina Standard",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "advanced",
+          "name": "Dreamina Advanced",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "elevenlabs",
+      "name": "ElevenLabs",
+      "category": "ai",
+      "provider": "Eleven Labs Inc.",
+      "description": "Compare ElevenLabs subscription prices across regional App Store listings.",
+      "official_url": "https://elevenlabs.io/pricing",
+      "sort_order": 470,
+      "app_store": {
+        "id": "6743162587",
+        "bundle_id": "io.elevenlabs.coreapp",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "creator",
+          "name": "ElevenLabs Creator",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "creator-yearly",
+          "name": "ElevenLabs Creator (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "udio",
+      "name": "Udio",
+      "category": "ai",
+      "provider": "Uncharted Labs Inc.",
+      "description": "Compare Udio subscription prices across regional App Store listings.",
+      "official_url": "https://www.udio.com/pricing",
+      "sort_order": 480,
+      "app_store": {
+        "id": "6511211165",
+        "bundle_id": "com.udio.app",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "standard",
+          "name": "Udio Standard",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro",
+          "name": "Udio Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "standard-yearly",
+          "name": "Udio Standard (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 30
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Udio Pro (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        }
+      ]
+    },
+    {
+      "slug": "github-copilot",
+      "name": "GitHub Copilot",
+      "category": "ai",
+      "provider": "GitHub",
+      "description": "Compare GitHub Copilot subscription prices across regional App Store listings.",
+      "official_url": "https://github.com/features/copilot/plans",
+      "sort_order": 490,
+      "app_store": {
+        "id": "1477376905",
+        "bundle_id": "com.github.stormbreaker.prod",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "GitHub Copilot Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-plus",
+          "name": "GitHub Copilot Pro+",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "max",
+          "name": "GitHub Copilot Max",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "gamma",
+      "name": "Gamma",
+      "category": "ai",
+      "provider": "Gamma Tech, Inc.",
+      "description": "Compare Gamma subscription prices across regional App Store listings.",
+      "official_url": "https://gamma.app/pricing",
+      "sort_order": 500,
+      "app_store": {
+        "id": "6768404578",
+        "bundle_id": "app.gamma.mobile",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "plus",
+          "name": "Gamma Plus",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "plus-yearly",
+          "name": "Gamma Plus (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        }
+      ]
+    },
+    {
+      "slug": "pika",
+      "name": "Pika",
+      "category": "ai",
+      "provider": "Mellis, Inc.",
+      "description": "Compare Pika subscription prices across regional App Store listings.",
+      "official_url": "https://pika.art/pricing",
+      "sort_order": 510,
+      "app_store": {
+        "id": "6680155400",
+        "bundle_id": "art.pika.ios",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "standard",
+          "name": "Pika Standard",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro",
+          "name": "Pika Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Pika Pro (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "luma-dream-machine",
+      "name": "Luma Dream Machine",
+      "category": "ai",
+      "provider": "Luma AI, Inc.",
+      "description": "Compare Luma Dream Machine subscription prices across regional App Store listings.",
+      "official_url": "https://lumalabs.ai/dream-machine/creations",
+      "sort_order": 520,
+      "app_store": {
+        "id": "6478852867",
+        "bundle_id": "ai.lumalabs.bike",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "lite",
+          "name": "Luma Lite",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "plus",
+          "name": "Luma Plus",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "unlimited",
+          "name": "Luma Unlimited",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "ideogram",
+      "name": "Ideogram",
+      "category": "ai",
+      "provider": "Ideogram AI Inc",
+      "description": "Compare Ideogram subscription prices across regional App Store listings.",
+      "official_url": "https://ideogram.ai/pricing",
+      "sort_order": 530,
+      "app_store": {
+        "id": "6476790495",
+        "bundle_id": "ai.ideogram.ideogram-ui",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "basic",
+          "name": "Ideogram Basic",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "plus",
+          "name": "Ideogram Plus",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "pro",
+          "name": "Ideogram Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "basic-yearly",
+          "name": "Ideogram Basic (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        },
+        {
+          "slug": "plus-yearly",
+          "name": "Ideogram Plus (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 50
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Ideogram Pro (Annual)",
+          "billing_cycle": "yearly",
+          "sort_order": 60
+        }
+      ]
+    },
+    {
+      "slug": "opusclip",
+      "name": "OpusClip",
+      "category": "ai",
+      "provider": "Opusclip Inc.",
+      "description": "Compare OpusClip subscription prices across regional App Store listings.",
+      "official_url": "https://www.opus.pro/pricing",
+      "sort_order": 540,
+      "app_store": {
+        "id": "6743615403",
+        "bundle_id": "pro.opus.clip",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "starter",
+          "name": "OpusClip Starter",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro",
+          "name": "OpusClip Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 20
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "OpusClip Pro (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 30
+        }
+      ]
+    },
+    {
+      "slug": "otter-ai",
+      "name": "Otter.ai",
+      "category": "ai",
+      "provider": "Otter.ai, Inc.",
+      "description": "Compare Otter.ai subscription prices across regional App Store listings.",
+      "official_url": "https://otter.ai/pricing",
+      "sort_order": 550,
+      "app_store": {
+        "id": "1276437113",
+        "bundle_id": "com.aisense.otter",
+        "collector_enabled": true
+      },
+      "plans": [
+        {
+          "slug": "pro",
+          "name": "Otter Pro",
+          "billing_cycle": "monthly",
+          "sort_order": 10
+        },
+        {
+          "slug": "pro-yearly",
+          "name": "Otter Pro (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 20
+        },
+        {
+          "slug": "business",
+          "name": "Otter Business",
+          "billing_cycle": "monthly",
+          "sort_order": 30
+        },
+        {
+          "slug": "business-yearly",
+          "name": "Otter Business (Yearly)",
+          "billing_cycle": "yearly",
+          "sort_order": 40
+        }
+      ]
+    }
+  ]
+}

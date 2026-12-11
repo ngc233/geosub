@@ -1371,5 +1371,455 @@
         "expected_monthly_usd_max": 210
       }
     ]
+  },
+  "dreamina": {
+    "name": "Dreamina",
+    "app_store_id": "6749606485",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6749606485",
+    "plans": [
+      {
+        "slug": "basic",
+        "name": "Dreamina Basic",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Basic Monthly Subscription",
+          "Basic Member_One - Month"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 30
+      },
+      {
+        "slug": "standard",
+        "name": "Dreamina Standard",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Standard Monthly Subscription",
+          "Standard Member_One - Month"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 12,
+        "expected_monthly_usd_max": 65
+      },
+      {
+        "slug": "advanced",
+        "name": "Dreamina Advanced",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Advanced Monthly Subscription",
+          "Advanced Member_One - Month"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 25,
+        "expected_monthly_usd_max": 135
+      }
+    ]
+  },
+  "elevenlabs": {
+    "name": "ElevenLabs",
+    "app_store_id": "6743162587",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6743162587",
+    "plans": [
+      {
+        "slug": "creator",
+        "name": "ElevenLabs Creator",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Creator Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 45
+      },
+      {
+        "slug": "creator-yearly",
+        "name": "ElevenLabs Creator (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Creator Annual"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 80,
+        "expected_monthly_usd_max": 380
+      }
+    ]
+  },
+  "udio": {
+    "name": "Udio",
+    "app_store_id": "6511211165",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6511211165",
+    "plans": [
+      {
+        "slug": "standard",
+        "name": "Udio Standard",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Udio Standard - Monthly",
+          "Standard - Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 3,
+        "expected_monthly_usd_max": 22
+      },
+      {
+        "slug": "pro",
+        "name": "Udio Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Udio Pro - Monthly",
+          "Pro - Monthly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 10,
+        "expected_monthly_usd_max": 55
+      },
+      {
+        "slug": "standard-yearly",
+        "name": "Udio Standard (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Udio Standard - Annual",
+          "Standard - Annual"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 35,
+        "expected_monthly_usd_max": 170
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Udio Pro (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Udio Pro - Annual",
+          "Pro - Annual"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 110,
+        "expected_monthly_usd_max": 480
+      }
+    ]
+  },
+  "github-copilot": {
+    "name": "GitHub Copilot",
+    "app_store_id": "1477376905",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id1477376905",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "GitHub Copilot Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Copilot Pro"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 2.5,
+        "expected_monthly_usd_max": 22
+      },
+      {
+        "slug": "pro-plus",
+        "name": "GitHub Copilot Pro+",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Copilot Pro+"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 15,
+        "expected_monthly_usd_max": 75
+      },
+      {
+        "slug": "max",
+        "name": "GitHub Copilot Max",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Copilot Max"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 40,
+        "expected_monthly_usd_max": 180
+      }
+    ]
+  },
+  "gamma": {
+    "name": "Gamma",
+    "app_store_id": "6768404578",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6768404578",
+    "plans": [
+      {
+        "slug": "plus",
+        "name": "Gamma Plus",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Plus Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 3.5,
+        "expected_monthly_usd_max": 28
+      },
+      {
+        "slug": "plus-yearly",
+        "name": "Gamma Plus (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Plus Annual"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 35,
+        "expected_monthly_usd_max": 210
+      }
+    ]
+  },
+  "pika": {
+    "name": "Pika",
+    "app_store_id": "6680155400",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6680155400",
+    "plans": [
+      {
+        "slug": "standard",
+        "name": "Pika Standard",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Standard Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 5,
+        "expected_monthly_usd_max": 32
+      },
+      {
+        "slug": "pro",
+        "name": "Pika Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro Monthly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 12,
+        "expected_monthly_usd_max": 68
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Pika Pro (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro Yearly"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 80,
+        "expected_monthly_usd_max": 350
+      }
+    ]
+  },
+  "luma-dream-machine": {
+    "name": "Luma Dream Machine",
+    "app_store_id": "6478852867",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6478852867",
+    "plans": [
+      {
+        "slug": "lite",
+        "name": "Luma Lite",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Lite"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 3.5,
+        "expected_monthly_usd_max": 22
+      },
+      {
+        "slug": "plus",
+        "name": "Luma Plus",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Plus"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 10,
+        "expected_monthly_usd_max": 55
+      },
+      {
+        "slug": "unlimited",
+        "name": "Luma Unlimited",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Unlimited"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 35,
+        "expected_monthly_usd_max": 175
+      }
+    ]
+  },
+  "ideogram": {
+    "name": "Ideogram",
+    "app_store_id": "6476790495",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6476790495",
+    "plans": [
+      {
+        "slug": "basic",
+        "name": "Ideogram Basic",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Basic Monthly"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 3,
+        "expected_monthly_usd_max": 24
+      },
+      {
+        "slug": "plus",
+        "name": "Ideogram Plus",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Plus Monthly"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 55
+      },
+      {
+        "slug": "pro",
+        "name": "Ideogram Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro Monthly"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 25,
+        "expected_monthly_usd_max": 155
+      },
+      {
+        "slug": "basic-yearly",
+        "name": "Ideogram Basic (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Basic Annual"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 35,
+        "expected_monthly_usd_max": 210
+      },
+      {
+        "slug": "plus-yearly",
+        "name": "Ideogram Plus (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Plus Annual"
+        ],
+        "sort_order": 50,
+        "expected_monthly_usd_min": 85,
+        "expected_monthly_usd_max": 480
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Ideogram Pro (Annual)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro Annual"
+        ],
+        "sort_order": 60,
+        "expected_monthly_usd_min": 250,
+        "expected_monthly_usd_max": 1400
+      }
+    ]
+  },
+  "opusclip": {
+    "name": "OpusClip",
+    "app_store_id": "6743615403",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id6743615403",
+    "plans": [
+      {
+        "slug": "starter",
+        "name": "OpusClip Starter",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Starter"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 4,
+        "expected_monthly_usd_max": 30
+      },
+      {
+        "slug": "pro",
+        "name": "OpusClip Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Pro Monthly 1 Pack"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 8,
+        "expected_monthly_usd_max": 55
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "OpusClip Pro (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Pro Yearly 1 Pack"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 60,
+        "expected_monthly_usd_max": 320
+      }
+    ]
+  },
+  "otter-ai": {
+    "name": "Otter.ai",
+    "app_store_id": "1276437113",
+    "exact_plan_aliases": true,
+    "evidence_url": "https://apps.apple.com/us/app/id1276437113",
+    "plans": [
+      {
+        "slug": "pro",
+        "name": "Otter Pro",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Otter Pro (monthly)"
+        ],
+        "sort_order": 10,
+        "expected_monthly_usd_min": 2.5,
+        "expected_monthly_usd_max": 35
+      },
+      {
+        "slug": "pro-yearly",
+        "name": "Otter Pro (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Otter Pro (yearly)"
+        ],
+        "sort_order": 20,
+        "expected_monthly_usd_min": 40,
+        "expected_monthly_usd_max": 200
+      },
+      {
+        "slug": "business",
+        "name": "Otter Business",
+        "billing_cycle": "monthly",
+        "aliases": [
+          "Otter Business (monthly)"
+        ],
+        "sort_order": 30,
+        "expected_monthly_usd_min": 12,
+        "expected_monthly_usd_max": 60
+      },
+      {
+        "slug": "business-yearly",
+        "name": "Otter Business (Yearly)",
+        "billing_cycle": "yearly",
+        "aliases": [
+          "Otter Business (yearly)"
+        ],
+        "sort_order": 40,
+        "expected_monthly_usd_min": 100,
+        "expected_monthly_usd_max": 450
+      }
+    ]
   }
 }

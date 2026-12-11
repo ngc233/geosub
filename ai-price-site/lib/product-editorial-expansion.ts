@@ -1116,6 +1116,394 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  dreamina: {
+    summary:
+      "Dreamina 是字节跳动面向海外市场的 AI 图像与视频创作平台。它与国内版即梦 AI 使用独立的账号体系和商店分区。本页仅比较海外 App Store 的 Basic、Standard 和 Advanced 三档月度订阅标价。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Dreamina 官方套餐说明",
+    plans: {
+      basic: {
+        bestFor:
+          "偶尔需要生成配图或分镜草稿，希望按月取得一小笔创作额度的个人用户。",
+        difference:
+          "Basic 是这三档中每月点数较少的一档。图像与视频任务消耗的点数不同，可按常用模型估算每月能做几轮草稿。",
+        sourceUrl:
+          "https://dreamina.capcut.com/ai-image/dreamina-plans-for-creative-workflows",
+      },
+      standard: {
+        bestFor:
+          "每月都要交付一组图像或短视频，经常需要为同一素材尝试多个版本的创作者。",
+        difference:
+          "Standard 的月度点数多于 Basic，适合需要增加生成次数、同时仍能按月安排项目的创作者。",
+        sourceUrl:
+          "https://dreamina.capcut.com/ai-image/dreamina-plans-for-creative-workflows",
+      },
+      advanced: {
+        bestFor:
+          "同时制作多个项目，需要反复生成镜头、并重视繁忙时段排队优先级的创作者。",
+        difference:
+          "Advanced 在 Standard 之上增加月度点数，并提供较高的排队优先级。具体点数取决于结账时所选规格。",
+        availabilityNote:
+          "Advanced 可有多种点数规格，核对账号内列出的具体选项再比较。",
+        sourceUrl:
+          "https://dreamina.capcut.com/ai-image/dreamina-plans-for-creative-workflows",
+      },
+    },
+  },
+  elevenlabs: {
+    summary:
+      "ElevenLabs 可以把脚本合成为语音，并为播客、旁白或配音项目创建声音。官网将专业声音克隆列入 Creator 权益。本页比较 App Store 内 Creator 的月付和年付两种订阅周期。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 ElevenLabs 官方套餐说明",
+    plans: {
+      creator: {
+        bestFor:
+          "按项目制作课程旁白或播客配音，想按月安排声音克隆和语音生成用量的创作者。",
+        difference:
+          "Creator Monthly 按月续订。可对照官方的专业声音克隆和月度生成额度，估算当期脚本能制作多长的音频。",
+        sourceUrl:
+          "https://elevenlabs.io/pricing",
+      },
+      "creator-yearly": {
+        bestFor:
+          "全年持续更新有声内容，已经了解自己的语音生成需求，希望按年续订的制作人。",
+        difference:
+          "Creator Annual 是同一 Creator 档的年付选项。比较地区标价时看整年续订金额，制作计划仍需考虑每月分配的额度。",
+        sourceUrl:
+          "https://elevenlabs.io/pricing",
+      },
+    },
+  },
+  udio: {
+    summary:
+      "Udio 使用点数生成、延长和重新编排音乐片段。Standard 和 Pro 提供不同的月度创作额度，两档在 App Store 中都列有月付和年付。本页按套餐和续订周期分别比较地区标价。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Udio 官方套餐说明",
+    plans: {
+      standard: {
+        bestFor:
+          "按月写歌、试听编曲并延长选中片段，预计每首作品只需少量迭代的个人音乐人。",
+        difference:
+          "Standard Monthly 提供 Standard 的每月音乐生成额度，按月续订。可先按每首歌预计需要的修改次数安排用量。",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+      pro: {
+        bestFor:
+          "一个制作周期内需要比较多种编曲、反复延长片段，预计用量超出 Standard 的音乐人。",
+        difference:
+          "Pro Monthly 比 Standard Monthly 分配更多月度点数，适合需要多轮重做的曲目。两档均按月续订。",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+      "standard-yearly": {
+        bestFor:
+          "全年规律创作乐曲、每月用量落在 Standard 额度内，希望按年安排订阅的音乐人。",
+        difference:
+          "Standard Annual 按年结算，创作点数仍按月分配。比较年付标价时，应同时核对每月的可用点数。",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+      "pro-yearly": {
+        bestFor:
+          "全年都在制作多首歌曲、每月需要反复试听和调整编曲，希望保持 Pro 额度的创作者。",
+        difference:
+          "Pro Annual 按年续订，并保留 Pro 较高的每月点数上限。整年标价与每月可用于生成音乐的额度分别计算。",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+    },
+  },
+  "github-copilot": {
+    summary:
+      "本页比较 GitHub 官方 iOS 应用内提供的 Copilot 个人订阅档位。Pro、Pro+ 和 Max 都可用于代码补全与编程辅助，主要差别是随套餐提供的 AI 额度和可用模型范围。GitHub Pro 属于独立的账号订阅。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 GitHub Copilot 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "日常编写和维护代码，主要使用编辑器内补全，并偶尔通过对话理解代码的个人开发者。",
+        difference:
+          "Pro 是本页三档中的入门个人月付方案，提供行内代码建议，以及可用于对话或代理任务的月度 AI 额度。",
+        availabilityNote:
+          "在 GitHub 官方应用的订阅页认准 Copilot Pro。GitHub Pro 是另一项订阅。",
+        sourceUrl:
+          "https://github.com/features/copilot/plans",
+      },
+      "pro-plus": {
+        bestFor:
+          "经常利用编程助手审查改动、比较实现方案，需要比 Pro 更多模型选择和额度的开发者。",
+        difference:
+          "Pro+ 比 Pro 提供更高的月度 AI 额度，也扩大模型选择范围，适合经常用对话或代理处理开发任务的人。",
+        sourceUrl:
+          "https://github.com/features/copilot/plans",
+      },
+      max: {
+        bestFor:
+          "每天处理多个编程项目，经常进行多轮代码审查或代理任务、需要较大月度额度的个人开发者。",
+        difference:
+          "Max 提供这三档个人套餐中最高的月度 AI 额度，适合先按已有使用记录估算需求，再决定是否需要高于 Pro+ 的额度。",
+        sourceUrl:
+          "https://github.com/features/copilot/plans",
+      },
+    },
+  },
+  gamma: {
+    summary:
+      "Gamma 可以把提纲整理为演示文稿、文档或网页。官网的 Plus 档支持去除 Gamma 品牌标记，并增加图像模型选择。本页比较 App Store 中 Plus 的月付与年付标价。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Gamma 官方套餐说明",
+    plans: {
+      plus: {
+        bestFor:
+          "近期需要制作或交付演示文稿，希望移除 Gamma 品牌标记，并按月安排费用的人。",
+        difference:
+          "Plus Monthly 按月续订。官网列出的 Plus 工具包括去除品牌标记和使用高级图像模型，可在交付演示文稿前核对。",
+        sourceUrl:
+          "https://gamma.app/pricing",
+      },
+      "plus-yearly": {
+        bestFor:
+          "全年持续制作课件、销售提案或客户简报，已确定需要 Plus 功能并希望按年结算的人。",
+        difference:
+          "Plus Annual 按年续订，同属可去除品牌标记的 Plus 档。比较各地区时查看年度总额，并核对应用内的功能清单。",
+        sourceUrl:
+          "https://gamma.app/pricing",
+      },
+    },
+  },
+  pika: {
+    summary:
+      "Pika 可以用图片或文字制作短视频和视觉特效。本页沿用 App Store 内的 Standard 和 Pro 名称。Pika 在新版官网上将原 Standard 称为 Starter，将原 Pro 称为 Creator。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Pika 官方套餐说明",
+    plans: {
+      standard: {
+        bestFor:
+          "按月把照片做成动画、试做少量短片，希望先了解不同特效所需额度的创作者。",
+        difference:
+          "Standard Monthly 是这里的基础月付选项。核对应用内的视频生成额度时，可按常用特效和预计重做次数估算用量。",
+        sourceUrl:
+          "https://pika.art/faq",
+      },
+      pro: {
+        bestFor:
+          "每月集中制作多个短片，需要反复修改镜头，想按月核对 Pro 额度和续订费用的创作者。",
+        difference:
+          "Pro Monthly 是 Pro 档的月付条目。比较 Standard 时，应查看手机应用内列出的点数和支持的效果，再估算本月的制作量。",
+        sourceUrl:
+          "https://pika.art/faq",
+      },
+      "pro-yearly": {
+        bestFor:
+          "全年都在更新系列短片，已熟悉手机应用内 Pro 功能、希望按年安排订阅的创作者。",
+        difference:
+          "Pro Yearly 是相同 Pro 档的年付条目，地区标价覆盖整个续订年度。应在应用内核对点数的发放周期。",
+        sourceUrl:
+          "https://pika.art/faq",
+      },
+    },
+  },
+  "luma-dream-machine": {
+    summary:
+      "Luma Dream Machine 可以用文字或参考图生成图像和视频。本页比较应用内按月续订的三档套餐 Lite、Plus 和 Unlimited。选择时可分别核对作品用途、导出水印及可用的生成队列。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Luma Dream Machine 官方套餐说明",
+    plans: {
+      lite: {
+        bestFor:
+          "为个人练习、故事板或视觉草稿制作图像和视频，能接受作品带有水印的创作者。",
+        difference:
+          "Lite 按月提供生成额度，生成内容带有水印并限于非商业用途。对有商业交付需求的项目，可查阅 Plus 的授权条款。",
+        availabilityNote:
+          "应用内也有同名的年付条目。请核对续订周期为一个月。",
+        sourceUrl:
+          "https://lumalabs.ai/learning-hub/payments-subscriptions",
+      },
+      plus: {
+        bestFor:
+          "定期为客户或商业项目制作视觉素材，需要核对使用许可并交付无水印作品的创作者。",
+        difference:
+          "Plus 按月提供比 Lite 更多的生成额度，官方说明写明可导出无水印作品，并按该档条款用于商业项目。",
+        availabilityNote:
+          "核对订阅页显示的月付周期，再比较各地区的 Plus 标价。",
+        sourceUrl:
+          "https://lumalabs.ai/learning-hub/payments-subscriptions",
+      },
+      unlimited: {
+        bestFor:
+          "需要持续生成大量画面，对部分探索性任务可以接受较慢队列处理速度的制作人员。",
+        difference:
+          "Unlimited 除了快速生成额度，还提供 Relaxed 队列用于持续生成。两种队列的处理速度和适用范围需分别查看。",
+        availabilityNote:
+          "本页记录月付 Unlimited。结账时请分别确认续订周期和所用模型支持的生成队列。",
+        sourceUrl:
+          "https://lumalabs.ai/learning-hub/payments-subscriptions",
+      },
+    },
+  },
+  ideogram: {
+    summary:
+      "Ideogram 可以根据提示词生成含文字的海报、插图和设计草稿。本页比较 App Store 中 Basic、Plus 和 Pro 的月付与年付。各档的作品可见性和创作额度不同，适合按稿件保密要求和用量选择。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Ideogram 官方套餐说明",
+    plans: {
+      basic: {
+        bestFor:
+          "为个人练习或公开展示生成海报初稿，能够公开生成结果，并希望按月续订的设计者。",
+        difference:
+          "Basic Monthly 是应用内的按月基础档。Ideogram 说明 Basic 生成的图像为公开状态，使用前需考虑原稿能否公开。",
+        availabilityNote:
+          "Ideogram 的说明将 Basic 列为旧档，账号可选的订阅以应用内显示为准。",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      plus: {
+        bestFor:
+          "制作尚待客户审阅的海报或插图，需要在自行发布前保持生成结果私密的设计者。",
+        difference:
+          "Plus Monthly 按月续订。按官方的作品可见性说明，Plus 新生成的图像默认私密，创作者可以自行决定何时公开。",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      pro: {
+        bestFor:
+          "每月要为多组海报、插图制作大量变体，需要比 Plus 更大生成额度的创作者。",
+        difference:
+          "Pro Monthly 提供高于 Plus 的月度点数，适合为多组设计反复出稿。实际可生成张数取决于模型与任务设置。",
+        sourceUrl:
+          "https://ideogram.ai/pricing/",
+      },
+      "basic-yearly": {
+        bestFor:
+          "全年持续练习海报排版或生成可公开展示的图像，希望为 Basic 档按年安排预算的人。",
+        difference:
+          "Basic Annual 是基础档的年度续订。按年付款并不改变 Basic 图像的公开属性，有保密要求时需核对作品可见性。",
+        availabilityNote:
+          "Basic 为官方文档列出的旧档，请在账号内确认是否仍有年付选项。",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      "plus-yearly": {
+        bestFor:
+          "长期为客户准备图像草稿，希望全年保持私密生成，并按年续订 Plus 档位的设计者。",
+        difference:
+          "Plus Annual 按年结算并保留 Plus 的私密生成。比较标价时可将年度总额与全年的设计项目预算对照。",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      "pro-yearly": {
+        bestFor:
+          "全年持续交付多组视觉方案，每个月都要大量试稿，且已确定 Pro 额度适合团队项目的创作者。",
+        difference:
+          "Pro Annual 把 Pro 档按年结算，官网按月列出该档的点数。规划连续项目时，应比较每月额度和整年续订金额。",
+        sourceUrl:
+          "https://ideogram.ai/pricing/",
+      },
+    },
+  },
+  opusclip: {
+    summary:
+      "OpusClip 可将访谈、播客或讲座等长视频剪成带字幕的短片。Starter 面向个人剪辑，Pro 增加供多人协作的工作区。本页按应用内标记的 1 Pack 规格分别比较 Pro 的月付和年付。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 OpusClip 官方套餐说明",
+    plans: {
+      starter: {
+        bestFor:
+          "独立剪辑访谈或讲座，希望按月把长视频拆成带字幕的短片并发布到社交平台的创作者。",
+        difference:
+          "Starter 按月续订，提供自动选段、动态字幕和剪辑工具。需要在同一工作区与他人协作时，可比较 Pro。",
+        sourceUrl:
+          "https://www.opus.pro/pricing",
+      },
+      pro: {
+        bestFor:
+          "每月与同事一起从长视频选段、剪辑和统筹发布，希望使用共享工作区的内容制作人。",
+        difference:
+          "Pro Monthly 1 Pack 按月续订，Pro 提供团队工作区和多品牌素材设置。比较时核对一个订阅包包含的席位与额度。",
+        sourceUrl:
+          "https://www.opus.pro/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "全年运营固定视频栏目的制作团队，需要长期协作剪辑，希望按年续订一个 Pro 包。",
+        difference:
+          "Pro Yearly 1 Pack 是一个 Pro 订阅包的年度标价，需按同一包数比较。它延续 Pro 档的共享剪辑工作区。",
+        sourceUrl:
+          "https://www.opus.pro/pricing",
+      },
+    },
+  },
+  "otter-ai": {
+    summary:
+      "Otter.ai 将会议或导入的录音整理为可检索的转写记录。Pro 面向个人和小型团队，Business 增加管理员功能并支持更长的单场会议。本页分别比较两档在 App Store 的月付与年付标价。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "与其他套餐的主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Otter.ai 官方套餐说明",
+    plans: {
+      pro: {
+        bestFor:
+          "独立记录采访、课程或例会，需要在转写稿中检索发言并导出笔记，希望按月续订的人。",
+        difference:
+          "Pro Monthly 是个人或小型团队的月付选项，提供高级检索、导出与回放。可根据每月录音量核对套餐额度。",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "全年定期主持会议或开展访谈，已了解录音与导出需求，希望按年安排转写工具费用的人。",
+        difference:
+          "Pro Yearly 按年结算，提供 Pro 的检索、导出与录音回放功能。比较地区标价时看整年续订金额。",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+      business: {
+        bestFor:
+          "需要在工作区内查看使用记录、集中管理成员，并经常召开较长会议的团队管理员。",
+        difference:
+          "Business Monthly 在 Pro 的基础上增加活动日志与用量分析，也支持更长的单场会议，订阅按月续订。",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+      "business-yearly": {
+        bestFor:
+          "全年持续记录跨团队会议，需要长期保留团队管理功能并按年安排订阅的工作区负责人。",
+        difference:
+          "Business Yearly 是管理档位的年付选项，涵盖与月付 Business 同类的活动日志和用量分析，比较前需核对席位口径。",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+    },
+  },
 };
 
 const en: EditorialExpansion = {
@@ -2228,6 +2616,394 @@ const en: EditorialExpansion = {
           "Yearly Plus provides the same 2 TB of storage and 30 days of file version history and recovery as Monthly Plus, with one renewal per year.",
         sourceUrl:
           "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
+      },
+    },
+  },
+  dreamina: {
+    summary:
+      "Dreamina is ByteDance’s AI image and video platform for international markets. Mainland China’s Jimeng AI has a separate account system and storefront. This page compares only the three monthly subscriptions listed in overseas App Store regions. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Dreamina plan guide",
+    plans: {
+      basic: {
+        bestFor:
+          "People who make occasional illustrations or storyboard drafts and want a modest monthly allowance.",
+        difference:
+          "Basic has the smallest monthly credit allowance of the three tiers. The model and media type determine how many drafts that allowance can cover.",
+        sourceUrl:
+          "https://dreamina.capcut.com/ai-image/dreamina-plans-for-creative-workflows",
+      },
+      standard: {
+        bestFor:
+          "Creators who deliver images or short videos regularly and need several takes for each asset.",
+        difference:
+          "Standard includes more monthly credits than Basic, giving a recurring project more room for revisions at the same monthly billing interval.",
+        sourceUrl:
+          "https://dreamina.capcut.com/ai-image/dreamina-plans-for-creative-workflows",
+      },
+      advanced: {
+        bestFor:
+          "Creators producing several projects at once who need more attempts per shot and a higher queue priority.",
+        difference:
+          "Advanced increases the monthly allowance over Standard and has a higher queue priority. Check which credit allocation the selected offer includes.",
+        availabilityNote:
+          "Advanced can offer different credit allocations. Check the specific option shown for your account.",
+        sourceUrl:
+          "https://dreamina.capcut.com/ai-image/dreamina-plans-for-creative-workflows",
+      },
+    },
+  },
+  elevenlabs: {
+    summary:
+      "ElevenLabs turns scripts into speech for projects such as podcasts and narration. Its Creator tier includes professional voice cloning. The App Store comparison covers monthly and annual renewals of that tier. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "ElevenLabs plan guide",
+    plans: {
+      creator: {
+        bestFor:
+          "Narrators and podcasters who plan voice-cloning and speech generation one project month at a time.",
+        difference:
+          "Creator Monthly renews each month. Compare the tier’s professional voice cloning and monthly allowance with the length of the scripts you need to record.",
+        sourceUrl:
+          "https://elevenlabs.io/pricing",
+      },
+      "creator-yearly": {
+        bestFor:
+          "Producers with a year-round publishing schedule and a good estimate of their monthly narration needs.",
+        difference:
+          "Creator Annual bills the Creator tier by the year. Compare the full annual renewal amount and plan production around the monthly credit allocation.",
+        sourceUrl:
+          "https://elevenlabs.io/pricing",
+      },
+    },
+  },
+  udio: {
+    summary:
+      "Udio uses credits to generate, extend and remix music. Standard and Pro have different monthly credit allowances. Both appear in the App Store with monthly and annual billing, so each tier and renewal interval is compared separately. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Udio plan guide",
+    plans: {
+      standard: {
+        bestFor:
+          "Songwriters who create a few versions of an arrangement and extend selected clips during a month-long project.",
+        difference:
+          "Standard Monthly supplies the Standard monthly credit allowance. Generating, extending and remixing a track each draw on that allowance.",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+      pro: {
+        bestFor:
+          "Musicians comparing arrangements or extending many clips in one production month who expect to exceed Standard’s allowance.",
+        difference:
+          "Pro Monthly has a higher monthly credit limit than Standard Monthly, leaving more room for alternate takes. Both renew monthly.",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+      "standard-yearly": {
+        bestFor:
+          "Songwriters who make music throughout the year and can fit a typical month of work into the Standard allowance.",
+        difference:
+          "Standard Annual changes the billing interval to a year. Credits are still allocated by month, which matters when planning a busy recording session.",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+      "pro-yearly": {
+        bestFor:
+          "Creators with a year-round production schedule who use Pro’s larger monthly allowance for alternate versions of each song.",
+        difference:
+          "Pro Annual bills the Pro tier for a year. The higher monthly credit limit applies separately each month of that billing period.",
+        sourceUrl:
+          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+      },
+    },
+  },
+  "github-copilot": {
+    summary:
+      "This page compares the individual Copilot subscriptions in GitHub’s official iOS app. Pro, Pro+ and Max provide coding assistance and differ in their included AI credits and model access. GitHub Pro is a separate account subscription. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "GitHub Copilot plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "Individual developers who rely on inline completions and occasionally use chat to understand unfamiliar code.",
+        difference:
+          "Pro offers inline code suggestions and the smallest included monthly AI credit allowance of the three personal tiers.",
+        availabilityNote:
+          "Look for Copilot Pro in the GitHub app. GitHub Pro is a separate subscription.",
+        sourceUrl:
+          "https://github.com/features/copilot/plans",
+      },
+      "pro-plus": {
+        bestFor:
+          "Developers who use chat and coding agents frequently and need more model choices and credits than Pro includes.",
+        difference:
+          "Pro+ increases the monthly AI credit allowance over Pro and offers a broader model selection for chat and coding-agent tasks.",
+        sourceUrl:
+          "https://github.com/features/copilot/plans",
+      },
+      max: {
+        bestFor:
+          "Individual developers running frequent agent tasks or code reviews across several projects who can estimate their monthly usage.",
+        difference:
+          "Max has the largest monthly AI credit allowance of these individual subscriptions. Recent usage can help determine whether the extra capacity over Pro+ is needed.",
+        sourceUrl:
+          "https://github.com/features/copilot/plans",
+      },
+    },
+  },
+  gamma: {
+    summary:
+      "Gamma turns outlines into presentations, documents and websites. Its Plus plan adds branding removal and access to advanced image models. This page compares the App Store prices for monthly and annual Plus subscriptions. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Gamma plan guide",
+    plans: {
+      plus: {
+        bestFor:
+          "People preparing presentations for an upcoming project who want to remove Gamma branding and renew monthly.",
+        difference:
+          "Plus Monthly renews every month. Gamma lists branding removal and advanced image models among the Plus tools for preparing a deck.",
+        sourceUrl:
+          "https://gamma.app/pricing",
+      },
+      "plus-yearly": {
+        bestFor:
+          "Educators and presenters who regularly produce decks throughout the year and expect to keep using Plus tools.",
+        difference:
+          "Plus Annual bills the Plus tier by the year. Branding removal remains a Plus feature, and the listed regional charge covers a full year.",
+        sourceUrl:
+          "https://gamma.app/pricing",
+      },
+    },
+  },
+  pika: {
+    summary:
+      "Pika creates short videos and visual effects from images or text. This page uses the App Store labels Standard and Pro. Pika’s guide calls the former web Standard plan Starter and the former web Pro plan Creator. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Pika plan guide",
+    plans: {
+      standard: {
+        bestFor:
+          "Creators animating photos or making a small number of clips who want to measure how many credits their effects use.",
+        difference:
+          "Standard Monthly is the entry monthly option in this comparison. Check the in-app allowance against the effects and number of takes you expect to use.",
+        sourceUrl:
+          "https://pika.art/faq",
+      },
+      pro: {
+        bestFor:
+          "Creators editing several clips in a production month who want to review the Pro allowance before the next monthly renewal.",
+        difference:
+          "Pro Monthly renews monthly. The in-app credit allowance and available effects are the relevant comparison with Standard for a project with multiple revisions.",
+        sourceUrl:
+          "https://pika.art/faq",
+      },
+      "pro-yearly": {
+        bestFor:
+          "Creators publishing a series of videos throughout the year who know which Pro tools they use in the iOS app.",
+        difference:
+          "Pro Yearly is the annual renewal of the Pro tier. The regional price covers the year. Check in the app how often its credit allowance refreshes.",
+        sourceUrl:
+          "https://pika.art/faq",
+      },
+    },
+  },
+  "luma-dream-machine": {
+    summary:
+      "Luma Dream Machine creates images and video from text or reference images. This page compares its three monthly in-app subscriptions, Lite, Plus and Unlimited. Usage rights, watermarks and generation queues distinguish the tiers. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Luma Dream Machine plan guide",
+    plans: {
+      lite: {
+        bestFor:
+          "Creators making personal studies, storyboards or visual drafts who can work with a watermark.",
+        difference:
+          "Lite includes a monthly generation allowance. Luma describes output created on Lite as watermarked and licensed for non-commercial use.",
+        availabilityNote:
+          "The app also lists an annual offer under this name. Check that the renewal interval is one month.",
+        sourceUrl:
+          "https://lumalabs.ai/learning-hub/payments-subscriptions",
+      },
+      plus: {
+        bestFor:
+          "Creators producing client or commercial work who need unwatermarked output and commercial usage rights.",
+        difference:
+          "Plus includes more monthly generation credits than Lite. Its terms allow commercial use of qualifying output and downloads without a watermark.",
+        availabilityNote:
+          "Verify monthly billing in the app before comparing Plus prices across regions.",
+        sourceUrl:
+          "https://lumalabs.ai/learning-hub/payments-subscriptions",
+      },
+      unlimited: {
+        bestFor:
+          "High-volume creators who can send exploratory work through a slower queue while reserving fast credits for priority shots.",
+        difference:
+          "Unlimited adds relaxed-mode generation alongside fast credits. The relaxed queue trades processing speed for room to keep generating eligible work.",
+        availabilityNote:
+          "This listing covers monthly Unlimited. Check both the renewal interval and the queues supported for your chosen model.",
+        sourceUrl:
+          "https://lumalabs.ai/learning-hub/payments-subscriptions",
+      },
+    },
+  },
+  ideogram: {
+    summary:
+      "Ideogram creates images such as posters with lettering and illustrations from prompts. This page compares monthly and annual Basic, Plus and Pro subscriptions in the App Store. Image visibility and generation allowances are useful distinctions between the tiers. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Ideogram plan guide",
+    plans: {
+      basic: {
+        bestFor:
+          "Designers making public studies or poster drafts who can share the results and want monthly billing.",
+        difference:
+          "Basic Monthly renews each month. Ideogram documents public generation for Basic, an important distinction for work that can be shown publicly.",
+        availabilityNote:
+          "Ideogram documents Basic as a legacy tier. The subscription options you can select appear in your app.",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      plus: {
+        bestFor:
+          "Designers preparing client proofs who want to keep newly generated images private until they choose to publish.",
+        difference:
+          "Plus Monthly renews monthly and supports private generation. New images stay unpublished until the creator chooses to share them.",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      pro: {
+        bestFor:
+          "Creators producing many variations across poster or illustration projects who regularly need more credits than Plus provides.",
+        difference:
+          "Pro Monthly includes more monthly credits than Plus. How many variations those credits cover depends on the chosen models and settings.",
+        sourceUrl:
+          "https://ideogram.ai/pricing/",
+      },
+      "basic-yearly": {
+        bestFor:
+          "People making public image studies throughout the year who want to budget for Basic with one annual renewal.",
+        difference:
+          "Basic Annual bills the Basic tier for a year. The annual schedule retains Basic’s public generation setting, which matters for unpublished work.",
+        availabilityNote:
+          "Ideogram documents Basic as a legacy tier. Check whether your account offers its annual renewal.",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      "plus-yearly": {
+        bestFor:
+          "Designers preparing client drafts year-round who want to keep images private and renew Plus annually.",
+        difference:
+          "Plus Annual bills the Plus tier by the year and retains private generation. Compare the full renewal amount with the yearly design budget.",
+        sourceUrl:
+          "https://docs.ideogram.ai/create/create",
+      },
+      "pro-yearly": {
+        bestFor:
+          "Creators delivering multiple visual campaigns throughout the year who can plan around the Pro credit allowance.",
+        difference:
+          "Pro Annual renews yearly. Ideogram describes the Pro credit allowance by month, so both the annual charge and the monthly workload matter.",
+        sourceUrl:
+          "https://ideogram.ai/pricing/",
+      },
+    },
+  },
+  opusclip: {
+    summary:
+      "OpusClip turns long videos such as interviews and lectures into captioned clips. Starter is for individual editing. Pro adds a team workspace. The monthly and yearly Pro entries shown here both carry the in-app label 1 Pack. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "OpusClip plan guide",
+    plans: {
+      starter: {
+        bestFor:
+          "Solo editors who turn interviews or talks into captioned clips for social channels on a monthly schedule.",
+        difference:
+          "Starter renews monthly and covers AI clip selection, animated captions and editing. Pro adds a shared workspace for collaborative projects.",
+        sourceUrl:
+          "https://www.opus.pro/pricing",
+      },
+      pro: {
+        bestFor:
+          "Editors working with colleagues on clipping and publishing who want one Pro pack on a monthly renewal.",
+        difference:
+          "Pro Monthly 1 Pack renews monthly. Pro adds a team workspace and multiple brand kits. Check the seats and credits included in one pack.",
+        sourceUrl:
+          "https://www.opus.pro/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "Production teams running a regular video series who expect to use a shared editing workspace all year.",
+        difference:
+          "Pro Yearly 1 Pack is the annual renewal of one Pro pack with its team workspace. Keep the pack count fixed when comparing the full-year charge.",
+        sourceUrl:
+          "https://www.opus.pro/pricing",
+      },
+    },
+  },
+  "otter-ai": {
+    summary:
+      "Otter.ai turns meetings and imported recordings into searchable transcripts. Pro serves individuals and small teams. Business adds administration tools and support for longer meetings. Both tiers have monthly and annual App Store listings. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Otter.ai plan guide",
+    plans: {
+      pro: {
+        bestFor:
+          "People recording interviews, classes or recurring meetings who need to search and export transcripts and prefer monthly billing.",
+        difference:
+          "Pro Monthly includes advanced search, export and playback for individuals and small teams. Check the recording allowance against a typical month.",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+      "pro-yearly": {
+        bestFor:
+          "People who run meetings or interviews throughout the year and can budget annually for transcript search and export.",
+        difference:
+          "Pro Yearly bills the Pro tier by the year, with its transcript search, export and playback tools. The regional listing covers the annual renewal.",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+      business: {
+        bestFor:
+          "Team administrators who need usage records for the workspace and support for longer meetings on a monthly subscription.",
+        difference:
+          "Business Monthly adds activity logs, usage analytics and support for longer meetings than Pro. This entry renews monthly.",
+        sourceUrl:
+          "https://otter.ai/pricing",
+      },
+      "business-yearly": {
+        bestFor:
+          "Workspace owners who expect to use team administration and meeting transcription throughout the year.",
+        difference:
+          "Business Yearly renews annually and includes the Business activity logs and usage analytics. Check the seat count when comparing renewal amounts.",
+        sourceUrl:
+          "https://otter.ai/pricing",
       },
     },
   },

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
   evaluateObservationAnomaly,
   getObservedCurrency,
   parsePriceNumber,
+  resolvePlanSpec,
 } from "./collect-app-store-prices.mjs";
 import {
   buildSoftwareCatalogSql,
@@ -18,6 +21,8 @@ import {
 const scriptsDir = import.meta.dirname;
 const runnerSource = fs.readFileSync(path.join(scriptsDir, "run-collector-jobs.ps1"), "utf8");
 const catalog = JSON.parse(fs.readFileSync(defaultCatalogPath, "utf8"));
+const aiCatalogPath = path.join(path.dirname(defaultCatalogPath), "ai-catalog-batch1.json");
+const aiCatalog = JSON.parse(fs.readFileSync(aiCatalogPath, "utf8"));
 const planSpecs = JSON.parse(fs.readFileSync(defaultPlanSpecsPath, "utf8"));
 
 function resolveExactPlanSpec(productSpec, itemName) {
@@ -196,4 +201,122 @@ test("buildSoftwareCatalogSql generates idempotent review-only onboarding SQL wi
   assert.match(sql, /'collector_kind', 'app_store'/);
   assert.match(sql, /ON CONFLICT \(slug\) DO UPDATE/);
   assert.match(sql, /ON CONFLICT \(product_id, slug\) DO UPDATE/);
+  assert.doesNotMatch(sql, /ai_pricing|collector_runtime/);
+});
+
+test("AI catalog agrees with the collector's exact aliases and canonical plan identities", () => {
+  validateSoftwareCatalog(aiCatalog, planSpecs);
+  assert.deepEqual(aiCatalog.products.map((product) => product.slug), [
+    "dreamina", "elevenlabs", "udio", "github-copilot", "gamma", "pika",
+    "luma-dream-machine", "ideogram", "opusclip", "otter-ai",
+  ]);
+  assert.equal(aiCatalog.products.flatMap((product) => product.plans).length, 33);
+  for (const [index, product] of aiCatalog.products.entries()) {
+    assert.equal(product.sort_order, 460 + 10 * index);
+    assert.equal(product.app_store.collector_enabled, true);
+    const spec = planSpecs[product.slug];
+    assert.equal(spec.evidence_url, `https://apps.apple.com/us/app/id${product.app_store.id}`);
+    assert.deepEqual(spec.plans.map(({ slug, name, billing_cycle, sort_order }) => ({
+      slug, name, billing_cycle, sort_order,
+    })), product.plans);
+    for (const [i, plan] of spec.plans.entries()) {
+      assert.equal(plan.sort_order, (i + 1) * 10);
+      for (const alias of plan.aliases) assert.equal(resolvePlanSpec(spec, alias), plan);
+    }
+  }
+  assert.throws(() => validateSoftwareCatalog({ ...aiCatalog, category: "software" }, planSpecs), /must have category/);
+  assert.throws(() => validateSoftwareCatalog({ ...aiCatalog, category: "game" }, planSpecs), /category/);
+});
+
+test("captured App Store titles and full-cycle prices map to the AI batch without anomalies", () => {
+  // 2026-12-10 UTC Apple storefronts (?l=en-US), in US, TR, IN, NG order.
+  // FX for that date: Frankfurter (TRY/INR), open.er-api.com (NGN).
+  // Dreamina was absent in India; its Nigerian Advanced item used a different title.
+  const markets = [["USD", 1], ["TRY", 51.098], ["INR", 92.78], ["NGN", 1374.60111]];
+  const samples = [
+    ["dreamina", "basic", "Basic Monthly Subscription", "$15.00", "₺719,00", null, "₦\u00a024,900.00"],
+    ["dreamina", "advanced", "Advanced Monthly Subscription", "$79.00", "₺3.749,99", null, null],
+    ["dreamina", "standard", "Standard Monthly Subscription", "$36.00", "₺1.719,99", null, "₦\u00a049,000.00"],
+    ["dreamina", "advanced", "Advanced Member_One - Month", null, null, null, "₦\u00a0129,900.00"],
+    ["elevenlabs", "creator", "Creator Monthly", "$22.00", "₺999,99", "₹\u00a02,299", "₦\u00a034,900.00"],
+    ["elevenlabs", "creator-yearly", "Creator Annual", "$219.00", "₺9.999,99", "₹\u00a022,900", "₦\u00a0349,900.00"],
+    ["udio", "standard", "Udio Standard - Monthly", "$10.00", "₺449,99", "₹\u00a0999", "₦\u00a014,900.00"],
+    ["udio", "pro", "Udio Pro - Monthly", "$30.00", "₺1.299,99", "₹\u00a02,999", "₦\u00a049,900.00"],
+    ["udio", "standard-yearly", "Udio Standard - Annual", "$96.00", "₺3.999,99", "₹\u00a09,900", "₦\u00a0149,900.00"],
+    ["udio", "pro-yearly", "Udio Pro - Annual", "$289.00", "₺12.999,99", "₹\u00a029,900", "₦\u00a0499,900.00"],
+    ["github-copilot", "pro", "Copilot Pro", "$10.00", "₺299,99", "₹\u00a0999", "₦\u00a07,900.00"],
+    ["github-copilot", "pro-plus", "Copilot Pro+", "$39.99", "₺1.799,99", "₹\u00a03,999", "₦\u00a069,900.00"],
+    ["github-copilot", "max", "Copilot Max", "$99.00", "₺3.999,99", "₹\u00a09,900", "₦\u00a0149,900.00"],
+    ["gamma", "plus", "Plus Monthly", "$12.00", "₺599,99", "₹\u00a0700", "₦\u00a019,900.00"],
+    ["gamma", "plus-yearly", "Plus Annual", "$107.99", "₺5.999,99", "₹\u00a06,700", "₦\u00a0179,900.00"],
+    ["pika", "pro", "Pro Monthly", "$35.00", "₺1.299,99", "₹\u00a03,499", "₦\u00a059,900.00"],
+    ["pika", "standard", "Standard Monthly", "$16.00", "₺599,99", "₹\u00a01,499", "₦\u00a024,900.00"],
+    ["pika", "pro-yearly", "Pro Yearly", "$199.00", "₺7.999,99", "₹\u00a019,900", "₦\u00a0299,900.00"],
+    ["luma-dream-machine", "lite", "Lite", "$9.99", "₺399,99", "₹\u00a0999", "₦\u00a014,900.00"],
+    ["luma-dream-machine", "plus", "Plus", "$29.99", "₺999,99", "₹\u00a02,999", "₦\u00a049,900.00"],
+    ["luma-dream-machine", "unlimited", "Unlimited", "$94.99", "₺3.999,99", "₹\u00a09,900", "₦\u00a0149,900.00"],
+    ["ideogram", "basic", "Basic Monthly", "$11.99", "₺499,99", "₹\u00a01,199", "₦\u00a09,900.00"],
+    ["ideogram", "plus", "Plus Monthly", "$28.99", "₺999,99", "₹\u00a02,999", "₦\u00a022,900.00"],
+    ["ideogram", "pro", "Pro Monthly", "$85.99", "₺2.999,99", "₹\u00a08,900", "₦\u00a069,900.00"],
+    ["ideogram", "basic-yearly", "Basic Annual", "$119.99", "₺4.999,99", "₹\u00a011,900", "₦\u00a099,900.00"],
+    ["ideogram", "plus-yearly", "Plus Annual", "$274.99", "₺9.999,99", "₹\u00a029,900", "₦\u00a0199,900.00"],
+    ["ideogram", "pro-yearly", "Pro Annual", "$829.99", "₺29.999,99", "₹\u00a079,900", "₦\u00a0699,900.00"],
+    ["opusclip", "pro", "Pro Monthly 1 Pack", "$29.00", "₺999,99", "₹\u00a01,649", "₦\u00a039,900.00"],
+    ["opusclip", "starter", "Starter", "$15.00", "₺499,99", "₹\u00a0789", "₦\u00a019,900.00"],
+    ["opusclip", "pro-yearly", "Pro Yearly 1 Pack", "$174.99", "₺5.999,99", "₹\u00a09,899", "₦\u00a0229,900.00"],
+    ["otter-ai", "pro", "Otter Pro (monthly)", "$16.99", "₺389,99", "₹\u00a01,549", "₦\u00a07,800.00"],
+    ["otter-ai", "pro-yearly", "Otter Pro (yearly)", "$99.99", "₺4.499,99", "₹\u00a09,900", "₦\u00a0149,900.00"],
+    ["otter-ai", "business", "Otter Business (monthly)", "$30.00", "₺1.499,99", "₹\u00a02,999", "₦\u00a049,900.00"],
+    ["otter-ai", "business-yearly", "Otter Business (yearly)", "$239.99", "₺12.999,99", "₹\u00a024,900", "₦\u00a0399,900.00"],
+  ];
+  const seen = new Set();
+  for (const [product, plan, title, ...prices] of samples) {
+    const planSpec = resolvePlanSpec(planSpecs[product], title);
+    assert.equal(planSpec?.slug, plan, product + ": " + title);
+    for (const [index, originalPriceText] of prices.entries()) {
+      if (originalPriceText === null) continue;
+      const [countryCurrency, rate] = markets[index];
+      const observedCurrency = getObservedCurrency(originalPriceText, countryCurrency);
+      assert.equal(observedCurrency, countryCurrency);
+      const rawPrice = parsePriceNumber(originalPriceText);
+      assert.ok(Number.isFinite(rawPrice) && rawPrice > 0);
+      const convertedUsd = Number((rawPrice / rate).toFixed(2));
+      const anomaly = evaluateObservationAnomaly({ countryCurrency, observedCurrency, convertedUsd, originalPriceText, planSpec });
+      assert.equal(anomaly.flag, false, [product, plan, originalPriceText, anomaly.reason].join(" "));
+      seen.add([product, plan, countryCurrency].join("/"));
+    }
+  }
+  assert.equal(seen.size, 129);
+  for (const [product, titles] of Object.entries({
+    "github-copilot": ["GitHub Pro"],
+    dreamina: ["Credits Pack"],
+    elevenlabs: ["30k credits", "60k credits"],
+    gamma: ["1500 Credits", "3000 Credits", "6000 Credits"],
+    "luma-dream-machine": ["Dream Machine Credits"],
+    pika: ["1,500 Credits", "3,000 Credits", "6,000 Credits"],
+    udio: ["Udio 100 Credits", "Udio 1000 Credits"],
+  })) {
+    for (const title of titles) assert.equal(resolvePlanSpec(planSpecs[product], title), null, title);
+  }
+});
+
+test("AI seed uses review status and deduplicates both new and legacy App Store jobs per schedule", () => {
+  const sql = buildSoftwareCatalogSql(aiCatalog);
+  assert.match(sql, /'ai'::product_category/);
+  assert.equal(sql.match(/'review'::publish_status/g)?.length, 2);
+  assert.match(sql, /product\.id,\s*'ai_pricing',\s*variant\.schedule/);
+  assert.match(sql, /'collector_kind', 'app_store',\s*'collector_runtime', 'mjs'/);
+  assert.match(sql, /existing\.product_id = product\.id\s+AND \(existing\.job_type = 'ai_pricing' OR existing\.job_config ->> 'collector_kind' = 'app_store'\)\s+AND existing\.schedule = variant\.schedule/);
+  assert.doesNotMatch(sql, /'price_check'/);
+});
+
+test("catalog CLI works through a collector-live directory symlink and defaults to software", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "geosub-catalog-"));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const link = path.join(temp, "collector-live");
+  fs.symlinkSync(scriptsDir, link, process.platform === "win32" ? "junction" : "dir");
+  const cli = path.join(link, "generate-software-catalog-sql.mjs");
+  for (const [args, expected] of [[[], catalog], [["--catalog", aiCatalogPath], aiCatalog]]) {
+    assert.equal(execFileSync(process.execPath, [cli, ...args], { encoding: "utf8" }), buildSoftwareCatalogSql(expected));
+  }
 });
