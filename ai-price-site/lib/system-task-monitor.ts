@@ -1,5 +1,6 @@
 import "server-only";
 
+import { staleCollectorRunSql } from "./collector-run-stage-sql";
 import { prisma } from "./prisma.ts";
 import type { HealthStatus } from "./system-health.ts";
 import {
@@ -548,16 +549,7 @@ export async function getOperationalRecoveryMonitor(): Promise<OperationalRecove
           SELECT COUNT(*)::int
           FROM collector_job_runs run
           WHERE run.status = 'running'
-            AND (
-              (
-                run.raw_payload ->> 'state' = 'queued_from_admin'
-                AND run.started_at < NOW() - INTERVAL '3 minutes'
-              )
-              OR (
-                COALESCE(run.raw_payload ->> 'state', '') <> 'queued_from_admin'
-                AND run.started_at < NOW() - INTERVAL '20 minutes'
-              )
-            )
+            AND ${staleCollectorRunSql}
         ) AS stale_running_runs
       FROM collector_jobs
     `,
@@ -594,16 +586,7 @@ export async function getOperationalRecoveryMonitor(): Promise<OperationalRecove
         FROM collector_job_runs run
         LEFT JOIN products product ON product.id = run.product_id
         WHERE run.status = 'running'
-          AND (
-            (
-              run.raw_payload ->> 'state' = 'queued_from_admin'
-              AND run.started_at < NOW() - INTERVAL '3 minutes'
-            )
-            OR (
-              COALESCE(run.raw_payload ->> 'state', '') <> 'queued_from_admin'
-              AND run.started_at < NOW() - INTERVAL '20 minutes'
-            )
-          )
+          AND ${staleCollectorRunSql}
         GROUP BY product.slug, product.name, COALESCE(product.slug, run.job_id::text)
       )
       SELECT

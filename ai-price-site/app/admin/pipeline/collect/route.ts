@@ -38,6 +38,7 @@ export async function POST(request: Request) {
       const result = await queueAndRunAppStoreCollection(singleProductSlug);
       queuedCount = result.queuedCount;
       runStatus = result.runStatus;
+      ok = runStatus !== "failed";
       redirectPath = buildCollectionRedirectPath(result, singleProductSlug);
     } catch (error) {
       ok = false;
@@ -105,10 +106,11 @@ export async function POST(request: Request) {
       batchStartFailed: String(result.failedToStartCount),
     });
     const redirectPath = `/admin/pipeline?${params.toString()}`;
-    const payload = { ok: true, result, redirectPath };
+    const ok = result.failedToStartCount === 0 || result.queuedCount > 0;
+    const payload = { ok, result, redirectPath };
 
     return wantsJson
-      ? adminRouteJson(payload)
+      ? adminRouteJson(payload, { status: ok ? 200 : 500 })
       : adminRouteRedirect(redirectPath, 303);
   } catch (error) {
     const requestId = logAdminRouteError("/admin/pipeline/collect", error, {

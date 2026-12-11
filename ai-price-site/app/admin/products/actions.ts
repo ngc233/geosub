@@ -1,4 +1,5 @@
 "use server";
+import { appStoreJobSql } from "../../../lib/admin-product-scope";
 import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 
 import { type Prisma, ProductCategory, PublishStatus, StructuredDataType } from "@prisma/client";
@@ -204,6 +205,8 @@ async function configureAppStoreSourceForProduct({
   appStoreUrl: string;
   appStoreId: string;
 }, db: Prisma.TransactionClient = prisma) {
+  const jobType = productCategory === "SOFTWARE" ? "price_check"
+    : productCategory === "STREAMING" ? "streaming_pricing" : "ai_pricing";
   return db.$queryRaw<Array<{ source_id: string }>>`
     WITH upserted_source AS (
       INSERT INTO price_sources (
@@ -255,14 +258,25 @@ async function configureAppStoreSourceForProduct({
         updated_at = NOW()
       RETURNING id
     ),
+    configured_jobs AS (
+      SELECT job.id
+      FROM collector_jobs job
+      JOIN products product ON product.id = job.product_id
+      LEFT JOIN price_sources source ON source.id = job.source_id
+      WHERE job.product_id = ${productId}::uuid
+        AND ${appStoreJobSql()}
+        AND job.status <> 'archived'
+        AND (job.source_id IS NULL OR source.source_key = 'apple-app-store'
+          OR job.source_id = (SELECT id FROM upserted_source))
+    ),
     updated_jobs AS (
-      UPDATE collector_jobs SET
-        job_config = job_config || jsonb_build_object('url', ${appStoreUrl}::text, 'app_store_id', ${appStoreId}::text),
+      UPDATE collector_jobs job SET
+        source_id = COALESCE(job.source_id, (SELECT id FROM upserted_source)),
+        job_config = job.job_config || jsonb_build_object('url', ${appStoreUrl}::text, 'app_store_id', ${appStoreId}::text),
         updated_at = NOW()
-      WHERE product_id = ${productId}::uuid
-        AND source_id = (SELECT id FROM upserted_source)
-        AND job_type IN ('ai_pricing', 'streaming_pricing') AND status <> 'archived'
-      RETURNING id
+      FROM configured_jobs
+      WHERE job.id = configured_jobs.id
+      RETURNING job.id
     ),
     upserted_job AS (
       INSERT INTO collector_jobs (
@@ -282,7 +296,7 @@ async function configureAppStoreSourceForProduct({
         gen_random_uuid(),
         id,
         ${productId}::uuid,
-        ${productCategory === "STREAMING" ? "streaming_pricing" : "ai_pricing"},
+        ${jobType},
         'daily',
         'active',
         NOW(),
@@ -298,14 +312,7 @@ async function configureAppStoreSourceForProduct({
         NOW(),
         NOW()
       FROM upserted_source
-      WHERE NOT EXISTS (
-        SELECT 1
-        FROM collector_jobs existing
-        WHERE existing.product_id = ${productId}::uuid
-          AND existing.source_id = (SELECT id FROM upserted_source)
-          AND existing.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND existing.status <> 'archived'
-      )
+      WHERE NOT EXISTS (SELECT 1 FROM configured_jobs)
       RETURNING id
     )
     SELECT id::text AS source_id FROM upserted_source
@@ -694,15 +701,12 @@ export async function syncProductOfficialLogoAction(formData: FormData) {
       >`
         SELECT
           job.job_config ->> 'app_store_id' AS app_store_id,
-          source.base_url AS app_store_url
+          COALESCE(NULLIF(job.job_config ->> 'url', ''), source.base_url) AS app_store_url
         FROM collector_jobs job
-        JOIN price_sources source ON source.id = job.source_id
+        JOIN products product ON product.id = job.product_id
+        LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE job.product_id = ${product.id}::uuid
-          AND COALESCE(
-            job.job_config ->> 'collector_kind',
-            source.type::text,
-            'unknown'
-          ) = 'app_store'
+          AND ${appStoreJobSql()}
           AND job.status <> 'archived'
         ORDER BY job.updated_at DESC, job.created_at DESC
         LIMIT 1

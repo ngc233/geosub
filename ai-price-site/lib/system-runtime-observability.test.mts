@@ -84,6 +84,8 @@ test("buildRuntimeObservabilitySummary groups web/admin/other pools and failure 
     ],
     queueRow: {
       queued_runs: 0,
+      oldest_queued_at: null,
+      active_worker_runs: 1,
       active_runs: 1,
       latest_worker_claim_at: "2026-11-26T11:58:00Z",
       collector_failures_24h: 2,
@@ -114,6 +116,8 @@ test("buildRuntimeObservabilitySummary warns when queued runs wait without a rec
     poolsAvailable: false,
     queueRow: {
       queued_runs: 2,
+      oldest_queued_at: "2026-11-26T11:42:00Z",
+      active_worker_runs: 0,
       active_runs: 0,
       latest_worker_claim_at: "2026-11-26T11:40:00Z",
       collector_failures_24h: 0,
@@ -132,6 +136,28 @@ test("buildRuntimeObservabilitySummary warns when queued runs wait without a rec
   assert.ok(summary.warnings.some((item) => item.includes("无常驻 Worker 领单记录")));
   assert.ok(summary.warnings.some((item) => item.includes("spawn")));
   assert.ok(summary.warnings.some((item) => item.includes("auto_review")));
+});
+
+test("a fresh request and a backlog behind a healthy worker do not signal an abandoned queue", () => {
+  const nowMs = Date.parse("2026-11-26T12:00:00Z");
+  for (const [queueAgeMinutes, activeWorkerRuns, expectedStatus] of [
+    [1, 0, "ok"], [10, 1, "ok"], [10, 0, "warning"],
+  ] as const) {
+    const summary = buildRuntimeObservabilitySummary({
+      poolRows: [],
+      dispatchMode: "queue",
+      queueRow: {
+        queued_runs: 4,
+        oldest_queued_at: new Date(nowMs - queueAgeMinutes * 60_000),
+        active_runs: 1,
+        active_worker_runs: activeWorkerRuns,
+        latest_worker_claim_at: new Date(nowMs - 10 * 60_000),
+        total_failures_24h: 0, auto_review_failures_24h: 0, collector_failures_24h: 0, spawn_failures_24h: 0,
+      },
+      nowMs,
+    });
+    assert.equal(summary.collectorQueue.status, expectedStatus);
+  }
 });
 
 test("system runtime observability uses isolated adminPrisma pool and shared failure_phase SQL", () => {

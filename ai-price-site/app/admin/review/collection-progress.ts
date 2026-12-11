@@ -1,5 +1,5 @@
 import type { CollectorRunHistoryRow } from "./types";
-import { isCollectorReviewFailure } from "../collector-jobs/execution-status.ts";
+import { collectorStartupPhase, isCollectorReviewFailure } from "../collector-jobs/execution-status.ts";
 
 export type CollectionProgressTone = "info" | "success" | "warning" | "danger" | "neutral";
 
@@ -104,12 +104,14 @@ export function buildCollectionProgressState({
       };
     }
 
+    const startup = collectorStartupPhase(run.runner_state, run.dispatch_mode);
+    const awaitingReview = run.runner_state === "collected_waiting_review";
     return {
       visible: true,
       active: true,
       tone: "info",
-      label: "正在唤起后台采集脚本",
-      detail: "运行记录已创建。如果 3 分钟内脚本没有接管，系统会自动标记为失败。",
+      label: startup?.label ?? (awaitingReview ? "采集完成，等待自动审核" : "等待脚本写回"),
+      detail: startup?.detail ?? (awaitingReview ? "采集结果已写回，正在等待本轮自动审核。" : "运行记录已创建，等待脚本写回结果。"),
       progress: null,
       elapsedLabel,
       runStatus: run.status,

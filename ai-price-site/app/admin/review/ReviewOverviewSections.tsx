@@ -1,3 +1,4 @@
+import { collectorStartupPhase } from "../collector-jobs/execution-status";
 import type { ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminCard";
 import { productWorkflowHref } from "@/lib/admin-product-next-action";
@@ -62,6 +63,7 @@ export function ReviewOverviewSections({
   productContext,
 }: ReviewOverviewSectionsProps) {
   const hasSelectedProduct = Boolean(discoveryPromoted || selectedProductCollector);
+  const startup = collectorStartupPhase(selectedProductCollector?.latest_runner_state, selectedProductCollector?.latest_dispatch_mode);
   const tone = getCollectionStatusTone(collectionRun);
   const runsHref = productQuery
     ? `/admin/pipeline?tab=runs&product=${encodeURIComponent(productQuery)}`
@@ -159,7 +161,7 @@ export function ReviewOverviewSections({
               </p>
               <p className="mt-0.5 text-xs leading-5 text-admin-text-muted">
                 {selectedProductCollector?.latest_run_status === "running"
-                  ? "采集仍在运行，可在采集中心查看实时进度；不要重复提交。"
+                  ? (startup?.label ?? "采集仍在运行，可在采集中心查看实时进度。")
                   : pendingTotal > 0
                     ? "展开下方产品查看当前页异常与证据，修正规则或按需补采。"
                     : "当前没有待审异常，可直接查看正式价格。"}

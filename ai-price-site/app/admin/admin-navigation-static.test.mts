@@ -140,46 +140,42 @@ test("product pipeline is the single lifecycle entry while specialist pages rema
   assert.match(growth, /getCachedProductSeoQualityAudits/);
 });
 
-test("admin workflows recognize canonical App Store jobs for AI and streaming products", () => {
-  const taskScopeFiles = [
+test("admin App Store workflows use the canonical pricing predicates and support jobs without a source", () => {
+  const scope = readProjectFile("lib/admin-product-scope.ts");
+  assert.match(scope, /job_type IN \('ai_pricing', 'streaming_pricing'\)/);
+  assert.match(scope, /job_type = 'price_check' AND \$\{product\}\.category = 'software'/);
+  assert.match(scope, /COALESCE\(\$\{job\}\.job_config ->> 'collector_kind', \$\{source\}\.type::text, 'unknown'\) = 'app_store'/);
+  assert.match(scope, /\(\(\$\{legacy\} OR \$\{software\}\) AND \$\{appStore\}\)/);
+  assert.match(scope, /\(\$\{legacy\} OR \(\$\{software\} AND \$\{appStore\}\)\)/);
+
+  for (const path of [
     "app/admin/pipeline/page.tsx",
     "lib/admin-product-status-read-model.ts",
+    "lib/admin-product-summary-read-model.ts",
     "app/admin/products/[id]/edit/product-workspace-adapter.ts",
     "app/admin/products/actions.ts",
     "app/admin/collector-jobs/actions.ts",
-    "app/admin/discovery/actions.ts",
     "app/admin/review/queries.ts",
     "app/admin/review/collection-runner.ts",
-    "app/admin/data-quality/queries.ts",
-    "app/admin/data-quality/[slug]/queries.ts",
+    "lib/admin-workspace.ts",
     "lib/admin-daily-operations.ts",
     "lib/system-health.ts",
-  ];
-  const sources = taskScopeFiles.map(readProjectFile);
-
-  for (const [index, source] of sources.entries()) {
-    assert.match(
-      source,
-      /COALESCE\(\s*(?:scoped_)?job\.job_config ->> 'collector_kind'/,
-      `${taskScopeFiles[index]} must prioritize the collector's canonical kind`,
-    );
+  ]) {
+    const source = readProjectFile(path);
+    assert.match(source, /\$\{(?:pricingJobSql|appStoreJobSql)\(/, path);
+    assert.match(source, /LEFT JOIN price_sources/, path);
+    assert.doesNotMatch(source, /^\s*(?:INNER )?JOIN price_sources/m, path);
   }
+  const review = readProjectFile("app/admin/review/queries.ts");
+  assert.equal((review.match(/LEFT JOIN price_sources (?:scoped_)?source/g) || []).length, 5);
 
-  const lifecycleSources = [
-    "app/admin/pipeline/page.tsx",
-    "lib/admin-product-status-read-model.ts",
-    "app/admin/collector-jobs/actions.ts",
-    "app/admin/review/queries.ts",
-    "app/admin/review/collection-runner.ts",
-    "lib/system-health.ts",
-  ]
-    .map(readProjectFile)
-    .join("\n");
-  assert.match(lifecycleSources, /job_type IN \('ai_pricing', 'streaming_pricing'\)/);
-  assert.doesNotMatch(lifecycleSources, /job_type = 'ai_pricing'/);
-
-  const onboarding = readProjectFile("app/admin/products/actions.ts");
-  assert.match(onboarding, /productCategory === "STREAMING" \? "streaming_pricing" : "ai_pricing"/);
+  for (const path of [
+    "app/admin/discovery/actions.ts",
+    "app/admin/data-quality/queries.ts",
+    "app/admin/data-quality/[slug]/queries.ts",
+  ]) {
+    assert.match(readProjectFile(path), /COALESCE\(\s*(?:scoped_)?job\.job_config ->> 'collector_kind'/, path);
+  }
 });
 
 test("admin navigation remains usable on mobile", () => {

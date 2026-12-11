@@ -1,7 +1,10 @@
 import 'server-only';
+import { queuedCollectorRunSql } from './collector-run-stage-sql';
 import { adminPrisma as prisma } from './prisma';
 import {
+  appStoreJobSql,
   isAutoReviewFailureSql,
+  pricingJobSql,
   officialWebEligibleJobSql,
   webPricingScopeJoinSql,
 } from './admin-product-scope';
@@ -31,7 +34,7 @@ export async function readWorkspaceProducts() {
     count(*) FILTER(WHERE ${officialWebFilter}) AS official_web_count
    FROM collector_jobs jobs
    LEFT JOIN price_sources source ON source.id=jobs.source_id
-   WHERE jobs.product_id=p.id AND jobs.job_type IN ('ai_pricing','streaming_pricing') AND jobs.status<>'archived'
+   WHERE jobs.product_id=p.id AND ${pricingJobSql('p', 'jobs')} AND jobs.status<>'archived'
   ) supported ON true
   ${scopeJoin}
   LEFT JOIN LATERAL(
@@ -43,21 +46,22 @@ export async function readWorkspaceProducts() {
   ) pr ON true
   LEFT JOIN LATERAL(
    SELECT count(*) AS job_count,
-    count(*) FILTER(WHERE latest.status='running') AS running_count,
+    count(*) FILTER(WHERE latest.status='running' AND latest.waiting_for_worker IS NOT TRUE) AS running_count,
     count(*) FILTER(WHERE latest.status='failed') AS failed_count,
     count(*) FILTER(WHERE latest.status='failed' AND ${reviewFailureCondition}) AS review_failed_count,
-    count(*) FILTER(WHERE latest.status IS DISTINCT FROM 'running' AND jobs.next_run_at<=NOW()) AS queued_count
+    count(*) FILTER(WHERE (latest.status='running' AND latest.waiting_for_worker) OR (latest.status IS DISTINCT FROM 'running' AND jobs.next_run_at<=NOW())) AS queued_count
    FROM collector_jobs jobs
    LEFT JOIN price_sources source ON source.id=jobs.source_id
    LEFT JOIN LATERAL(
-    SELECT status,raw_payload,error_message FROM collector_job_runs WHERE job_id=jobs.id ORDER BY started_at DESC LIMIT 1
+    SELECT run.status,run.raw_payload,run.error_message,${queuedCollectorRunSql} AS waiting_for_worker
+    FROM collector_job_runs run WHERE run.job_id=jobs.id ORDER BY run.started_at DESC LIMIT 1
    ) latest ON true
    WHERE jobs.product_id=p.id AND jobs.status='active'
     AND CASE WHEN scope.billing_platform='web'
      THEN jobs.job_type IN ('ai_pricing','streaming_pricing')
       AND jobs.job_config->>'collector_kind'='pricing_page'
       AND jobs.job_config->>'official_web_source_key'=p.slug
-     ELSE COALESCE(jobs.job_config->>'collector_kind',source.type::text,'unknown')='app_store'
+     ELSE ${appStoreJobSql('p', 'jobs')}
     END
   ) j ON true
   WHERE p.status::text<>'archived' ORDER BY p.name`;

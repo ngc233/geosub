@@ -181,6 +181,7 @@ export async function getCollectorJobsPageData(
         latest_runs.output_excerpt AS latest_run_output,
         latest_runs.raw_payload ->> 'diagnosis' AS latest_run_diagnosis,
         latest_runs.raw_payload ->> 'state' AS latest_runner_state,
+        latest_runs.raw_payload ->> 'dispatch_mode' AS latest_dispatch_mode,
         latest_runs.raw_payload ->> 'pid' AS latest_process_id,
         COALESCE(latest_runs.raw_payload ? 'review_outcome', FALSE) AS latest_has_review_outcome,
         COALESCE((latest_runs.raw_payload #>> '{review_outcome,observed_count}')::int, 0) AS latest_observed_count,
@@ -275,6 +276,7 @@ export async function getCollectorJobsPageData(
         run.raw_payload ->> 'diagnosis' AS diagnosis,
         run.raw_payload ->> 'pid' AS process_id,
         run.raw_payload ->> 'state' AS runner_state,
+        run.raw_payload ->> 'dispatch_mode' AS dispatch_mode,
         GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(run.finished_at, NOW()) - run.started_at)))::int AS run_age_seconds,
         COALESCE(
           (run.raw_payload ->> 'inserted_observation_count')::int,

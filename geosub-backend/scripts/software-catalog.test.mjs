@@ -204,6 +204,16 @@ test("buildSoftwareCatalogSql generates idempotent review-only onboarding SQL wi
   assert.doesNotMatch(sql, /ai_pricing|collector_runtime/);
 });
 
+test("both catalog seeds reuse the canonical Apple source when creating jobs", () => {
+  for (const source of [catalog, aiCatalog]) {
+    const sql = buildSoftwareCatalogSql(source);
+    assert.match(sql, /INSERT INTO price_sources \(\s*source_key,.*?'apple-app-store'.*?ON CONFLICT \(source_key\) DO NOTHING;\s+WITH app_store_catalog AS/s);
+    assert.match(sql, /INSERT INTO collector_jobs \(\s*id, product_id, source_id, job_type,/);
+    assert.match(sql, /product\.id,\s*source\.id,\s*'(price_check|ai_pricing)',\s*variant\.schedule/);
+    assert.match(sql, /JOIN price_sources source ON source\.source_key = 'apple-app-store'/);
+  }
+});
+
 test("AI catalog agrees with the collector's exact aliases and canonical plan identities", () => {
   validateSoftwareCatalog(aiCatalog, planSpecs);
   assert.deepEqual(aiCatalog.products.map((product) => product.slug), [
@@ -304,7 +314,7 @@ test("AI seed uses review status and deduplicates both new and legacy App Store 
   const sql = buildSoftwareCatalogSql(aiCatalog);
   assert.match(sql, /'ai'::product_category/);
   assert.equal(sql.match(/'review'::publish_status/g)?.length, 2);
-  assert.match(sql, /product\.id,\s*'ai_pricing',\s*variant\.schedule/);
+  assert.match(sql, /product\.id,\s*source\.id,\s*'ai_pricing',\s*variant\.schedule/);
   assert.match(sql, /'collector_kind', 'app_store',\s*'collector_runtime', 'mjs'/);
   assert.match(sql, /existing\.product_id = product\.id\s+AND \(existing\.job_type = 'ai_pricing' OR existing\.job_config ->> 'collector_kind' = 'app_store'\)\s+AND existing\.schedule = variant\.schedule/);
   assert.doesNotMatch(sql, /'price_check'/);

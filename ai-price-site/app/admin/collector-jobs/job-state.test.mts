@@ -106,6 +106,22 @@ test("queued admin run shows process startup as the active timeline step", () =>
   assert.equal(timeline[2].state, "waiting");
 });
 
+test("queued worker runs remain queued in both the product count and script timeline until claimed", () => {
+  const queued = job({
+    latest_run_status: "running", latest_runner_state: "queued_from_admin", latest_dispatch_mode: "queue",
+    priority: 85, is_due: false,
+  });
+  assert.equal(isManuallyQueuedAppStoreJob(queued), true);
+  assert.equal(isRunningAppStoreJob(queued), false);
+  const timeline = buildCollectorRunTimeline(run({ dispatch_mode: "queue", run_age_seconds: 240 }));
+  assert.equal(timeline[1].state, "waiting");
+  assert.doesNotMatch(timeline[1].detail, /3 分钟|失败/);
+  assert.doesNotMatch(timeline[2].detail, /已运行/);
+  const claimed = buildCollectorRunTimeline(run({ runner_state: "worker_claimed", dispatch_mode: "queue" }));
+  assert.equal(claimed[1].state, "active");
+  assert.match(claimed[1].detail, /领取后 3 分钟/);
+});
+
 test("spawned run keeps the process step active and waits for collection output", () => {
   const timeline = buildCollectorRunTimeline(
     run({

@@ -326,3 +326,32 @@ test('real queued collector shell cannot start its batch until release admission
   assert.deepEqual(await finished, [0, null]);
   assert.equal(fs.readFileSync(marker, 'utf8'), 'batch started');
 });
+
+test('worker lock contention returns temporary failure before the collector can start, then admits a retry', async t => {
+  const { dir, file } = fixture(t);
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  const marker = path.join(dir, 'worker-started');
+  fs.writeFileSync(path.join(bin, 'pwsh'), '#!/bin/bash\nprintf "%s\\n" "$@" > "$SYNTHETIC_MARKER"\n', { mode: 0o755 });
+  const wrapper = new URL('./run-collector-jobs.sh', import.meta.url).pathname;
+  const env = {
+    ...process.env, PATH: bin + ':' + process.env.PATH, GEOSUB_COLLECTOR_ENV_FILE: '',
+    GEOSUB_ENV_FILE: path.join(dir, 'missing.env'), GEOSUB_BACKEND_DIR: dir,
+    GEOSUB_COLLECTOR_LOCK_DIR: dir, GEOSUB_COLLECTOR_LOCK_FILE: file, SYNTHETIC_MARKER: marker,
+  };
+  const run = () => spawnSync('bash', [wrapper, '--try-queue-lock', '-JobId', 'test-job', '-RunId', 'test-run'], {
+    env, encoding: 'utf8', timeout: 2500,
+  });
+  const held = acquireCollectorBatchLock({ lockFile: file });
+  try {
+    const busy = run();
+    assert.equal(busy.status, 75, busy.stderr);
+    assert.match(busy.stderr, /GEOSUB_QUEUE_LOCK_BUSY/);
+    assert.equal(fs.existsSync(marker), false);
+  } finally { held.release(); }
+  const admitted = run();
+  assert.equal(admitted.status, 0, admitted.stderr);
+  const args = fs.readFileSync(marker, 'utf8');
+  assert.match(args, /-JobId\ntest-job\n-RunId\ntest-run/);
+  assert.doesNotMatch(args, /try-queue-lock/);
+});

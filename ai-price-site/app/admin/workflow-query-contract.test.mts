@@ -67,3 +67,25 @@ test("collect submission denies non-managers without starting a worker",async()=
  const response=await (loaded.POST as (r:Request)=>Promise<Response>)(new Request("https://geosub.org/admin/review/collect",{method:"POST",headers:{origin:"https://geosub.org",host:"geosub.org"}}));
  assert.equal(response.status,403);assert.equal(called,false);
 });
+
+for (const area of ["pipeline", "review"]) {
+  test(`${area} collect POST returns HTTP failure when no run was admitted`, async () => {
+    const prefix = area === "pipeline" ? "../../review/" : "../";
+    const loaded = load(`app/admin/${area}/collect/route.ts`, {
+      "@/lib/admin-workflow-context": context,
+      "../../../../lib/admin-route-guard": loadRouteGuard("OWNER"),
+      [prefix + "collection-status"]: { buildCollectionRedirectPath: () => "/admin/pipeline" },
+      [prefix + "collection-runner"]: { queueAndRunAppStoreCollection: async () => ({ runStatus: "failed", queuedCount: 0 }) },
+      "../batch-collection": {},
+    });
+    const response = await (loaded.POST as (request: Request) => Promise<Response>)(new Request(`http://localhost/admin/${area}/collect`, {
+      method: "POST", body: new URLSearchParams({ productSlug: "fixture" }),
+      headers: { host: "localhost", origin: "http://localhost", accept: "application/json" },
+    }));
+    assert.equal(response.status, 500);
+    const result = await response.json();
+    assert.equal(result.ok, false);
+    assert.equal(result.runStatus, "failed");
+    assert.equal(result.queuedCount, 0);
+  });
+}

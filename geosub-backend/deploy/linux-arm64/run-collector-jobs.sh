@@ -19,7 +19,6 @@ DB_USER="${GEOSUB_DB_USER:-geosub_admin}"
 LIMIT="${GEOSUB_COLLECTOR_JOB_LIMIT:-5}"
 LOCK_DIR="${GEOSUB_COLLECTOR_LOCK_DIR:-${XDG_RUNTIME_DIR:-/tmp}/geosub-${UID}}"
 LOCK_FILE="${GEOSUB_COLLECTOR_LOCK_FILE:-$LOCK_DIR/collector-jobs.lock}"
-EXTRA_ARGS=("$@")
 
 if ! command -v flock >/dev/null 2>&1; then
   echo "flock is required to serialize collector runs."
@@ -28,7 +27,18 @@ fi
 
 install -d -m 0700 "$LOCK_DIR"
 exec 9>"$LOCK_FILE"
-flock 9
+if [[ "${1:-}" == "--try-queue-lock" ]]; then
+  shift
+  # Worker jobs have durable queue rows. Leave busy jobs there until the lock is available.
+  flock -n -E 75 9 || {
+    rc=$?
+    if [[ "$rc" == 75 ]]; then echo 'GEOSUB_QUEUE_LOCK_BUSY' >&2; fi
+    exit "$rc"
+  }
+else
+  flock 9
+fi
+EXTRA_ARGS=("$@")
 
 # Reload after admission: queued manual jobs must use the newly selected release.
 if [[ -f "$ENV_FILE" ]]; then

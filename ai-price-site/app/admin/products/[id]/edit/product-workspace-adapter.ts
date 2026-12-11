@@ -1,3 +1,4 @@
+import { appStoreJobSql } from "../../../../../lib/admin-product-scope";
 import "server-only";
 
 import type { BillingCycle, BillingPlatform, DataQuality, Product, PublishStatus, SeoMeta } from "@prisma/client";
@@ -131,15 +132,12 @@ export async function loadProductWorkspaceView(
         job.status,
         job.next_run_at,
         job.job_config ->> 'app_store_id' AS app_store_id,
-        source.base_url AS "baseUrl"
+        COALESCE(NULLIF(job.job_config ->> 'url', ''), source.base_url) AS "baseUrl"
       FROM collector_jobs job
-      JOIN price_sources source ON source.id = job.source_id
+      JOIN products product ON product.id = job.product_id
+      LEFT JOIN price_sources source ON source.id = job.source_id
       WHERE job.product_id = ${product.id}::uuid
-        AND COALESCE(
-          job.job_config ->> 'collector_kind',
-          source.type::text,
-          'unknown'
-        ) = 'app_store'
+        AND ${appStoreJobSql()}
         AND job.status <> 'archived'
       ORDER BY
         (job.status = 'active') DESC,
@@ -201,7 +199,7 @@ export async function loadProductWorkspaceView(
         job.next_run_at,
         job.job_config ->> 'app_store_id' AS app_store_id,
         source.name AS source_name,
-        source.base_url,
+        COALESCE(NULLIF(job.job_config ->> 'url', ''), source.base_url) AS base_url,
         latest.status AS latest_run_status,
         latest.started_at AS latest_run_started_at
       FROM collector_jobs job

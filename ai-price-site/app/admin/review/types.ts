@@ -74,6 +74,7 @@ export type CollectorRunHistoryRow = {
   diagnosis: string | null;
   process_id: string | null;
   runner_state: string | null;
+  dispatch_mode: string | null;
   run_age_seconds: number | null;
   observed_count: number;
   pending_observation_count: number;
@@ -91,6 +92,8 @@ export type SelectedProductCollectorRow = {
   latest_run_at: Date | string | null;
   latest_success_at: Date | string | null;
   latest_run_status: string | null;
+  latest_runner_state: string | null;
+  latest_dispatch_mode: string | null;
   pending_observation_count: number;
   published_price_count: number;
 };

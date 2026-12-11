@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { getAuthorityCoverageTaskRecords } from "./admin-authority-coverage-tasks.ts";
+import { appStoreJobSql } from "./admin-product-scope";
 import { adminPrisma as prisma } from "./prisma.ts";
 import { getCachedProductSeoQualityAudits } from "./product-seo-quality-data.ts";
 import {
@@ -183,34 +184,32 @@ async function getCollectorProductStates() {
       SELECT
         job.*,
         latest.status AS latest_run_status,
-        latest.started_at AS latest_run_started_at
+        latest.started_at AS latest_run_started_at,
+        COALESCE(latest.raw_payload ->> 'state' = 'queued_from_admin'
+          AND latest.raw_payload ->> 'dispatch_mode' = 'queue', FALSE) AS awaiting_worker
       FROM collector_jobs job
+      JOIN products product ON product.id = job.product_id
       LEFT JOIN price_sources source ON source.id = job.source_id
       LEFT JOIN LATERAL (
-        SELECT run.status, run.started_at
+        SELECT run.status, run.started_at, run.raw_payload
         FROM collector_job_runs run
         WHERE run.job_id = job.id
         ORDER BY run.started_at DESC
         LIMIT 1
       ) latest ON TRUE
-      WHERE job.product_id IS NOT NULL
-        AND COALESCE(
-          job.job_config ->> 'collector_kind',
-          source.type::text,
-          'unknown'
-        ) = 'app_store'
+      WHERE ${appStoreJobSql()}
     ),
     product_job_state AS (
       SELECT
         product_id,
         COUNT(*) FILTER (WHERE status = 'active')::int AS active_job_count,
         BOOL_OR(
-          status = 'active'
-          AND priority >= 100
-          AND (next_run_at IS NULL OR next_run_at <= NOW())
-          AND (
-            latest_run_started_at IS NULL
-            OR updated_at > latest_run_started_at
+          (latest_run_status = 'running' AND awaiting_worker)
+          OR (
+            status = 'active'
+            AND priority >= 100
+            AND (next_run_at IS NULL OR next_run_at <= NOW())
+            AND (latest_run_started_at IS NULL OR updated_at > latest_run_started_at)
           )
         ) AS queue_pending,
         BOOL_OR(
@@ -218,7 +217,7 @@ async function getCollectorProductStates() {
           AND next_run_at IS NOT NULL
           AND next_run_at <= NOW()
         ) AS scheduled_due,
-        BOOL_OR(latest_run_status = 'running') AS run_running,
+        BOOL_OR(latest_run_status = 'running' AND NOT awaiting_worker) AS run_running,
         MIN(next_run_at) FILTER (WHERE status = 'active') AS next_run_at
       FROM app_store_jobs
       GROUP BY product_id

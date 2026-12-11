@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { adminPrisma as prisma } from "./prisma";
 import {
   officialWebEligibleJobSql,
+  pricingJobSql,
   webPricingScopeJoinSql,
 } from "./admin-product-scope";
 import type { AdminOperationalStatus } from "./admin-operational-status";
@@ -37,6 +38,8 @@ export type CanonicalProductStatusRow = {
   source_count: unknown;
   next_run_at: Date | string | null;
   latest_run_status: string | null;
+  latest_runner_state: string | null;
+  latest_dispatch_mode: string | null;
   latest_run_started_at: Date | string | null;
   latest_run_error: string | null;
   failure_phase: string | null;
@@ -184,6 +187,8 @@ function buildCanonicalProductStatusCte({
         COALESCE(job_stats.source_count, 0)::int AS source_count,
         job_stats.next_run_at,
         latest_run.status AS latest_run_status,
+        latest_run.raw_payload ->> 'state' AS latest_runner_state,
+        latest_run.raw_payload ->> 'dispatch_mode' AS latest_dispatch_mode,
         latest_run.started_at AS latest_run_started_at,
         latest_run.error_message AS latest_run_error,
         latest_run.raw_payload ->> 'failure_phase' AS failure_phase,
@@ -243,7 +248,7 @@ function buildCanonicalProductStatusCte({
         FROM collector_jobs job
         LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE job.product_id = product.id
-          AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+          AND ${pricingJobSql()}
           AND job.status <> 'archived'
       ) job_stats ON TRUE
       ${webPilotScope}
@@ -251,9 +256,10 @@ function buildCanonicalProductStatusCte({
         SELECT run.status, run.started_at, run.error_message, run.raw_payload
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
         ORDER BY run.started_at DESC
         LIMIT 1
       ) latest_run ON TRUE
@@ -266,9 +272,10 @@ function buildCanonicalProductStatusCte({
           ), FALSE) AS has_fresh_success
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
       ) latest_success ON TRUE
       LEFT JOIN LATERAL (
         SELECT

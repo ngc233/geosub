@@ -79,6 +79,7 @@ function loadReadModel() {
       if (name === "@prisma/client") return { Prisma };
       if (name === "./admin-product-scope") {
         return {
+          pricingJobSql: () => Prisma.sql`TRUE`,
           officialWebEligibleJobSql: () => Prisma.sql`TRUE`,
           webPricingScopeJoinSql: () =>
             Prisma.sql`LEFT JOIN LATERAL (SELECT 'ios' AS billing_platform) pricing_scope ON TRUE`,

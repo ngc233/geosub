@@ -49,14 +49,16 @@ test("missing app store job gets a configuration message, not a freshness messag
   assert.equal(getCollectionStatusTone("not_configured"), "warning");
 });
 
-test("queued collection explains that the backend runner was started", () => {
+test("queued collection links to progress before the worker starts", () => {
   const message = getCollectionStatusMessage({
     queuedCount: 1,
     collectionRun: "queued",
     collectionScope: "chatgpt",
   });
 
-  assert.match(message, /已排队并唤起后台采集器/);
+  assert.match(message, /已提交 1 个 chatgpt App Store 补采任务/);
+  assert.match(message, /运行记录/);
+  assert.doesNotMatch(message, /已唤起|已启动/);
   assert.match(message, /chatgpt/);
   assert.equal(getCollectionStatusTone("queued"), "success");
 });
@@ -70,4 +72,10 @@ test("missing product is shown as an error", () => {
 
   assert.match(message, /没有找到 unknown-product 对应的产品/);
   assert.equal(getCollectionStatusTone("not_found"), "error");
+});
+
+test("a failed dispatch reports its outcome without claiming the job is queued", () => {
+  const message = getCollectionStatusMessage({ queuedCount: 0, collectionRun: "failed" });
+  assert.match(message, /未能启动/);
+  assert.doesNotMatch(message, /已排队/);
 });

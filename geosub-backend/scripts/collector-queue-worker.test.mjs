@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   appendOutputTail,
   buildWorkerConfig,
@@ -7,6 +10,7 @@ import {
   executeClaimedCollectorRun,
   notifyCollectorCacheRevalidation,
   runWorkerPollCycle,
+  spawnCollectorRunnerProcess,
 } from "./collector-queue-worker.mjs";
 
 test("buildWorkerConfig applies safe bounds for concurrency, poll, and reconcile intervals", () => {
@@ -30,6 +34,21 @@ test("buildWorkerConfig applies safe bounds for concurrency, poll, and reconcile
 test("appendOutputTail strips null bytes and retains only the trailing window", () => {
   assert.equal(appendOutputTail("", "hello\u0000world", 20), "helloworld");
   assert.equal(appendOutputTail("123456", "7890", 6), "567890");
+});
+
+test("only the wrapper's lock-busy exit and marker return a worker claim to the queue", {
+  skip: process.platform === "win32",
+}, async (t) => {
+  const backendDir = await mkdtemp(path.join(tmpdir(), "geosub-queue-lock-"));
+  t.after(() => rm(backendDir, { recursive: true, force: true }));
+  const dir = path.join(backendDir, "deploy", "linux-arm64");
+  await mkdir(dir, { recursive: true });
+  const wrapper = path.join(dir, "run-collector-jobs.sh");
+  const run = () => spawnCollectorRunnerProcess({ backendDir, jobId: "job", runId: "run" });
+  await writeFile(wrapper, '[[ "$1" == "--try-queue-lock" ]] || exit 2\necho GEOSUB_QUEUE_LOCK_BUSY >&2\nexit 75\n');
+  assert.deepEqual(await run(), { ok: false, state: "lock_busy" });
+  await writeFile(wrapper, 'echo "collector failed" >&2\nexit 75\n');
+  assert.equal((await run()).state, "process_failed");
 });
 
 test("claimNextQueuedCollectorRun uses FOR UPDATE SKIP LOCKED and returns run identity", async () => {

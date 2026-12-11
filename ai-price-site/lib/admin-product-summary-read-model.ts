@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import {
   officialWebEligibleJobSql,
+  pricingJobSql,
   webPricingScopeJoinSql,
 } from "./admin-product-scope";
 import { adminPrisma } from "./prisma";
@@ -135,7 +136,7 @@ function buildFilteredProductOperationalCte({
         FROM collector_jobs job
         LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE job.product_id = product.id
-          AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+          AND ${pricingJobSql()}
           AND job.status <> 'archived'
       ) job_stats ON TRUE
       ${webPilotScope}
@@ -143,9 +144,10 @@ function buildFilteredProductOperationalCte({
         SELECT run.status, run.started_at, run.error_message, run.raw_payload
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
         ORDER BY run.started_at DESC
         LIMIT 1
       ) latest_run ON TRUE
@@ -158,9 +160,10 @@ function buildFilteredProductOperationalCte({
           ), FALSE) AS has_fresh_success
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
       ) latest_success ON TRUE
       LEFT JOIN LATERAL (
         SELECT
@@ -352,7 +355,7 @@ export async function queryPipelineStats(): Promise<PipelineStats> {
         FROM collector_jobs job
         LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE job.product_id = product.id
-          AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+          AND ${pricingJobSql()}
           AND job.status <> 'archived'
       ) job_stats ON TRUE
       ${webPilotScope}
@@ -360,9 +363,10 @@ export async function queryPipelineStats(): Promise<PipelineStats> {
         SELECT run.status
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
         ORDER BY run.started_at DESC
         LIMIT 1
       ) latest_run ON TRUE
@@ -370,9 +374,10 @@ export async function queryPipelineStats(): Promise<PipelineStats> {
         SELECT MAX(run.started_at) FILTER (WHERE run.status = 'succeeded') AS latest_success_at
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
       ) latest_success ON TRUE
       LEFT JOIN LATERAL (
         SELECT COUNT(*)::int AS pending_observation_count

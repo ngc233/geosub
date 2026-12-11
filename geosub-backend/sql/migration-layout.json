@@ -760,6 +760,15 @@
       "legacyChecksums": [
         "e1b8f86576e4d3c31a2cf6e1cbb16033285936f3e61cd7dedc09dc1738e779f5"
       ]
+    },
+    {
+      "id": "schema:066",
+      "file": "sql/schema/066_collector_queue_stage_timeouts.sql",
+      "legacyBaseline": false,
+      "legacyFile": "sql/schema/066_collector_queue_stage_timeouts.sql",
+      "legacyChecksums": [
+        "778375a333ebb9dd1520ea3cbdb9bb55e8947c6db13e0886a484cbb77a6b18d4"
+      ]
     }
   ],
   "backfill": [
