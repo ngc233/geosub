@@ -5,11 +5,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { appStoreJobSql } from "../../../lib/admin-product-scope";
 import { adminPrisma as prisma } from "../../../lib/prisma";
-import {
-  invalidatePublicPricing,
-  invalidatePublicPricingFromRoute,
-} from "../../../lib/public-pricing-cache-actions";
+import { invalidatePublicPricingFromRoute } from "../../../lib/public-pricing-cache-actions";
 import { requestSuccessfulCollectorRevalidation } from "../../../lib/internal-collector-revalidation";
 import {
   type CollectionRunResult,
@@ -71,17 +69,10 @@ async function getProductCollectionReadiness(productSlug: string) {
   >`
     SELECT
       product.id::text AS product_id,
-      COUNT(job.id) FILTER (
-        WHERE COALESCE(
-          job.job_config ->> 'collector_kind',
-          source.type::text,
-          'unknown'
-        ) = 'app_store'
-      )::int AS app_store_job_count
+      COUNT(job.id) FILTER (WHERE ${appStoreJobSql()})::int AS app_store_job_count
     FROM products product
     LEFT JOIN collector_jobs job
       ON job.product_id = product.id
-      AND job.job_type IN ('ai_pricing', 'streaming_pricing')
       AND job.status <> 'archived'
     LEFT JOIN price_sources source ON source.id = job.source_id
     WHERE product.slug = ${productSlug}
@@ -140,6 +131,7 @@ async function markCollectorRunSpawned(runId: string | null, started: StartedCol
         'command', ${started.command}::text
       )
       WHERE id = ${runId}::uuid
+        AND status = 'running' AND raw_payload ->> 'state' = 'queued_from_admin'
     `;
   } catch {
     // This metadata is diagnostic only; the collector can still finish normally.
@@ -225,6 +217,7 @@ export function startCollectorJobInBackground(
     }
   });
   child.unref();
+  if (!child.pid) throw new Error("Collector process did not start.");
 
   return {
     pid: child.pid ?? null,
@@ -234,400 +227,182 @@ export function startCollectorJobInBackground(
   };
 }
 
-async function createRunningCollectorRun(
-  jobId: string,
-  dispatchMode: CollectorDispatchMode = getCollectorDispatchMode(),
-) {
-  await reconcileStaleCollectorRuns(jobId);
+type DispatchResult =
+  | { state: "queued" | "existing"; runId: string }
+  | { state: "cooldown" }
+  | { state: "scheduled" };
 
-  const rows = await prisma.$queryRaw<Array<{ run_id: string; should_start: boolean }>>`
-    WITH scoped_job AS (
-      SELECT
-        job.id,
-        job.product_id,
-        job.source_id,
-        COALESCE(job.job_config ->> 'collector_kind', 'unknown') AS collector_kind
-      FROM collector_jobs job
-      WHERE job.id = ${jobId}::uuid
-      LIMIT 1
-    ),
-    existing_run AS (
-      SELECT run.id::text AS run_id
-      FROM collector_job_runs run
-      JOIN scoped_job job ON job.id = run.job_id
-      WHERE run.status = 'running'
-        AND (
-          (
-            run.raw_payload ->> 'state' = 'queued_from_admin'
-            AND run.started_at > NOW() - INTERVAL '3 minutes'
-          )
-          OR (
-            COALESCE(run.raw_payload ->> 'state', '') <> 'queued_from_admin'
-            AND run.started_at > NOW() - INTERVAL '20 minutes'
-          )
-        )
-      ORDER BY run.started_at DESC
-      LIMIT 1
-    ),
-    inserted AS (
-      INSERT INTO collector_job_runs (
-        id,
-        job_id,
-        product_id,
-        source_id,
-        status,
-        collector_kind,
-        started_at,
-        raw_payload,
-        created_at
-      )
-      SELECT
-        gen_random_uuid(),
-        id,
-        product_id,
-        source_id,
-        'running',
-        collector_kind,
-        NOW(),
-        jsonb_build_object(
-          'state', 'queued_from_admin',
-          'dispatch_mode', ${dispatchMode}::text
-        ),
-        NOW()
-      FROM scoped_job
-      WHERE NOT EXISTS (SELECT 1 FROM existing_run)
-      RETURNING id::text AS run_id
-    )
-    SELECT run_id, TRUE AS should_start
-    FROM inserted
-    UNION ALL
-    SELECT run_id, FALSE AS should_start
-    FROM existing_run
-    LIMIT 1
+async function getRunState(db: Prisma.TransactionClient, jobId: string) {
+  const [state] = await db.$queryRaw<Array<{ in_cooldown: boolean; running_id: string | null }>>`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM collector_job_runs
+        WHERE job_id = ${jobId}::uuid AND
+          (started_at > NOW() - make_interval(secs => ${MANUAL_COLLECTION_COOLDOWN_SECONDS}::int)
+           OR (status = 'succeeded' AND finished_at > NOW() - make_interval(secs => ${MANUAL_COLLECTION_COOLDOWN_SECONDS}::int)))
+      ) AS in_cooldown,
+      (SELECT id::text FROM collector_job_runs WHERE job_id = ${jobId}::uuid AND status = 'running') AS running_id
   `;
-
-  return {
-    runId: rows[0]?.run_id ?? null,
-    shouldStart: rows[0]?.should_start ?? true,
-  };
+  return state;
 }
 
-export async function startCollectorJobRunInBackground(jobId: string) {
-  const dispatchMode = getCollectorDispatchMode();
-  let runId: string | null = null;
-  let shouldStart = true;
+async function createRunningCollectorRun(jobId: string, dispatchMode: CollectorDispatchMode, scheduleOnly: boolean): Promise<DispatchResult> {
+  const current = await getRunState(prisma, jobId);
+  if (current.in_cooldown) return { state: "cooldown" };
+  if (current.running_id) await reconcileStaleCollectorRuns(jobId);
 
-  try {
-    const runningRun = await createRunningCollectorRun(jobId, dispatchMode);
-    runId = runningRun.runId;
-    shouldStart = runningRun.shouldStart;
-  } catch {
-    runId = null;
-  }
+  return prisma.$transaction(async (tx): Promise<DispatchResult> => {
+    const [job] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id::text FROM collector_jobs WHERE id = ${jobId}::uuid AND status <> 'archived' FOR UPDATE
+    `;
+    if (!job) throw new Error("Collector job is unavailable.");
 
-  if (!shouldStart || dispatchMode === "queue") {
-    return runId;
-  }
+    // Use a fresh statement snapshot after obtaining the job lock so simultaneous admin requests see each other.
+    const state = await getRunState(tx, jobId);
+    if (state.in_cooldown) return { state: "cooldown" };
+    if (state.running_id) return { state: "existing", runId: state.running_id };
 
-  try {
-    const started = startCollectorJobInBackground(jobId, runId);
-    await markCollectorRunSpawned(runId, started);
-  } catch (error) {
-    if (runId) {
-      await markCollectorRunProcessExit(
-        runId,
-        "spawn_failed",
-        error instanceof Error ? error.message : "Failed to start collector process.",
-      );
+    let result: DispatchResult = { state: "scheduled" };
+    if (!scheduleOnly) {
+      const [run] = await tx.$queryRaw<Array<{ run_id: string }>>`
+        INSERT INTO collector_job_runs (job_id, product_id, source_id, status, collector_kind, started_at, raw_payload)
+        SELECT job.id, job.product_id, job.source_id, 'running',
+          COALESCE(job.job_config ->> 'collector_kind', source.type::text, 'unknown'), NOW(),
+          jsonb_build_object('state', 'queued_from_admin', 'dispatch_mode', ${dispatchMode}::text)
+        FROM collector_jobs job LEFT JOIN price_sources source ON source.id = job.source_id
+        WHERE job.id = ${jobId}::uuid
+        ON CONFLICT (job_id) WHERE status = 'running' DO NOTHING
+        RETURNING id::text AS run_id
+      `;
+      if (!run?.run_id) {
+        const winner = await getRunState(tx, jobId);
+        if (winner.running_id) return { state: "existing", runId: winner.running_id };
+        throw new Error("Collector run was not created.");
+      }
+      result = { state: "queued", runId: run.run_id };
     }
-    throw error;
-  }
 
-  return runId;
+    const updated = await tx.$executeRaw`
+      UPDATE collector_jobs SET status = 'active', next_run_at = NOW(), last_error = NULL,
+        priority = GREATEST(priority, 100), updated_at = NOW()
+      WHERE id = ${jobId}::uuid
+    `;
+    if (updated !== 1) throw new Error("Collector job was not scheduled.");
+    return result;
+  });
 }
 
-export async function queueBatchAppStoreCollections(
-  productSlugs: string[],
-): Promise<BatchCollectionResult> {
-  const uniqueSlugs = [...new Set(productSlugs.map((slug) => slug.trim().toLowerCase()).filter(Boolean))];
-
-  if (uniqueSlugs.length === 0) {
-    return {
-      requestedCount: 0,
-      queuedCount: 0,
-      startedCount: 0,
-      protectedCount: 0,
-      skippedCount: 0,
-      failedToStartCount: 0,
-    };
+async function dispatchCollectorJob(jobId: string, dispatchMode: CollectorDispatchMode, scheduleOnly = false) {
+  const result = await createRunningCollectorRun(jobId, dispatchMode, scheduleOnly);
+  if (result.state === "queued" && dispatchMode === "spawn") {
+    try {
+      const started = startCollectorJobInBackground(jobId, result.runId);
+      await markCollectorRunSpawned(result.runId, started);
+    } catch (error) {
+      await markCollectorRunProcessExit(
+        result.runId, "spawn_failed", error instanceof Error ? error.message : "Failed to start collector process.",
+      );
+      throw error;
+    }
   }
+  return result;
+}
 
-  const candidates = await prisma.$queryRaw<
-    Array<{
-      job_id: string;
-      product_slug: string;
-      has_recent_run: boolean;
-    }>
-  >`
+export function startCollectorJobRunInBackground(jobId: string) {
+  return dispatchCollectorJob(jobId, getCollectorDispatchMode());
+}
+
+async function getRankedAppStoreJobs(scope: Prisma.Sql) {
+  return prisma.$queryRaw<Array<{ job_id: string }>>`
     WITH ranked_jobs AS (
-      SELECT
-        job.id,
-        product.slug AS product_slug,
-        EXISTS (
-          SELECT 1
-          FROM collector_job_runs run
-          WHERE run.job_id = job.id
-            AND run.started_at > NOW() - (${MANUAL_COLLECTION_COOLDOWN_SECONDS} || ' seconds')::interval
-        ) AS has_recent_run,
-        ROW_NUMBER() OVER (
-          PARTITION BY job.product_id
-          ORDER BY
-            job.priority DESC,
-            (COALESCE(job.job_config ->> 'app_store_id', '') <> '') DESC,
-            job.updated_at DESC,
-            job.created_at DESC
-        ) AS product_rank
+      SELECT job.id, product.slug, ROW_NUMBER() OVER (
+        PARTITION BY job.product_id
+        ORDER BY job.priority DESC, (COALESCE(job.job_config ->> 'app_store_id', '') <> '') DESC,
+          job.updated_at DESC, job.created_at DESC, job.id
+      ) AS product_rank
       FROM collector_jobs job
       JOIN products product ON product.id = job.product_id
-      JOIN price_sources source ON source.id = job.source_id
-      WHERE product.slug IN (${Prisma.join(uniqueSlugs)})
-        AND COALESCE(
-          job.job_config ->> 'collector_kind',
-          source.type::text,
-          'unknown'
-        ) = 'app_store'
-        AND job.job_type IN ('ai_pricing', 'streaming_pricing')
-        AND job.status <> 'archived'
+      LEFT JOIN price_sources source ON source.id = job.source_id
+      WHERE ${appStoreJobSql()} AND job.status <> 'archived' AND ${scope}
     )
-    SELECT
-      id::text AS job_id,
-      product_slug,
-      has_recent_run
-    FROM ranked_jobs
-    WHERE product_rank = 1
-    ORDER BY product_slug
+    SELECT ranked.id::text AS job_id FROM ranked_jobs ranked
+    WHERE ranked.product_rank = 1 ORDER BY ranked.slug
   `;
+}
 
-  const protectedJobs = candidates.filter((candidate) => candidate.has_recent_run);
-  const queueableJobs = candidates.filter((candidate) => !candidate.has_recent_run);
-  const queueableJobIds = queueableJobs.map((candidate) => candidate.job_id);
+export async function queueBatchAppStoreCollections(productSlugs: string[]): Promise<BatchCollectionResult> {
+  const uniqueSlugs = [...new Set(productSlugs.map((slug) => slug.trim().toLowerCase()).filter(Boolean))];
+  const candidates = uniqueSlugs.length
+    ? await getRankedAppStoreJobs(Prisma.sql`product.slug IN (${Prisma.join(uniqueSlugs)})`) : [];
+  const mode = getCollectorDispatchMode();
+  let queuedCount = 0, startedCount = 0, protectedCount = 0, failedToStartCount = 0;
 
-  if (queueableJobIds.length > 0) {
-    await prisma.$executeRaw`
-      UPDATE collector_jobs
-      SET
-        status = 'active',
-        next_run_at = NOW(),
-        last_error = NULL,
-        priority = GREATEST(priority, 100),
-        updated_at = NOW()
-      WHERE id::text IN (${Prisma.join(queueableJobIds)})
-    `;
-  }
-
-  let startedCount = 0;
-  let failedToStartCount = 0;
-
-  const immediateBatchTargets =
-    getCollectorDispatchMode() === "queue"
-      ? queueableJobs
-      : queueableJobs.slice(0, BATCH_IMMEDIATE_START_LIMIT);
-
-  for (const candidate of immediateBatchTargets) {
+  for (const { job_id } of candidates) {
     try {
-      await startCollectorJobRunInBackground(candidate.job_id);
-      startedCount += 1;
+      const scheduleOnly = mode === "spawn" && startedCount >= BATCH_IMMEDIATE_START_LIMIT;
+      const result = await dispatchCollectorJob(job_id, mode, scheduleOnly);
+      if (result.state === "queued" || result.state === "scheduled") {
+        queuedCount++;
+        if (result.state === "queued" && mode === "spawn") startedCount++;
+      } else {
+        protectedCount++;
+      }
     } catch {
-      failedToStartCount += 1;
+      failedToStartCount++;
     }
   }
-
-  if (queueableJobs.length > 0) {
-    invalidatePublicPricing(null);
-  }
-
-  for (const pathToRevalidate of getCollectionRevalidationPaths()) {
-    revalidatePath(pathToRevalidate);
+  if (queuedCount > 0) invalidatePublicPricingFromRoute(null);
+  if (uniqueSlugs.length > 0) {
+    for (const pathname of getCollectionRevalidationPaths()) revalidatePath(pathname);
   }
 
   return {
-    requestedCount: uniqueSlugs.length,
-    queuedCount: queueableJobs.length,
-    startedCount,
-    protectedCount: protectedJobs.length,
-    skippedCount: Math.max(0, uniqueSlugs.length - queueableJobs.length),
-    failedToStartCount,
+    requestedCount: uniqueSlugs.length, queuedCount, startedCount, protectedCount,
+    skippedCount: uniqueSlugs.length - candidates.length + protectedCount, failedToStartCount,
   };
 }
 
 export async function queueAndRunAppStoreCollection(productSlug: string): Promise<CollectionRunResult> {
   if (productSlug) {
     const readiness = await getProductCollectionReadiness(productSlug);
-
-    if (!readiness) {
-      return {
-        queuedCount: 0,
-        runStatus: "not_found",
-      };
-    }
-
-    if (readiness.app_store_job_count <= 0) {
-      return {
-        queuedCount: 0,
-        runStatus: "not_configured",
-      };
-    }
+    if (!readiness) return { queuedCount: 0, runStatus: "not_found" };
+    if (readiness.app_store_job_count <= 0) return { queuedCount: 0, runStatus: "not_configured" };
   }
 
-  const rows = productSlug
-    ? await prisma.$queryRaw<Array<{ job_id: string }>>`
-        WITH scoped_product AS (
-          SELECT id
-          FROM products
-          WHERE slug = ${productSlug}
-          LIMIT 1
-        ),
-        ranked_jobs AS (
-          SELECT
-            job.id,
-            ROW_NUMBER() OVER (
-              PARTITION BY job.product_id
-              ORDER BY
-                job.priority DESC,
-                (COALESCE(job.job_config ->> 'app_store_id', '') <> '') DESC,
-                job.updated_at DESC,
-                job.created_at DESC
-            ) AS product_rank
-          FROM collector_jobs job
-          JOIN price_sources source ON source.id = job.source_id
-          JOIN scoped_product product ON product.id = job.product_id
-          WHERE COALESCE(
-              job.job_config ->> 'collector_kind',
-              source.type::text,
-              'unknown'
-            ) = 'app_store'
-            AND job.job_type IN ('ai_pricing', 'streaming_pricing')
-            AND job.status <> 'archived'
-        ),
-        queued AS (
-          UPDATE collector_jobs job
-          SET
-            status = 'active',
-            next_run_at = NOW(),
-            last_error = NULL,
-            priority = GREATEST(priority, 100),
-            updated_at = NOW()
-          FROM ranked_jobs ranked
-          WHERE ranked.id = job.id
-            AND ranked.product_rank = 1
-          RETURNING job.id
-        )
-        SELECT id::text AS job_id
-        FROM queued
-      `
-    : await prisma.$queryRaw<Array<{ job_id: string }>>`
-        WITH pending_products AS (
-          SELECT DISTINCT product_id
-          FROM price_observations
-          WHERE status = 'pending'::observation_status
-            AND billing_platform = 'ios'::billing_platform
-        ),
-        ranked_jobs AS (
-          SELECT
-            job.id,
-            ROW_NUMBER() OVER (
-              PARTITION BY job.product_id
-              ORDER BY
-                job.priority DESC,
-                (COALESCE(job.job_config ->> 'app_store_id', '') <> '') DESC,
-                job.updated_at DESC,
-                job.created_at DESC
-            ) AS product_rank
-          FROM collector_jobs job
-          JOIN price_sources source ON source.id = job.source_id
-          WHERE COALESCE(
-              job.job_config ->> 'collector_kind',
-              source.type::text,
-              'unknown'
-            ) = 'app_store'
-            AND job.job_type IN ('ai_pricing', 'streaming_pricing')
-            AND job.status <> 'archived'
-            AND (
-              EXISTS (
-                SELECT 1
-                FROM pending_products pending
-                WHERE pending.product_id = job.product_id
-              )
-              OR NOT EXISTS (SELECT 1 FROM pending_products)
-            )
-            AND NOT EXISTS (
-              SELECT 1
-              FROM collector_job_runs run
-              WHERE run.job_id = job.id
-                AND run.status = 'succeeded'
-                AND run.started_at > NOW() - (${MANUAL_COLLECTION_FRESH_HOURS} || ' hours')::interval
-            )
-        ),
-        queued AS (
-          UPDATE collector_jobs job
-          SET
-            status = 'active',
-            next_run_at = NOW(),
-            last_error = NULL,
-            priority = GREATEST(priority, 100),
-            updated_at = NOW()
-          FROM ranked_jobs ranked
-          WHERE ranked.id = job.id
-            AND ranked.product_rank = 1
-          RETURNING job.id
-        )
-        SELECT id::text AS job_id
-        FROM queued
-      `;
-
-  const candidateJobIds = rows.map((row) => row.job_id).filter(Boolean);
-  const recentlyRunRows = candidateJobIds.length
-    ? await prisma.$queryRaw<Array<{ job_id: string }>>`
-        SELECT DISTINCT run.job_id::text
-        FROM collector_job_runs run
-        WHERE run.job_id::text IN (${Prisma.join(candidateJobIds)})
-          AND run.started_at > NOW() - (${MANUAL_COLLECTION_COOLDOWN_SECONDS} || ' seconds')::interval
-      `
-    : [];
-  const recentlyRunJobIds = new Set(recentlyRunRows.map((row) => row.job_id));
-  const runnableJobIds = candidateJobIds.filter((jobId) => !recentlyRunJobIds.has(jobId));
+  const scope = productSlug ? Prisma.sql`product.slug = ${productSlug}` : Prisma.sql`
+    (EXISTS (
+       SELECT 1 FROM price_observations po WHERE po.status = 'pending' AND po.billing_platform = 'ios'
+         AND po.product_id = product.id
+     ) OR NOT EXISTS (
+       SELECT 1 FROM price_observations po WHERE po.status = 'pending' AND po.billing_platform = 'ios'
+     ))
+     AND NOT EXISTS (
+       SELECT 1 FROM collector_job_runs run WHERE run.job_id = job.id AND run.status = 'succeeded'
+         AND run.started_at > NOW() - make_interval(hours => ${MANUAL_COLLECTION_FRESH_HOURS}::int)
+     )`;
+  const candidates = await getRankedAppStoreJobs(scope);
   const runIds: string[] = [];
-  let queuedCount = 0;
-  let runStatus: CollectionRunStatus = candidateJobIds.length > 0 ? "queued" : productSlug ? "fresh" : "none";
-
-  if (candidateJobIds.length > 0 && runnableJobIds.length === 0) {
-    runStatus = "cooldown";
-  }
-
-  for (const jobId of runnableJobIds) {
+  let failed = false;
+  for (const { job_id } of candidates) {
     try {
-      const runId = await startCollectorJobRunInBackground(jobId);
-      if(runId) runIds.push(runId);
-      queuedCount += 1;
-      runStatus = "queued";
+      const result = await startCollectorJobRunInBackground(job_id);
+      if (result.state === "queued" || result.state === "existing") runIds.push(result.runId);
     } catch {
-      if (queuedCount === 0) {
-        runStatus = "failed";
-      }
+      failed = true;
     }
   }
 
-  if (queuedCount > 0) {
+  let runStatus: CollectionRunStatus;
+  if (runIds.length > 0) {
+    runStatus = "queued";
     invalidatePublicPricingFromRoute(productSlug || null);
+  } else if (failed) {
+    runStatus = "failed";
+  } else if (candidates.length > 0) {
+    runStatus = "cooldown";
+  } else {
+    runStatus = productSlug ? "not_configured" : "none";
   }
-
-  for (const pathToRevalidate of getCollectionRevalidationPaths(productSlug)) {
-    revalidatePath(pathToRevalidate);
-  }
-
-  return {
-    queuedCount,
-    runStatus,
-    runIds,
-  };
+  for (const pathname of getCollectionRevalidationPaths(productSlug)) revalidatePath(pathname);
+  return { queuedCount: runIds.length, runStatus, runIds };
 }

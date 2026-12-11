@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { appStoreJobSql, pricingJobSql } from "../../../lib/admin-product-scope";
 import { adminPrisma as prisma } from "../../../lib/prisma";
 import { measureAdminWorkload } from "../../../lib/admin-performance";
 import type {
@@ -266,15 +267,10 @@ async function getReviewPageDataUnmeasured({
             ), FALSE) AS has_fresh_success
           FROM products product
           JOIN collector_jobs job ON job.product_id = product.id
-          JOIN price_sources source ON source.id = job.source_id
+          LEFT JOIN price_sources source ON source.id = job.source_id
           LEFT JOIN collector_job_runs run ON run.job_id = job.id
           WHERE product.slug IN (${Prisma.join(pendingProductSlugs)})
-            AND COALESCE(
-              job.job_config ->> 'collector_kind',
-              source.type::text,
-              'unknown'
-            ) = 'app_store'
-            AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+            AND ${appStoreJobSql()}
             AND job.status <> 'archived'
           GROUP BY product.slug
         `
@@ -288,6 +284,8 @@ async function getReviewPageDataUnmeasured({
           COALESCE(job_stats.app_store_job_count, 0)::int AS app_store_job_count,
           latest_run.started_at AS latest_run_at,
           latest_run.status AS latest_run_status,
+          latest_run.raw_payload ->> 'state' AS latest_runner_state,
+          latest_run.raw_payload ->> 'dispatch_mode' AS latest_dispatch_mode,
           latest_success.started_at AS latest_success_at,
           COALESCE(observation_stats.pending_observation_count, 0)::int AS pending_observation_count,
           COALESCE(published_stats.published_price_count, 0)::int AS published_price_count
@@ -295,20 +293,15 @@ async function getReviewPageDataUnmeasured({
         LEFT JOIN LATERAL (
           SELECT COUNT(*)::int AS app_store_job_count
           FROM collector_jobs job
-          JOIN price_sources source ON source.id = job.source_id
+          LEFT JOIN price_sources source ON source.id = job.source_id
           WHERE job.product_id = product.id
-            AND COALESCE(
-              job.job_config ->> 'collector_kind',
-              source.type::text,
-              'unknown'
-            ) = 'app_store'
-            AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+            AND ${appStoreJobSql()}
             AND job.status <> 'archived'
         ) job_stats ON TRUE
         LEFT JOIN LATERAL (
-          SELECT run.status, run.started_at
+          SELECT run.status, run.started_at, run.raw_payload
           FROM collector_jobs scoped_job
-          JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
+          LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
           JOIN collector_job_runs run ON run.job_id = scoped_job.id
           WHERE scoped_job.product_id = product.id
             AND COALESCE(
@@ -317,14 +310,14 @@ async function getReviewPageDataUnmeasured({
               scoped_source.type::text,
               'unknown'
             ) = 'app_store'
-            AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
+            AND ${pricingJobSql("product", "scoped_job")}
           ORDER BY run.started_at DESC
           LIMIT 1
         ) latest_run ON TRUE
         LEFT JOIN LATERAL (
           SELECT run.started_at
           FROM collector_jobs scoped_job
-          JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
+          LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
           JOIN collector_job_runs run ON run.job_id = scoped_job.id
           WHERE scoped_job.product_id = product.id
             AND COALESCE(
@@ -333,7 +326,7 @@ async function getReviewPageDataUnmeasured({
               scoped_source.type::text,
               'unknown'
             ) = 'app_store'
-            AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
+            AND ${pricingJobSql("product", "scoped_job")}
             AND run.status = 'succeeded'
           ORDER BY run.started_at DESC
           LIMIT 1
@@ -530,7 +523,8 @@ async function getReviewPageDataUnmeasured({
       latest.output_excerpt AS latest_run_output,
       latest.error_message AS latest_run_error
     FROM collector_jobs job
-    JOIN price_sources source ON source.id = job.source_id
+    LEFT JOIN products product ON product.id = job.product_id
+    LEFT JOIN price_sources source ON source.id = job.source_id
     LEFT JOIN LATERAL (
       SELECT status, started_at, output_excerpt, error_message
       FROM collector_job_runs
@@ -538,12 +532,7 @@ async function getReviewPageDataUnmeasured({
       ORDER BY started_at DESC
       LIMIT 1
     ) latest ON TRUE
-    WHERE COALESCE(
-      job.job_config ->> 'collector_kind',
-      source.type::text,
-      'unknown'
-    ) = 'app_store'
-      AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+    WHERE ${appStoreJobSql()}
       AND job.status <> 'archived'
     ORDER BY job.updated_at DESC
     LIMIT 1

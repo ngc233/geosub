@@ -37,10 +37,11 @@ import {
 import BatchCollectionPanel from "./BatchCollectionPanel";
 import CollectorJobsView from "../collector-jobs/CollectorJobsView";
 import { getCollectorJobsPageData } from "../collector-jobs/queries";
-import { isCollectorReviewFailure } from "../collector-jobs/execution-status";
+import { collectorStartupPhase, isCollectorReviewFailure } from "../collector-jobs/execution-status";
 import PipelineDiscoveryView from "./PipelineDiscoveryView";
 import {
   officialWebEligibleJobSql,
+  pricingJobSql,
   webPricingScopeJoinSql,
 } from "../../../lib/admin-product-scope";
 import { buildAdminListHref } from "../../../lib/admin-list-params";
@@ -97,6 +98,8 @@ type PipelineProductRow = {
   source_count: unknown;
   next_run_at: Date | string | null;
   latest_run_status: string | null;
+  latest_runner_state: string | null;
+  latest_dispatch_mode: string | null;
   latest_run_started_at: Date | string | null;
   latest_run_error: string | null;
   failure_phase?: string | null;
@@ -335,7 +338,7 @@ async function getPipelineStats(): Promise<PipelineStats> {
         FROM collector_jobs job
         LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE job.product_id = product.id
-          AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+          AND ${pricingJobSql()}
           AND job.status <> 'archived'
       ) job_stats ON TRUE
       ${webPilotScope}
@@ -343,9 +346,10 @@ async function getPipelineStats(): Promise<PipelineStats> {
         SELECT run.status
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
         ORDER BY run.started_at DESC
         LIMIT 1
       ) latest_run ON TRUE
@@ -353,9 +357,10 @@ async function getPipelineStats(): Promise<PipelineStats> {
         SELECT MAX(run.started_at) FILTER (WHERE run.status = 'succeeded') AS latest_success_at
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
+        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
-          AND scoped_job.job_type IN ('ai_pricing', 'streaming_pricing')
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
+          AND ${pricingJobSql("product", "scoped_job")}
+          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
       ) latest_success ON TRUE
       LEFT JOIN LATERAL (
         SELECT COUNT(*)::int AS pending_observation_count
@@ -421,8 +426,8 @@ async function getPipelineStats(): Promise<PipelineStats> {
 function getPipelineRecommendation(stats: PipelineStats) {
   if (stats.runningCount > 0) {
     return {
-      title: "采集器正在运行",
-      body: `当前有 ${stats.runningCount} 个产品正在采集。先等待这一轮完成，再看是否还有异常待决。`,
+      title: "采集请求处理中",
+      body: `当前有 ${stats.runningCount} 个产品的采集请求正在处理。先等待这一轮完成，再看是否还有异常待决。`,
       href: "/admin/pipeline?tab=runs",
       action: "查看运行记录",
       variant: "info" as const,
@@ -510,6 +515,7 @@ function ProductPipelineCard({
   const readiness = getPublishReadiness(row);
   const operationalStatus = getPipelineOperationalStatus(row);
   const reviewFailed = isCollectorReviewFailure({ ...row, error_message: row.latest_run_error });
+  const startup = row.latest_run_status === "running" ? collectorStartupPhase(row.latest_runner_state, row.latest_dispatch_mode) : null;
   const pendingCount = toNumber(row.pending_observation_count);
   const blockedCount = toNumber(row.blocked_observation_count);
   const appStoreJobs = toNumber(row.app_store_job_count);
@@ -604,7 +610,7 @@ function ProductPipelineCard({
         <div>
           <div className="text-xs text-admin-text-faint">最近运行</div>
           <div className="mt-0.5 text-sm font-semibold text-admin-text">
-            {reviewFailed ? "采集成功，审核失败" : runStatusLabel(row.latest_run_status)}
+            {reviewFailed ? "采集成功，审核失败" : (startup?.label ?? runStatusLabel(row.latest_run_status))}
           </div>
           <div className="text-xs tabular-nums text-admin-text-muted">
             {formatDate(row.latest_run_started_at)}
@@ -947,7 +953,7 @@ export default async function AdminPipelinePage({
       id: "runs",
       label: "运行与任务",
       href: tabHref("runs"),
-      badge: stats.runningCount > 0 ? `${stats.runningCount} 运行中` : stats.failedCount > 0 ? `${stats.failedCount} 失败` : undefined,
+      badge: stats.runningCount > 0 ? `${stats.runningCount} 处理中` : stats.failedCount > 0 ? `${stats.failedCount} 失败` : undefined,
     },
     { id: "discovery", label: "线索录入", href: tabHref("discovery") },
   ];

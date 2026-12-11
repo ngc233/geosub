@@ -19,6 +19,7 @@ function row(overrides: Partial<CollectorRunHistoryRow> = {}): CollectorRunHisto
     diagnosis: null,
     process_id: null,
     runner_state: "queued_from_admin",
+    dispatch_mode: null,
     run_age_seconds: 12,
     observed_count: 0,
     pending_observation_count: 0,
@@ -70,6 +71,20 @@ test("admin-created running row shows script startup progress", () => {
   assert.equal(state.active, true);
   assert.equal(state.progress, null);
   assert.match(state.detail, /3 分钟/);
+});
+
+test("a queue run can wait for a worker, then shows startup measured from its claim", () => {
+  const stateFor = (runner_state: string) => buildCollectionProgressState({
+    rows: [row({ runner_state, dispatch_mode: "queue", run_age_seconds: 240 })],
+    collectionRun: "queued",
+    collectionScope: "chatgpt",
+  });
+  const queued = stateFor("queued_from_admin");
+  assert.match(queued.label, /已排队/);
+  assert.doesNotMatch(queued.detail, /3 分钟|失败/);
+  const claimed = stateFor("worker_claimed");
+  assert.match(claimed.label, /已领取/);
+  assert.match(claimed.detail, /领取后 3 分钟/);
 });
 
 test("spawned running row advances the visible progress", () => {

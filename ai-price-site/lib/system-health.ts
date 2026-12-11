@@ -1,5 +1,6 @@
 import "server-only";
 
+import { appStoreJobSql } from "./admin-product-scope";
 import { prisma } from "./prisma";
 import {
   getAutomationTaskMonitor,
@@ -276,11 +277,7 @@ async function getCollectorSection(issues: string[]): Promise<HealthSection> {
           COUNT(*) FILTER (WHERE job.status = 'paused')::int AS paused_jobs,
           COUNT(*) FILTER (WHERE job.status = 'active' AND job.next_run_at IS NOT NULL AND job.next_run_at <= NOW())::int AS due_jobs,
           COUNT(*) FILTER (
-            WHERE COALESCE(
-              job.job_config ->> 'collector_kind',
-              source.type::text,
-              'unknown'
-            ) = 'app_store'
+            WHERE ${appStoreJobSql()}
               AND job.status <> 'archived'
           )::int AS app_store_jobs,
           COUNT(*) FILTER (
@@ -289,6 +286,7 @@ async function getCollectorSection(issues: string[]): Promise<HealthSection> {
           )::int AS pricing_jobs,
           MAX(job.updated_at) AS latest_job_updated_at
         FROM collector_jobs job
+        LEFT JOIN products product ON product.id = job.product_id
         LEFT JOIN price_sources source ON source.id = job.source_id
       `,
     [] as CollectorJobStatsRow[],

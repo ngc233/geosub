@@ -11,6 +11,7 @@ function loadRunner(
   spawnFailure = false,
   existing = false,
   dispatchMode: "spawn" | "queue" = "spawn",
+  creation: "success" | "empty" | "error" = "success",
 ) {
   const queries: string[] = [];
   const invalidated: unknown[] = [];
@@ -39,16 +40,24 @@ function loadRunner(
           return { pid: 123, once() {}, unref() {} };
         },
       };
-      if (name === "@prisma/client") return { Prisma: { join: (values: string[]) => values.join(",") } };
+      if (name === "@prisma/client") return require(name);
+      if (name.endsWith("/admin-product-scope")) return { appStoreJobSql: () => "fixture_predicate" };
       if (name === "next/cache") return { revalidatePath() {} };
       if (name.endsWith("/prisma")) {
         const fakePrisma = {
+          async $transaction(fn: (tx: unknown) => Promise<unknown>) { return fn(fakePrisma); },
+          async $executeRaw(strings: TemplateStringsArray) { queries.push(strings.join("?")); return 1; },
           async $queryRaw(strings: TemplateStringsArray) {
             const sql = strings.join("?");
             queries.push(sql);
             if (sql.includes("app_store_job_count")) return [{ product_id: "product", app_store_job_count: 1 }];
             if (sql.includes("ranked_jobs")) return [{ job_id: "job" }];
-            if (sql.includes("should_start")) return [{ run_id: "run", should_start: !existing }];
+            if (sql.includes("AS in_cooldown")) return [{ in_cooldown: false, running_id: existing ? "run" : null }];
+            if (sql.includes("FOR UPDATE")) return [{ id: "job" }];
+            if (sql.includes("INSERT INTO collector_job_runs")) {
+              if (creation === "error") throw new Error("fixture insert failed");
+              return creation === "empty" ? [] : [{ run_id: "run" }];
+            }
             return [];
           },
         };
@@ -109,3 +118,16 @@ test("queue dispatch mode creates the DB run record without spawning a child pro
   assert.deepEqual(fixture.invalidated, ["local-fixture"]);
   assert.ok(fixture.queries.some((sql) => sql.includes("'dispatch_mode'")));
 });
+
+for (const mode of ["queue", "spawn"] as const) {
+  for (const creation of ["error", "empty"] as const) {
+    test(`${mode} refuses ${creation} run creation before scheduling or spawning`, async () => {
+      const fixture = loadRunner(false, false, mode, creation);
+      const result = await fixture.run("local-fixture");
+      assert.equal(JSON.stringify(result), JSON.stringify({ queuedCount: 0, runStatus: "failed", runIds: [] }));
+      assert.equal(fixture.spawns(), 0);
+      assert.equal(fixture.queries.some(sql => sql.includes("UPDATE collector_jobs")), false);
+      assert.deepEqual(fixture.invalidated, []);
+    });
+  }
+}

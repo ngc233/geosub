@@ -142,11 +142,11 @@ test('generic run entry cannot bypass the Claude price activation preflight', as
   assert.ok(f.queries.every((sql) => !sql.includes('UPDATE') && !sql.includes('INSERT')));
 });
 
-test('generic run entry updates job and records audit log atomically before starting worker', async () => {
+test('generic run entry records the request before dispatch and leaves scheduling to the cooldown-checked runner', async () => {
   const f = fixture({ claudePrice: false });
   await f.run();
   assert.equal(f.getTxCount(), 1);
-  assert.ok(f.txQueries.some((sql) => sql.includes('UPDATE collector_jobs')));
+  assert.ok(f.txQueries.every((sql) => !sql.includes('UPDATE collector_jobs')));
   assert.equal(f.audits.length, 1);
   assert.equal(f.audits[0].action, 'run_now');
   assert.equal(f.audits[0].targetType, 'collector_job');

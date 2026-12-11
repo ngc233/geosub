@@ -220,6 +220,7 @@ export async function getCollectorRunHistoryRows(productQuery: string, limit = 1
         diagnosis: getPayloadText(row.rawPayload, "diagnosis"),
         process_id: getPayloadText(row.rawPayload, "pid"),
         runner_state: getPayloadText(row.rawPayload, "state"),
+        dispatch_mode: getPayloadText(row.rawPayload, "dispatch_mode"),
         run_age_seconds: runAgeSeconds(row.startedAt, row.finishedAt),
         ...outcome,
       };

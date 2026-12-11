@@ -31,6 +31,7 @@ export async function POST(request: Request) {
     const result = await queueAndRunAppStoreCollection(productSlug);
     queuedCount = result.queuedCount;
     runStatus = result.runStatus;
+    ok = runStatus !== "failed";
     redirectPath = buildCollectionRedirectPath(result, productSlug);
   } catch (error) {
     ok = false;

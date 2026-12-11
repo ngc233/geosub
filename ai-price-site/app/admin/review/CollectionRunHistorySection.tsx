@@ -12,7 +12,7 @@ import { buildCollectionProgressState, type CollectionProgressState } from "./co
 import CollectorRunTimeline, { CollectorRunOutcomeSummary } from "./CollectorRunTimeline";
 import { formatDate } from "./review-display";
 import type { CollectorRunHistoryRow } from "./types";
-import { isCollectorReviewFailure } from "../collector-jobs/execution-status";
+import { collectorStartupPhase, isCollectorReviewFailure } from "../collector-jobs/execution-status";
 
 type Props = {
   pendingCount?:number;
@@ -84,7 +84,8 @@ function shortText(value: string | null) {
 function runnerStateLabel(row: CollectorRunHistoryRow) {
   if (row.status !== "running") return null;
   if (row.process_id) return `脚本进程 ${row.process_id}`;
-  if (row.runner_state === "queued_from_admin") return "正在唤起脚本";
+  const startup = collectorStartupPhase(row.runner_state, row.dispatch_mode);
+  if (startup) return startup.label;
   if (row.runner_state === "spawned") return "脚本已启动";
   return "等待脚本写回";
 }
@@ -114,10 +115,8 @@ function runOutput(row: CollectorRunHistoryRow) {
     }
 
     return {
-      text:
-        row.runner_state === "queued_from_admin"
-          ? "已创建运行记录，正在唤起后台脚本；如果 3 分钟内没有接管，系统会自动标记为失败。"
-          : "运行记录已创建，等待脚本接管或写回采集结果。",
+      text: collectorStartupPhase(row.runner_state, row.dispatch_mode)?.detail
+        ?? "运行记录已创建，等待脚本接管或写回采集结果。",
       className: "text-blue-700 dark:text-blue-300",
     };
   }
@@ -202,7 +201,7 @@ function CollectionProgressPanel({ progress }: { progress: CollectionProgressSta
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${classes.pill}`}>
-              {progress.active ? "采集中" : "本轮结果"}
+              {progress.active ? "处理中" : "本轮结果"}
             </span>
             {progress.elapsedLabel ? (
               <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${classes.pill}`}>
@@ -405,7 +404,7 @@ export default function CollectionRunHistorySection({
                       <span
                         className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClassName(row.status)}`}
                       >
-                        {isCollectorReviewFailure(row) ? "采集成功，审核失败" : statusLabel(row.status)}
+                        {isCollectorReviewFailure(row) ? "采集成功，审核失败" : (row.status === "running" && collectorStartupPhase(row.runner_state, row.dispatch_mode)?.label) || statusLabel(row.status)}
                       </span>
                     </div>
                     <p className="mt-1 text-xs leading-5 text-admin-text-muted dark:text-admin-text-muted">{runSummary(row)}</p>

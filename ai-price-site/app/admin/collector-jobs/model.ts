@@ -1,9 +1,10 @@
 import type { ClaudeReviewMode } from "./claude-reuse-model";
 import {
+  hasActiveCollectorRun,
   isManuallyQueuedAppStoreJob,
   isRunningAppStoreJob,
 } from "./job-state";
-import type { CollectorExecutionFields } from "./execution-status";
+import { collectorStartupPhase, type CollectorExecutionFields } from "./execution-status";
 export type JobRow = CollectorExecutionFields & {
   id: string;
   product_id: string | null;
@@ -30,6 +31,7 @@ export type JobRow = CollectorExecutionFields & {
   latest_run_output: string | null;
   latest_run_diagnosis: string | null;
   latest_runner_state: string | null;
+  latest_dispatch_mode: string | null;
   latest_process_id: string | null;
   latest_run_age_seconds: number | null;
   latest_has_review_outcome: boolean;
@@ -66,6 +68,7 @@ export type RunRow = CollectorExecutionFields & {
   diagnosis: string | null;
   process_id: string | null;
   runner_state: string | null;
+  dispatch_mode: string | null;
   run_age_seconds: number | null;
   observed_count: number;
   pending_observation_count: number;
@@ -271,12 +274,14 @@ export function collectorRunOutput({
   output,
   processId,
   runnerState,
+  dispatchMode,
 }: {
   status: string;
   error: string | null;
   output: string | null;
   processId: string | null;
   runnerState: string | null;
+  dispatchMode: string | null;
 }) {
   if (error) return shortText(error);
   if (output) return shortText(output);
@@ -286,11 +291,7 @@ export function collectorRunOutput({
       return `脚本进程 ${processId} 正在运行，完成后会写回结果。`;
     }
 
-    if (runnerState === "queued_from_admin") {
-      return "已创建运行记录，正在唤起后台脚本。超过 3 分钟未接管会自动标记失败。";
-    }
-
-    return "正在等待后台脚本写回结果。";
+    return collectorStartupPhase(runnerState, dispatchMode)?.detail ?? "正在等待后台脚本写回结果。";
   }
 
   return "暂无摘要";
@@ -330,7 +331,7 @@ export function groupCollectorJobs(jobs: JobRow[]) {
         jobs: [job],
         latestJob: hasLatestRun ? job : null,
         hasQueuedJob: isManuallyQueued(job),
-        hasRunningJob: job.latest_run_status === "running",
+        hasRunningJob: hasActiveCollectorRun(job),
         hasAppStoreRunningJob: isAppStoreRunning(job),
         hasFailedJob: job.status === "failed" || job.latest_run_status === "failed",
         activeJobCount: job.status === "active" ? 1 : 0,
@@ -351,7 +352,7 @@ export function groupCollectorJobs(jobs: JobRow[]) {
 
     existing.jobs.push(job);
     existing.hasQueuedJob = existing.hasQueuedJob || isManuallyQueued(job);
-    existing.hasRunningJob = existing.hasRunningJob || job.latest_run_status === "running";
+    existing.hasRunningJob = existing.hasRunningJob || hasActiveCollectorRun(job);
     existing.hasAppStoreRunningJob = existing.hasAppStoreRunningJob || isAppStoreRunning(job);
     existing.hasFailedJob =
       existing.hasFailedJob || job.status === "failed" || job.latest_run_status === "failed";

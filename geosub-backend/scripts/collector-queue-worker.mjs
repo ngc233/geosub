@@ -82,13 +82,15 @@ export async function claimNextQueuedCollectorRun(db, workerId) {
       FROM collector_job_runs run
       WHERE run.status = 'running'
         AND run.raw_payload ->> 'state' = 'queued_from_admin'
-        AND run.started_at > NOW() - INTERVAL '30 minutes'
-      ORDER BY run.started_at ASC
+        AND run.raw_payload ->> 'dispatch_mode' = 'queue'
+        AND COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'lock_retry_after', 'timestamptz')
+          THEN (run.raw_payload ->> 'lock_retry_after')::timestamptz END, '-infinity'::timestamptz) <= NOW()
+      ORDER BY run.started_at, run.id
       LIMIT 1
       FOR UPDATE SKIP LOCKED
     )
     UPDATE collector_job_runs run
-    SET raw_payload = COALESCE(run.raw_payload, '{}'::jsonb) || jsonb_build_object(
+    SET raw_payload = (run.raw_payload - 'lock_retry_after') || jsonb_build_object(
       'state', 'worker_claimed',
       'worker_id', $1::text,
       'worker_claimed_at', NOW()::text
@@ -117,10 +119,10 @@ export async function markWorkerRunFailed(
     SET
       status = 'failed',
       finished_at = COALESCE(finished_at, NOW()),
-      duration_ms = GREATEST(
+      duration_ms = LEAST(2147483647, GREATEST(
         0,
         EXTRACT(EPOCH FROM (COALESCE(finished_at, NOW()) - started_at)) * 1000
-      )::int,
+      ))::int,
       error_message = COALESCE(error_message, $2::text),
       output_excerpt = COALESCE(NULLIF(output_excerpt, ''), NULLIF($3::text, '')),
       raw_payload = COALESCE(raw_payload, '{}'::jsonb) || jsonb_build_object(
@@ -195,7 +197,7 @@ export function spawnCollectorRunnerProcess({
       ? "powershell.exe"
       : "pwsh";
   const args = useLinuxRunner
-    ? [linuxRunnerPath, "-JobId", jobId, "-Force", "-RunId", runId]
+    ? [linuxRunnerPath, "--try-queue-lock", "-JobId", jobId, "-Force", "-RunId", runId]
     : [
         "-NoProfile",
         "-ExecutionPolicy",
@@ -240,7 +242,12 @@ export function spawnCollectorRunnerProcess({
         outputExcerpt: outputTail,
       });
     });
-    child.once("exit", (code, signal) => {
+    // The lock-admission marker is written to stderr, which can drain after 'exit'.
+    child.once("close", (code, signal) => {
+      if (useLinuxRunner && code === 75 && outputTail.trimEnd().endsWith("GEOSUB_QUEUE_LOCK_BUSY")) {
+        resolveRun({ ok: false, state: "lock_busy" });
+        return;
+      }
       if (code === 0 && !signal) {
         resolveRun({ ok: true, outputExcerpt: outputTail });
         return;
@@ -279,6 +286,18 @@ export async function executeClaimedCollectorRun({
       message: error instanceof Error ? error.message : String(error),
       outputExcerpt: "",
     };
+  }
+
+  if (outcome.state === "lock_busy") {
+    await db.query(`
+      UPDATE collector_job_runs
+      SET raw_payload = (raw_payload - 'worker_id' - 'worker_claimed_at') || jsonb_build_object(
+        'state', 'queued_from_admin', 'lock_retry_after', NOW() + INTERVAL '10 seconds'
+      )
+      WHERE id = $1::uuid AND status = 'running'
+        AND raw_payload ->> 'state' = 'worker_claimed' AND raw_payload ->> 'worker_id' = $2::text
+    `, [run.runId, config.workerId]);
+    return { ok: false, state: "lock_busy" };
   }
 
   if (outcome.ok) {

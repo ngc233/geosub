@@ -18,11 +18,16 @@ test("manual collection selects one canonical App Store job per product", () => 
   assert.match(source, /ranked\.product_rank = 1/g);
 });
 
-test("collector runner records startup when it adopts an admin-created run", () => {
-  assert.match(
-    collectorRunnerSource,
-    /if \(!\[string\]::IsNullOrWhiteSpace\(\$ExistingRunId\)\) \{[\s\S]*?UPDATE collector_job_runs[\s\S]*?'state', 'started'[\s\S]*?'runner_started_at', NOW\(\)[\s\S]*?return \$ExistingRunId/,
-  );
+test("collector runner adopts a valid queued or claimed run before recovery", () => {
+  const begin = collectorRunnerSource.indexOf("if (!$DryRun -and $RunId)");
+  const reconcile = collectorRunnerSource.indexOf("reconcile_stale_collector_runs(3, 20, 3)");
+  assert(begin >= 0 && reconcile > begin);
+  const admission = collectorRunnerSource.slice(begin, reconcile);
+  assert.match(admission, /UPDATE collector_job_runs[\s\S]*?'state', 'started', 'runner_started_at', NOW\(\)/);
+  assert.match(admission, /status = 'running' \$jobMatch/);
+  assert.match(admission, /'state' IN \('queued_from_admin',\s*'worker_claimed',\s*'spawned'\)/);
+  assert.match(admission, /if \(!\$admitted\) \{ throw/);
+  assert.match(collectorRunnerSource, /if \(!\[string\]::IsNullOrWhiteSpace\(\$ExistingRunId\)\) \{\s*return \$ExistingRunId/);
 });
 
 test("scheduled collector maintenance reconciles stale runs without mutating dry runs", () => {

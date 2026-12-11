@@ -10,6 +10,8 @@ export type PoolActivityRow = {
 
 export type CollectorQueueTelemetryRow = {
   queued_runs: unknown;
+  oldest_queued_at: Date | string | null;
+  active_worker_runs: unknown;
   active_runs: unknown;
   latest_worker_claim_at: Date | string | null;
   collector_failures_24h: unknown;
@@ -242,6 +244,8 @@ export function buildRuntimeObservabilitySummary({
 
   let queueStatus: RuntimeHealthStatus = queueRow ? "ok" : "unknown";
   if (queueRow) {
+    const oldestQueuedAt = toIsoDate(queueRow.oldest_queued_at);
+    const backlogAgeMs = oldestQueuedAt ? nowMs - Date.parse(oldestQueuedAt) : 0;
     const workerClaimAgeMs = latestWorkerClaimAt
       ? Math.max(0, nowMs - new Date(latestWorkerClaimAt).getTime())
       : null;
@@ -249,6 +253,8 @@ export function buildRuntimeObservabilitySummary({
     if (
       dispatchMode === "queue" &&
       queuedRuns > 0 &&
+      backlogAgeMs > 5 * 60 * 1000 &&
+      toNonNegativeInt(queueRow.active_worker_runs) === 0 &&
       (workerClaimAgeMs === null || workerClaimAgeMs > 5 * 60 * 1000)
     ) {
       queueStatus = "warning";

@@ -70,17 +70,23 @@ test("release metadata version matches the application package", () => {
   assert.equal(releaseVersion, packageJson.version);
 });
 
-test("the plan order reviewer ships identical SQL through both migration runners", () => {
-  const backendFile = "geosub-backend/sql/schema/065_app_store_plan_order_guard.sql";
-  const prismaFile = "ai-price-site/prisma/migrations/20261211101500_app_store_plan_order_guard/migration.sql";
-  const sql = readFileSync(resolve(repoDir, backendFile));
-  assert.deepEqual(readFileSync(resolve(repoDir, prismaFile)), sql);
-  const digest = createHash("sha256").update(sql).digest("hex");
+test("collector review and queue SQL matches both migration registries and Prisma", () => {
+  const cases = [
+    ["schema:065", "065_app_store_plan_order_guard", "20261211101500_app_store_plan_order_guard"],
+    ["schema:066", "066_collector_queue_stage_timeouts", "20261211110000_collector_queue_stage_timeouts"],
+  ];
   const rolling = JSON.parse(readFileSync(resolve(repoDir, "geosub-backend/deploy/linux-arm64/rolling-migrations.json"), "utf8"));
-  assert.equal(rolling[backendFile], digest);
-  assert.equal(rolling[prismaFile], digest);
-  const entry = manifest.schemaEntries.find((row: { id: string }) => row.id === "schema:065");
-  assert.deepEqual(entry?.legacyChecksums, [digest]);
+  for (const [id, backendName, prismaName] of cases) {
+    const backendFile = `geosub-backend/sql/schema/${backendName}.sql`;
+    const prismaFile = `ai-price-site/prisma/migrations/${prismaName}/migration.sql`;
+    const sql = readFileSync(resolve(repoDir, backendFile));
+    assert.deepEqual(readFileSync(resolve(repoDir, prismaFile)), sql);
+    const digest = createHash("sha256").update(sql).digest("hex");
+    assert.equal(rolling[backendFile], digest);
+    assert.equal(rolling[prismaFile], digest);
+    const entry = manifest.schemaEntries.find((row: { id: string }) => row.id === id);
+    assert.deepEqual(entry?.legacyChecksums, [digest]);
+  }
 });
 
 test("one migration layout classifies every schema, backfill and Prisma migration", () => {
@@ -90,16 +96,16 @@ test("one migration layout classifies every schema, backfill and Prisma migratio
   assert.equal(summary.retired, manifest.retiredFiles.size);
   assert.equal(summary.legacy, 100);
   assert.equal(summary.prisma, manifest.prismaMigrations.length);
-  assert.equal(summary.schema, 65);
-  assert.equal(summary.activeSchema, 61);
+  assert.equal(summary.schema, 66);
+  assert.equal(summary.activeSchema, 62);
   assert.equal(summary.postCutoverSchema, 4);
   assert.equal(summary.backfill, 53);
   assert.equal(manifest.baselineCutoverFile, "sql/063_system_task_runs.sql");
   assert.ok(manifest.legacyBaselineFiles.includes("sql/062_app_store_coverage_gap_rechecks.sql"));
   assert.ok(!manifest.legacyBaselineFiles.includes(manifest.baselineCutoverFile));
-  assert.equal(summary.prisma, 23);
-  assert.equal(manifest.entriesForMode("schema").length, 61);
-  assert.equal(manifest.entriesForMode("complete-schema").length, 65);
+  assert.equal(summary.prisma, 24);
+  assert.equal(manifest.entriesForMode("schema").length, 62);
+  assert.equal(manifest.entriesForMode("complete-schema").length, 66);
   assert.deepEqual(
     manifest.entriesForMode("post-cutover").map((entry: { file: string }) => entry.file),
     [

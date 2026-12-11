@@ -197,7 +197,6 @@ WITH ranked_jobs AS (
       FROM collector_job_runs running_run
       WHERE running_run.job_id = job.id
         AND running_run.status = 'running'
-        AND running_run.started_at > NOW() - INTERVAL '20 minutes'
         $currentRunFilterSql
     )
 )
@@ -213,7 +212,7 @@ FROM (
     next_run_at,
     error_count,
     last_error,
-    job_config,
+    COALESCE(job_config, '{}'::jsonb) || jsonb_build_object('collector_kind', collector_kind_key) AS job_config,
     product_slug,
     product_name,
     product_category,
@@ -911,15 +910,6 @@ function Start-JobRun {
   }
 
   if (![string]::IsNullOrWhiteSpace($ExistingRunId)) {
-    Invoke-Psql @"
-UPDATE collector_job_runs
-SET raw_payload = COALESCE(raw_payload, '{}'::jsonb) || jsonb_build_object(
-  'state', 'started',
-  'runner_started_at', NOW()
-)
-WHERE id = $(Quote-SqlString $ExistingRunId)::uuid
-  AND status = 'running';
-"@
     return $ExistingRunId
   }
 
@@ -945,7 +935,7 @@ WITH inserted AS (
     'running',
     $(Quote-SqlString (Get-ConfigValue -Config $Job.job_config -Name "collector_kind" -Fallback "unknown")),
     $(Quote-SqlString ($StartedAt.ToUniversalTime().ToString("o")))::timestamptz,
-    '{"state":"started"}'::jsonb,
+    jsonb_build_object('state', 'started', 'runner_started_at', NOW()),
     NOW()
   )
   RETURNING id::text
@@ -1204,7 +1194,14 @@ COALESCE(job_config, '{}'::jsonb) || jsonb_build_object(
   }
 
   $runWriteSql = if (![string]::IsNullOrWhiteSpace($RunId)) {
+    $runUuid = ([guid]$RunId).ToString()
+    $jobUuid = ([guid]$Job.id).ToString()
 @"
+DO `$finish_run`$ BEGIN
+  PERFORM 1 FROM collector_job_runs
+    WHERE id='$runUuid'::uuid AND job_id='$jobUuid'::uuid AND status='running' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Collector run is no longer active for this job'; END IF;
+END `$finish_run`$;
 UPDATE collector_job_runs
 SET
   status = $(Quote-SqlString $status),
@@ -1212,8 +1209,8 @@ SET
   duration_ms = $durationMs,
   error_message = $(Quote-SqlString $errorMessage),
   output_excerpt = $(Quote-SqlString $output),
-  raw_payload = $(Quote-SqlJson $Result.RawPayload)
-WHERE id = $(Quote-SqlString $RunId)::uuid;
+  raw_payload = (raw_payload - 'state') || $(Quote-SqlJson $Result.RawPayload)
+WHERE id = '$runUuid'::uuid;
 "@
   } else {
 @"
@@ -1269,7 +1266,7 @@ SET
 WHERE id = $(Quote-SqlString $Job.id)::uuid;
 "@
 
-  Invoke-Psql ($runWriteSql + "`n" + $jobWriteSql)
+  Invoke-Psql ("BEGIN;`n" + $runWriteSql + "`n" + $jobWriteSql + "`nCOMMIT;")
 
   if (!$SkipAutoReview -and $RunId -and $status -eq "succeeded" -and $Result.RawPayload.game_offer -and
       $Result.RawPayload.game_run_mode -in @("regular_due", "promo_recheck")) {
@@ -1587,6 +1584,24 @@ if ($GamePromoRechecks) {
   $Limit = 1
 }
 
+# The Linux wrapper has admitted this process under flock. Start its execution
+# clock before recovery/housekeeping can reconcile its pre-existing admin row.
+if (!$DryRun -and $RunId) {
+  $jobMatch = if ($JobId) { "AND job_id = $(Quote-SqlString $JobId)::uuid" } else { "" }
+  $admitted = Invoke-PsqlJson @"
+WITH admitted AS (
+  UPDATE collector_job_runs
+  SET raw_payload = raw_payload || jsonb_build_object('state', 'started', 'runner_started_at', NOW())
+  WHERE id = $(Quote-SqlString $RunId)::uuid AND status = 'running' $jobMatch
+    AND raw_payload ->> 'state' IN ('queued_from_admin','worker_claimed','spawned')
+  RETURNING job_id::text
+)
+SELECT row_to_json(admitted) FROM admitted;
+"@
+  if (!$admitted) { throw "Collector run is no longer awaiting startup for this job." }
+  $JobId = [string]$admitted.job_id
+}
+
 if (!$GamePromoRechecks) {
   if (!$DryRun) {
     Invoke-Psql @"
@@ -1607,6 +1622,7 @@ if ($jobs.Count -eq 0) {
   if ($promoClaim) {
     Invoke-Psql "SELECT finish_game_promo_recheck($(Quote-SqlString $promoClaim.token)::uuid, FALSE);"
   }
+  if (!$DryRun -and $requestedRunId) { throw "Requested collector job is not eligible to run." }
   Write-Host "No collector jobs are due."
   return
 }
@@ -1626,7 +1642,16 @@ foreach ($job in $jobs) {
   $summary.checked += 1
   $startedAt = Get-Date
   $existingRunId = if ($summary.checked -eq 1) { $requestedRunId } else { $null }
-  $jobRunId = Start-JobRun -Job $job -StartedAt $startedAt -ExistingRunId $existingRunId
+  try {
+    $jobRunId = Start-JobRun -Job $job -StartedAt $startedAt -ExistingRunId $existingRunId
+    if (!$DryRun -and !$jobRunId) {
+      throw "Collector job could not create a running record."
+    }
+  } catch {
+    $summary.failed += 1
+    Write-Warning "Collector job $($job.id) could not start: $($_.Exception.Message)"
+    continue
+  }
   Write-Host "Running collector job: $($job.id) product=$($job.product_slug)"
 
   try {

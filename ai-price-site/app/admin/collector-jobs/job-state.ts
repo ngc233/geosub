@@ -1,4 +1,4 @@
-import { isCollectorReviewFailure, type CollectorExecutionFields } from "./execution-status.ts";
+import { collectorStartupPhase, isCollectorReviewFailure, type CollectorExecutionFields } from "./execution-status.ts";
 
 export type CollectorJobStateInput = {
   source_type: string | null;
@@ -8,11 +8,14 @@ export type CollectorJobStateInput = {
   queue_pending?: boolean | null;
   priority: number;
   latest_run_status: string | null;
+  latest_runner_state?: string | null;
+  latest_dispatch_mode?: string | null;
 };
 
 export type CollectorRunTimelineInput = CollectorExecutionFields & {
   status: string;
   runner_state: string | null;
+  dispatch_mode?: string | null;
   process_id: string | null;
   error_message: string | null;
   output_excerpt: string | null;
@@ -34,11 +37,21 @@ export type CollectorRunTimelineStep = {
   state: CollectorRunTimelineStepState;
 };
 
+function isAwaitingWorker(job: CollectorJobStateInput) {
+  return job.latest_run_status === "running" &&
+    collectorStartupPhase(job.latest_runner_state, job.latest_dispatch_mode)?.kind === "queued";
+}
+
+export function hasActiveCollectorRun(job: CollectorJobStateInput) {
+  return job.latest_run_status === "running" && !isAwaitingWorker(job);
+}
+
 export function isAppStoreCollectorJob(job: CollectorJobStateInput) {
-  return job.source_type === "app_store" || job.collector_kind === "app_store";
+  return (job.collector_kind ?? job.source_type) === "app_store";
 }
 
 export function isManuallyQueuedAppStoreJob(job: CollectorJobStateInput) {
+  if (isAwaitingWorker(job)) return isAppStoreCollectorJob(job);
   const queuePending = job.queue_pending ?? true;
 
   return (
@@ -52,7 +65,7 @@ export function isManuallyQueuedAppStoreJob(job: CollectorJobStateInput) {
 }
 
 export function isRunningAppStoreJob(job: CollectorJobStateInput) {
-  return isAppStoreCollectorJob(job) && job.latest_run_status === "running";
+  return isAppStoreCollectorJob(job) && hasActiveCollectorRun(job);
 }
 
 function hasProcessStarted(run: CollectorRunTimelineInput) {
@@ -80,6 +93,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
   const isFailed = run.status === "failed";
   const reviewFailed = isCollectorReviewFailure(run);
   const processStarted = hasProcessStarted(run);
+  const startup = collectorStartupPhase(run.runner_state, run.dispatch_mode);
   const awaitingReview = isRunning && run.runner_state === "collected_waiting_review";
   const spawnFailed = isFailed && run.runner_state === "spawn_failed";
   const processFailed = isFailed && run.runner_state === "process_failed";
@@ -101,7 +115,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
         : isRunning && processStarted
           ? `脚本已启动${run.process_id ? `，进程 ${run.process_id}` : ""}。`
           : isRunning
-            ? "正在唤起后台脚本，超过 3 分钟会自动标记失败。"
+            ? startup?.detail ?? "正在等待后台脚本接管。"
             : processFailed || staleFailed
               ? run.error_message || "脚本启动后没有正常完成。"
               : "脚本已接管这一轮任务。",
@@ -111,7 +125,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
           : awaitingReview
             ? "done"
             : isRunning
-              ? "active"
+              ? startup?.kind === "queued" ? "waiting" : "active"
               : "done",
     },
     {
@@ -123,7 +137,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
           ? "脚本判断本轮无需采集或该来源暂不支持。"
           : isFailed && !spawnFailed
             ? run.error_message || "采集失败，需要查看输出摘要或任务日志。"
-            : isRunning
+            : isRunning && processStarted
               ? `等待采集结果写回${elapsedText ? `，已运行 ${elapsedText}` : ""}。`
               : "等待采集结果。",
       state:

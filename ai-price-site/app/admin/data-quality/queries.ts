@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { staleCollectorRunSql } from "../../../lib/collector-run-stage-sql";
 import { latestObservationIdsSql } from "../../../lib/admin-current-observations";
 import { DEFAULT_APP_STORE_COUNTRY_CODES } from "../../../lib/app-store-country-policy";
 import { adminPrisma as prisma } from "../../../lib/prisma";
@@ -490,7 +491,7 @@ export async function getProductQualityRows() {
         COALESCE(run.product_id, job.product_id) AS product_id,
         COUNT(*) FILTER (
           WHERE run.status = 'running'
-            AND run.started_at > NOW() - INTERVAL '20 minutes'
+            AND NOT (${staleCollectorRunSql})
         )::int AS running_run_count
       FROM collector_job_runs run
       LEFT JOIN collector_jobs job ON job.id = run.job_id

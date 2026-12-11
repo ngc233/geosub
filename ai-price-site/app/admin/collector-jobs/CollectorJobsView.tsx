@@ -1,4 +1,5 @@
 import AdminProductLogo from "@/components/admin/AdminProductLogo";
+import { collectorStartupPhase } from "./execution-status";
 import CollectorExecutionStatus from "./CollectorExecutionStatus";
 import { productWorkflowHref } from "@/lib/admin-product-next-action";
 import { withAdminReturnTo, adminListLocation, parseAdminProductFilter } from "@/lib/admin-workflow-context";
@@ -40,6 +41,8 @@ function jobExecutionInput(job: JobRow) {
   return {
     ...job,
     status: job.latest_run_status,
+    runner_state: job.latest_runner_state,
+    dispatch_mode: job.latest_dispatch_mode,
     job_status: job.status,
     error_message: job.latest_run_error || job.last_error,
     published_count: job.latest_published_price_count,
@@ -277,6 +280,7 @@ export default function CollectorJobsView({
                           output: run.output_excerpt,
                           processId: run.process_id,
                           runnerState: run.runner_state,
+                          dispatchMode: run.dispatch_mode,
                         })}
                       </div>
                       {run.collector_kind === "app_store" ? (
@@ -433,7 +437,7 @@ export default function CollectorJobsView({
                           <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${statusClassName(group.latestJob.latest_run_status)}`}
                           >
-                            {statusLabel(group.latestJob.latest_run_status)}
+                            {(group.latestJob.latest_run_status === "running" && collectorStartupPhase(group.latestJob.latest_runner_state, group.latestJob.latest_dispatch_mode)?.label) || statusLabel(group.latestJob.latest_run_status)}
                           </span>
                           <div className="mt-1 text-xs tabular-nums text-admin-text-faint">
                             {formatDate(group.latestJob.latest_run_started_at)}
@@ -458,6 +462,7 @@ export default function CollectorJobsView({
                                 output: group.latestJob.latest_run_output,
                                 processId: group.latestJob.latest_process_id,
                                 runnerState: group.latestJob.latest_runner_state,
+                                dispatchMode: group.latestJob.latest_dispatch_mode,
                               }),
                             )}
                           </div>

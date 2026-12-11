@@ -10,7 +10,7 @@ import {
 export * from "./admin-product-scope-policy";
 
 type ProductTableAlias = "product" | "p";
-type CollectorJobTableAlias = "job" | "jobs";
+type CollectorJobTableAlias = "job" | "jobs" | "scoped_job";
 type JobStatsTableAlias = "job_stats" | "supported";
 type ScopeTableAlias = "pricing_scope" | "scope";
 type RunTableAlias = "latest" | "run";
@@ -23,6 +23,7 @@ const PRODUCT_ALIAS_SQL: Record<ProductTableAlias, Prisma.Sql> = {
 const JOB_ALIAS_SQL: Record<CollectorJobTableAlias, Prisma.Sql> = {
   job: Prisma.raw("job"),
   jobs: Prisma.raw("jobs"),
+  scoped_job: Prisma.raw("scoped_job"),
 };
 
 const STATS_ALIAS_SQL: Record<JobStatsTableAlias, Prisma.Sql> = {
@@ -46,6 +47,32 @@ const COUNT_COLUMN_SQL = {
   app_store_job_count: Prisma.raw("app_store_job_count"),
   app_store_count: Prisma.raw("app_store_count"),
 } as const;
+
+// Match the production scheduler's pricing job types. Software uses price_check
+// for several collectors, so only its App Store jobs belong in pricing totals.
+export function pricingJobSql(
+  productAlias: ProductTableAlias = "product",
+  jobAlias: CollectorJobTableAlias = "job",
+  appStoreOnly = false,
+): Prisma.Sql {
+  const product = PRODUCT_ALIAS_SQL[productAlias];
+  const job = JOB_ALIAS_SQL[jobAlias];
+  const source = jobAlias === "scoped_job" ? Prisma.raw("scoped_source") : Prisma.raw("source");
+  const legacy = Prisma.sql`${job}.job_type IN ('ai_pricing', 'streaming_pricing')`;
+  const software = Prisma.sql`(${job}.job_type = 'price_check' AND ${product}.category = 'software')`;
+  const appStore = Prisma.sql`COALESCE(${job}.job_config ->> 'collector_kind', ${source}.type::text, 'unknown') = 'app_store'`;
+
+  return appStoreOnly
+    ? Prisma.sql`((${legacy} OR ${software}) AND ${appStore})`
+    : Prisma.sql`(${legacy} OR (${software} AND ${appStore}))`;
+}
+
+export function appStoreJobSql(
+  productAlias: ProductTableAlias = "product",
+  jobAlias: CollectorJobTableAlias = "job",
+): Prisma.Sql {
+  return pricingJobSql(productAlias, jobAlias, true);
+}
 
 /**
  * Matches a pricing_page collector job that is eligible to represent a

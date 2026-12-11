@@ -285,6 +285,20 @@ WHERE NOT EXISTS (
     AND COALESCE(existing.external_app_id, '') = catalog.product -> 'app_store' ->> 'id'
 );
 
+INSERT INTO price_sources (
+  source_key, name, source_level, type, provider, base_url, country_url_pattern,
+  requires_geo, reliability_score
+)
+SELECT
+  'apple-app-store', 'Apple App Store', 'A', 'app_store', 'Apple', 'https://apps.apple.com/',
+  'https://apps.apple.com/{country}/app/id{appId}', TRUE, 88
+WHERE EXISTS (
+  SELECT 1
+  FROM geosub_software_catalog, jsonb_array_elements(payload) AS item
+  WHERE COALESCE((item -> 'app_store' ->> 'collector_enabled')::boolean, FALSE)
+)
+ON CONFLICT (source_key) DO NOTHING;
+
 WITH app_store_catalog AS (
   SELECT
     item AS product,
@@ -298,12 +312,13 @@ WITH app_store_catalog AS (
     ('weekly_full', 50, 3, '["DEFAULT"]'::jsonb, 'weekly_common_regions')
 )
 INSERT INTO collector_jobs (
-  id, product_id, job_type, schedule, status, next_run_at,
+  id, product_id, source_id, job_type, schedule, status, next_run_at,
   success_count, error_count, last_error, job_config, priority, created_at, updated_at
 )
 SELECT
   gen_random_uuid(),
   product.id,
+  source.id,
   '${jobType}',
   variant.schedule,
   'active',
@@ -327,6 +342,7 @@ SELECT
   NOW()
 FROM app_store_catalog catalog
 JOIN products product ON product.slug = catalog.product ->> 'slug'
+JOIN price_sources source ON source.source_key = 'apple-app-store'
 CROSS JOIN job_variants variant
 WHERE NOT EXISTS (
   SELECT 1

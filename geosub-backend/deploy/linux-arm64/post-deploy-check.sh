@@ -383,7 +383,19 @@ if (( failures == 0 )); then
       ;;
   esac
 
-  stale_running="$(psql_scalar "SELECT COUNT(*) FROM collector_job_runs WHERE status = 'running' AND (((raw_payload ->> 'state') = 'queued_from_admin' AND started_at < NOW() - INTERVAL '3 minutes') OR started_at < NOW() - INTERVAL '20 minutes');")"
+  stale_running="$(psql_scalar "SELECT COUNT(*) FROM collector_job_runs run
+    WHERE run.status = 'running' AND CASE
+        WHEN run.raw_payload ->> 'state' = 'queued_from_admin'
+          THEN COALESCE(run.raw_payload ->> 'dispatch_mode', 'spawn') <> 'queue'
+            AND run.started_at < NOW() - INTERVAL '3 minutes'
+        WHEN run.raw_payload ->> 'state' = 'worker_claimed'
+          THEN COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'worker_claimed_at', 'timestamptz')
+            THEN (run.raw_payload ->> 'worker_claimed_at')::timestamptz END, run.started_at)
+            < NOW() - INTERVAL '3 minutes'
+        ELSE COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'runner_started_at', 'timestamptz')
+          THEN (run.raw_payload ->> 'runner_started_at')::timestamptz END, run.started_at)
+          < NOW() - INTERVAL '20 minutes'
+      END;")"
   if [[ "$stale_running" == "0" ]]; then
     pass "no stale running collector runs"
   else

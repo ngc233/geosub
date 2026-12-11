@@ -6,6 +6,7 @@ import {
 } from "../../../lib/admin-command";
 import {
   activationPreflightConditionSql,
+  appStoreJobSql,
   formatActivationPreflightError,
 } from "../../../lib/admin-product-scope";
 import { adminPrisma } from "../../../lib/prisma";
@@ -71,24 +72,12 @@ export async function runCollectorJobNow(formData: FormData) {
         );
       }
     },
-    execute: async ({ input: id, tx }) => {
-      await tx.$queryRaw`
-        UPDATE collector_jobs
-        SET
-          status = 'active',
-          next_run_at = NOW(),
-          last_error = NULL,
-          priority = GREATEST(priority, 100),
-          updated_at = NOW()
-        WHERE id = ${id}::uuid
-      `;
-      return { id };
-    },
+    execute: async ({ input: id }) => ({ id }),
     audit: ({ input: id }) => ({
       action: "run_now",
       targetType: "collector_job",
       targetId: id,
-      note: "Marked collector job to run immediately from admin UI.",
+      note: "Requested immediate collector run from admin UI.",
     }),
     invalidate: ["pricing"],
     revalidatePaths: [
@@ -115,24 +104,14 @@ export async function runProductCollectorJobsNow(formData: FormData) {
     db: adminPrisma,
     execute: async ({ input: productId, tx }) => {
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
-        UPDATE collector_jobs job
-        SET
-          status = 'active',
-          next_run_at = NOW(),
-          last_error = NULL,
-          priority = GREATEST(priority, 100),
-          updated_at = NOW()
-        FROM price_sources source
-        WHERE source.id = job.source_id
-          AND COALESCE(
-            job.job_config ->> 'collector_kind',
-            source.type::text,
-            'unknown'
-          ) = 'app_store'
-          AND job.product_id = ${productId}::uuid
-          AND job.job_type IN ('ai_pricing', 'streaming_pricing')
+        SELECT job.id::text AS id
+        FROM collector_jobs job
+        JOIN products product ON product.id = job.product_id
+        LEFT JOIN price_sources source ON source.id = job.source_id
+        WHERE job.product_id = ${productId}::uuid
+          AND ${appStoreJobSql()}
           AND job.status <> 'archived'
-        RETURNING job.id::text
+        ORDER BY job.priority DESC, job.id
       `;
       return { jobIds: rows.map((row) => row.id).filter(Boolean) };
     },
@@ -140,7 +119,7 @@ export async function runProductCollectorJobsNow(formData: FormData) {
       action: "run_now",
       targetType: "collector_product",
       targetId: productId,
-      note: `Queued and started ${data.jobIds.length} App Store collector jobs for this product from admin UI.`,
+      note: `Requested ${data.jobIds.length} App Store collector jobs for this product from admin UI.`,
     }),
     invalidate: ["pricing"],
     revalidatePaths: [

@@ -1241,6 +1241,7 @@
       "tables": [
         "collector_jobs",
         "plans",
+        "price_sources",
         "product_source_profiles",
         "products"
       ]
@@ -1754,6 +1755,14 @@
       "classification": "schema_or_function_definition",
       "tables": [
         "price_observations"
+      ]
+    },
+    {
+      "path": "geosub-backend/sql/schema/066_collector_queue_stage_timeouts.sql",
+      "classification": "schema_or_function_definition",
+      "tables": [
+        "collector_job_runs",
+        "collector_jobs"
       ]
     }
   ],

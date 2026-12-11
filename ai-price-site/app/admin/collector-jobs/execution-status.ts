@@ -1,5 +1,16 @@
 import { classifyCollectorRunFailurePhase } from '../../../lib/admin-product-scope-policy.ts';
 
+export function collectorStartupPhase(runnerState?: string | null, dispatchMode?: string | null) {
+  if (runnerState === "worker_claimed") {
+    return { kind: "claimed", label: "已领取，正在启动脚本", detail: "执行器已领取任务。领取后 3 分钟内脚本未接管会标记失败。" };
+  }
+  if (runnerState !== "queued_from_admin") return null;
+  if (dispatchMode === "queue") {
+    return { kind: "queued", label: "已排队，等待执行器领取", detail: "任务已入队，执行器空闲后会领取并启动脚本。" };
+  }
+  return { kind: "spawn", label: "正在唤起后台采集脚本", detail: "运行记录已创建。如果 3 分钟内脚本没有接管，系统会自动标记为失败。" };
+}
+
 export type CollectorExecutionFields = {
   failure_phase?: string | null;
   failure_stage?: string | null;
@@ -16,6 +27,8 @@ export type CollectorExecutionFields = {
 
 export type CollectorExecutionInput = CollectorExecutionFields & {
   status: string | null;
+  runner_state?: string | null;
+  dispatch_mode?: string | null;
   job_status?: string | null;
   collector_kind?: string | null;
   next_run_at?: Date | string | null;
@@ -53,6 +66,8 @@ function failureReason(input: CollectorExecutionInput) {
 
 export function assessCollectorExecution(input: CollectorExecutionInput): Assessment {
   if (input.status === 'running') {
+    const startup = collectorStartupPhase(input.runner_state, input.dispatch_mode);
+    if (startup) return { label: startup.label, variant: 'neutral', reason: startup.detail, next: '可在运行记录查看后续进度。' };
     return { label: '正在执行', variant: 'neutral', reason: '后台已有本轮运行记录。', next: '等待执行器写回本轮结果。' };
   }
   if (isCollectorReviewFailure(input)) {
