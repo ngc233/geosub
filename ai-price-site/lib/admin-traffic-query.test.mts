@@ -48,6 +48,65 @@ test('traffic SQL executes against isolated PostgreSQL fixtures', { skip: !url }
    const day=data.days.find(r=>r.date==='2026-11-04')!;
    assert.equal(day.sessions,3); assert.equal(day.pv_reason,null);
   });
+  await t.test('Beijing hours distinguish old data, observed zeros, partial rollout and future slots', async () => {
+   await db.query(`SAVEPOINT scenario;
+    INSERT INTO daily_stats VALUES
+      ('2026-11-03','cookieless_page_views',2,'utc_hour','23'),
+      ('2026-11-03','cookieless_page_views_automation_v2',2,'utc_hour','23'),
+      ('2026-11-04','cookieless_page_views',3,'utc_hour','00'),
+      ('2026-11-04','cookieless_page_views_eligible_v2',2,'utc_hour','00'),
+      ('2026-11-04','cookieless_page_views',4,'utc_hour','01'),
+      ('2026-11-04','cookieless_page_views_eligible_v2',4,'utc_hour','01'),
+      ('2026-11-04','cookieless_partner_impressions_v1',7,'utc_hour','01');
+    UPDATE daily_stats SET metric_value=7 WHERE stat_date='2026-11-04' AND dimension_type='global' AND metric_key='cookieless_page_views';
+    INSERT INTO event_logs VALUES
+      ('2026-11-03T02:04Z','yesterday','yesterday','page_view','/en','frontend_auto'),
+      ('2026-11-04T02:04Z','a','shared','page_view','/zh','frontend_auto'),
+      ('2026-11-04T03:04Z','a','shared','page_view','/zh','frontend_auto'),
+      ('2026-11-04T13:04Z','active','active','page_view','/zh','frontend_auto');`);
+   const { hours, hourlySample } = await read();
+   const today = hours!.filter(row => row.side === 0);
+   assert.equal(today.length,24);
+   assert.equal(today[6].state,'uncollected');
+   assert.equal(today[6].pv,null);
+   assert.equal(today[6].uv,0);
+   assert.equal(today[7].partial,true);
+   assert.equal(today[7].pv,0);
+   assert.equal(today[7].clicks,0);
+   assert.equal(today[7].impressions,null);
+   assert.equal(new Date(today[8].start).toISOString(),'2026-11-04T00:00:00.000Z');
+   assert.equal(today[8].pv,null); // Classification does not reconcile to raw.
+   assert.equal(today[9].pv,4);
+   assert.equal(today[9].impressions,7);
+   assert.equal(today[10].impressions,0);
+   assert.equal(today[10].pv,0);
+   assert.deepEqual([today[21].partial,today[21].uv],[true,1]);
+   assert.deepEqual([today[22].state,today[22].pv,today[22].clicks,today[22].impressions,today[22].uv,today[22].sessions],
+                    ['future',null,null,null,null,null]);
+   assert.equal(hourlySample?.uv,4);
+   assert.equal(hourlySample?.sessions,4);
+   assert.equal(hourlySample?.comparableUv,1); // Excludes open/incomplete hours; counts 'a' in two complete hours once.
+   assert.equal(hourlySample?.prevComparableUv,1);
+   assert.equal(hourlySample?.comparableHourCount,20);
+   await db.query("UPDATE daily_stats SET metric_value=8 WHERE stat_date='2026-11-04' AND dimension_type='global' AND metric_key='cookieless_page_views'");
+   const mixed = (await read()).hours!.filter(row => row.side === 0);
+   assert.equal(mixed[9].pv,4);
+   assert.equal(mixed[9].partial,true);
+   assert.equal(mixed[10].state,'uncollected');
+   assert.equal(mixed[10].pv,null); // An older writer added a daily view with no hour.
+   assert.equal(mixed[10].uv,1);
+   await db.query('ROLLBACK TO SAVEPOINT scenario');
+  });
+  await t.test('UTC day buckets remain aligned across a database session DST change', async () => {
+   await db.query("SAVEPOINT scenario; SET LOCAL TIME ZONE 'UTC'");
+   const utc = await read();
+   await db.query("SET LOCAL TIME ZONE 'America/New_York'");
+   const eastern = await read();
+   assert.deepEqual(eastern.days,utc.days);
+   assert.deepEqual(eastern.totals,utc.totals);
+   assert.equal(eastern.totals.find(r => r.range===7 && r.side===0)?.start,'2026-10-28');
+   await db.query('ROLLBACK TO SAVEPOINT scenario');
+  });
   await t.test('a missing day keeps available total and disables full coverage', async () => {
    await db.query("SAVEPOINT scenario; DELETE FROM daily_stats WHERE stat_date='2026-11-03'");
    const data=await read(), row=data.totals.find(r=>r.range===7&&r.side===0)!;

@@ -46,6 +46,14 @@ html { scrollbar-gutter: stable; }
   --shadow-admin-card: var(--admin-card-shadow);
   --radius-admin-card: 8px;
   --radius-admin-control: 6px;
+  --color-admin-chart-blue: var(--admin-chart-blue);
+  --color-admin-chart-blue-soft: var(--admin-chart-blue-soft);
+  --color-admin-chart-green: var(--admin-chart-green);
+  --color-admin-chart-green-soft: var(--admin-chart-green-soft);
+  --color-admin-chart-purple: var(--admin-chart-purple);
+  --color-admin-chart-purple-soft: var(--admin-chart-purple-soft);
+  --color-admin-chart-teal: var(--admin-chart-teal);
+  --color-admin-chart-teal-soft: var(--admin-chart-teal-soft);
 }
 
 [data-admin-theme] {
@@ -77,6 +85,14 @@ html { scrollbar-gutter: stable; }
   --admin-shadow: rgb(9 9 11 / 0.05);
   --admin-card-shadow: none;
   color-scheme: light;
+  --admin-chart-blue: #1a73e8;
+  --admin-chart-blue-soft: rgb(26 115 232 / 0.08);
+  --admin-chart-green: #188038;
+  --admin-chart-green-soft: rgb(24 128 56 / 0.09);
+  --admin-chart-purple: #8430ce;
+  --admin-chart-purple-soft: rgb(132 48 206 / 0.09);
+  --admin-chart-teal: #007b83;
+  --admin-chart-teal-soft: rgb(0 123 131 / 0.09);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -109,6 +125,14 @@ html { scrollbar-gutter: stable; }
     --admin-shadow: rgb(0 0 0 / 0.4);
     --admin-card-shadow: none;
     color-scheme: dark;
+    --admin-chart-blue: #8ab4f8;
+    --admin-chart-blue-soft: rgb(138 180 248 / 0.12);
+    --admin-chart-green: #81c995;
+    --admin-chart-green-soft: rgb(129 201 149 / 0.13);
+    --admin-chart-purple: #c58af9;
+    --admin-chart-purple-soft: rgb(197 138 249 / 0.13);
+    --admin-chart-teal: #78d9ec;
+    --admin-chart-teal-soft: rgb(120 217 236 / 0.13);
   }
 }
 
@@ -141,6 +165,14 @@ html { scrollbar-gutter: stable; }
   --admin-shadow: rgb(0 0 0 / 0.4);
   --admin-card-shadow: none;
   color-scheme: dark;
+  --admin-chart-blue: #8ab4f8;
+  --admin-chart-blue-soft: rgb(138 180 248 / 0.12);
+  --admin-chart-green: #81c995;
+  --admin-chart-green-soft: rgb(129 201 149 / 0.13);
+  --admin-chart-purple: #c58af9;
+  --admin-chart-purple-soft: rgb(197 138 249 / 0.13);
+  --admin-chart-teal: #78d9ec;
+  --admin-chart-teal-soft: rgb(120 217 236 / 0.13);
 }
 
 :root {

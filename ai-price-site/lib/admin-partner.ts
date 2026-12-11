@@ -7,10 +7,10 @@ import {
 } from "./admin-partner-model";
 import { getPartnerTrackingDiagnostics } from "./partner-tracking-server";
 
-export async function readAdminPartnerAnalytics(): Promise<PartnerAnalyticsSnapshot> {
+export async function readAdminPartnerAnalytics(capturedAt = new Date()): Promise<PartnerAnalyticsSnapshot> {
   const result = await prisma.$queryRawUnsafe<Array<{ data: unknown }>>(
     ADMIN_PARTNER_SQL,
-    new Date(),
+    capturedAt.toISOString(),
   );
   const snapshot = validatePartnerAnalyticsSnapshot(result[0]?.data);
   return {

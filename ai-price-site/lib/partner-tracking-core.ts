@@ -1,5 +1,6 @@
 import {
   getUtcStatDate,
+  getUtcStatHourKey,
   normalizeAggregatePagePath,
 } from "./aggregate-page-views.ts";
 import {
@@ -301,7 +302,7 @@ export interface DailyStatUpsertArgs {
     statDate_metricKey_dimensionType_dimensionKey: {
       statDate: Date;
       metricKey: string;
-      dimensionType: "global" | "partner_placement" | "page";
+      dimensionType: "global" | "partner_placement" | "page" | "utc_hour";
       dimensionKey: string;
     };
   };
@@ -309,7 +310,7 @@ export interface DailyStatUpsertArgs {
   create: {
     statDate: Date;
     metricKey: string;
-    dimensionType: "global" | "partner_placement" | "page";
+    dimensionType: "global" | "partner_placement" | "page" | "utc_hour";
     dimensionKey: string;
     metricValue: 1;
     label: string;
@@ -413,7 +414,7 @@ export async function processPartnerTrackingPost(
   };
 
   const buildInput = (
-    dimensionType: "global" | "partner_placement" | "page",
+    dimensionType: "global" | "partner_placement" | "page" | "utc_hour",
     dimensionKey: string,
   ) => ({
     statDate,
@@ -422,6 +423,8 @@ export async function processPartnerTrackingPost(
     dimensionKey,
   });
 
+  const hourKey = getUtcStatHourKey(nowDate);
+  const hourly = buildInput("utc_hour", hourKey);
   try {
     await deps.db.$transaction([
       deps.db.dailyStat.upsert({
@@ -467,6 +470,14 @@ export async function processPartnerTrackingPost(
           metricValue: 1,
           label: pagePath,
           metadata,
+        },
+      }),
+      deps.db.dailyStat.upsert({
+        where: { statDate_metricKey_dimensionType_dimensionKey: hourly },
+        update: { metricValue: { increment: 1 } },
+        create: {
+          ...hourly, metricValue: 1, label: hourKey,
+          metadata: { ...metadata, storage: "hourly_utc_aggregate_only" },
         },
       }),
     ]);
