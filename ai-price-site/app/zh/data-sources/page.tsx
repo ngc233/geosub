@@ -1,3 +1,4 @@
+import DataSourcesTelemetryPanel from "../../../components/DataSourcesTelemetryPanel";
 import AuxiliaryArticle from "../../../components/AuxiliaryArticle";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -83,6 +84,7 @@ export default function DataSourcesPage() {
         </>
       }
     >
+      <DataSourcesTelemetryPanel locale="zh" />
       <section>
         <div className="gs-aux-note" data-guide-summary>
           <p className="gs-aux-eyebrow">来源政策</p>
