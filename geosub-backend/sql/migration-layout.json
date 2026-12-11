@@ -751,6 +751,15 @@
       "legacyChecksums": [
         "33078b7877e5cd6e1d33b9e4909ccf5027a11d10526662bf13292d819c956e38"
       ]
+    },
+    {
+      "id": "schema:065",
+      "file": "sql/schema/065_app_store_plan_order_guard.sql",
+      "legacyBaseline": false,
+      "legacyFile": "sql/schema/065_app_store_plan_order_guard.sql",
+      "legacyChecksums": [
+        "e1b8f86576e4d3c31a2cf6e1cbb16033285936f3e61cd7dedc09dc1738e779f5"
+      ]
     }
   ],
   "backfill": [

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { matchesStorefront, readEmbeddedPurchaseEvidence } from "./app-store-purchase-evidence.mjs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveExchangeRatePlan } from "./exchange-rate-sync-core.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendDir = path.resolve(__dirname, "..");
@@ -103,9 +105,19 @@ export function parsePriceNumber(priceText) {
   return Number.isFinite(parsed) ? parsed * multiplier : null;
 }
 
+const DOLLAR_CURRENCIES = {
+  US: "USD", CA: "CAD", C: "CAD", AU: "AUD", A: "AUD", SG: "SGD", S: "SGD",
+  BR: "BRL", R: "BRL", NT: "TWD", HK: "HKD", NZ: "NZD", MX: "MXN",
+};
+const EXPLICIT_USD = /(?<![A-Z])(?:USD(?![A-Z])|US\s*\$)/;
+
 export function getObservedCurrency(priceText, fallbackCurrency) {
   const upper = String(priceText || "").replace(/&nbsp;/gi, " ").toUpperCase();
-  if (/USD|US\s?\$/.test(upper)) return "USD";
+  const dollar = upper.match(/(?<![A-Z])(US|CA|AU|SG|BR|NT|HK|NZ|MX|C|A|S|R)\s*\$/);
+  if (dollar) return DOLLAR_CURRENCIES[dollar[1]];
+  const isoCode = upper.match(/(?<![A-Z])(USD|CAD|AUD|SGD|BRL|TWD|HKD|NZD|MXN)(?![A-Z])/);
+  if (isoCode) return isoCode[1];
+  if (/(?<![A-Z])(?:EG|E)£/.test(upper)) return "EGP";
   if (/\bEUR\b|€/.test(upper)) return "EUR";
   if (/\bGBP\b|£/.test(upper)) return "GBP";
   if (/\bJPY\b|¥|￥/.test(upper) && fallbackCurrency !== "CNY") return "JPY";
@@ -116,10 +128,6 @@ export function getObservedCurrency(priceText, fallbackCurrency) {
   if (/₫|\bVND\b/.test(upper)) return "VND";
   if (/₱|\bPHP\b/.test(upper)) return "PHP";
   if (/฿|\bTHB\b/.test(upper)) return "THB";
-  if (/R\$|\bBRL\b/.test(upper)) return "BRL";
-  if (/S\$|\bSGD\b/.test(upper)) return "SGD";
-  if (/A\$|\bAUD\b/.test(upper)) return "AUD";
-  if (/C\$|\bCAD\b/.test(upper)) return "CAD";
   if (/CHF/.test(upper)) return "CHF";
   return (fallbackCurrency || "USD").toUpperCase();
 }
@@ -145,19 +153,23 @@ export function evaluateObservationAnomaly({
   convertedUsd,
   originalPriceText,
   planSpec,
+  priceSelection,
 }) {
   const reasons = [];
+  if (priceSelection?.variantCount > 1 && priceSelection.selectedCount === priceSelection.runnerUpCount) {
+    reasons.push("Ambiguous App Store prices: different prices have tied counts for this plan on the same page.");
+  }
   if (planSpec?.review_only === true) {
     reasons.push("This new plan requires manual identity and regional price review before publication.");
   }
   if (Number.isFinite(convertedUsd) && convertedUsd < 1) {
     reasons.push("Converted App Store price is below 1 USD. Check whether the price text or currency was parsed incorrectly.");
   }
-  const upperText = String(originalPriceText || "").toUpperCase();
-  if (/USD|US\s?\$/.test(upperText) && observedCurrency !== "USD") {
+  const upperText = String(originalPriceText || "").replace(/&nbsp;/gi, " ").toUpperCase();
+  if (EXPLICIT_USD.test(upperText) && observedCurrency !== "USD") {
     reasons.push(`Original App Store price text contains USD, but the observation currency is ${observedCurrency}.`);
   }
-  if (observedCurrency === "USD" && countryCurrency !== "USD" && !/USD|US\s?\$/.test(upperText)) {
+  if (observedCurrency === "USD" && countryCurrency !== "USD" && !EXPLICIT_USD.test(upperText)) {
     reasons.push("Parsed currency is USD for a non-USD storefront, but the original price text did not explicitly contain USD.");
   }
   if (
@@ -181,128 +193,68 @@ export function evaluateObservationAnomaly({
 }
 
 export function extractIapItemsFromHtml(html) {
-  const results = [];
-  const scriptRe = /<script[^>]*>([\s\S]*?)<\/script>/gi;
-  let match;
-  while ((match = scriptRe.exec(html)) !== null) {
-    const text = match[1];
-    if (!text.includes("In-App Purchases") && !text.includes("textPairs")) continue;
-    try {
-      const json = JSON.parse(text.trim());
-      const visit = (node) => {
-        if (!node || typeof node !== "object") return;
-        if (Array.isArray(node.items)) {
-          for (const item of node.items) {
-            if (item?.$kind === "textPair" && item.leadingText && item.trailingText) {
-              results.push({ name: String(item.leadingText).trim(), priceText: String(item.trailingText).trim() });
-            } else if (Array.isArray(item?.textPairs)) {
-              for (const pair of item.textPairs) {
-                if (Array.isArray(pair) && pair.length >= 2) {
-                  results.push({ name: String(pair[0]).trim(), priceText: String(pair[1]).trim() });
-                }
-              }
-            }
-          }
-        }
-        for (const child of Array.isArray(node) ? node : Object.values(node)) {
-          visit(child);
-        }
-      };
-      visit(json);
-    } catch {
-      // Non-JSON inline scripts are expected.
-    }
-  }
-  return results;
+  return readEmbeddedPurchaseEvidence(html)?.items ?? [];
 }
 
 function getAppStoreUrl(countryCode, appId, configuredUrl) {
   const cc = countryCode.toLowerCase();
-  let base = `https://apps.apple.com/${cc}/app/id${appId}`;
-  if (configuredUrl) {
-    const normalized = /apps\.apple\.com\/[a-z]{2}\//i.test(configuredUrl)
-      ? configuredUrl.replace(/apps\.apple\.com\/[a-z]{2}\//i, `apps.apple.com/${cc}/`)
-      : configuredUrl.replace(/apps\.apple\.com\//i, `apps.apple.com/${cc}/`);
-    if (new RegExp(`/id${appId}(\\?|$)`).test(normalized)) {
-      base = normalized;
-    }
+  let url = new URL(`https://apps.apple.com/${cc}/app/id${appId}`);
+  if (configuredUrl && URL.canParse(configuredUrl)) {
+    const candidate = new URL(configuredUrl);
+    candidate.pathname = candidate.pathname.replace(/^\/(?:[a-z]{2}\/)?/i, `/${cc}/`);
+    if (matchesStorefront(candidate.href, cc, appId)) url = candidate;
   }
-  const url = new URL(base);
-  if (!url.searchParams.has("l")) {
-    url.searchParams.set("l", "en-US");
-  }
-  return url.toString();
+  if (!url.searchParams.has("l")) url.searchParams.set("l", "en-US");
+  return url.href;
 }
 
-async function fetchStorefront(countryCode, appId, configuredUrl, chromePath, userAgent) {
+function renderStorefront({ countryCode, appId, url, chromePath, userAgent }) {
+  const args = [rendererPath, "--country", countryCode, "--app-id", appId, "--url", url, "--user-agent", userAgent, "--verify-purchase-section"];
+  if (chromePath) args.push("--chrome-path", chromePath);
+  const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 120000 });
+  if (result.status !== 0) throw new Error("App Store renderer failed.");
+  return JSON.parse(result.stdout);
+}
+
+export async function fetchStorefront(countryCode, appId, configuredUrl, chromePath, userAgent,
+  { fetchImpl = fetch, render = renderStorefront } = {}) {
   const url = getAppStoreUrl(countryCode, appId, configuredUrl);
+  const page = { url, finalUrl: null, status: null, items: [], parserVersion: "app-store-html-iap-v2" };
   try {
-    const res = await fetch(url, {
+    const res = await fetchImpl(url, {
       headers: { "User-Agent": userAgent, "Accept-Language": "en-US,en;q=0.9" },
       signal: AbortSignal.timeout(25000),
     });
-    const html = await res.text();
-    const items = extractIapItemsFromHtml(html);
-    if (res.status === 200 && items.length > 0) {
-      return {
-        ok: true,
-        url,
-        finalUrl: res.url || url,
-        status: res.status,
-        items,
-        parserVersion: "app-store-html-iap-v1",
-        capturedAt: new Date().toISOString(),
-      };
-    }
-    if (res.status === 404) {
-      return {
-        ok: false,
-        notAvailable: true,
-        url,
-        finalUrl: res.url || url,
-        status: 404,
-        items: [],
-        parserVersion: "app-store-html-iap-v1",
-        capturedAt: new Date().toISOString(),
-      };
+    page.status = res.status;
+    page.finalUrl = res.url;
+    if (!matchesStorefront(res.url, countryCode, appId)) return { ...page, ok: false, transient: true };
+    if (res.status === 404) return { ...page, ok: false, notAvailable: true, capturedAt: new Date().toISOString() };
+    if (res.status !== 200) return { ...page, ok: false, transient: true };
+
+    const evidence = readEmbeddedPurchaseEvidence(await res.text(), countryCode, appId);
+    if (evidence?.invalid) return { ...page, ok: false, transient: true };
+    if (evidence) return { ...page, ...evidence, ok: true, capturedAt: new Date().toISOString() };
+
+    const rendered = await render({ countryCode, appId, url, chromePath, userAgent });
+    page.finalUrl = rendered.finalUrl;
+    page.status = rendered.status;
+    page.parserVersion = `app-store-rendered-${rendered.parserSource || "dom"}`;
+    if (!matchesStorefront(page.finalUrl, countryCode, appId)) return { ...page, ok: false, transient: true };
+    if (page.status === 404) return { ...page, ok: false, notAvailable: true, capturedAt: new Date().toISOString() };
+
+    const hasCaptureTime = typeof rendered.capturedAt === "string"
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})$/.test(rendered.capturedAt)
+      && Date.parse(rendered.capturedAt) <= Date.now();
+    const validItems = Array.isArray(rendered.items) && rendered.items.every(item =>
+      typeof item?.name === "string" && item.name.trim() && typeof item.priceText === "string" && item.priceText.trim());
+    if (page.status === 200 && rendered.ok === true && hasCaptureTime && validItems
+      && rendered.purchaseEvidenceVerified === true && (rendered.items.length > 0 || rendered.confirmedNoIap === true)) {
+      return { ...page, ok: true, items: rendered.items, capturedAt: rendered.capturedAt };
     }
   } catch {
-    // Fall through to Playwright renderer if available.
+    // A failed page read, renderer exit or invalid JSON leaves this storefront retryable.
   }
-
-  if (existsSync(rendererPath)) {
-    const args = [rendererPath, "--country", countryCode, "--app-id", appId, "--url", url];
-    if (chromePath) args.push("--chrome-path", chromePath);
-    const rendered = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 120000 });
-    if (rendered.status === 0 && rendered.stdout) {
-      try {
-        const payload = JSON.parse(rendered.stdout);
-        return {
-          ok: Boolean(payload.ok),
-          notAvailable: payload.status === 404,
-          url: payload.url || url,
-          finalUrl: payload.finalUrl || url,
-          status: payload.status ?? null,
-          items: Array.isArray(payload.items) ? payload.items : [],
-          parserVersion: `app-store-rendered-${payload.parserSource || "dom"}`,
-          capturedAt: payload.capturedAt || new Date().toISOString(),
-        };
-      } catch {
-        // Ignore parse failure and fall back to transient failure.
-      }
-    }
-  }
-
-  return {
-    ok: false,
-    transient: true,
-    url,
-    finalUrl: url,
-    status: null,
-    items: [],
-    parserVersion: "app-store-html-iap-v1",
-    capturedAt: new Date().toISOString(),
-  };
+  return { ...page, ok: false, transient: true };
 }
 
 function loadEnvFile(filePath) {
@@ -343,39 +295,79 @@ async function openDbClientIfNeeded(dryRun) {
 }
 
 async function loadFxRates(client, currencies) {
-  const rates = { USD: 1 };
-  let rateDate = new Date().toISOString().slice(0, 10);
+  const rates = new Map([["USD", { rate: 1, rateDate: new Date().toISOString().slice(0, 10) }]]);
+  const quotes = [...currencies].filter((currency) => currency !== "USD");
+  if (quotes.length === 0) return rates;
+
   if (client) {
-    const res = await client.query(
+    const { rows } = await client.query(
       `SELECT DISTINCT ON (quote_currency) quote_currency, rate::float8 AS rate, rate_date::text AS rate_date
-       FROM exchange_rates
+       FROM latest_exchange_rates
        WHERE base_currency = 'USD' AND quote_currency = ANY($1::text[])
-         AND status = 'active'
-       ORDER BY quote_currency, is_latest DESC, rate_date DESC`,
-      [currencies],
+         AND fetched_at >= NOW() - INTERVAL '18 hours' AND rate > 0
+       ORDER BY quote_currency, fetched_at DESC, rate_date DESC`,
+      [quotes],
     );
-    for (const row of res.rows) {
-      rates[row.quote_currency.toUpperCase()] = Number(row.rate);
-      if (row.rate_date) rateDate = row.rate_date.slice(0, 10);
-    }
-    if (Object.keys(rates).length > 1 || currencies.every((c) => c === "USD")) {
-      return { rates, rateDate };
+    for (const row of rows) {
+      if (Number.isFinite(row.rate) && row.rate > 0) {
+        rates.set(row.quote_currency, { rate: row.rate, rateDate: row.rate_date });
+      }
     }
   }
 
-  try {
-    const res = await fetch("https://api.frankfurter.app/latest?from=USD", {
-      signal: AbortSignal.timeout(10000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      Object.assign(rates, data.rates || {});
-      if (data.date) rateDate = data.date;
-    }
-  } catch {
-    // Dry-run can still report local prices if FX endpoint is unreachable.
+  const missing = quotes.filter((currency) => !rates.has(currency));
+  if (missing.length === 0) return rates;
+  const plan = await resolveExchangeRatePlan({
+    quoteCurrencies: missing,
+    async fetchJson(url, provider) {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const date = provider === "frankfurter" ? data.date : data.time_last_update_utc;
+        if (!Number.isFinite(Date.parse(date)) || (data.base || data.base_code) !== "USD") {
+          throw new Error("Invalid USD exchange-rate response");
+        }
+        return data;
+      } catch (error) {
+        console.warn(`FX lookup failed for ${provider}: ${error.message}`);
+        // Preserve usable rows from the other provider if one request fails.
+        return null;
+      }
+    },
+  });
+  for (const { quote, rate, rateDate } of plan.rows) rates.set(quote, { rate, rateDate });
+  return rates;
+}
+
+async function recordPlanAvailability(client, context, country, canonicalPlans, selected, capturedAt) {
+  const planIds = [];
+  const foundIds = [];
+  for (const plan of canonicalPlans) {
+    const row = context.plansBySlug.get(plan.slug);
+    if (!row) continue;
+    planIds.push(row.id);
+    if (selected.has(plan.slug)) foundIds.push(row.id);
   }
-  return { rates, rateDate };
+  if (foundIds.length === 0) return;
+  await client.query(
+    `INSERT INTO app_store_plan_availability_checks AS existing
+       (product_id, plan_id, country_id, billing_platform, status, consecutive_missing_count, reason, checked_at, last_seen_at)
+     SELECT $1, plan_id, $2, 'ios', CASE WHEN found THEN 'available' ELSE 'pending_absence' END,
+       CASE WHEN found THEN 0 ELSE 1 END,
+       CASE WHEN found THEN 'Canonical plan was present on the public App Store page.'
+            ELSE 'Canonical plan was not shown on the public App Store page; complete availability is unknown.' END,
+       $5::timestamptz, CASE WHEN found THEN $5::timestamptz END
+     FROM (SELECT id AS plan_id, id = ANY($4::uuid[]) AS found FROM unnest($3::uuid[]) AS id) AS plans
+     ORDER BY plan_id
+     ON CONFLICT (plan_id, country_id, billing_platform) DO UPDATE
+     SET status = EXCLUDED.status, reason = EXCLUDED.reason, checked_at = EXCLUDED.checked_at,
+         consecutive_missing_count = CASE WHEN EXCLUDED.status = 'available' THEN 0 ELSE existing.consecutive_missing_count + 1 END,
+         last_seen_at = COALESCE(EXCLUDED.last_seen_at, existing.last_seen_at)
+     WHERE EXCLUDED.checked_at > existing.checked_at OR
+       (EXCLUDED.checked_at = existing.checked_at AND EXCLUDED.status = 'available' AND existing.status <> 'available')`,
+    [context.product.id, country.id, planIds, foundIds, capturedAt],
+  );
 }
 
 const CONSUMABLE_IAP_RE = /\b(coins?|credits?|tokens?|gems?|diamonds?|top[- ]?up|pack|bundle\s*\d+|points?|stars?|hearts?|energy|boosts?)\b/i;
@@ -407,9 +399,10 @@ export function summarizeUnmatchedPlanCandidates(unmatchedMap, limit = 25) {
     }));
 }
 
-function selectBestItemPerPlan(items, productSpec, countryCurrency) {
+export function selectBestItemPerPlan(items, productSpec, countryCurrency) {
   const buckets = new Map();
   const unmatchedItems = [];
+  const invalidPlanSlugs = new Set();
   let matchedCount = 0;
   let ignoredCount = 0;
 
@@ -423,31 +416,39 @@ function selectBestItemPerPlan(items, productSpec, countryCurrency) {
     const rawPrice = parsePriceNumber(item.priceText);
     if (!Number.isFinite(rawPrice) || rawPrice <= 0) {
       ignoredCount += 1;
+      invalidPlanSlugs.add(planSpec.slug);
       continue;
     }
     matchedCount += 1;
     const currency = getObservedCurrency(item.priceText, countryCurrency);
-    const list = buckets.get(planSpec.slug) || [];
-    list.push({ item, planSpec, rawPrice, currency });
-    buckets.set(planSpec.slug, list);
+    const variants = buckets.get(planSpec.slug) || new Map();
+    const key = `${currency}:${rawPrice}`;
+    const variant = variants.get(key) || { item, planSpec, rawPrice, currency, count: 0 };
+    variant.count += 1;
+    variants.set(key, variant);
+    buckets.set(planSpec.slug, variants);
   }
 
   const selected = new Map();
-  for (const [planSlug, candidates] of buckets.entries()) {
-    const counts = new Map();
-    for (const c of candidates) {
-      const key = `${c.currency}:${c.rawPrice}`;
-      counts.set(key, (counts.get(key) || 0) + 1);
-    }
-    candidates.sort((a, b) => {
-      const ca = counts.get(`${a.currency}:${a.rawPrice}`) || 0;
-      const cb = counts.get(`${b.currency}:${b.rawPrice}`) || 0;
-      if (cb !== ca) return cb - ca;
-      return a.rawPrice - b.rawPrice;
-    });
-    selected.set(planSlug, candidates[0]);
+  for (const [planSlug, byPrice] of buckets) {
+    const variants = [...byPrice.values()].sort((a, b) =>
+      b.count - a.count || a.rawPrice - b.rawPrice || a.currency.localeCompare(b.currency));
+    const winner = variants[0];
+    const cycle = Object.hasOwn(winner.planSpec, "billing_cycle")
+      ? String(winner.planSpec.billing_cycle).trim().toLowerCase() : "monthly";
+    const priceSelection = {
+      selectedCurrency: winner.currency,
+      selectedRawPrice: winner.rawPrice,
+      selectedCount: winner.count,
+      runnerUpCount: variants[1]?.count ?? 0,
+      variantCount: variants.length,
+      billingCycle: ["monthly", "yearly", "weekly", "quarterly", "one_time", "lifetime"].includes(cycle) ? cycle : "unknown",
+      identityEvidence: "app_store_display_name_only",
+      variants: variants.map(({ currency, rawPrice, count }) => ({ currency, rawPrice, count })),
+    };
+    selected.set(planSlug, { ...winner, priceSelection });
   }
-  return { selected, matchedCount, ignoredCount, unmatchedItems };
+  return { selected, matchedCount, ignoredCount, unmatchedItems, invalidPlanSlugs: [...invalidPlanSlugs] };
 }
 
 async function main() {
@@ -496,21 +497,23 @@ async function main() {
       const countriesRes = await client.query(
         "SELECT id, code, currency FROM countries",
       );
-      const srcRes = await client.query(
-        `INSERT INTO price_sources (
-           id, source_key, name, source_level, type, provider, base_url,
-           requires_javascript, requires_account, requires_geo, terms_risk,
-           reliability_score, status, created_at, updated_at
-         )
-         VALUES (
-           gen_random_uuid(), 'apple-app-store', 'Apple App Store', 'A'::source_level,
-           'app_store'::price_source_type, 'Apple', 'https://apps.apple.com/',
-           FALSE, FALSE, TRUE, 'low'::risk_level, 88, 'active'::source_status, NOW(), NOW()
-         )
-         ON CONFLICT (source_key) DO UPDATE SET updated_at = NOW()
-         RETURNING id`,
-      );
-      sourceId = srcRes.rows[0].id;
+      if (!dryRun) {
+        const srcRes = await client.query(
+          `INSERT INTO price_sources (
+             id, source_key, name, source_level, type, provider, base_url,
+             requires_javascript, requires_account, requires_geo, terms_risk,
+             reliability_score, status, created_at, updated_at
+           )
+           VALUES (
+             gen_random_uuid(), 'apple-app-store', 'Apple App Store', 'A'::source_level,
+             'app_store'::price_source_type, 'Apple', 'https://apps.apple.com/',
+             FALSE, FALSE, TRUE, 'low'::risk_level, 88, 'active'::source_status, NOW(), NOW()
+           )
+           ON CONFLICT (source_key) DO UPDATE SET updated_at = NOW()
+           RETURNING id`,
+        );
+        sourceId = srcRes.rows[0].id;
+      }
       contextData = {
         product,
         plansBySlug: new Map(plansRes.rows.map((r) => [r.slug, r])),
@@ -548,15 +551,6 @@ async function main() {
       countryCodes = requestedRaw.filter((c) => !excluded.has(c));
     }
 
-    const currenciesNeeded = [
-      ...new Set(
-        countryCodes.map(
-          (c) => contextData?.countriesByCode.get(c)?.currency?.toUpperCase() || DEFAULT_CURRENCY_BY_COUNTRY[c] || "USD",
-        ),
-      ),
-    ];
-    const fx = await loadFxRates(client, currenciesNeeded);
-
     const summary = {
       inserted: 0,
       skipped: 0,
@@ -571,113 +565,123 @@ async function main() {
     const cacheDir = process.env.GEOSUB_APP_STORE_CACHE_DIR || path.join(os.tmpdir(), "geosub-app-store-cache");
     mkdirSync(cacheDir, { recursive: true });
 
-    for (let idx = 0; idx < countryCodes.length; idx += 1) {
-      const code = countryCodes[idx];
-      if (idx > 0) await new Promise((r) => setTimeout(r, delayMs));
-
+    const storefronts = [];
+    const currencies = new Set();
+    for (const [index, code] of countryCodes.entries()) {
+      if (index > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
       const countryRow = contextData?.countriesByCode.get(code);
       const countryCurrency = (countryRow?.currency || DEFAULT_CURRENCY_BY_COUNTRY[code] || "USD").toUpperCase();
       const page = await fetchStorefront(code, appId, configuredUrl, chromePath, userAgent);
-
-      if (page.transient) {
+      if (!page.ok && !page.notAvailable) {
         summary.transient_failures += 1;
         summary.transient_country_codes.push(code);
         continue;
       }
-      if (page.notAvailable) {
-        summary.missing += 1;
-        if (client && countryRow && !dryRun) {
-          await client.query(
-            `INSERT INTO app_store_availability_checks
-              (id, product_id, source_id, country_id, billing_platform, status, app_store_id, storefront, source_url, final_url, http_status, item_count, subscription_item_count, ignored_item_count, reason, checked_at, created_at, updated_at)
-             VALUES (gen_random_uuid(), $1, $2, $3, 'ios'::billing_platform, 'not_available', $4, $5, $6, $7, $8, 0, 0, 0, 'App Store returned HTTP 404 for storefront.', NOW(), NOW(), NOW())
-             ON CONFLICT (product_id, country_id, billing_platform) DO UPDATE
-             SET source_id = EXCLUDED.source_id, status = EXCLUDED.status, app_store_id = EXCLUDED.app_store_id, http_status = EXCLUDED.http_status, reason = EXCLUDED.reason, checked_at = NOW(), updated_at = NOW()`,
-            [contextData.product.id, sourceId, countryRow.id, appId, code, page.url, page.finalUrl, page.status],
-          );
-        }
+      const selection = selectBestItemPerPlan(page.items, productSpec, countryCurrency);
+      if (selection.invalidPlanSlugs.length > 0) {
+        console.warn(`Invalid App Store prices for ${code}: ${selection.invalidPlanSlugs.join(", ")}`);
+        summary.transient_failures += 1;
+        summary.transient_country_codes.push(code);
         continue;
       }
+      for (const entry of selection.selected.values()) currencies.add(entry.currency);
+      storefronts.push({ code, countryRow, countryCurrency, page, selection });
+    }
 
-      summary.confirmed_storefronts += 1;
-      const { selected, matchedCount, ignoredCount, unmatchedItems } = selectBestItemPerPlan(page.items, productSpec, countryCurrency);
+    const fx = await loadFxRates(client, currencies);
+    async function recordStorefront({ code, countryRow, countryCurrency, page, selection }, writable) {
+      const { selected, matchedCount, ignoredCount, unmatchedItems } = selection;
       for (const item of unmatchedItems) {
         recordUnmatchedPlanCandidate(unmatchedCandidates, { name: item.name, country: code, priceText: item.priceText });
       }
-      const availabilityStatus =
-        page.items.length === 0
-          ? "available_no_iap"
-          : matchedCount === 0
-            ? "available_unmatched_items"
-            : "available_with_prices";
-
-      if (client && countryRow && !dryRun) {
+      const availabilityStatus = page.notAvailable ? "not_available"
+        : page.items.length === 0 ? "available_no_iap"
+        : matchedCount === 0 ? "available_unmatched_items"
+        : "available_with_prices";
+      if (writable) {
+        const reason = page.notAvailable ? "App Store returned HTTP 404 for storefront."
+          : selected.size ? "Matched exact software plan aliases." : `No matched plan (${availabilityStatus}).`;
         await client.query(
-          `INSERT INTO app_store_availability_checks
-            (id, product_id, source_id, country_id, billing_platform, status, app_store_id, storefront, source_url, final_url, http_status, item_count, subscription_item_count, ignored_item_count, reason, checked_at, created_at, updated_at)
-           VALUES (gen_random_uuid(), $1, $2, $3, 'ios'::billing_platform, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW(), NOW())
+          `INSERT INTO app_store_availability_checks AS existing
+             (product_id, source_id, country_id, billing_platform, status, app_store_id, storefront, source_url,
+              final_url, http_status, item_count, subscription_item_count, ignored_item_count, reason, checked_at)
+           VALUES ($1, $2, $3, 'ios', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz)
            ON CONFLICT (product_id, country_id, billing_platform) DO UPDATE
-           SET source_id = EXCLUDED.source_id, status = EXCLUDED.status, app_store_id = EXCLUDED.app_store_id, http_status = EXCLUDED.http_status, item_count = EXCLUDED.item_count, subscription_item_count = EXCLUDED.subscription_item_count, ignored_item_count = EXCLUDED.ignored_item_count, reason = EXCLUDED.reason, checked_at = NOW(), updated_at = NOW()`,
-          [
-            contextData.product.id,
-            sourceId,
-            countryRow.id,
-            availabilityStatus,
-            appId,
-            code,
-            page.url,
-            page.finalUrl,
-            page.status,
-            page.items.length,
-            matchedCount,
-            ignoredCount,
-            availabilityStatus === "available_with_prices" ? "Matched exact software plan aliases." : `No matched plan (${availabilityStatus}).`,
-          ],
+           SET source_id = EXCLUDED.source_id, status = EXCLUDED.status, app_store_id = EXCLUDED.app_store_id,
+               storefront = EXCLUDED.storefront, source_url = EXCLUDED.source_url, final_url = EXCLUDED.final_url,
+               http_status = EXCLUDED.http_status, item_count = EXCLUDED.item_count,
+               subscription_item_count = EXCLUDED.subscription_item_count, ignored_item_count = EXCLUDED.ignored_item_count,
+               reason = EXCLUDED.reason, checked_at = EXCLUDED.checked_at, updated_at = NOW()
+           WHERE EXCLUDED.checked_at >= existing.checked_at`,
+          [contextData.product.id, sourceId, countryRow.id, availabilityStatus, appId, code, page.url,
+            page.finalUrl, page.status, page.items.length, matchedCount, ignoredCount, reason, page.capturedAt],
         );
+        if (selected.size > 0) {
+          await recordPlanAvailability(client, contextData, countryRow, productSpec.plans, selected, page.capturedAt);
+        }
+      }
+      if (page.notAvailable) {
+        summary.missing += 1;
+        return;
       }
 
+      const missingFx = new Set([...selected.values()].map((entry) => entry.currency).filter((currency) => !fx.has(currency)));
+      if (missingFx.size > 0) {
+        console.warn(`Missing fresh FX rates for ${code}: ${[...missingFx].join(", ")}`);
+        summary.transient_failures += 1;
+        summary.transient_country_codes.push(code);
+        return;
+      }
+      summary.confirmed_storefronts += 1;
+
       for (const [planSlug, entry] of selected.entries()) {
-        const rate = entry.currency === "USD" ? 1 : fx.rates[entry.currency];
-        const convertedUsd = rate > 0 ? Number((entry.rawPrice / rate).toFixed(2)) : null;
-        const fxRateToUsd = rate > 0 ? Number((1 / rate).toFixed(8)) : null;
+        const { rate, rateDate } = fx.get(entry.currency);
+        const convertedUsd = Number((entry.rawPrice / rate).toFixed(2));
+        const fxRateToUsd = Number((1 / rate).toFixed(8));
         const anomaly = evaluateObservationAnomaly({
           countryCurrency,
           observedCurrency: entry.currency,
-          convertedUsd: convertedUsd ?? 0,
+          convertedUsd,
+          priceSelection: entry.priceSelection,
           originalPriceText: entry.item.priceText,
           planSpec: entry.planSpec,
         });
 
         if (dryRun) {
           summary.dry_run += 1;
-          const usdLabel = convertedUsd !== null ? `USD ${convertedUsd}` : "USD n/a";
-          console.log(`[dry-run] ${code} ${planSlug} (${entry.item.name}) ${entry.item.priceText} -> ${usdLabel} via ${page.parserVersion}`);
+          console.log(`[dry-run] ${code} ${planSlug} (${entry.item.name}) ${entry.item.priceText} -> USD ${convertedUsd} via ${page.parserVersion}`);
           continue;
         }
 
         const planRow = contextData.plansBySlug.get(planSlug);
-        if (!planRow || !countryRow || convertedUsd === null) {
+        if (!planRow || !countryRow) {
           summary.skipped += 1;
           continue;
         }
 
         if (!force) {
           const dupRes = await client.query(
-            `SELECT COUNT(*)::int AS cnt FROM price_observations
-             WHERE product_id = $1 AND plan_id = $2 AND country_id = $3
-               AND billing_platform = 'ios'::billing_platform
-               AND price_type = 'list_price'::price_type
-               AND source_id = $4 AND raw_price = $5 AND currency = $6
-               AND observed_at > NOW() - CASE
-                 WHEN EXISTS (
-                   SELECT 1 FROM region_prices rp
-                   WHERE rp.product_id = $1 AND rp.plan_id = $2 AND rp.country_id = $3
-                     AND rp.billing_platform = 'ios'::billing_platform
-                     AND rp.status = 'published'
-                 ) THEN INTERVAL '12 hours'
-                 ELSE INTERVAL '3 hours'
-               END`,
-            [contextData.product.id, planRow.id, countryRow.id, sourceId, entry.rawPrice, entry.currency],
+            `WITH scoped AS NOT MATERIALIZED (
+               SELECT id, raw_price, currency, parser_version, anomaly_flag, anomaly_reason, observed_at, created_at
+               FROM price_observations
+               WHERE product_id = $1 AND plan_id = $2 AND country_id = $3 AND source_id = $4
+                 AND billing_platform = 'ios' AND price_type = 'list_price'
+                 AND status IN ('pending', 'approved', 'ignored')
+             ), latest AS (
+               SELECT id FROM scoped ORDER BY observed_at DESC, created_at DESC, id DESC LIMIT 1
+             )
+             SELECT COUNT(*)::int AS cnt FROM scoped
+             WHERE raw_price = $5 AND currency = $6 AND COALESCE(anomaly_flag, FALSE) = $7
+               AND anomaly_reason IS NOT DISTINCT FROM $8 AND parser_version IS NOT DISTINCT FROM $9
+               AND (observed_at = $10::timestamptz OR
+                 (id = (SELECT id FROM latest) AND observed_at > $10::timestamptz - CASE
+                   WHEN EXISTS (
+                     SELECT 1 FROM region_prices rp
+                     WHERE rp.plan_id = $2 AND rp.country_id = $3 AND rp.billing_platform = 'ios'
+                       AND rp.price_type = 'list_price' AND rp.status = 'published'
+                   ) THEN INTERVAL '12 hours' ELSE INTERVAL '3 hours' END))`,
+            [contextData.product.id, planRow.id, countryRow.id, sourceId, entry.rawPrice, entry.currency,
+              anomaly.flag, anomaly.reason, page.parserVersion, page.capturedAt],
           );
           if (dupRes.rows[0].cnt > 0) {
             summary.skipped += 1;
@@ -690,7 +694,20 @@ async function main() {
           item_name: entry.item.name,
           app_store_country: code,
           fx_rate_to_usd: fxRateToUsd,
-          fx_rate_date: fx.rateDate,
+          fx_rate_date: rateDate,
+          raw_snapshot: {
+            snapshotSchemaVersion: 1,
+            capturedAt: page.capturedAt,
+            originalObservedPriceText: entry.item.priceText,
+            billingCycle: entry.priceSelection.billingCycle,
+            priceSelection: entry.priceSelection,
+            observedCurrency: entry.currency,
+            planSpecSlug: planSlug,
+            country: code,
+            sourceUrl: page.url,
+            finalUrl: page.finalUrl,
+            parserVersion: page.parserVersion,
+          },
           collector: "collect-app-store-prices.mjs",
           parser: page.parserVersion,
           anomaly_reason: anomaly.reason,
@@ -727,6 +744,19 @@ async function main() {
       }
     }
 
+    for (const storefront of storefronts) {
+      const writable = Boolean(client && storefront.countryRow && !dryRun);
+      if (writable) await client.query("BEGIN");
+      try {
+        // The storefront upsert holds the country row lock through observation deduplication.
+        await recordStorefront(storefront, writable);
+        if (writable) await client.query("COMMIT");
+      } catch (error) {
+        if (writable) await client.query("ROLLBACK");
+        throw error;
+      }
+    }
+
     const collectionOutcome =
       summary.transient_failures === 0
         ? "complete"
@@ -737,8 +767,8 @@ async function main() {
     const machineSummary = {
       collection_outcome: collectionOutcome,
       requested_country_codes: countryCodes,
-      transient_country_codes: [...new Set(summary.transient_country_codes)],
       ...summary,
+      transient_country_codes: [...new Set(summary.transient_country_codes)],
       unmatched_plan_candidates: summarizeUnmatchedPlanCandidates(unmatchedCandidates),
     };
 

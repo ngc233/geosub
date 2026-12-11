@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readEmbeddedPurchaseEvidence, readRenderedPurchaseEvidence } from "./app-store-purchase-evidence.mjs";
 
 const chromium = await loadChromium();
 
@@ -215,16 +216,30 @@ try {
 
   const items = pageEvidence.items;
   const status = response?.status() ?? null;
+  const verifyPurchases = args.has("verify-purchase-section");
+  let verified = null;
+  if (verifyPurchases && status === 200) {
+    const embedded = readEmbeddedPurchaseEvidence(await page.content(), country, appId);
+    const dom = await page.evaluate(readRenderedPurchaseEvidence);
+    if (!embedded?.invalid && !dom?.invalid
+      && !(embedded?.confirmedNoIap && dom?.items?.length) && !(dom?.confirmedNoIap && embedded?.items?.length)) {
+      if (dom?.items?.length) verified = { ...dom, parserSource: "text-pair-dom" };
+      else if (embedded) verified = { ...embedded, parserSource: "embedded-json" };
+      else if (dom) verified = { ...dom, parserSource: "text-pair-dom" };
+    }
+  }
 
   const result = {
-    ok: status !== null && status >= 200 && status < 400,
+    ok: verifyPurchases ? Boolean(verified) : status !== null && status >= 200 && status < 400,
     url,
     finalUrl: page.url(),
     status,
     country: country.toUpperCase(),
-    items,
-    parserSource: pageEvidence.parserSource,
+    items: verifyPurchases ? verified?.items ?? [] : items,
+    parserSource: verified?.parserSource ?? pageEvidence.parserSource,
     hasInAppPurchasesSection: pageEvidence.hasInAppPurchasesSection,
+    purchaseEvidenceVerified: Boolean(verified),
+    confirmedNoIap: verified?.confirmedNoIap === true,
     capturedAt: new Date().toISOString()
   };
 
