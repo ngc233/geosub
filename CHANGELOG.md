@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.45.1 - Unreleased
+
+This release candidate has not been deployed to production.
+
+- Migration 064 isolates published App Store and Web prices and their US reference prices. It preserves pending Web observations and applies all review safeguards before an App Store clean sample pair can qualify for approval. A read-only audit reports historical platform mismatches and current US reference price drift.
+- Migration 065 compares plan prices within the same billing cycle, using configured ranks where available. The Manus catalog now orders Basic, Plus, and Pro in that order. The Node collector validates storefront identity and status, records price votes and ties, checks exchange-rate freshness, and keeps its dry run free of database writes. Missing plans on public pages accumulate pending evidence.
+- Bind new catalog jobs to the canonical Apple source and recognize older jobs without a source ID. Manual dispatch respects cooldown before adjusting the schedule and reports failures without counting them as queued. Migration 066 and the health reports distinguish waiting jobs, worker startup, and active execution.
+- The migrations are additive PostgreSQL and Prisma function updates. A retained website or collector can be restored through the rolling rollback workflow. Application rollback preserves the installed database functions and committed price and job records. Restoring prior function behavior requires a separately approved forward migration.
+
 ## 2.45.0 - Unreleased
 
 - Add an App Store catalog for 10 AI products and 33 monthly or annual plans, with official artwork, search aliases, and plan guidance in Chinese and English.

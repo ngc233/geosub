@@ -502,6 +502,30 @@ async function checkTaxProfileCoverage(client, trackedProducts) {
   }
 }
 
+async function countStaleCollectorRuns(client, executionMinutes = maxRunningMinutes) {
+  const result = await client.query(
+    `
+      SELECT COUNT(*)::int AS count
+      FROM collector_job_runs run
+      WHERE run.status = 'running'
+        AND CASE
+          WHEN run.raw_payload ->> 'state' = 'queued_from_admin'
+            THEN COALESCE(run.raw_payload ->> 'dispatch_mode', 'spawn') <> 'queue'
+              AND run.started_at < NOW() - INTERVAL '3 minutes'
+          WHEN run.raw_payload ->> 'state' = 'worker_claimed'
+            THEN COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'worker_claimed_at', 'timestamptz')
+              THEN (run.raw_payload ->> 'worker_claimed_at')::timestamptz END, run.started_at)
+              < NOW() - INTERVAL '3 minutes'
+          ELSE COALESCE(CASE WHEN pg_input_is_valid(run.raw_payload ->> 'runner_started_at', 'timestamptz')
+            THEN (run.raw_payload ->> 'runner_started_at')::timestamptz END, run.started_at)
+            < NOW() - ($1::text || ' minutes')::interval
+        END
+    `,
+    [String(executionMinutes)]
+  );
+  return result.rows[0].count;
+}
+
 async function checkCollectorRuns(client) {
   if (!(await tableExists(client, "collector_job_runs"))) {
     failures.push("collector_job_runs table is missing.");
@@ -509,19 +533,10 @@ async function checkCollectorRuns(client) {
     return;
   }
 
-  const stale = await client.query(
-    `
-      SELECT COUNT(*)::int AS count
-      FROM collector_job_runs
-      WHERE status = 'running'
-        AND started_at < now() - ($1::text || ' minutes')::interval
-    `,
-    [String(maxRunningMinutes)]
-  );
-
-  if (stale.rows[0].count > 0) {
-    failures.push(`${stale.rows[0].count} collector run(s) are stuck in running.`);
-    printRow("fail", "collector stuck", `${stale.rows[0].count} stale running run(s)`);
+  const stale = await countStaleCollectorRuns(client);
+  if (stale > 0) {
+    failures.push(`${stale} collector run(s) are stuck in running.`);
+    printRow("fail", "collector stuck", `${stale} stale running run(s)`);
   } else {
     printRow("ok", "collector stuck", "none");
   }
@@ -739,4 +754,5 @@ function finish() {
   console.log("Price quality gate passed.");
 }
 
-main();
+module.exports = { countStaleCollectorRuns };
+if (require.main === module) main();

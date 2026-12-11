@@ -175866,6 +175866,312 @@
       ],
       "reason": "2.45.0 adds App Store catalog entries. Only VERSION differs across the 35 registered reader inputs relative to 2.44.12.",
       "evidence": "Compared the retained files at 86d841c with the merged 2.45.0 candidate and exercised directional rollback for plain English ChatGPT, preserving the scope of the original 2.45.0 direct-predecessor pair."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
+      "retainedCommit": "a8f54b25de1c9f249ad2e24f089362818262a97f",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "1e4d8e96f9a4ef800ecee8f6fe96508840b69328e16a1d140204b984769cc465",
+      "retainedCommit": "53954161bb60aa3848ac81d71724bbf090c680e1",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "520d60c216f452aa66e169ec832497d87f60256cca2267a7b69e1e6bbad77127",
+      "retainedCommit": "ead5051bb786a6cc16d0791ad463667e9fe1b0b4",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "a8b3f27a57f495aadf779a2b1fbbb37b9a062a423e272370d5c6267f2eff1b71",
+      "retainedCommit": "bfd0e1ae8120d27468711317c16cdb218e90ac4d",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "356052cd10f04487509a07484d5afac754b578b4a40124213d5ea82d7ae2ad20",
+      "retainedCommit": "a3e1cf78ffe4f163384dfd578846feb4ba36a50f",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs"
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "2f1e0ffdc9d0cd88b9e0dd8f0e35a414f1cd318d2a99d12f4ab419609d84f1c2",
+      "retainedCommit": "d4f80b96f59b443e297a15f956e6bde776b7e9eb",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "retainedCommit": "84df0bfccadca727f31f52e9acba27c70f692cd8",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "534b85cbf7bbe44f1438c05628db64a839ee9525a23b2ae2669e4fcdb193de24",
+      "retainedCommit": "86d841cdfb618b5524a429d9aa92a4bba6cdaa7c",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.45.1 retains the exact 2.45.0 reader scope for this rollback target. Only VERSION changed in the 35 candidate reader inputs.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs verifies the retained fingerprint, original target permissions and rollback direction."
+    },
+    {
+      "format": 2,
+      "from": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "to": "f9cb88127f1b6fd5bfce1753437fa863f6401a0f310b9d459d15b998e76ee48e",
+      "retainedCommit": "5bcf5061a5b1a56aa92e31ea09ca727b99bc880a",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "Rollback from 2.45.1 to the 2.45.0 release at 5bcf506 supports the plain English ChatGPT overview.",
+      "evidence": "geosub-backend/tests/release-2451-content-contract.cjs compares the 35 reader inputs and exercises both exact release directions."
+    },
+    {
+      "format": 2,
+      "from": "f9cb88127f1b6fd5bfce1753437fa863f6401a0f310b9d459d15b998e76ee48e",
+      "to": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "Return from 2.45.0 to the exact 2.45.1 reader fingerprint supports the same plain English ChatGPT overview.",
+      "evidence": "The 2.45.1 target is identified by its full reader fingerprint. geosub-backend/tests/release-2451-content-contract.cjs checks its capability and exclusions."
     }
   ]
 }
