@@ -742,6 +742,15 @@
       "legacyChecksums": [
         "d2b39f482fd23b19186a7f1b71134058ac7e23d8b91f2db0d6ef8d907af6d70d"
       ]
+    },
+    {
+      "id": "schema:064",
+      "file": "sql/schema/064_price_review_platform_isolation.sql",
+      "legacyBaseline": false,
+      "legacyFile": "sql/schema/064_price_review_platform_isolation.sql",
+      "legacyChecksums": [
+        "33078b7877e5cd6e1d33b9e4909ccf5027a11d10526662bf13292d819c956e38"
+      ]
     }
   ],
   "backfill": [

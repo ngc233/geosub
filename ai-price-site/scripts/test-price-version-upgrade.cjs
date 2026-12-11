@@ -246,11 +246,14 @@ async function main() {
       .map(row => row.filename), [
         "sql/schema/060_formal_price_versions.sql", "sql/schema/061_app_store_review_isolation.sql",
         "sql/schema/062_game_offers.sql", "sql/schema/063_software_auto_publication_gate.sql",
+        "sql/schema/064_price_review_platform_isolation.sql",
       ]);
     assert.deepEqual(after.prisma.filter(row => !beforeRegistry.prisma.some(oldRow => oldRow.id === row.id))
       .map(row => row.migration_name), [
         "20261031090000_formal_price_versions", "20261101110000_app_store_review_isolation",
+        "20261211093000_price_review_platform_isolation",
       ]);
+    run("psql", psqlArgs(path.join(root, "geosub-backend/tests/price-review-platform-isolation.sql")));
     for (const row of beforeRegistry.sql) assert(after.sql.some(value => JSON.stringify(value) === JSON.stringify(row)));
     for (const row of beforeRegistry.prisma) assert(after.prisma.some(value => JSON.stringify(value) === JSON.stringify(row)));
     checks++;
