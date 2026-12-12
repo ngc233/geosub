@@ -272,6 +272,71 @@
 .gs-public-unified .gs-ip-scenario-status[data-status="warning"] { color: var(--gs-high); }
 .gs-public-unified .gs-ip-scenario-status[data-status="unknown"] { color: var(--gs-text-muted); }
 
+/* Store checks and clipboard feedback are scoped to a successful diagnostic result. */
+.gs-public-unified .gs-ip-share-card {
+  display: grid;
+  gap: var(--gs-space-12);
+}
+
+.gs-public-unified .gs-ip-share-card h2 {
+  margin: 0;
+  font-size: var(--gs-card-title-size);
+}
+
+.gs-public-unified .gs-ip-target-field,
+.gs-public-unified .gs-ip-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gs-space-10);
+}
+
+.gs-public-unified .gs-ip-target-field label,
+.gs-public-unified .gs-ip-store-link {
+  font-size: var(--gs-body-compact-size);
+}
+
+.gs-public-unified .gs-ip-share-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gs-space-12);
+  margin: 0;
+}
+
+.gs-public-unified .gs-ip-share-facts dt,
+.gs-public-unified .gs-ip-store-caveat,
+.gs-public-unified [data-ip-copy-status] {
+  margin: 0;
+  font-size: var(--gs-metadata-size);
+  color: var(--gs-text-muted);
+}
+
+.gs-public-unified .gs-ip-share-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--gs-weight-emphasis);
+}
+
+.gs-public-unified .gs-ip-store-link {
+  min-height: var(--gs-min-touch-target);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gs-space-6);
+  color: var(--gs-link);
+  text-decoration: underline;
+}
+
+.gs-public-unified [data-ip-copy-status]:empty {
+  margin-block-start: calc(-1 * var(--gs-space-12));
+}
+
+@media (max-width: 640px) {
+  .gs-public-unified .gs-ip-share-facts {
+    grid-template-columns: 1fr;
+    gap: var(--gs-space-8);
+  }
+}
+
 /* Slim 1-row partner bar reusing data-gs-ui="card" & data-gs-ui="button" */
 .gs-public-unified .gs-ip-partner-row {
   display: flex;
