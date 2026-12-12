@@ -328,7 +328,7 @@ export default async function RootLayout({
       data-analytics-consent-required={String(analyticsConsentRequired)}
       suppressHydrationWarning
     >
-      <body className="min-h-screen text-slate-950 antialiased">
+      <body className="min-h-screen antialiased">
         <Suspense fallback={null}>
           <RouteProgressBar />
         </Suspense>

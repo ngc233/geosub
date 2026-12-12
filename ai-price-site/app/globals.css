@@ -175,16 +175,49 @@ html { scrollbar-gutter: stable; }
   --admin-chart-teal-soft: rgb(120 217 236 / 0.13);
 }
 
+/* Canvas tokens are scoped to descendants. Keep the document palette in
+   sync with design-tokens.json and public-theme-compatibility.json. */
 :root {
-  --background: #f7f8fa;
-  --foreground: #18181b;
+  color-scheme: light;
+  --background: #F6F6F3;
+  --foreground: #15171A;
+  --public-secondary: #3D4450;
+  --public-muted: #5B616B;
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #09090b;
-    --foreground: #f4f4f5;
+    color-scheme: dark;
+    --background: #111315;
+    --foreground: #EDEEEF;
+    --public-secondary: #C9CED6;
+    --public-muted: #A9AFB8;
   }
+}
+
+/* The login form sits outside the explicitly themed admin shell. */
+:root:has(body > main.bg-slate-50 input[autocomplete="current-password"]) {
+  color-scheme: light;
+  --background: var(--color-slate-50);
+  --foreground: var(--color-slate-950);
+}
+
+body > main.bg-slate-50:has(input[autocomplete="current-password"]) input::placeholder {
+  color: var(--color-slate-600);
+  opacity: 1;
+}
+
+/* Preserve the dark alert palette and increase contrast on the light tint. */
+[data-admin-theme] .bg-admin-danger-soft .text-admin-danger {
+  color: light-dark(var(--color-red-700), var(--admin-danger));
+}
+
+/* Legacy pricing templates only. Canvas and admin keep their own colors. */
+.gs-legacy-pricing :is(.text-zinc-400, p.text-zinc-500, .bg-zinc-100.text-zinc-500),
+main[data-content-kind] :is(.text-zinc-400, a.text-zinc-500:not(:hover)) {
+  color: var(--public-muted);
 }
 
 * {
@@ -453,7 +486,7 @@ body {
   line-height: 1.12;
   font-weight: 900;
   letter-spacing: -0.035em;
-  color: #09090b;
+  color: var(--gs-text, var(--foreground));
 }
 
 .gs-section-title {
@@ -461,7 +494,7 @@ body {
   line-height: 1.28;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: #18181b;
+  color: var(--gs-text, var(--foreground));
 }
 
 .gs-card-title {
@@ -469,41 +502,27 @@ body {
   line-height: 1.45;
   font-weight: 800;
   letter-spacing: -0.015em;
-  color: #18181b;
+  color: var(--gs-text, var(--foreground));
 }
 
 .gs-body {
   font-size: 14px;
   line-height: 1.72;
   font-weight: 500;
-  color: #71717a;
+  color: var(--gs-text-secondary, var(--public-secondary));
 }
 
 .gs-meta {
   font-size: 12px;
   line-height: 1.5;
   font-weight: 700;
-  color: #a1a1aa;
+  color: var(--gs-text-muted, var(--public-muted));
 }
 
 .gs-badge {
   font-size: 12px;
   line-height: 1.35;
   font-weight: 800;
-}
-
-.dark .gs-page-title,
-.dark .gs-section-title,
-.dark .gs-card-title {
-  color: #ffffff;
-}
-
-.dark .gs-body {
-  color: #a1a1aa;
-}
-
-.dark .gs-meta {
-  color: #71717a;
 }
 
 @media (min-width: 768px) {
@@ -545,7 +564,7 @@ body {
 .article-body h2,
 .article-body h3,
 .article-body h4 {
-  color: #18181b;
+  color: var(--admin-text, var(--gs-text, var(--foreground)));
   font-weight: 900;
   line-height: 1.3;
 }
@@ -566,13 +585,13 @@ body {
 }
 
 .article-body p {
-  color: #3f3f46;
+  color: var(--admin-text-body, var(--gs-text-secondary, var(--public-secondary)));
 }
 
 .article-body ul {
   list-style: disc;
   padding-left: 1.35rem;
-  color: #3f3f46;
+  color: var(--admin-text-body, var(--gs-text-secondary, var(--public-secondary)));
 }
 
 .article-body li + li {
@@ -580,23 +599,23 @@ body {
 }
 
 .article-body a {
-  color: #1d4ed8;
+  color: light-dark(var(--color-blue-700), var(--color-blue-300));
   font-weight: 800;
   text-decoration: underline;
-  text-decoration-color: rgba(29, 78, 216, 0.25);
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: 0.2em;
 }
 
 .article-body strong {
-  color: #18181b;
+  color: var(--admin-text, var(--gs-text, var(--foreground)));
   font-weight: 900;
 }
 
 .article-body code {
   border-radius: 0.45rem;
-  background: #f1f5f9;
+  background: light-dark(var(--color-slate-100), var(--color-slate-800));
   padding: 0.1rem 0.35rem;
-  color: #0f172a;
+  color: light-dark(var(--color-slate-900), var(--color-slate-100));
   font-size: 0.9em;
 }
 

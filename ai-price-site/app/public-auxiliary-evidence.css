@@ -1,8 +1,6 @@
-/* Checked V7 evidence presentation, emitted only by its Chinese route. */
+/* Shared evidence presentation. Legacy color aliases live in public-base.css. */
 
 .gs-public-unified.gs-evidence-page {
-  --color-bg-subtle:var(--gs-subtle); --color-border-default:var(--gs-border); --color-text-primary:var(--gs-text); --color-text-secondary:var(--gs-text-secondary); --color-text-muted:var(--gs-text-muted);
-  --color-accent:var(--gs-low); --color-accent-soft:var(--gs-accent-soft); --color-price-low:var(--gs-low); --color-price-low-soft:var(--gs-tag-low); --color-price-high:var(--gs-high); --color-price-high-soft:var(--gs-high-soft);
   max-width:1200px; margin:auto; padding:var(--gs-space-48) var(--gs-desktop-page-padding) var(--gs-space-72); min-height:60vh;
 }
 .gs-public-unified.gs-evidence-page > header { text-align:left; }
@@ -38,6 +36,7 @@
 
 /* Tools uses a 1200px content column inside 24px desktop gutters. */
 .gs-public-unified.gs-history-page {
+  color: var(--gs-text);
   max-width: none;
   display: grid;
   grid-template-columns: minmax(0, var(--gs-max-content-width));

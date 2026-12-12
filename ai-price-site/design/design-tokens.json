@@ -244,6 +244,7 @@
     "planMarkerWidth": 2
   },
   "effects": {
+    "scrim": "rgba(21, 23, 26, 0.24)",
     "shadowCard": "none",
     "shadowCardHover": "0 10px 24px rgba(21,23,26,.08)",
     "shadowFloating": "0 14px 36px rgba(21,23,26,.12)",
