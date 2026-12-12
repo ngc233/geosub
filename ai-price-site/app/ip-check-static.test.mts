@@ -215,6 +215,7 @@ test("all new IP check and guide modules obey strict compliance wording", () => 
   const filesToCheck = [
     resolve(siteDir, "lib", "partner-links.ts"),
     resolve(siteDir, "lib", "ip-risk-evaluator.ts"),
+    resolve(siteDir, "lib", "ip-diagnostic-share.ts"),
     resolve(siteDir, "lib", "ip-guides-content.ts"),
     resolve(siteDir, "components", "IpCheckPage.tsx"),
     resolve(siteDir, "components", "IpCheckClient.tsx"),
@@ -290,4 +291,27 @@ test("partner links generate independent UTM attribution per placement while pre
   assert.equal(custom.searchParams.get("coupon"), "custom10");
   assert.equal(custom.searchParams.get("ref"), "1");
   assert.equal(custom.searchParams.get("utm_content"), "ip_check_verdict");
+});
+
+test("the opt-in diagnostic card uses a success-only result and a local clipboard write", () => {
+  const client = readFileSync(resolve(siteDir, "components", "IpCheckClient.tsx"), "utf8");
+  assert.match(client, /!loading && !error && intelligence && assessment && \(\s*<IpShareCard\b/);
+  assert.match(client, /await navigator\.clipboard\.writeText\(formatIpDiagnosticShare\(/);
+  assert.match(client, /role="status" aria-live="polite"/);
+
+  const helper = readFileSync(resolve(siteDir, "lib", "ip-diagnostic-share.ts"), "utf8");
+  assert.doesNotMatch(helper, /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB)\b/);
+  for (const placement of ["ip_check_verdict", "ip_check_bottom"]) {
+    const links = client.match(/<PartnerTrackedLink\b[^>]+>/g) ?? [];
+    const link = links.find(markup => markup.includes(`placement="${placement}"`));
+    assert.ok(link);
+    assert.match(link, /rel="sponsored noopener noreferrer"/);
+  }
+});
+
+test("store comparisons and shared summaries make no payment, card or account guarantees", () => {
+  const prohibitedClaims = /可成功绑卡|保证支付通过|防封号保证|保证绑卡成功|保证不封号|guaranteed (?:payment|checkout|card linking)|guarantees? (?:successful )?(?:payment|checkout)|ban[- ]proof/i;
+  for (const path of ["lib/ip-diagnostic-share.ts", "components/IpCheckClient.tsx"]) {
+    assert.doesNotMatch(readFileSync(resolve(siteDir, path), "utf8"), prohibitedClaims, path);
+  }
 });

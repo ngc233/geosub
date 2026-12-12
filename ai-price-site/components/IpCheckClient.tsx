@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Copy, RefreshCw } from "lucide-react";
 import PublicIcon from "./PublicIcon";
 import PartnerTrackedLink from "./PartnerTrackedLink";
 import type { IpIntelligenceRecord, IpRiskAssessment } from "../lib/ip-risk-evaluator";
@@ -10,11 +10,138 @@ import {
   type IpPartnerRecommendation,
 } from "../lib/partner-links";
 
+import {
+  formatIpDiagnosticShare,
+  getIpShareFacts,
+  getStoreRegionHref,
+  getStoreRegionName,
+  storeRegionCaveat,
+  targetStoreRegions,
+  type TargetStoreRegion,
+} from "../lib/ip-diagnostic-share";
+
 interface IpCheckApiResponse {
   checkedAt: string;
   isCustomQuery?: boolean;
   intelligence: IpIntelligenceRecord;
   assessment: IpRiskAssessment;
+}
+
+const shareUi = {
+  zh: {
+    heading: "订阅商店地区核对",
+    target: "目标商店地区（可选）",
+    noTarget: "未选择",
+    country: "出口国家或地区",
+    timezone: "浏览器与出口时区",
+    network: "ASN 与网络类型",
+    unknown: "未知",
+    prices: "查看订阅价格",
+    countryPrices: (region: string) => `查看${region}的订阅价格`,
+    copy: "复制脱敏诊断摘要",
+    idle: "",
+    copying: "正在复制…",
+    copied: "已复制脱敏诊断摘要。",
+    unavailable: "当前浏览器无法使用剪贴板。",
+    failed: "复制失败，请检查浏览器的剪贴板权限后重试。",
+  },
+  en: {
+    heading: "Subscription store region check",
+    target: "Target store region (optional)",
+    noTarget: "None selected",
+    country: "Exit country or region",
+    timezone: "Browser and exit time zones",
+    network: "ASN and network type",
+    unknown: "Unknown",
+    prices: "Browse subscription prices",
+    countryPrices: (region: string) => `View subscription prices for ${region}`,
+    copy: "Copy masked diagnostic summary",
+    idle: "",
+    copying: "Copying…",
+    copied: "Masked diagnostic summary copied.",
+    unavailable: "Clipboard access is unavailable in this browser.",
+    failed: "Copy failed. Check clipboard permissions and try again.",
+  },
+} as const;
+
+function IpShareCard({ intelligence, assessment, isCustomQuery, locale }: {
+  intelligence: IpIntelligenceRecord;
+  assessment: IpRiskAssessment;
+  isCustomQuery: boolean;
+  locale: "zh" | "en";
+}) {
+  const [target, setTarget] = useState<TargetStoreRegion | null>(null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copying" | "copied" | "failed" | "unavailable">("idle");
+  const copyAttempt = useRef(0);
+  const copy = shareUi[locale];
+  const facts = getIpShareFacts(intelligence, assessment, isCustomQuery, locale, target);
+  const pricingHref = target ? getStoreRegionHref(locale, target) : null;
+
+  function selectTarget(value: string) {
+    copyAttempt.current++;
+    setCopyStatus("idle");
+    setTarget(targetStoreRegions.find(code => code === value) ?? null);
+  }
+
+  async function copySummary() {
+    const attempt = ++copyAttempt.current;
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopyStatus("unavailable");
+        return;
+      }
+      setCopyStatus("copying");
+      await navigator.clipboard.writeText(formatIpDiagnosticShare(intelligence, assessment, isCustomQuery, locale, target));
+      // A different target or a newer copy request owns the current feedback.
+      if (attempt === copyAttempt.current) setCopyStatus("copied");
+    } catch {
+      if (attempt === copyAttempt.current) setCopyStatus("failed");
+    }
+  }
+
+  return (
+    <section className="gs-ip-share-card" data-gs-ui="card" data-ip-share-card aria-labelledby="ip-store-heading">
+      <h2 id="ip-store-heading">{copy.heading}</h2>
+      <div className="gs-ip-target-field">
+        <label htmlFor="ip-target-store">{copy.target}</label>
+        <select id="ip-target-store" data-gs-ui="select" value={target ?? ""}
+          onChange={event => selectTarget(event.currentTarget.value)}>
+          <option value="">{copy.noTarget}</option>
+          {targetStoreRegions.map(code => (
+            <option key={code} value={code}>{getStoreRegionName(code, locale)} ({code})</option>
+          ))}
+        </select>
+      </div>
+      <dl className="gs-ip-share-facts">
+        <div data-ip-fact="country">
+          <dt>{copy.country}</dt>
+          <dd>{facts.countryCode ?? copy.unknown}{facts.countryCode && facts.matchLabel && ` · ${facts.matchLabel}`}</dd>
+        </div>
+        <div data-ip-fact="timezone">
+          <dt>{copy.timezone}</dt>
+          <dd>{facts.timezoneLabel}</dd>
+        </div>
+        <div data-ip-fact="network">
+          <dt>{copy.network}</dt>
+          <dd>{facts.asn} · {facts.networkLabel}</dd>
+        </div>
+      </dl>
+      <p className="gs-ip-store-caveat">{storeRegionCaveat[locale]}</p>
+      <div className="gs-ip-share-actions">
+        <button type="button" data-gs-ui="button" data-ip-copy onClick={copySummary}>
+          <Copy size={16} aria-hidden="true" />
+          {copy.copy}
+        </button>
+        {target && pricingHref && (
+          <a href={pricingHref} className="gs-ip-store-link">
+            {pricingHref.includes("/countries/") ? copy.countryPrices(getStoreRegionName(target, locale)) : copy.prices}
+            <PublicIcon name="ArrowRight" size={16} />
+          </a>
+        )}
+      </div>
+      <p role="status" aria-live="polite" aria-atomic="true" data-ip-copy-status>{copy[copyStatus]}</p>
+    </section>
+  );
 }
 
 export default function IpCheckClient({
@@ -336,6 +463,11 @@ export default function IpCheckClient({
           </>
         )}
       </section>
+
+      {!loading && !error && intelligence && assessment && (
+        <IpShareCard key={locale} locale={locale} intelligence={intelligence}
+          assessment={assessment} isCustomQuery={isCustomQuery} />
+      )}
 
       <aside
         data-gs-ui="card"
