@@ -42,8 +42,11 @@ async function main() {
       await db.query(`CREATE TABLE ${table} (LIKE public.${table} INCLUDING ALL)`);
     }
     assert.equal((await prisma.$queryRaw`SELECT current_schema() AS name`)[0].name, schema);
+    const scopePolicy = loadAppFile("lib/admin-product-scope-policy.ts", {});
     const scope = loadAppFile("lib/admin-product-scope.ts", {
-      "server-only": {}, "./admin-product-scope-policy": loadAppFile("lib/admin-product-scope-policy.ts", {}),
+      "server-only": {},
+      "./admin-product-scope-policy": scopePolicy,
+      "./admin-product-scope-policy.ts": scopePolicy,
     });
     const runner = loadAppFile("app/admin/review/collection-runner.ts", {
       "server-only": {}, "next/cache": { revalidatePath() {} },
