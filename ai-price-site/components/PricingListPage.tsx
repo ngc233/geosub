@@ -1,5 +1,6 @@
 import { ProductCategory } from "@prisma/client";
 import { unstable_cache } from "next/cache";
+import Link from "next/link";
 import { getDbAiPricingProducts } from "../lib/db-ai-pricing";
 import { getPricingListCopy } from "../lib/pricing-list-copy";
 import type { ProductCategory as PublicProductCategory } from "../lib/public-pricing-model";
@@ -10,6 +11,7 @@ import {
 } from "../lib/public-pricing-cache";
 import type { SiteLocale } from "../lib/site-locale";
 import DbAiPricingClient from "./DbAiPricingClient";
+import PublicIcon from "./PublicIcon";
 
 const dbCategoryByPublicCategory: Record<
   PublicProductCategory,
@@ -89,6 +91,18 @@ export default async function PricingListPage({
       ) : null}
 
       <DbAiPricingClient products={products} locale={locale} canvas={canvas} initialCategory={category} showCategoryHeader={unifiedCanvas} />
+      {category === "ai" && (locale === "zh" || locale === "en") && (
+        <Link
+          href={`/${locale}/tools/ai-plan-radar`}
+          data-gs-ui="card"
+          className="gs-listing-card mt-6"
+        >
+          <span className="flex items-center justify-between gap-3">
+            {locale === "zh" ? "AI 订阅套餐与额度规则雷达" : "AI plan and usage limit radar"}
+            <PublicIcon name="ArrowRight" size={16} className="shrink-0" />
+          </span>
+        </Link>
+      )}
     </div>
   );
   return canvas ? <div className="gs-public-unified gs-listing-page">

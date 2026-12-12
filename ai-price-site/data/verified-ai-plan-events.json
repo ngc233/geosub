@@ -1,0 +1,98 @@
+[
+  {
+    "id": "chatgpt-pro-tiers",
+    "productSlug": "chatgpt",
+    "reviewedAt": "2026-12-12",
+    "category": "plans",
+    "sourceUrl": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
+    "comparisonPath": "/ai-pricing/chatgpt",
+    "summary": {
+      "zh": "ChatGPT Pro 新增 Pro 500 后有三档个人月付套餐。Pro 200 的包含用量高于 Pro 100，Pro 500 在三档中提供最多用量。",
+      "en": "OpenAI added Pro 500 to its monthly ChatGPT Pro lineup. Pro 200 includes more usage than Pro 100, and Pro 500 has the largest allowance of the three."
+    }
+  },
+  {
+    "id": "grok-existing-subscriptions",
+    "productSlug": "grok",
+    "reviewedAt": "2026-12-12",
+    "category": "plans",
+    "sourceUrl": "https://x.ai/news/x-subscription",
+    "comparisonPath": "/ai-pricing/grok",
+    "summary": {
+      "zh": "xAI 于 2026 年 10 月 12 日推出 The X Subscription。已有 SuperGrok 订户可保留原套餐、价格和权益，也可在账单设置出现切换选项后改订新套餐。",
+      "en": "xAI introduced The X Subscription on October 12, 2026. Existing SuperGrok subscribers can keep their plan, price and benefits or switch when the option appears in billing settings."
+    }
+  },
+  {
+    "id": "gemini-google-ai-tiers",
+    "productSlug": "gemini",
+    "reviewedAt": "2026-12-12",
+    "category": "plans",
+    "sourceUrl": "https://one.google.com/about/google-ai-plans/",
+    "comparisonPath": "/ai-pricing/gemini",
+    "summary": {
+      "zh": "Google One 美国套餐页列出 Google AI Plus、Pro 和 Ultra。Pro 比 Plus 提供更多 Gemini 用量和云存储空间，Ultra 的 Gemini 用量上限更高。",
+      "en": "Google One’s US plan guide lists Google AI Plus, Pro and Ultra. Pro includes more Gemini usage and cloud storage than Plus. Ultra raises Gemini usage limits further."
+    }
+  },
+  {
+    "id": "claude-max-usage-windows",
+    "productSlug": "claude",
+    "reviewedAt": "2026-12-12",
+    "category": "usage",
+    "sourceUrl": "https://support.claude.com/en/articles/11049741-what-is-the-max-plan",
+    "comparisonPath": "/ai-pricing/claude",
+    "summary": {
+      "zh": "Claude Max 的用量受五小时和每周两种上限约束。与 Pro 相比，Max 在这两个时间窗口都提供更高额度。",
+      "en": "Claude Max has a five-hour usage limit and a separate weekly limit. Both allowances are higher on Max than on Pro."
+    }
+  },
+  {
+    "id": "chatgpt-go-allowances",
+    "productSlug": "chatgpt",
+    "reviewedAt": "2026-12-12",
+    "category": "usage",
+    "sourceUrl": "https://openai.com/index/introducing-chatgpt-go/",
+    "comparisonPath": "/ai-pricing/chatgpt",
+    "summary": {
+      "zh": "ChatGPT Go 提高了三项日常用量。与免费档相比，订户可发送更多消息、上传更多文件，也可生成更多图片。",
+      "en": "ChatGPT Go expands three everyday allowances from the free plan. Subscribers can send more messages, upload more files and generate more images."
+    }
+  },
+  {
+    "id": "perplexity-max-model-access",
+    "productSlug": "perplexity",
+    "reviewedAt": "2026-12-12",
+    "category": "usage",
+    "sourceUrl": "https://www.perplexity.ai/help-center/en/articles/11680686-perplexity-max",
+    "comparisonPath": "/ai-pricing/perplexity",
+    "summary": {
+      "zh": "Perplexity Max 包含 Pro 权益。在 Perplexity 网页版，Max 提高了高级模型的用量上限，Research 和文件与应用创建工具也可使用更强的模型。",
+      "en": "Max includes Pro benefits. On the Perplexity website, Max subscribers get higher limits for advanced models and more capable models for Research and for creating files and apps."
+    }
+  },
+  {
+    "id": "claude-pro-api-billing",
+    "productSlug": "claude",
+    "reviewedAt": "2026-12-12",
+    "category": "billing",
+    "sourceUrl": "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan",
+    "comparisonPath": "/ai-pricing/claude",
+    "summary": {
+      "zh": "Claude Pro 的订阅费涵盖 Claude 聊天服务。开发者要通过 Claude Console 调用 API，需另外开通 Console，并单独支付 API 用量费用。",
+      "en": "Claude Pro covers the Claude chat service. Developers who use the API through Claude Console need to set up Console access and pay for that usage separately."
+    }
+  },
+  {
+    "id": "grok-x-premium-benefit",
+    "productSlug": "grok",
+    "reviewedAt": "2026-12-12",
+    "category": "billing",
+    "sourceUrl": "https://help.x.com/en/using-x/x-premium",
+    "comparisonPath": "/ai-pricing/grok",
+    "summary": {
+      "zh": "X 将 SuperGrok 列为原 X Premium+ 套餐的权益，说明中未指定 Heavy 档。核对 Heavy 的订阅费用时，应查看明确标为 SuperGrok Heavy 的报价。",
+      "en": "X lists SuperGrok access as a benefit for subscribers who keep the original X Premium+ plan. The benefit description leaves the tier unspecified. To check the Heavy price, look for an offer labeled SuperGrok Heavy."
+    }
+  }
+]
