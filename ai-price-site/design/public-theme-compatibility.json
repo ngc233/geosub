@@ -1,6 +1,7 @@
 {
   "status": "V2 taskbook approved dark palette, 2026-11-05; system preference only.",
   "dark": {
+    "scrim": "rgba(0, 0, 0, 0.62)",
     "page": "#111315",
     "surface": "#1A1D20",
     "subtle": "#23272B",

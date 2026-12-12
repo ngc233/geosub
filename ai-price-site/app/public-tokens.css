@@ -172,6 +172,7 @@
   --gs-plan-distribution-height: 46px;
   --gs-plan-distribution-track-top: 26px;
   --gs-plan-marker-width: 2px;
+  --gs-scrim: rgba(21, 23, 26, 0.24);
   --gs-shadow-card: none;
   --gs-shadow-card-hover: 0 10px 24px rgba(21,23,26,.08);
   --gs-shadow-floating: 0 14px 36px rgba(21,23,26,.12);
@@ -194,6 +195,7 @@
 }
 @media (prefers-color-scheme: dark) {
   .gs-public-unified {
+    --gs-scrim: rgba(0, 0, 0, 0.62);
     --gs-page: #111315;
     --gs-surface: #1A1D20;
     --gs-subtle: #23272B;

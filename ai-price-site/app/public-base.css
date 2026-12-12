@@ -5,7 +5,31 @@
 /* Same Inter Tight outlines; V4–V6 opt in, with the original Latin face as fallback. */
 @font-face { font-family:"GeoSub Price Numerals"; src:url("../assets/fonts/web/geosub-price-numerals-700.woff2") format("woff2"); font-style:normal; font-weight:700; font-display:swap; unicode-range:U+0020,U+0024-0025,U+002B-0039,U+00A0,U+00A3,U+00A5,U+202F,U+20AC,U+2212; }
 
-.gs-public-unified { min-width:0; background:var(--gs-page); color:var(--gs-text); font-family:var(--gs-font-body); font-size:var(--gs-body-size); line-height:var(--gs-body-line-height); }
+.gs-public-unified {
+  color-scheme: inherit;
+  /* Older shared components consume these aliases only inside Canvas. */
+  --color-bg-page: var(--gs-page);
+  --color-bg-surface: var(--gs-surface);
+  --color-bg-subtle: var(--gs-subtle);
+  --color-border-default: var(--gs-border);
+  --color-border-strong: var(--gs-border-strong);
+  --color-text-primary: var(--gs-text);
+  --color-text-secondary: var(--gs-text-secondary);
+  --color-text-muted: var(--gs-text-muted);
+  --color-accent: var(--gs-low);
+  --color-accent-soft: var(--gs-accent-soft);
+  --color-price-low: var(--gs-low);
+  --color-price-low-soft: var(--gs-tag-low);
+  --color-price-high: var(--gs-high);
+  --color-price-high-soft: var(--gs-high-soft);
+
+  min-width: 0;
+  background: var(--gs-page);
+  color: var(--gs-text);
+  font-family: var(--gs-font-body);
+  font-size: var(--gs-body-size);
+  line-height: var(--gs-body-line-height);
+}
 .gs-public-unified *, .gs-public-unified *::before, .gs-public-unified *::after { box-sizing:border-box; }
 .gs-public-unified :is(h1,h2,h3,p) { overflow-wrap:anywhere; }
 .gs-public-unified h1 { font-size:var(--gs-h1-desktop); line-height:var(--gs-h1-line-height); font-weight:var(--gs-h1-weight); }

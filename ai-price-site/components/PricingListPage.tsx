@@ -71,11 +71,11 @@ export default async function PricingListPage({
   const ui = (name: string, legacy: string) => canvas ? name : legacy;
 
   const content = (
-    <div className={ui("gs-public-unified gs-listing", "mx-auto max-w-6xl overflow-visible px-5 py-12 md:py-14")}>
+    <div className={ui("gs-public-unified gs-listing", "gs-legacy-pricing mx-auto max-w-6xl overflow-visible px-5 py-12 md:py-14")}>
       {!unifiedCanvas ? (
         <div className={ui("gs-listing-intro", "mb-9 text-center")}>
           {!canvas ? (
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-lime-700">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--public-muted)]">
               {copy.eyebrow}
             </p>
           ) : null}
