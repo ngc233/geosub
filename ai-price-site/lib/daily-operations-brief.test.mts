@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   buildDailyOperationsBrief,
@@ -124,4 +129,33 @@ test("duplicate suppression stops unchanged repeats but allows recovery and recu
     ),
     false,
   );
+});
+
+test("the daily operations CLI loads its production module graph with native Node", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "geosub-daily-brief-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const entry = fileURLToPath(new URL("../scripts/send-daily-operations-brief.mts", import.meta.url));
+  // Exercise the real entry and all its imports, with an empty catalog and delivery disabled.
+  const databaseFixture = `
+    const database = {
+      product: { findMany: async () => [] },
+      siteSetting: { findUnique: async () => null },
+      $queryRaw: async (sql) => String(sql).includes("SELECT NOW() AS current_time")
+        ? [{ current_time: new Date("2026-01-01T00:00:00Z") }] : [],
+      $executeRaw: async () => 1,
+    };
+    globalThis.prisma = globalThis.adminPrisma = database;
+  `;
+  const result = spawnSync(process.execPath, [
+    "--conditions=react-server", "--experimental-strip-types",
+    "--import", `data:text/javascript,${encodeURIComponent(databaseFixture)}`, entry,
+  ], {
+    cwd,
+    env: { DATABASE_URL: "postgresql://127.0.0.1:1/fixture", GEOSUB_GROWTH_OUTPUT_DIR: cwd },
+    encoding: "utf8",
+    timeout: 30_000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).delivery, { status: "disabled" });
 });

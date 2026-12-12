@@ -5,9 +5,9 @@ import {
   LEGACY_ACTIVATION_PREFLIGHT_RULES,
   LEGACY_AUTO_REVIEW_ERROR_PREFIX,
   LEGACY_OFFICIAL_WEB_PRODUCT_SLUGS,
-} from "./admin-product-scope-policy";
+} from "./admin-product-scope-policy.ts";
 
-export * from "./admin-product-scope-policy";
+export * from "./admin-product-scope-policy.ts";
 
 type ProductTableAlias = "product" | "p";
 type CollectorJobTableAlias = "job" | "jobs" | "scoped_job";

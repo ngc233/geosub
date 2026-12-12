@@ -1,6 +1,6 @@
 import "server-only";
 
-import { staleCollectorRunSql } from "./collector-run-stage-sql";
+import { staleCollectorRunSql } from "./collector-run-stage-sql.ts";
 import { prisma } from "./prisma.ts";
 import type { HealthStatus } from "./system-health.ts";
 import {
