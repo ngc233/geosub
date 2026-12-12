@@ -1,0 +1,188 @@
+.gs-radar .gs-radar-inner {
+  width: min(100%, var(--gs-max-content-width));
+  margin-inline: auto;
+  padding: var(--gs-desktop-section-gap) var(--gs-desktop-page-padding);
+}
+
+.gs-radar .gs-radar-header p {
+  max-width: 72ch;
+  margin-top: var(--gs-space-8);
+  color: var(--gs-text-secondary);
+}
+
+.gs-radar .gs-radar-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gs-border-width);
+  overflow: hidden;
+  margin-block: var(--gs-space-24) var(--gs-desktop-section-gap);
+  border: var(--gs-border-width) solid var(--gs-border);
+  border-radius: var(--gs-radius-card);
+  background: var(--gs-border);
+}
+
+.gs-radar .gs-radar-stats > div {
+  padding: var(--gs-space-16) var(--gs-space-20);
+  background: var(--gs-surface);
+}
+
+.gs-radar .gs-radar-stats dt,
+.gs-radar .gs-radar-reviewed,
+.gs-radar .gs-radar-count {
+  color: var(--gs-text-muted);
+  font-size: var(--gs-metadata-size);
+}
+
+.gs-radar .gs-radar-stats dd {
+  margin-top: var(--gs-space-4);
+  font: var(--gs-weight-strong) var(--gs-h2-desktop)/var(--gs-h2-line-height) var(--gs-font-price);
+  font-variant-numeric: var(--gs-numeric-variant);
+}
+
+.gs-radar .gs-radar-filters {
+  display: grid;
+  grid-template-columns: minmax(10rem, 15rem) minmax(12rem, 18rem) 1fr;
+  align-items: end;
+  gap: var(--gs-space-12);
+  min-width: 0;
+  margin-block: var(--gs-space-16);
+}
+
+.gs-radar .gs-radar-filters label {
+  display: grid;
+  gap: var(--gs-space-4);
+  min-width: 0;
+  color: var(--gs-text-secondary);
+  font-weight: var(--gs-weight-emphasis);
+  font-size: var(--gs-metadata-size);
+}
+
+.gs-radar .gs-radar-filters select {
+  width: 100%;
+  color-scheme: inherit;
+  font-weight: var(--gs-body-weight);
+  font-size: var(--gs-body-compact-size);
+}
+
+.gs-radar .gs-radar-count {
+  align-self: end;
+  justify-self: end;
+  padding-block: var(--gs-space-12);
+}
+
+.gs-radar .gs-radar-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gs-space-16);
+  list-style: none;
+}
+
+.gs-radar .gs-radar-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-12);
+  height: 100%;
+}
+
+.gs-radar .gs-radar-card-head,
+.gs-radar .gs-radar-product,
+.gs-radar .gs-radar-card-actions,
+.gs-radar .gs-radar-card-actions a {
+  display: flex;
+  align-items: center;
+  gap: var(--gs-space-8);
+}
+
+.gs-radar .gs-radar-card-head,
+.gs-radar .gs-radar-card-actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.gs-radar .gs-radar-mark {
+  inline-size: var(--gs-space-28);
+  block-size: var(--gs-space-28);
+  border-radius: var(--gs-radius-control-small);
+}
+
+.gs-radar .gs-radar-fact {
+  flex: 1;
+  color: var(--gs-text-secondary);
+}
+
+.gs-radar .gs-radar-reviewed time {
+  white-space: nowrap;
+}
+
+.gs-radar .gs-radar-card-actions {
+  gap: 0 var(--gs-space-16);
+  padding-top: var(--gs-space-4);
+  border-top: var(--gs-border-width) solid var(--gs-border);
+}
+
+.gs-radar .gs-radar-card-actions a {
+  min-height: var(--gs-min-touch-target);
+  overflow-wrap: anywhere;
+  font-size: var(--gs-metadata-size);
+}
+
+.gs-radar .gs-radar-card-actions svg {
+  flex-shrink: 0;
+}
+
+.gs-radar .gs-radar-source {
+  color: var(--gs-text-secondary);
+}
+
+.gs-radar .gs-radar-compare {
+  color: var(--gs-low-on-soft);
+  font-weight: var(--gs-weight-emphasis);
+}
+
+.gs-radar .gs-radar-card-actions a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.gs-radar .gs-radar-empty button {
+  margin-top: var(--gs-space-12);
+}
+
+@media (max-width: 767px) {
+  .gs-radar .gs-radar-inner {
+    padding: var(--gs-mobile-section-gap) var(--gs-mobile-page-padding);
+  }
+
+  .gs-radar .gs-radar-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block: var(--gs-space-16) var(--gs-mobile-section-gap);
+  }
+
+  .gs-radar .gs-radar-stats > div {
+    padding: var(--gs-space-12) var(--gs-space-16);
+  }
+
+  .gs-radar .gs-radar-cards,
+  .gs-radar .gs-radar-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gs-radar .gs-radar-count {
+    justify-self: start;
+    padding: 0;
+  }
+
+  .gs-radar .gs-radar-card {
+    padding: var(--gs-mobile-card-padding);
+  }
+}
+
+@media (scripting: none) {
+  .gs-radar .gs-radar-filters {
+    display: none;
+  }
+
+  .gs-radar .gs-radar-cards {
+    margin-top: var(--gs-space-16);
+  }
+}
