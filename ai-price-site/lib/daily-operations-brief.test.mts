@@ -151,7 +151,11 @@ test("the daily operations CLI loads its production module graph with native Nod
     "--import", `data:text/javascript,${encodeURIComponent(databaseFixture)}`, entry,
   ], {
     cwd,
-    env: { DATABASE_URL: "postgresql://127.0.0.1:1/fixture", GEOSUB_GROWTH_OUTPUT_DIR: cwd },
+    env: {
+      NODE_ENV: "test",
+      DATABASE_URL: "postgresql://127.0.0.1:1/fixture",
+      GEOSUB_GROWTH_OUTPUT_DIR: cwd,
+    },
     encoding: "utf8",
     timeout: 30_000,
   });
