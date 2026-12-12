@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.47.0 - 2026-12-12
+
+- Show verified catalog coverage and the outcomes of 30 days of price observations on the Chinese and English data sources pages. Routine unchanged confirmations have their own count.
+- Show up to five verified App Store price changes on matching plan pages, with links to the underlying observation and product history.
+- Add a target store region comparison and a shareable, IP-masked diagnostic summary to the Chinese and English IP check pages.
+- Add a Chinese and English AI plan radar covering five products. Eight reviewed rules link to official sources and regional price comparisons. Both radar pages use `noindex, follow`.
+- Package a website-only rolling release with the exact content-reader rollback to production 2.46.0 (`07369ed7`) and the retained targets. Database inputs and the independently deployed collector stay at their existing revisions.
+
 ## 2.46.0 - Unreleased
 
 - Add 30 App Store subscription plans across Adobe Firefly, Wispr Flow, Lovable, QuillBot, Monica, You.com, Plaud, Speechify, Viggle, and Recraft. The batch seed registers the products and plans for review and binds 20 collection jobs to the Apple App Store source.
