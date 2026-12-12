@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Copy, RefreshCw } from "lucide-react";
 import PublicIcon from "./PublicIcon";
 import PartnerTrackedLink from "./PartnerTrackedLink";
+import { getTimezoneTone } from "../lib/public-state-tones";
 import type { IpIntelligenceRecord, IpRiskAssessment } from "../lib/ip-risk-evaluator";
 import {
   appendPartnerUtmParams,
@@ -273,15 +274,7 @@ export default function IpCheckClient({
             : "已一致"
           : intelligence?.timezone || (isEn ? "Unknown" : "未知");
 
-  const tzTone = isCustomQuery
-    ? undefined
-    : assessment?.timezoneConsistent === false
-      ? riskLevel === "high"
-        ? "high"
-        : "medium"
-      : assessment?.timezoneConsistent === true
-        ? "low"
-        : undefined;
+  const tzTone = getTimezoneTone({ loading, isCustomQuery, assessment });
 
   const shortScenarioNames: Record<"ai" | "payment" | "streaming", { zh: string; en: string }> = {
     ai: { zh: "ChatGPT / Claude", en: "ChatGPT / Claude" },
