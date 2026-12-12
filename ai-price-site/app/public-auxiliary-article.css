@@ -58,3 +58,23 @@
   .gs-public-unified .gs-aux-layout:not([data-has-header="true"]) .gs-guide-toc { padding-top:0; }
   .gs-public-unified .gs-aux-block { padding:var(--gs-space-18) var(--gs-space-20); }
 }
+
+/* Verification totals share the article cards; only numeric groups and coverage rows need extra layout. */
+.gs-public-unified .gs-aux-telemetry .gs-aux-block > h3:first-child { margin-top:0; }
+.gs-public-unified .gs-aux-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:var(--gs-space-16); margin:0; }
+.gs-public-unified .gs-aux-metrics dt { color:var(--gs-text-secondary); font-size:var(--gs-metadata-size); }
+.gs-public-unified .gs-aux-metrics dd { margin:0; color:var(--gs-text); font-variant-numeric:var(--gs-numeric-variant); }
+.gs-public-unified .gs-aux-telemetry .gs-aux-stale { margin:var(--gs-space-12) 0 0; color:var(--gs-high); font-size:var(--gs-metadata-size); }
+.gs-public-unified .gs-aux-coverage summary { cursor:pointer; align-content:center; font-weight:var(--gs-weight-strong); }
+.gs-public-unified .gs-aux-coverage table { display:table; width:100%; margin:0; }
+.gs-public-unified .gs-aux-coverage caption { padding:var(--gs-space-12) 0; text-align:start; color:var(--gs-text-secondary); }
+.gs-public-unified .gs-aux-coverage .gs-home-flag img { margin:0; border-radius:0; }
+.gs-public-unified .gs-aux-coverage th a { display:inline-flex; align-items:center; }
+
+@media (max-width:767px) {
+  .gs-public-unified .gs-aux-coverage thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  .gs-public-unified .gs-aux-coverage :is(tbody,tr) { display:block; }
+  .gs-public-unified .gs-aux-coverage tbody tr { padding:var(--gs-space-12); border-bottom:var(--gs-border-width) solid var(--gs-border); }
+  .gs-public-unified .gs-aux-coverage tbody :is(th,td) { display:flex; align-items:baseline; justify-content:space-between; gap:var(--gs-space-8); padding:var(--gs-space-4) 0; border:0; }
+  .gs-public-unified .gs-aux-coverage td::before { content:attr(data-label); color:var(--gs-text-secondary); }
+}

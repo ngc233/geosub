@@ -31,3 +31,10 @@ test("English data sources page matches current official source policy", () => {
   assert.match(source, /do not add tax again/);
   assert.match(source, /Regional rankings use only prices that pass checks/);
 });
+
+test("both data sources pages start with the locale-specific shared telemetry panel", () => {
+  for (const locale of ["zh", "en"]) {
+    const page = readAppFile(`${locale}/data-sources/page.tsx`);
+    assert.match(page, new RegExp(`>\\s*<DataSourcesTelemetryPanel locale="${locale}" />\\s*<section>\\s*<div className="gs-aux-note" data-guide-summary>`));
+  }
+});
