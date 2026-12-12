@@ -17,6 +17,7 @@ import { getChinesePlanDisplayName, getPlanDisplayName, getPlanTabLabel } from "
 import { getPricingDetailPath, getPricingPlanPath } from "../lib/pricing-routes";
 import { formatPublicDate } from "../lib/public-date";
 import { canvasIntlLocale, canvasUiCopy, isDatePrefixLocale, type CanvasLocale } from "../lib/canvas-ui-copy";
+import PlanPriceChangeLog from "./PlanPriceChangeLog";
 import PublicIcon from "./PublicIcon";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
 import TrackedLink from "./analytics/TrackedLink";
@@ -379,6 +380,8 @@ export default function PlanCanvasPage({
           )}
 
           {pilots}
+
+          <PlanPriceChangeLog locale={locale} category={product.category} productSlug={product.slug} plan={plan} />
 
           <div className="gs-plan-guidance" data-has-notes={Boolean(eligibility)}>
             <section className="gs-plan-panel gs-plan-buy">
