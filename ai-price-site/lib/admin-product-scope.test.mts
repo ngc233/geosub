@@ -50,7 +50,7 @@ function loadSqlScopeModule() {
     (name: string) => {
       if (name === "server-only") return {};
       if (name === "@prisma/client") return { Prisma };
-      if (name === "./admin-product-scope-policy") {
+      if (name === "./admin-product-scope-policy.ts") {
         return {
           LEGACY_OFFICIAL_WEB_PRODUCT_SLUGS: ["spotify", "apple-music"],
           LEGACY_ACTIVATION_PREFLIGHT_RULES: [
