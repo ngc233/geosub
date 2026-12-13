@@ -12,6 +12,7 @@ import { getLocalizedRegionName } from "../lib/locale-format";
 import { getCanvasPlanDisplayName } from "../lib/homepage-display";
 import type { ProductPlan } from "../lib/public-pricing-model";
 import { buildPriceHistoryRadar, type RadarEventItem } from "../lib/public-map-views";
+import { getRadarTones } from "../lib/public-state-tones";
 import { canvasIntlLocale, canvasUiCopy, type CanvasLocale } from "../lib/canvas-ui-copy";
 
 const ALL_REGIONS_ID = "__ALL__";
@@ -429,22 +430,16 @@ export default function PriceHistoryRadarClient({
     () =>
       radar.nodes.map((node) => {
         const name = getLocalizedRegionName(node.code, locale) ?? node.code;
-        if (node.status === "monitored") {
-          return {
-            code: node.code,
-            tone: "monitored",
-            regionName: name,
-            ariaLabel: copy.monitoredDotAria(name),
-          };
-        }
-        const isHigh = node.status === "increase" || node.status === "mixed";
+        const { tone, pulseTone } = getRadarTones(node);
         return {
           code: node.code,
-          tone: isHigh ? "high" : "low",
-          pulseTone: isHigh ? "high" : "low",
-          badge: node.eventCount,
+          tone,
+          pulseTone,
+          badge: node.latestEvent ? node.eventCount : undefined,
           regionName: name,
-          ariaLabel: copy.changedDotAria(name, node.eventCount),
+          ariaLabel: node.latestEvent
+            ? copy.changedDotAria(name, node.eventCount)
+            : copy.monitoredDotAria(name),
         };
       }),
     [copy, locale, radar.nodes],
@@ -466,12 +461,7 @@ export default function PriceHistoryRadarClient({
     }
   };
 
-  const bubbleTone: "low" | "high" | "baseline" =
-    !activeNode || activeNode.status === "monitored"
-      ? "baseline"
-      : activeNode.status === "decrease"
-        ? "low"
-        : "high";
+  const { bubbleTone } = getRadarTones(activeNode);
 
   return (
     <>
@@ -606,14 +596,14 @@ export default function PriceHistoryRadarClient({
                   },
                   ...changedNodes.slice(0, 7).map((node) => {
                     const latest = node.latestEvent!;
-                    const isHigh = node.status === "increase" || node.status === "mixed";
+                    const { pillTone } = getRadarTones(node);
                     return {
                       id: node.code,
                       content: (
                         <>
                           <HomepageCountryFlag code={node.code} defer={false} />
                           <span>{regionName(node.code)}</span>
-                          <b className="gs-map-pill-stat" data-tone={isHigh ? "high" : "low"}>
+                          <b className="gs-map-pill-stat" data-tone={pillTone}>
                             {node.eventCount > 1
                               ? copy.nodeMultipleCount(node.eventCount)
                               : `${latest.percent > 0 ? "+" : "−"}${Math.abs(latest.percent)}%`}
