@@ -87,25 +87,24 @@ export default function ContactTicketForm({
       <div className={canvas ? "gs-aux-form-grid" : "grid gap-5 sm:grid-cols-2"}>
         <label className={canvas ? "" : "text-sm font-bold"}>
           {copy.categoryLabel}
-          <FieldFrame canvas={canvas}>
-            <select
-              name="category"
-              required
-              value={category}
-              onChange={(event) => setCategory(event.target.value as ContactTicketCategory)}
-              className={
-                canvas
-                  ? ""
-                  : "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 font-normal outline-none focus:border-[#182230]"
-              }
-            >
-              {copy.categories.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </FieldFrame>
+          <select
+            name="category"
+            data-gs-ui={canvas ? "select" : undefined}
+            required
+            value={category}
+            onChange={(event) => setCategory(event.target.value as ContactTicketCategory)}
+            className={
+              canvas
+                ? ""
+                : "mt-2 w-full border border-zinc-300 bg-white px-3 py-3 font-normal outline-none focus:border-[#182230]"
+            }
+          >
+            {copy.categories.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
         </label>
         <label className={canvas ? "" : "text-sm font-bold"}>
           {copy.nameLabel}
