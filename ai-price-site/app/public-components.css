@@ -657,7 +657,7 @@
 .gs-public-unified .gs-product-matrix-head button small { font-size: var(--gs-listing-caption-size); color: var(--gs-text-muted); font-weight: 400; }
 .gs-public-unified .gs-product-matrix-head button[data-active="true"] { background: var(--gs-subtle); color: var(--gs-text); }
 .gs-public-unified .gs-product-matrix-head button[data-active="true"] .gs-product-matrix-coltitle { font-weight: var(--gs-weight-strong); }
-.gs-public-unified .gs-product-table-viewport { height: var(--gs-product-table-height, auto); overflow: clip; }
+.gs-public-unified .gs-product-table-viewport { height: auto; overflow: clip; }
 .gs-public-unified .gs-product-matrix-row { min-height: var(--gs-space-56); margin-top: 0; border-radius: 0; border-bottom: var(--gs-border-width) solid var(--gs-border); }
 .gs-public-unified .gs-product-matrix-row:has(+ [data-baseline-divider="true"]) { border-bottom: 0; }
 .gs-public-unified .gs-product-matrix-row[data-baseline-divider="true"] { border-top: var(--gs-border-width) dashed var(--gs-border-strong); }

@@ -174,3 +174,16 @@
   .gs-public-unified :is(.gs-listing-intro[data-listing-switch],.gs-listing-stage[data-listing-switch] :is(.gs-listing-card-slot,.gs-listing-directory,.gs-listing-empty)) { animation:none !important; transform:none !important; }
   .gs-public-unified :is(.gs-listing-detail svg,.gs-country-index-action svg,.gs-canvas-pilot-action svg,.gs-product-plan-cta svg,.gs-product-table-drilldown svg,.gs-tool-bridge-arrow) { translate:none !important; transition:none !important; }
 }
+
+.gs-public-unified .gs-ip-spin {
+  animation: gs-ip-spin 1s linear infinite;
+}
+
+@keyframes gs-ip-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-public-unified .gs-ip-spin { animation: none; }
+}

@@ -17,6 +17,10 @@
   --gs-accent-soft: #F7FEE7;
   --gs-accent-border: #D9F99D;
   --gs-tag-low: #ECFCCB;
+  --gs-info: #1D4ED8;
+  --gs-bar-info: #2563EB;
+  --gs-warn: #B45309;
+  --gs-bar-warn: #D97706;
   --gs-high: #C2410C;
   --gs-bar-high: #EA580C;
   --gs-high-soft: #FCEBE2;
@@ -211,6 +215,10 @@
     --gs-accent-soft: #1C2410;
     --gs-accent-border: #3F6212;
     --gs-tag-low: #26330F;
+    --gs-info: #60A5FA;
+    --gs-bar-info: #3B82F6;
+    --gs-warn: #FBBF24;
+    --gs-bar-warn: #F59E0B;
     --gs-high: #FB923C;
     --gs-bar-high: #EA580C;
     --gs-high-soft: #3A1F14;

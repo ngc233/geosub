@@ -5,7 +5,38 @@ const postcss = require("postcss");
 
 const STYLE_FILES = Object.freeze([
   "public-tokens.css", "public-base.css", "public-components.css", "public-motion.css", "public-country.css", "public-country-index.css", "public-product-country.css", "public-listing.css", "public-auxiliary-article.css", "public-auxiliary-contact.css", "../public/styles/v7-auxiliary-tools.css", "public-auxiliary-evidence.css", "../public/styles/v7-auxiliary-states.css", "en/public-english.css",
+  "public-ip-check.css", "public-ai-plan-radar.css", "zh/games/games.css",
 ]);
+
+const FROZEN_EXEMPTIONS = Object.freeze([
+  "app/globals.css", "app/zh/games/[slug]/game.css",
+  "components/ManagedContent.module.css", "components/PriceEvidencePages.module.css",
+]);
+
+// Component measurements and state, documented in DESIGN_SYSTEM.md §5.2.
+const RUNTIME_VARIABLES = Object.freeze([
+  "--gs-indicator-left", "--gs-indicator-width",
+  "--gs-count", "--gs-selected", "--gs-fraction",
+  "--gs-bubble-x", "--gs-bubble-y", "--gs-bubble-half-width", "--gs-bubble-height",
+  "--gs-jelly-x", "--gs-jelly-y", "--gs-jelly-width", "--gs-jelly-height", "--gs-jelly-origin",
+  "--gs-ranking-height", "--gs-product-plan-count", "--gs-product-row-offset",
+  "--gs-plan-list-height", "--gs-country-list-height", "--gs-guide-grid-height", "--gs-stagger",
+]);
+
+function inspectRegistration(appDir) {
+  const known = new Set([...FROZEN_EXEMPTIONS, ...STYLE_FILES.map(file => path.posix.join("app", file))]);
+  const issues = [];
+  const pending = ["app", "components", "public"];
+  while (pending.length) {
+    const dir = pending.pop();
+    for (const entry of fs.readdirSync(path.join(appDir, dir), { withFileTypes: true })) {
+      const file = path.posix.join(dir, entry.name);
+      if (entry.isDirectory()) pending.push(file);
+      else if (/\.css$/i.test(file) && !known.has(file)) issues.push("Unregistered stylesheet: " + file);
+    }
+  }
+  return issues.sort();
+}
 
 function renderTokens(tokens, compatibility) {
   const kebab = value => value.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
@@ -64,8 +95,19 @@ function inspectStyles(files) {
   const issues = [];
   const hoverEffects = [];
   const variables = new Map();
+  const defined = new Set(RUNTIME_VARIABLES);
   const roots = files.map(file => ({ ...file, root: postcss.parse(file.css, { from: file.filename }) }));
-  for (const { root } of roots) root.walkDecls(/^--/, decl => variables.set(decl.prop, decl.value.trim()));
+  // Collect first so file order, forward references and nested fallbacks are checked consistently.
+  for (const { root } of roots) root.walkDecls(/^--/, decl => {
+    const value = decl.value.trim();
+    if (!value || /^(?:initial|unset|inherit|revert|revert-layer)$/i.test(value)) return;
+    variables.set(decl.prop, value);
+    if (decl.parent.type === "rule" && !references(value).includes(decl.prop)) defined.add(decl.prop);
+  });
+  function references(value) {
+    const clean = value.replace(/url\([^)]*\)|"[^"]*"|'[^']*'/gi, "");
+    return Array.from(clean.matchAll(/\bvar\(\s*(--gs-[\w-]+)/gi), match => match[1]);
+  }
   const resolveValue = (value, visited = new Set()) => {
     const match = value.trim().match(/^var\((--[\w-]+)(?:,\s*(.*))?\)$/);
     if (!match || visited.has(match[1])) return value.trim();
@@ -77,8 +119,15 @@ function inspectStyles(files) {
     root.walkRules(rule => {
       const context = ancestors(rule);
       if (context.some(item => /^@(?:-webkit-)?keyframes\b/.test(item))) return;
+      const declarations = rule.nodes.filter(node => node.type === "decl");
+      const background = declarations.find(d => /^(?:background|background-color)$/.test(d.prop));
+      const foreground = declarations.find(d => d.prop === "color");
+      if (background && foreground && references(background.value).includes("--gs-subtle")
+          && references(foreground.value).some(name => ["--gs-low", "--gs-info", "--gs-warn"].includes(name))) {
+        issue(foreground, "Low, info and warn text must not use the subtle background");
+      }
       for (const selector of postcss.list.comma(rule.selector)) {
-        if (!selector.trim().startsWith(".gs-public-unified")) issue(rule, `Selector escapes .gs-public-unified: ${selector}`);
+        if (!/^\.gs-public-unified(?=$|[\s.:\[>+~])/.test(selector.trim())) issue(rule, `Selector escapes .gs-public-unified: ${selector}`);
       }
     });
     root.walkAtRules(rule => {
@@ -90,12 +139,19 @@ function inspectStyles(files) {
       const context = ancestors(decl);
       const token = property.startsWith("--");
       const generatedToken = token && filename === "public-tokens.css";
+      for (const name of references(value)) {
+        if (!defined.has(name)) issue(decl, 'Undefined Canvas variable: ' + name);
+      }
       if (!generatedToken && hasLiteralColor(value, property)) issue(decl, `Literal color in ${property}; use a token`);
       if (property === "font-size" && /(?:\d|\b(?:xx-small|x-small|small|medium|large|x-large|xx-large)\b)/.test(value.replace(/var\([^)]*\)/g, ""))) issue(decl, "Literal font-size; use a token");
       if (property === "box-shadow" && !/^var\(--gs-[\w-]+\)$/.test(value)) issue(decl, "box-shadow must use a variable");
       if (/^(?:animation|transition)(?:-|$)/.test(property) && filename !== "public-motion.css") issue(decl, "Motion belongs in public-motion.css");
       if (!token && /^(?:transform|translate|rotate|scale)(?:-|$)/.test(property) && filename !== "public-motion.css") issue(decl, "Transforms belong in public-motion.css");
       if (/^background(?:-color|-image)?$/.test(property) && decl.parent.type === "rule") {
+        if (/\.gs-ip-(?:pricing-|partner-|accent-btn|legacy-)/.test(decl.parent.selector)
+            && references(value).some(name => ["--gs-accent", "--gs-graphic"].includes(name))) {
+          issue(decl, "IP promotions cannot use solid brand backgrounds");
+        }
         const usesInk = /var\(--gs-text\)/.test(value) || resolveValue(value) === resolveValue("var(--gs-text)");
         const smallControl = selector => {
           const target = postcss.list.space(selector).at(-1) || "";
@@ -128,6 +184,10 @@ function inspectStyles(files) {
 
 // Category 3 is usage-specific: neither a palette-wide exemption nor a text waiver.
 const CONTRAST_ALLOWLIST = Object.freeze({
+  "ip-verdict-rule": {
+    tokens: ["bar-low", "bar-info", "bar-warn", "bar-high"], backgrounds: ["page"],
+    support: ["visible-text"], reason: "The 3px IP verdict rule repeats the adjacent visible risk label on the page background.",
+  },
   "nav-underline": { tokens: ["graphic"], support: ["aria-current"], reason: "Current navigation item is also identified by aria-current and its label." },
   "selected-slider": { tokens: ["graphic", "accent"], support: ["aria-selected"], reason: "Selection is also exposed by aria-selected on the labelled option." },
   "numbered-bar": { tokens: ["graphic", "bar-low", "bar-high"], support: ["visible-text"], reason: "An adjacent visible number conveys the same quantity." },
@@ -146,22 +206,26 @@ function contrastRatio(a, b) {
 }
 function checkContrastUse(palette, { category, foreground, background, role = "", support = "" }) {
   const ratio = contrastRatio(palette[foreground], palette[background]);
-  if (category === "text") return { pass: ratio >= 4.5, ratio, reason: "All text requires 4.5:1; no exemption." };
+  if (category === "text") {
+    const allowed = !["low", "warn", "info"].includes(foreground) || ["page", "surface"].includes(background);
+    return { pass: allowed && ratio >= 4.5, ratio, reason: allowed ? "All text requires 4.5:1; no exemption." : "This text color requires page or surface." };
+  }
   if (category === "graphic-only") return { pass: ["bar-low", "low", "bar-high", "baseline"].includes(foreground) && background === "surface" && ratio >= 3, ratio, reason: "Standalone points/lines use bar-low, low, bar-high or baseline on the white panel (the dark surface in dark mode), at least 3:1." };
-  const exception = category === "redundant" && CONTRAST_ALLOWLIST[role];
-  const pass = Boolean(exception && exception.tokens.includes(foreground) && exception.support.includes(support));
+  const exception = category === "redundant" && Object.hasOwn(CONTRAST_ALLOWLIST, role) && CONTRAST_ALLOWLIST[role];
+  const pass = Boolean(exception && exception.tokens.includes(foreground) && exception.support.includes(support)
+    && (!exception.backgrounds || exception.backgrounds.includes(background)));
   return { pass, ratio, reason: pass ? exception.reason : "No approved, supported graphic exception." };
 }
 function inspectContrastPolicy(tokens, compatibility) {
   const light = Object.fromEntries(Object.entries(tokens.colors).map(([key, value]) => [key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`), value]));
   const issues = [];
   for (const [theme, palette] of [["light", light], ["dark", { ...light, ...compatibility.dark }]]) {
-    const uses = ["text", "text-secondary", "text-muted", "low", "high", "baseline"].flatMap(foreground =>
-      ["page", "surface", "subtle"].filter(background => foreground !== "low" || background !== "subtle")
+    const uses = ["text", "text-secondary", "text-muted", "low", "high", "baseline", "info", "warn"].flatMap(foreground =>
+      ["page", "surface", "subtle"].filter(background => !["low", "info", "warn"].includes(foreground) || background !== "subtle")
         .map(background => ({ category: "text", foreground, background })));
     for (const [foreground, background] of [["on-accent", "accent"], ["low-on-soft", "accent-soft"], ["low-on-soft", "tag-low"], ["high-on-soft", "high-soft"]]) uses.push({ category: "text", foreground, background });
     for (const foreground of ["bar-low", "low", "bar-high", "baseline"]) uses.push({ category: "graphic-only", foreground, background: "surface" });
-    for (const [role, entry] of Object.entries(CONTRAST_ALLOWLIST)) for (const foreground of entry.tokens) for (const background of ["page", "surface", "subtle"]) {
+    for (const [role, entry] of Object.entries(CONTRAST_ALLOWLIST)) for (const foreground of entry.tokens) for (const background of entry.backgrounds ?? ["page", "surface", "subtle"]) {
       uses.push({ category: "redundant", role, foreground, background, support: entry.support[0] });
     }
     for (const use of uses) {
@@ -184,15 +248,17 @@ function main(argv = process.argv.slice(2)) {
     console.log("Generated app/public-tokens.css (inactive .gs-public-unified scope).");
     return;
   }
+  const registration = inspectRegistration(appDir);
+  if (registration.length) throw new Error(registration.join("\n"));
   const files = STYLE_FILES.map(filename => ({ filename, css: fs.readFileSync(path.join(appDir, "app", filename), "utf8").replace(/\r\n/g, "\n") }));
   const issues = [...inspectStyles(files), ...inspectContrastPolicy(tokens, compatibility)];
   if (files[0].css !== output) issues.unshift("Token CSS differs from its JSON sources; run node scripts/public-design-tokens.cjs.");
   if (issues.length) throw new Error(issues.join("\n"));
   for (const [role, entry] of Object.entries(CONTRAST_ALLOWLIST)) console.log(`ALLOW ${role}: ${entry.reason}`);
-  console.log("PASS: four foundation stylesheets plus country, listing and auxiliary stylesheets; scoped tokens, sizes, shadows, centralized motion and small dark surfaces.");
+  console.log("PASS: %d checked stylesheets including four foundation stylesheets; %d frozen exemptions; %d runtime variables.", STYLE_FILES.length, FROZEN_EXEMPTIONS.length, RUNTIME_VARIABLES.length);
 }
 
-module.exports = { STYLE_FILES, renderTokens, inspectStyles, CONTRAST_ALLOWLIST, checkContrastUse, inspectContrastPolicy, main };
+module.exports = { STYLE_FILES, FROZEN_EXEMPTIONS, RUNTIME_VARIABLES, renderTokens, inspectStyles, CONTRAST_ALLOWLIST, checkContrastUse, inspectContrastPolicy, main };
 if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

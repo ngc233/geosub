@@ -226,7 +226,7 @@ export default function IpGuidePage({ slug }: { slug: IpGuideSlug }) {
                   target="_blank"
                   rel="sponsored noopener noreferrer"
                   data-gs-ui="button"
-                  className="gs-ip-accent-btn"
+                  data-gs-variant="primary"
                 >
                   <span>{partner.ctaZh}</span>
                   <PublicIcon name="ExternalLink" size={16} />

@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { STYLE_FILES, renderTokens, inspectStyles } from "./public-design-tokens.cjs";
+import { STYLE_FILES, FROZEN_EXEMPTIONS, RUNTIME_VARIABLES, renderTokens, inspectStyles, inspectContrastPolicy, checkContrastUse } from "./public-design-tokens.cjs";
 import tokens from "../design/design-tokens.json" with { type: "json" };
 import compatibility from "../design/public-theme-compatibility.json" with { type: "json" };
 
-const inspect = (css: string, filename = "public-motion.css") => inspectStyles([{ filename, css }]);
+const generated = { filename: "public-tokens.css", css: renderTokens(tokens, compatibility) };
+const inspect = (css: string, filename = "public-motion.css") => inspectStyles([generated, { filename, css }]);
 
 test("the shipped foundation, country, product-country and auxiliary stylesheets pass the same CLI gate in npm test", () => {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL("./public-design-tokens.cjs", import.meta.url)), "--check"], { encoding: "utf8" });
@@ -56,10 +57,16 @@ test("token definitions stay scoped; component declarations cannot smuggle a pal
 });
 
 test("CLI checks four foundation files plus country/product-country/auxiliary CSS, fails on constructed cancellation and succeeds after repair", () => {
-  assert.deepEqual([...STYLE_FILES], ["public-tokens.css", "public-base.css", "public-components.css", "public-motion.css", "public-country.css", "public-country-index.css", "public-product-country.css", "public-listing.css", "public-auxiliary-article.css", "public-auxiliary-contact.css", "../public/styles/v7-auxiliary-tools.css", "public-auxiliary-evidence.css", "../public/styles/v7-auxiliary-states.css", "en/public-english.css"]);
+  assert.deepEqual([...STYLE_FILES], ["public-tokens.css", "public-base.css", "public-components.css", "public-motion.css", "public-country.css", "public-country-index.css", "public-product-country.css", "public-listing.css", "public-auxiliary-article.css", "public-auxiliary-contact.css", "../public/styles/v7-auxiliary-tools.css", "public-auxiliary-evidence.css", "../public/styles/v7-auxiliary-states.css", "en/public-english.css", "public-ip-check.css", "public-ai-plan-radar.css", "zh/games/games.css"]);
+  assert.deepEqual([...FROZEN_EXEMPTIONS], ["app/globals.css", "app/zh/games/[slug]/game.css", "components/ManagedContent.module.css", "components/PriceEvidencePages.module.css"]);
   const root = mkdtempSync(join(tmpdir(), "geosub-u1-css-"));
   try {
     mkdirSync(join(root, "app/en"), { recursive:true }); mkdirSync(join(root, "design")); mkdirSync(join(root, "public/styles"), { recursive:true });
+    mkdirSync(join(root, "app/zh/games"), { recursive: true });
+    for (const file of FROZEN_EXEMPTIONS) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), "body { color: red; }");
+    }
     writeFileSync(join(root, "design/design-tokens.json"), JSON.stringify(tokens));
     writeFileSync(join(root, "design/public-theme-compatibility.json"), JSON.stringify(compatibility));
     writeFileSync(join(root, "app/public-tokens.css"), renderTokens(tokens, compatibility));
@@ -95,6 +102,16 @@ test("CLI checks four foundation files plus country/product-country/auxiliary CS
     writeFileSync(productCountry, '.gs-public-unified .pilot { color:var(--gs-text); font-size:var(--gs-body-size); box-shadow:var(--gs-shadow-card); }');
     const repairedProductCountry = execute();
     assert.equal(repairedProductCountry.status, 0, repairedProductCountry.stderr);
+    for (const folder of ["app", "components", "public"]) {
+      const unknown = folder + "/nested/deep/a/b/c/d/e/f/extra.module.css";
+      mkdirSync(dirname(join(root, unknown)), { recursive: true });
+      writeFileSync(join(root, unknown), ".gs-public-unified { display:grid; }");
+      const rejected = execute();
+      assert.equal(rejected.status, 1);
+      assert.ok(rejected.stderr.includes(unknown), rejected.stderr);
+      rmSync(join(root, unknown));
+    }
+    assert.equal(execute().status, 0);
     // There are deliberately no PublicControls/StyleReview/Codex component files.
     assert.match(passed.stdout, /four foundation stylesheets/);
     const country = join(root, "app/public-country.css");
@@ -173,4 +190,62 @@ test("the inline tool numeral font is byte-identical to the approved asset and k
   assert.ok(encoded);
   assert.deepEqual(Buffer.from(encoded, "base64"), readFileSync(new URL("../assets/fonts/web/geosub-price-numerals-700.woff2", import.meta.url)));
   assert.match(css, /font-display:\s*swap/);
+});
+
+test("Canvas requires the exact leading class in every grouped selector", () => {
+  for (const suffix of ["", ".gs-radar", " .card", ":is(.a,.b)", "[hidden]", ">a", "+a", "~a"]) {
+    assert.deepEqual(inspect(".gs-public-unified" + suffix + " { display:block }"), []);
+  }
+  for (const root of [".gs-public-unified-fake", ".gs-public-unified2", "body .gs-public-unified"]) {
+    assert.ok(inspect(".gs-public-unified, " + root + " { display:block }").some((s: string) => s.includes("Selector escapes")));
+  }
+});
+
+test("only documented runtime values, declared locals and generated tokens resolve", () => {
+  const spec = readFileSync(new URL("../../docs/DESIGN_SYSTEM.md", import.meta.url), "utf8").split("### 5.2")[1];
+  const names = spec.split("\n").filter(line => line.startsWith("| ")).join(" ").match(/--gs-[\w-]+/g) ?? [];
+  assert.equal(names.length, 21);
+  assert.deepEqual([...RUNTIME_VARIABLES].sort(), names.sort());
+  for (const name of names) assert.deepEqual(inspect(".gs-public-unified { width:var(" + name + ") }"), []);
+  assert.deepEqual(inspect(".gs-public-unified { padding:var(--gs-local); --gs-local:var(--gs-space-8) }"), []);
+  for (const name of ["--gs-nonexistent", "--gs-radius-md", "--gs-jelly-unknown", "--gs-product-table-height"]) {
+    const css = ".gs-public-unified { width:calc(var(--gs-count, var( " + name + ", auto)) * 1px) }";
+    assert.ok(inspect(css).some((s: string) => s.includes(name)));
+  }
+  assert.ok(inspect(".gs-public-unified { color:var(--gs-text, #abc) }").some((s: string) => s.includes("Literal color")));
+});
+
+test("IP text is restricted to page and surface and a verdict bar requires its risk label", () => {
+  const light = Object.fromEntries(Object.entries(tokens.colors).map(([k,v]) => [k.replace(/[A-Z]/g, c => "-" + c.toLowerCase()), v]));
+  assert.deepEqual(inspectContrastPolicy(tokens, compatibility), []);
+  for (const palette of [light, { ...light, ...compatibility.dark }]) {
+    for (const foreground of ["info", "warn", "low"]) {
+      for (const background of ["page", "surface", "subtle"]) {
+        assert.equal(checkContrastUse(palette, { category: "text", foreground, background }).pass, background !== "subtle");
+      }
+    }
+    for (const foreground of ["bar-low", "bar-info", "bar-warn", "bar-high"]) {
+      const bar = { foreground, background: "page", category: "redundant", role: "ip-verdict-rule" };
+      assert.equal(checkContrastUse(palette, { ...bar, support: "visible-text" }).pass, true);
+      assert.equal(checkContrastUse(palette, bar).pass, false);
+      assert.equal(checkContrastUse(palette, { ...bar, support: "visible-text", background: "subtle" }).pass, false);
+    }
+  }
+  const broken = { ...compatibility, dark: { ...compatibility.dark, warn: compatibility.dark.page } };
+  assert.ok(inspectContrastPolicy(tokens, broken).some((s: string) => s.includes("dark text warn/page")));
+});
+
+test("IP promotion backgrounds and direct status text pairs cannot regress", () => {
+  const promo = ".gs-public-unified .gs-ip-partner-card [data-gs-ui=button]";
+  for (const token of ["accent", "graphic"]) {
+    assert.ok(inspect(promo + " { background:var(--gs-" + token + ") }").some((s: string) => s.includes("solid brand")));
+  }
+  for (const token of ["warn", "low", "info"]) {
+    const text = ".gs-public-unified .status { color:var(--gs-" + token + "); background-color:var(--gs-subtle) }";
+    assert.ok(inspect(text).some((s: string) => s.includes("subtle background")));
+  }
+  const ip = readFileSync(new URL("../app/public-ip-check.css", import.meta.url), "utf8");
+  assert.match(ip, /\.gs-ip-pricing-banner\s*\{[^}]*background:\s*var\(--gs-(?:surface|page)\)/);
+  assert.match(ip, /\.gs-ip-verdict\s*\{[^}]*background:\s*var\(--gs-page\)/);
+  assert.match(ip, /\.gs-ip-verdict::before\s*\{[^}]*width:\s*var\(--gs-rule\)/);
 });
