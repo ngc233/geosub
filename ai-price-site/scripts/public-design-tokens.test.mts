@@ -57,7 +57,7 @@ test("token definitions stay scoped; component declarations cannot smuggle a pal
 });
 
 test("CLI checks four foundation files plus country/product-country/auxiliary CSS, fails on constructed cancellation and succeeds after repair", () => {
-  assert.deepEqual([...STYLE_FILES], ["public-tokens.css", "public-base.css", "public-components.css", "public-motion.css", "public-country.css", "public-country-index.css", "public-product-country.css", "public-listing.css", "public-auxiliary-article.css", "public-auxiliary-contact.css", "../public/styles/v7-auxiliary-tools.css", "public-auxiliary-evidence.css", "../public/styles/v7-auxiliary-states.css", "en/public-english.css", "public-ip-check.css", "public-ai-plan-radar.css", "zh/games/games.css"]);
+  assert.deepEqual([...STYLE_FILES], ["public-tokens.css", "public-base.css", "public-components.css", "public-motion.css", "public-country.css", "public-country-index.css", "public-product-country.css", "public-listing.css", "public-auxiliary-article.css", "public-auxiliary-contact.css", "../public/styles/v7-auxiliary-tools.css", "public-auxiliary-evidence.css", "../public/styles/v7-auxiliary-states.css", "en/public-english.css", "public-ip-check.css", "public-ai-plan-radar.css", "zh/games/games.css", "public-quota-reset.css"]);
   assert.deepEqual([...FROZEN_EXEMPTIONS], ["app/globals.css", "app/zh/games/[slug]/game.css", "components/ManagedContent.module.css", "components/PriceEvidencePages.module.css"]);
   const root = mkdtempSync(join(tmpdir(), "geosub-u1-css-"));
   try {

@@ -92,16 +92,28 @@ export default async function PricingListPage({
 
       <DbAiPricingClient products={products} locale={locale} canvas={canvas} initialCategory={category} showCategoryHeader={unifiedCanvas} />
       {category === "ai" && (locale === "zh" || locale === "en") && (
-        <Link
-          href={`/${locale}/tools/ai-plan-radar`}
-          data-gs-ui="card"
-          className="gs-listing-card mt-6"
-        >
-          <span className="flex items-center justify-between gap-3">
-            {locale === "zh" ? "AI 订阅套餐与额度规则雷达" : "AI plan and usage limit radar"}
-            <PublicIcon name="ArrowRight" size={16} className="shrink-0" />
-          </span>
-        </Link>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link
+            href={`/${locale}/tools/ai-plan-radar`}
+            data-gs-ui="card"
+            className="gs-listing-card mt-6"
+          >
+            <span className="flex items-center justify-between gap-3">
+              {locale === "zh" ? "AI 订阅套餐与额度规则雷达" : "AI plan and usage limit radar"}
+              <PublicIcon name="ArrowRight" size={16} className="shrink-0" />
+            </span>
+          </Link>
+          <Link
+            href={`/${locale}/tools/codex-reset`}
+            data-gs-ui="card"
+            className="gs-listing-card mt-6"
+          >
+            <span className="flex items-center justify-between gap-3">
+              {locale === "zh" ? "Codex 与 Antigravity 额度重置追踪" : "Codex and Antigravity quota resets"}
+              <PublicIcon name="ArrowRight" size={16} className="shrink-0" />
+            </span>
+          </Link>
+        </div>
       )}
     </div>
   );

@@ -1,0 +1,80 @@
+[
+  {
+    "id": "codex-rules-baseline",
+    "tool": "codex",
+    "kind": "rule_change",
+    "announcedAtUtc": "2026-12-13",
+    "reviewedAt": "2026-12-13",
+    "effectiveAtUtc": null,
+    "tiers": [
+      "Plus",
+      "Pro"
+    ],
+    "title": {
+      "zh": "自动重置、重置券与即时购买",
+      "en": "Automatic, banked and purchased resets"
+    },
+    "summary": {
+      "zh": "自动重置直接生效。至少一项受覆盖额度剩余低于 80% 时，可在 CLI 输入 /usage，选择 Redeem reset 兑换重置券。",
+      "en": "Automatic resets apply directly. When a covered allowance falls below 80% remaining, open /usage in the CLI and choose Redeem reset to use a banked reset."
+    },
+    "scopeNote": {
+      "zh": "官方重置仅覆盖指定账户和额度。仅部分 Plus 和 Pro 个人账户可购买即时重置。",
+      "en": "Each offer covers selected accounts and limits. Only some personal Plus and Pro accounts can buy instant resets."
+    },
+    "sources": [
+      {
+        "url": "https://help.openai.com/en/articles/20001498-how-resets-work-in-codex",
+        "label": "OpenAI Help"
+      },
+      {
+        "url": "https://openai.com/chatgpt/pricing/",
+        "label": "ChatGPT Plans"
+      }
+    ]
+  },
+  {
+    "id": "antigravity-rules-baseline",
+    "tool": "antigravity",
+    "kind": "rule_change",
+    "announcedAtUtc": "2026-12-13",
+    "reviewedAt": "2026-12-13",
+    "effectiveAtUtc": null,
+    "tiers": [
+      "Free",
+      "AI Plus",
+      "AI Pro",
+      "AI Ultra"
+    ],
+    "title": {
+      "zh": "各档刷新周期与模型组上限",
+      "en": "Refresh windows and model group limits"
+    },
+    "summary": {
+      "zh": "付费 Pro 和 Ultra 每 5 小时刷新，达到周上限后暂停。Free 和 Plus 每周刷新。使用 agy usage --json 查看各模型组额度。",
+      "en": "Paid Pro and Ultra refresh every five hours until the weekly cap. Free and Plus refresh weekly. Check each model group with agy usage --json."
+    },
+    "scopeNote": {
+      "zh": "同组模型共享额度。普通 Pro 试用额度和模型范围更小，部分设备赠送试用例外。Pro 和 Ultra 可选择超额使用 AI Credits。",
+      "en": "Models in a group share limits. Standard Pro trials have lower quotas and fewer models, with exceptions for eligible device bundles. Pro and Ultra can opt into AI credit overages."
+    },
+    "sources": [
+      {
+        "url": "https://antigravity.google/docs/plans/",
+        "label": "Antigravity Plans"
+      },
+      {
+        "url": "https://antigravity.google/docs/cli/commands/usage/",
+        "label": "CLI Usage"
+      },
+      {
+        "url": "https://antigravity.google/docs/cli/credits/",
+        "label": "AI Credits"
+      },
+      {
+        "url": "https://one.google.com/about/google-ai-plans/",
+        "label": "Google One"
+      }
+    ]
+  }
+]

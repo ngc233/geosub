@@ -102,11 +102,12 @@ export const ADMIN_HUBS: readonly AdminHubConfig[] = [
     shortLabel: "内容",
     href: "/admin/articles",
     keywords: "articles content navigation promotions 文章 内容 导航 推广",
-    also: ["/admin/content", "/admin/navigation", "/admin/promotions"],
+    also: ["/admin/content", "/admin/navigation", "/admin/promotions", "/admin/quota-resets"],
     subNav: [
       { label: "文章", href: "/admin/articles", keywords: "articles 指南 文章" },
       { label: "内容试点", href: "/admin/content", keywords: "content 发布 试点" },
       { label: "导航菜单", href: "/admin/navigation", keywords: "navigation 菜单" },
+      { label: "额度重置", href: "/admin/quota-resets", keywords: "quota reset codex antigravity tibo varun 额度 重置" },
       { label: "自营推广", href: "/admin/promotions", keywords: "promotions 推广" },
     ],
   },

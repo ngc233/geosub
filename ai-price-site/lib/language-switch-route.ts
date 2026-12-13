@@ -48,7 +48,7 @@ export function getLanguageSwitchHref(
     return withSiteLocale("/", nextLocale);
   }
 
-  const bilingualTool = relativePath === "/ip-check" || relativePath === "/tools/ai-plan-radar";
+  const bilingualTool = relativePath === "/ip-check" || ["/tools/ai-plan-radar", "/tools/codex-reset", "/tools/antigravity-reset"].includes(relativePath);
   if (bilingualTool && nextLocale !== "zh" && nextLocale !== "en") {
     return withSiteLocale("/", nextLocale);
   }

@@ -15,6 +15,7 @@ export type ProductGuideLinkItem = {
 };
 
 export type ProductInternalLinkCluster = {
+  tracker?: { href: string; title: string };
   guides: readonly ProductGuideLinkItem[];
   countryHubsHeading: string;
   countryHubs: readonly ProductInternalLinkItem[];
@@ -183,5 +184,12 @@ export function getProductInternalLinks(
   productSlug: string,
 ): ProductInternalLinkCluster | null {
   if (locale !== "zh" && locale !== "en") return null;
-  return internalLinksByProduct[productSlug]?.[locale] ?? null;
+  const cluster = internalLinksByProduct[productSlug]?.[locale];
+  if (productSlug !== "gemini" && productSlug !== "chatgpt") return cluster ?? null;
+  const codex = productSlug === "chatgpt";
+  const tracker = {
+    href: "/" + locale + "/tools/" + (codex ? "codex" : "antigravity") + "-reset",
+    title: (codex ? "Codex" : "Antigravity") + (locale === "zh" ? " 额度重置追踪" : " quota reset tracker"),
+  };
+  return { ...(cluster ?? { guides: [], countryHubsHeading: "", countryHubs: [], peersHeading: tracker.title, peers: [] }), tracker };
 }
