@@ -379,8 +379,18 @@
  .gs-public-unified .gs-home-map-stage { aspect-ratio:60/22; --gs-map-land-dot:var(--gs-map-land-dot-mobile); }
 
  .gs-public-unified .gs-home-bubble { position:static; white-space:normal; max-width:100%; padding:0; border:0; box-shadow:var(--gs-shadow-card); background:transparent; }
- .gs-public-unified .gs-home-products { flex-wrap:nowrap; overflow-x:auto; justify-content:start; }
- .gs-public-unified .gs-home-products .gs-home-product-pill { flex-shrink:0; }
+ .gs-public-unified .gs-home-products {
+   flex-wrap:nowrap;
+   overflow-x:auto;
+   justify-content:start;
+   scrollbar-width:none;
+   padding:var(--gs-space-6);
+   margin:calc(-1 * var(--gs-space-6));
+   /* Keep partially visible pills in the keyboard scroll target, without snapping touch swipes. */
+   scroll-padding-inline:calc(50% - var(--gs-space-6));
+ }
+ .gs-public-unified .gs-home-products::-webkit-scrollbar { display:none; }
+ .gs-public-unified .gs-home-products .gs-home-product-pill { flex-shrink:0; scroll-margin-inline:var(--gs-space-6); }
  .gs-public-unified .gs-home-recent-placeholder { display:none; }
  .gs-public-unified .gs-home-categories { gap:var(--gs-space-12); }
  .gs-public-unified .gs-home-game-category { grid-column:1 / -1; }

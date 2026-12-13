@@ -185,7 +185,7 @@ export default function BrandIcon({
           aria-hidden="true"
           className={`font-black tracking-normal ${appearance === "admin" ? "text-admin-text-secondary" : "text-zinc-700 dark:text-zinc-200"} ${sizeClass.text}`}
         >
-          {decorative ? null : initials}
+          {appearance === "public" ? initials : decorative ? null : initials}
         </span>
       )}
     </span>
