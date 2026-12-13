@@ -133,11 +133,13 @@ test("currency modal restores focus and the share trigger remains accessible", a
   await expect(page.getByRole("dialog")).toBeVisible();await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
-test("SSR shows real prices and original H1 without JavaScript; locked pages never opt in", async ({ browser, baseURL }) => {
+test("SSR shows real prices and original H1 without JavaScript; Chinese Plus uses Canvas", async ({ browser, baseURL }) => {
   const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();
   await page.goto(`${baseURL}${route}`);await expect(page.locator(".gs-plan-hero-price")).toContainText("642.60");
   await expect(page.locator("h1")).toHaveText("ChatGPT Pro 200 全球价格对比");
-  for(const path of ["/zh/ai-pricing/chatgpt/plus","/en/ai-pricing/chatgpt/pro","/en"]){await page.goto(`${baseURL}${path}`);await expect(page.locator(".gs-plan-scope")).toHaveCount(0);}
+  await page.goto(`${baseURL}/zh/ai-pricing/chatgpt/plus`);
+  await expect(page.locator(".gs-plan-scope")).toHaveCount(1);
+  for(const path of ["/en/ai-pricing/chatgpt/pro","/en"]){await page.goto(`${baseURL}${path}`);await expect(page.locator(".gs-plan-scope")).toHaveCount(0);}
   await context.close();
 });
 

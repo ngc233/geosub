@@ -34,7 +34,7 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "1fe06ffd321d73e85861459602684f9fca0c20c1d2b578366ee824549db5f704"
+    "candidate": "0c49af75580b43a9c244e598ae3ea9624e2e8f6aedd476dde89b2100654848d4"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
@@ -62,7 +62,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPage.tsx": {
     "retained": null,
-    "candidate": "0a3226a43871729136584bdf06c49f5d406c69ef8d8f41dbf0d4003678a4de0e"
+    "candidate": "94b25a2698c0a16b3eb01ec3e0069ad0b8f69b32c7d69000b05205d29e82ecaf"
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,
@@ -70,7 +70,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/plan-canvas.ts": {
     "retained": null,
-    "candidate": "08f719c902d649c0fedefd377615db2fccb37cec35e8afc8f81a9ecfb327394e"
+    "candidate": "1c24d8b8aea4189840630769a5807dc607917d731a56f4633e682776e9d5c160"
   }
 };
 const url = new URL(process.env.GEOSUB_VERSION_UPGRADE_DATABASE_URL);

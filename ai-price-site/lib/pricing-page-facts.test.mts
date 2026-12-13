@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { planDistribution, planKeycapPrice } from "./plan-canvas.ts";
+import { buildPricingStructuredData } from "./pricing-seo.ts";
+import { getPlanBillingContent } from "./plan-billing-content.ts";
 import { getPricingPagePlan, getCountryPricingPlans, getPricePositionPlan } from "./pricing-page-facts.ts";
 import { getDefaultPlanRegions, getPlanStats, type ProductPlan, type RegionPrice } from "./public-pricing-model.ts";
 import { getCountryPagePilot, getCountryPageCopy } from "./country-page-pilot.ts";
@@ -14,15 +17,55 @@ function plan(regions: RegionPrice[], name = "Plus"): ProductPlan {
   return { slug: "plus", name, billing: "monthly", regions };
 }
 
-test("Chinese Plus chart counts the same 39 iOS regions as its table with the retained copy", () => {
-  const source = plan([...Array.from({ length: 39 }, (_, i) => row(`I${i}`)), ...Array.from({ length: 10 }, (_, i) => row(`W${i}`, "web", 1))]);
-  const content = getPricingPagePlan(source, "/zh/ai-pricing/chatgpt/plus");
-  assert.equal(content, source);
-  const chart = getPricePositionPlan(content);
-  assert.equal(chart.regions.length, 39);
-  assert.deepEqual(chart.regions.map(r => r.code), getDefaultPlanRegions(source).map(r => r.code));
-  assert.equal(getPlanStats(chart).minRegion.priceUsd, 20);
+test("Chinese Plus shares 39 iOS regions across copy, chart, keycap, Dataset and FAQ", () => {
+  const path = "/zh/ai-pricing/chatgpt/plus";
+  const ios = Array.from({ length: 39 }, (_, i) => ({
+    ...row(i ? `I${i}` : "US"), lastCheckedAt: "2026-12-11",
+  }));
+  const web = Array.from({ length: 10 }, (_, i) => ({
+    ...row(`W${i}`, "web", 1), lastCheckedAt: "2026-12-12",
+  }));
+  const source = plan([...web, ...ios]);
+  const view = getPricingPagePlan(source, path);
+  assert.deepEqual(view.regions.map(r => r.code), ios.map(r => r.code));
+  assert.equal(getPlanStats(view).minRegion.priceUsd, 20);
+  const chart = planDistribution(view);
+  assert.deepEqual(chart.rows, planDistribution(getPricePositionPlan(view)).rows);
+  assert.equal(chart.rows.length, 39);
+  assert.equal(chart.lowest.priceUsd, 20);
+  assert.equal(chart.us?.priceUsd, 20);
+  assert.equal(chart.cheaper, 0);
+  const regions = getDefaultPlanRegions(source);
+  assert.deepEqual(regions, ios);
+  assert.deepEqual(planKeycapPrice(regions), { minUsd: 20, hasDiscount: false });
+
+  const product = { slug: "chatgpt", name: "ChatGPT", category: "ai" as const, brand: "OpenAI",
+    description: "", updatedAt: "2026-12-12", defaultPlan: "plus", plans: [source] };
+  const copy = getPlanSearchIntentCopy({ locale: "zh", displayName: "ChatGPT Plus", productName: product.name,
+    regionCount: view.regions.length, lowestCountry: chart.lowest.country, lowestPrice: `$${chart.lowest.priceUsd.toFixed(2)}`,
+    content: getProductEditorialContent("zh", "chatgpt", "plus") });
+  assert.ok(copy);
+  const billing = getPlanBillingContent({ locale: "zh", productSlug: product.slug, plan: view });
+  assert.ok(billing);
+  const [dataset, faq] = buildPricingStructuredData({ locale: "zh", path, product, plan: view,
+    title: "ChatGPT Plus 全球价格对比", description: copy.description, faqs: billing.faqs })["@graph"];
+  assert.deepEqual(dataset.spatialCoverage, ios.map(r => ({ "@type": "Place", name: r.country, identifier: r.code })));
+  assert.match(String(dataset.description), /39/);
+  assert.match(String(dataset.description), /\$20/);
+  assert.doesNotMatch(JSON.stringify(dataset), /\$1[."]/);
+  assert.match(JSON.stringify(dataset.variableMeasured), /App Store/);
+  assert.equal(dataset.dateModified, "2026-12-11");
+  assert.deepEqual(faq.mainEntity, billing.faqs.map(({q, a}) => ({
+    "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a },
+  })));
   assert.equal(source.regions.length, 49);
+});
+
+test("keycaps handle missing prices, Web fallback and missing US independently", () => {
+  const price = (rows: RegionPrice[]) => planKeycapPrice(getDefaultPlanRegions(plan(rows)));
+  assert.deepEqual(price([]), { minUsd: null, hasDiscount: false });
+  assert.deepEqual(price([row("US", "web", 8), row("CA", "web", 6)]), { minUsd: 6, hasDiscount: true });
+  assert.deepEqual(price([row("CA"), row("US", "web", 30)]), { minUsd: 20, hasDiscount: false });
 });
 
 test("49 source rows yield the same 39 iOS rows in copy, stats and table", () => {
@@ -37,10 +80,10 @@ test("49 source rows yield the same 39 iOS rows in copy, stats and table", () =>
   assert.equal(source.regions.length, 49);
 });
 
-test("Chinese Plus retains its original copy input on the canonical path and trailing slash", () => {
+test("Chinese Plus filters mixed prices on the canonical path and trailing slash", () => {
   const source = plan([row("US"), row("US", "web", 1)]);
-  assert.equal(getPricingPagePlan(source, "/zh/ai-pricing/chatgpt/plus"), source);
-  assert.equal(getPricingPagePlan(source, "/zh/ai-pricing/chatgpt/plus/"), source);
+  assert.deepEqual(getPricingPagePlan(source, "/zh/ai-pricing/chatgpt/plus").regions, [source.regions[0]]);
+  assert.deepEqual(getPricingPagePlan(source, "/zh/ai-pricing/chatgpt/plus/").regions, [source.regions[0]]);
   assert.equal(getPricingPagePlan(source, "/zh/ai-pricing/chatgpt/pro").regions.length, 1);
 });
 

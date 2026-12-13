@@ -187,10 +187,6 @@ export function getPlanBillingContent({
     productSlug === "chatgpt" &&
     ["go", "plus", "pro-5x", "pro", "pro-500"].includes(plan.slug)
   ) {
-    // Keep /zh/ai-pricing/chatgpt/plus unchanged during active zh-plus-region-entry-v8 experiment.
-    if (locale === "zh" && plan.slug === "plus") {
-      return null;
-    }
     return chatgptAppStoreBilling[locale];
   }
   return productSlug === "claude" && plan.slug === "pro" ? claudeProBilling[locale] : null;

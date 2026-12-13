@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { SubscriptionProduct, ProductPlan } from "../lib/public-pricing-model";
+import { getDefaultPlanRegions, type SubscriptionProduct, type ProductPlan } from "../lib/public-pricing-model";
 import type { PlanAffordabilityRow } from "../lib/affordability";
 import type { ExchangeRateSnapshot } from "../lib/exchange-rates";
 import type { getProductEditorialContent } from "../lib/product-editorial-content";
 import type { PlanBillingContent } from "../lib/plan-billing-content";
 import type { PlanAvailabilityResolution } from "../lib/plan-availability-state";
-import { planWorkHours, planIncomeSources, planDistribution } from "../lib/plan-canvas";
+import { planWorkHours, planIncomeSources, planDistribution, planKeycapPrice } from "../lib/plan-canvas";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import { getCoreGuideDefinition } from "../lib/core-guide-content";
 import { getProductInternalLinks } from "../lib/product-internal-links";
@@ -106,27 +106,25 @@ export default function PlanCanvasPage({
         ? getPlanDisplayName(product.name, option.name)
         : getChinesePlanDisplayName(product.name, option.name);
     const label = getPlanTabLabel(product.name, optDisplay);
-    if (!option.regions.length) {
+    const defaultRegions = getDefaultPlanRegions(option);
+    const price = planKeycapPrice(defaultRegions);
+    if (price.minUsd === null) {
       return {
         slug: option.slug,
         label,
         href: null,
-        minUsd: null,
-        hasDiscount: false,
+        ...price,
         disabledHint:
           option.priceStatus === "pending"
             ? copy.plan.disabledPending
             : copy.plan.disabledUnavailable,
       };
     }
-    const minUsd = Math.min(...option.regions.map((region) => region.priceUsd));
-    const usRegion = option.regions.find((region) => region.code.toUpperCase() === "US");
     return {
       slug: option.slug,
       label,
       href: getPricingPlanPath(locale, categoryKey, product.slug, option.slug),
-      minUsd,
-      hasDiscount: Boolean(usRegion && minUsd < usRegion.priceUsd),
+      ...price,
     };
   });
 

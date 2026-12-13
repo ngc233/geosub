@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { registerChatGptFixture } from "./helpers/chatgpt-fixture";
 import { startHomepageFixtureServer } from "./helpers/homepage-fixture-server";
 test.use({launchOptions:{ignoreDefaultArgs:["--hide-scrollbars"]}});
 const evidence=process.env.GEOSUB_V2_EVIDENCE || "/tmp/geosub-v2-evidence";
-const baseline=process.env.GEOSUB_V2_BASELINE || "http://127.0.0.1:3142";
 const sample="http://127.0.0.1:3144/zh";
 test.beforeEach(async({context})=>{
   mkdirSync(evidence,{recursive:true});
@@ -28,35 +28,6 @@ for(const width of [1280,390])for(const colorScheme of ["light","dark"] as const
       const group=page.getByRole("contentinfo").getByRole("button",{name:"展开指南"});await group.scrollIntoViewIfNeeded();await expect(group).toHaveAttribute("aria-expanded","false");await group.click();await expect(group).toHaveAttribute("aria-expanded","true");
     }else{
       await expect(page.getByRole("navigation",{name:"主导航"}).locator('[aria-current="page"]')).toHaveCount(0);
-    }
-  });
-  test(`locked ${width} ${colorScheme}: Chinese Plus route outside the rollout is pixel-identical`,async({browser},testInfo)=>{
-    test.skip(testInfo.project.name !== "local-chrome-acceptance", "Pixel comparison requires the separately retained main preview; run playwright.chrome.config.ts locally.");
-    for(const route of ["/zh/ai-pricing/chatgpt/plus"]){
-      const values=[];
-      for(const origin of [baseline,"http://127.0.0.1:3143"]){
-        const context=await browser.newContext({viewport:{width,height:width===390?844:720},colorScheme,reducedMotion:"reduce"});
-        await context.route("**/*",r=>["127.0.0.1","localhost"].includes(new URL(r.request().url()).hostname)?r.continue():r.abort());
-        const p=await context.newPage();await p.goto(origin+route,{waitUntil:"networkidle"});await p.evaluate(()=>document.fonts.ready);
-        const name=route.startsWith("/en/")?"en-plus":"plus";const stage=origin===baseline?"baseline":"v2";
-        const text=await p.locator("main").first().innerText();
-        const meta=await p.evaluate(()=>({title:document.title,description:document.querySelector('meta[name="description"]')?.getAttribute("content"),h1:[...document.querySelectorAll("h1")].map(x=>x.textContent)}));
-        const links=await p.locator("header a,footer a").evaluateAll(nodes=>nodes.map(node=>({text:node.textContent,href:node.getAttribute("href"),rel:node.getAttribute("rel")})));
-        const images=[];
-        const header=p.getByRole("banner");await header.scrollIntoViewIfNeeded();images.push(await header.screenshot({path:path.join(evidence,`${name}-${stage}-banner-${width}-${colorScheme}.png`),animations:"disabled"}));
-        // Tall locator screenshots resize the viewport and can move sticky chrome/scrollbars.
-        // Fixed viewport slices cover the complete footer without changing the layout viewport.
-        const footer=p.getByRole("contentinfo");
-        const top=await footer.evaluate(el=>el.getBoundingClientRect().top+scrollY);
-        for(const slice of ["start","end"]){
-          await p.evaluate(({top,slice})=>window.scrollTo({top:slice==="start"?top-64:document.documentElement.scrollHeight,behavior:"instant"}),{top,slice});
-          await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-          images.push(await p.screenshot({path:path.join(evidence,`${name}-${stage}-footer-${slice}-${width}-${colorScheme}.png`),animations:"disabled"}));
-        }
-        values.push({text,meta,links,images});await context.close();
-      }
-      expect(values[1].text).toEqual(values[0].text);expect(values[1].meta).toEqual(values[0].meta);expect(values[1].links).toEqual(values[0].links);
-      for(let i=0;i<values[0].images.length;i++)expect(values[1].images[i].equals(values[0].images[i]),`${route} ${i}: PNG bytes`).toBe(true);
     }
   });
   test(`controls ${width} ${colorScheme}: shared state, keyboard and disclosure`,async({page},testInfo)=>{
@@ -368,4 +339,23 @@ for(const route of ["/zh","/zh/ai-pricing"]) test(`round5 global header feedback
  else await expect(nav.locator('[aria-current="page"]')).toHaveText('数字订阅');
  await page.emulateMedia({reducedMotion:'reduce'});await drop.click();
  const open=nav.locator('.gs-popover[data-open="true"]');expect(await open.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');
+});
+
+test.describe("Chinese Plus uses the shared public chrome", () => {
+  registerChatGptFixture();
+  for (const width of [1280, 390]) for (const colorScheme of ["light", "dark"] as const) {
+    test(`Plus navigation ${width} ${colorScheme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/zh/ai-pricing/chatgpt/plus");
+      await expect(page.locator(".gs-public-unified.gs-plan-scope")).toBeVisible();
+      await expect(page.locator("header.gs-header")).toBeVisible();
+      await expect(page.locator("footer.gs-footer")).toBeVisible();
+      if (width === 390) await page.getByRole("button", { name: "打开菜单" }).click();
+      const nav = page.getByRole("navigation", { name: width === 390 ? "手机导航" : "主导航", exact: true });
+      for (const path of ["countries", "price-history", "ip-check"]) {
+        await expect(nav.locator(`a[href="/zh/${path}"]`)).toBeVisible();
+      }
+    });
+  }
 });

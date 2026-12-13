@@ -19,10 +19,8 @@ export function isUnifiedPublicLocale(
   );
 }
 
-/** Keep the Chinese Plus shell separate from the rollout; all primary unified locales use the unified public style. */
 export function usesUnifiedPublicStyle(pathname: string): boolean {
   const path = pathname.split(/[?#]/)[0].replace(/\/+$/, "");
-  if (path === "/zh/ai-pricing/chatgpt/plus") return false;
   return unifiedPublicLocales.some(
     (locale) => path === `/${locale}` || path.startsWith(`/${locale}/`),
   );

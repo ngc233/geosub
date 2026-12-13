@@ -763,6 +763,7 @@
 .gs-public-unified .gs-pricing-navigation > div { display: block; }
 .gs-public-unified .gs-pricing-navigation > div > button { background: var(--gs-surface); border-color: var(--gs-border); border-radius: var(--gs-radius-control); box-shadow: var(--gs-shadow-card); }
 .gs-public-unified .gs-pricing-navigation [role="menu"] { border-color: var(--gs-border); border-radius: var(--gs-radius-control); background: var(--gs-surface); }
+.gs-public-unified.gs-plan-scope .gs-pricing-navigation .text-zinc-400 { color: var(--gs-text-muted); }
 .gs-public-unified .gs-pricing-navigation .gs-product-sidebar-scroll a:focus-visible { outline-offset: calc(-1 * var(--gs-focus-width)); }
 @media (min-width: 1280px) {
   .gs-public-unified .gs-pricing-layout { max-width: calc(var(--gs-max-content-width) + 2 * var(--gs-desktop-page-padding) + 13rem + var(--gs-space-24)); grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gs-space-24); }
