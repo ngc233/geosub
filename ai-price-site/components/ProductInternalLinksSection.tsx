@@ -13,6 +13,12 @@ export default function ProductInternalLinksSection({
 }) {
   return (
     <section className="gs-internal-links" aria-label={cluster.peersHeading}>
+      {cluster.tracker && (
+        <Link href={cluster.tracker.href} className="gs-canvas-pilot-card">
+          <strong>{cluster.tracker.title}</strong>
+          <PublicIcon name="ArrowRight" size={16} />
+        </Link>
+      )}
       {showGuides && cluster.guides.length > 0 ? (
         <div className="gs-internal-links-group">
           <div className="gs-canvas-section-head">
@@ -34,7 +40,7 @@ export default function ProductInternalLinksSection({
         </div>
       ) : null}
 
-      <div className="gs-internal-links-group">
+      {cluster.countryHubs.length > 0 && <div className="gs-internal-links-group">
         <div className="gs-canvas-section-head">
           <h2>{cluster.countryHubsHeading}</h2>
         </div>
@@ -52,9 +58,9 @@ export default function ProductInternalLinksSection({
             </Link>
           ))}
         </div>
-      </div>
+      </div>}
 
-      <div className="gs-internal-links-group">
+      {cluster.peers.length > 0 && <div className="gs-internal-links-group">
         <div className="gs-canvas-section-head">
           <h2>{cluster.peersHeading}</h2>
         </div>
@@ -72,7 +78,7 @@ export default function ProductInternalLinksSection({
             </Link>
           ))}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

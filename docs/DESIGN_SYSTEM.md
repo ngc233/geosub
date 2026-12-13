@@ -132,7 +132,7 @@ node scripts/public-design-tokens.cjs --check
 
 ### 5.1 从当前清单迁移到完整检查
 
-基线的 `STYLE_FILES` 登记 14 份。UI-02C 的验收目标为 **17 份受检 + 4 份冻结豁免**。以下数量是迁移基线，新增已登记的合规样式后可以增长。先将相对 `app/` 的脚本路径归一到前端项目根，再递归核对 `app/`、`components/` 和 `public/`。出现未登记 CSS 时 `--check` 必须失败并报告路径。
+基线的 `STYLE_FILES` 登记 14 份。T-05A 登记后为 **18 份受检 + 4 份冻结豁免**。以下数量是迁移基线，新增已登记的合规样式后可以增长。先将相对 `app/` 的脚本路径归一到前端项目根，再递归核对 `app/`、`components/` 和 `public/`。出现未登记 CSS 时 `--check` 必须失败并报告路径。
 
 | 分类 | 相对前端项目根的文件 |
 | --- | --- |
@@ -140,6 +140,7 @@ node scripts/public-design-tokens.cjs --check
 | 4 份地区与列表 | `app/public-country.css`、`app/public-country-index.css`、`app/public-product-country.css`、`app/public-listing.css` |
 | 6 份辅助与兼容 | `app/public-auxiliary-article.css`、`app/public-auxiliary-contact.css`、`app/public-auxiliary-evidence.css`、`public/styles/v7-auxiliary-tools.css`、`public/styles/v7-auxiliary-states.css`、`app/en/public-english.css` |
 | UI-02C 新纳入 3 份 | `app/public-ip-check.css`、`app/public-ai-plan-radar.css`、`app/zh/games/games.css` |
+| T-05A 新纳入 1 份 | `app/public-quota-reset.css` |
 | 仅限 4 份冻结豁免 | `app/globals.css`、`app/zh/games/[slug]/game.css`、`components/ManagedContent.module.css`、`components/PriceEvidencePages.module.css` |
 
 豁免只针对既有路径的扫描分类，禁止借道加入新页面规则。逐个检查逗号分组中的选择器，首个类名必须精确匹配 `.gs-public-unified`。同元素用 `.gs-public-unified.gs-radar`，后代用 `.gs-public-unified .gs-radar-card`。拒绝 `.gs-public-unified-fake`。关键帧步骤不按元素选择器处理。除生成的 Token 外，不允许字面量颜色（含变量回退色）、字面量字号或非变量阴影。

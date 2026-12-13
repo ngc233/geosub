@@ -590,6 +590,7 @@ export default function Header({
   const unifiedCanvasLocale: CanvasLocale = resolveCanvasLocale(currentLocaleCode);
   const guideExtrasByLocale: Record<CanvasLocale, NonNullable<NavItem["children"]>> = {
     zh: [
+      { name: "AI 额度重置追踪", href: "/tools/codex-reset", description: "查看 Codex 与 Antigravity 额度规则并设置倒计时。" },
       {
         name: "工具测评",
         href: "/guides/tool-review",
@@ -624,6 +625,7 @@ export default function Header({
       },
     ],
     en: [
+      { name: "AI Quota Reset Tracker", href: "/tools/codex-reset", description: "Check Codex and Antigravity limits and set a timer." },
       {
         name: "Tool Review",
         href: "/guides/tool-review",
