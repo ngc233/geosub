@@ -315,3 +315,18 @@ test("store comparisons and shared summaries make no payment, card or account gu
     assert.doesNotMatch(readFileSync(resolve(siteDir, path), "utf8"), prohibitedClaims, path);
   }
 });
+
+test("IP verdict bars retain a visible localized risk label and promotions use Canvas controls", () => {
+  const client = readFileSync(resolve(siteDir, "components/IpCheckClient.tsx"), "utf8");
+  const banner = readFileSync(resolve(siteDir, "components/IpCheckPromoBanner.tsx"), "utf8");
+  const guide = readFileSync(resolve(siteDir, "components/IpGuidePage.tsx"), "utf8");
+  const label = client.match(/<strong className="gs-ip-verdict-title">([\s\S]*?)<\/strong>/)?.[1] ?? "";
+  assert.match(label, /assessment\.riskLabelEn/);
+  assert.match(label, /assessment\.riskLabelZh/);
+  assert.match(banner, /className="gs-public-unified gs-ip-pricing-strip"/);
+  assert.match(banner, /legacy\?: boolean/);
+  for (const source of [client, banner, guide]) {
+    assert.doesNotMatch(source, /gs-ip-(?:legacy-)?accent-btn/);
+    assert.match(source, /rel="sponsored noopener noreferrer"\s+data-gs-ui="button"\s+data-gs-variant="primary"/);
+  }
+});

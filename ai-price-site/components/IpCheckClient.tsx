@@ -488,7 +488,7 @@ export default function IpCheckClient({
           target="_blank"
           rel="sponsored noopener noreferrer"
           data-gs-ui="button"
-          className="gs-ip-accent-btn"
+          data-gs-variant="primary"
         >
           <span>{isEn ? "Get US VPN (From ¥19.9)" : "获取美区 VPN（券后 ¥19.9 起）"}</span>
           <PublicIcon name="ExternalLink" size={16} />

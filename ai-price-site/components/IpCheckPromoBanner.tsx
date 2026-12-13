@@ -11,7 +11,6 @@ import {
 
 export default function IpCheckPromoBanner({
   locale,
-  legacy = false,
   placement = "pricing_card_banner",
 }: {
   locale: "zh" | "en";
@@ -25,8 +24,8 @@ export default function IpCheckPromoBanner({
 
   return (
     <aside
-      data-gs-ui={legacy ? undefined : "card"}
-      className={legacy ? "gs-ip-pricing-strip-legacy" : "gs-ip-pricing-strip"}
+      data-gs-ui="card"
+      className="gs-public-unified gs-ip-pricing-strip"
       aria-label={isEn ? "US native VPN & IP check notice" : "美区原生 VPN 与 IP 自检提示"}
     >
       <div className="gs-ip-pricing-strip-copy">
@@ -45,8 +44,7 @@ export default function IpCheckPromoBanner({
           buttonKey={isOverview ? "overview_banner_ip_check" : "pricing_banner_ip_check"}
           placement={placement}
           source="ip_check_promo_banner"
-          data-gs-ui={legacy ? undefined : "button"}
-          className={legacy ? "gs-ip-legacy-ghost-btn" : "gs-ip-strip-btn"}
+          data-gs-ui="button"
         >
           <span>{isEn ? "Check IP" : "自检 IP"}</span>
         </TrackedLink>
@@ -57,8 +55,8 @@ export default function IpCheckPromoBanner({
           eventName={isOverview ? "IP Partner Click (Overview Banner)" : "IP Partner Click (Pricing Banner)"}
           target="_blank"
           rel="sponsored noopener noreferrer"
-          data-gs-ui={legacy ? undefined : "button"}
-          className={legacy ? "gs-ip-legacy-accent-btn" : "gs-ip-accent-btn gs-ip-strip-btn"}
+          data-gs-ui="button"
+          data-gs-variant="primary"
         >
           <span>{isEn ? "Get US VPN (From ¥19.9)" : "获取美区 VPN（券后 ¥19.9 起）"}</span>
           <PublicIcon name="ExternalLink" size={16} />
