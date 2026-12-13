@@ -154,3 +154,13 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - 产品负责人原话为“(Recommended) 把纯 Web 高端上限从 3.5x 微调到 4.0x 放行 Spotify（+34 条 URL），然后直接拆双 PR 推送”。
 - 批准范围仅限将纯 Web 的高端异常阈值由套餐中位数的 `3.5x` 调至 `4.0x`，以容纳丹麦 Spotify Family 的官方含税月费 `DKK 229`。按受保护文件隔离规则推送政策与发布两个新分支到 `origin`，各建一个指向 `main` 的 PR，并查询 GitHub Checks。 [REQ]
 - 本条范围不包括 App Store 价格门禁、合并 PR、生产网站或采集器部署、生产数据写入或提交 IndexNow。 [BND]
+
+### 2026-12-12 中文 ChatGPT Plus 主动终止 V8 分流并统一至 PlanCanvasPage
+
+- 产品负责人在 2026-12-12 会话中的原话为“批准单独开一个 V8 任务把它也统一到 PlanCanvasPage，我觉得还得给我门目前线上的风格定一个名字，以后以这个为准”。
+- 2026-11-23 批准在 `/zh/ai-pricing/chatgpt/plus` 开展站内 50/50 首屏地区查价实验 [`zh-plus-region-entry-v8`](../ai-price-site/docs/seo/zh-plus-region-entry-v8.md)。首次生产分组时间以对应发布回执为准。2026-12-12 产品负责人按产品决策主动终止分流，未判定胜负（`no_conclusion`）。 [REQ]
+- 停止新增实验分组，恢复该路由的标准 `page_view` 访问统计。用户同意统计时，每次有效访问只记录一次，拒绝时不记录。 [REQ]
+- 将历史冻结的旧模板和视觉外壳切换至 GeoSub Canvas，使用 `PlanCanvasPage` 和统一顶底栏。保留 2026-11-23 已结算解锁的 Bing 价格意图标题、描述摘要、H1 与首屏核心价格承诺。 [REQ]
+- 按 [PRODUCT.md](PRODUCT.md) 与 [SEO_POLICY.md 第 1 节](SEO_POLICY.md#1-原则) 的单一事实来源原则，取消该路径在事实层跳过默认计费平台过滤的特判。每个套餐先用 `getDefaultPlanRegions` 选取单一默认计费平台的地区数据，首屏统计、套餐切换键帽、地区价格表、价格分布图、购买力工时及 `Dataset`、`FAQPage` 结构化数据均使用该套餐的同一份数据。 [REQ]
+- 不得将 V8 登记为任一版本统计显著胜出或实验验收成功。保留原 URL、自引用 canonical、hreflang 和 robots `index, follow`，不改变 sitemap 预算、套餐推广名单或其他产品的模板边界。 [BND]
+- `UI-04A` 仅登记政策，不改前台实现。代码切换、统计恢复、回退指纹配对及实验文档归档由后续独立 PR `UI-04B` 执行。生产生效时间以实际发布回执为准。本次不授权生产数据库写入、自动合并 PR、生产部署或提交 IndexNow。 [BND]
