@@ -6,6 +6,7 @@
     "node": ">=22 <23"
   },
   "scripts": {
+    "monitor:quota-resets": "node --conditions=react-server --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-quota-reset-monitor.mts",
     "dev": "next dev",
     "build": "next build",
     "check:local": "node scripts/check-local-env.cjs",
