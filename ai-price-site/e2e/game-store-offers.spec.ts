@@ -43,7 +43,7 @@ for (const width of [1280, 390, 320]) {
       const mobile = width < 768;
       test.use({ viewport: { width, height: mobile ? 844 : 720 }, colorScheme, hasTouch: mobile });
 
-      test("the same menu opens and highlights the game, stays out of Plus, and uses localized href on English", async ({
+      test("the same menu opens and highlights the game, includes Chinese Plus, and uses localized href on English", async ({
         page,
       }) => {
         const navigation = page.getByRole("navigation", {
@@ -135,9 +135,10 @@ for (const width of [1280, 390, 320]) {
         await expect(page).toHaveURL(new RegExp(`${overview}$`));
 
         expect((await page.goto("/zh/ai-pricing/chatgpt/plus"))?.status()).toBe(200);
-        await expect(
-          page.locator("header").first().locator(`a[href="${overview}"], a[href="${path}"]`),
-        ).toHaveCount(0);
+        await expect(page.locator("header.gs-header")).toBeVisible();
+        await openMenu();
+        await expect(gameLink()).toHaveAttribute("href", overview);
+        await expect(gameLink()).not.toHaveAttribute("aria-current", "page");
 
         expect((await page.goto("/en"))?.status()).toBe(200);
         await expect(

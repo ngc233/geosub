@@ -1,9 +1,8 @@
 import { getDefaultPlanRegions, getPlanFreshness, type ProductPlan } from "./public-pricing-model.ts";
 import { getActiveSeoExperimentLock } from "./seo-experiment-locks.ts";
 
-// The approved Chinese Plus copy continues to use its original plan input.
 export function getPricingPagePlan(plan: ProductPlan, canonicalPath: string): ProductPlan {
-  if (canonicalPath.replace(/\/+$/, "") === "/zh/ai-pricing/chatgpt/plus" || getActiveSeoExperimentLock(canonicalPath)) {
+  if (getActiveSeoExperimentLock(canonicalPath)) {
     return plan;
   }
   const regions = getDefaultPlanRegions(plan)

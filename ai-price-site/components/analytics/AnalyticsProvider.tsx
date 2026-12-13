@@ -4,22 +4,10 @@ import { Suspense, useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   ANALYTICS_CONSENT_GRANTED,
-  ANALYTICS_CONSENT_CHANGE_EVENT,
-  readAnalyticsConsent,
   hasAnalyticsConsent,
 } from "../../lib/analytics-consent";
 import { getAnalyticsSessionId } from "../../lib/client-analytics-session";
 import { useAnalyticsConsent } from "./useAnalyticsConsent";
-
-import {
-  enrollWithPlusVisitorLock,
-  PLUS_BASELINE_PATH,
-  PLUS_REGION_EXPERIMENT,
-  setPlusVariant,
-  variantForVisitor,
-} from "../../lib/plus-region-experiment";
-import { startPlusBaseline } from "../../lib/plus-region-baseline";
-import { version as buildVersion } from "../../package.json";
 
 type TrackPayload = {
   eventId?: string;
@@ -89,11 +77,7 @@ function sendEvent(payload: TrackPayload) {
     });
 
     if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-      // The endpoint parses JSON from the request body. A string keeps Plus
-      // beacons inline when WebKit queues multiple events during a lookup.
-      const beaconBody = payload.pagePath === PLUS_BASELINE_PATH
-        ? body
-        : new Blob([body], { type: "application/json" });
+      const beaconBody = new Blob([body], { type: "application/json" });
       const sent = navigator.sendBeacon("/api/events", beaconBody);
 
       if (sent) {
@@ -119,78 +103,8 @@ function AnalyticsInner() {
   const searchParams = useSearchParams();
   const { consent } = useAnalyticsConsent();
   const lastPathRef = useRef("");
-  const initialDocument = useRef(true);
 
   useEffect(() => {
-    if (pathname !== PLUS_BASELINE_PATH) {
-      initialDocument.current = false;
-      return;
-    }
-    let cancelled = false;
-    let stop: ((record: boolean) => void) | undefined;
-    let reported = false;
-    let withdrawn = false;
-    const eligible = readAnalyticsConsent() === ANALYTICS_CONSENT_GRANTED;
-    const readVisitor = () => document.cookie.split("; ").find(c => c.startsWith("geosub_anon_id="))?.slice("geosub_anon_id=".length);
-    function sync() {
-      if (cancelled) return;
-      if (!hasAnalyticsConsent() || readAnalyticsConsent() !== ANALYTICS_CONSENT_GRANTED) {
-        if (eligible) withdrawn = true;
-        setPlusVariant(null);
-        stop?.(false);
-        stop = undefined;
-      }
-      if (reported || !hasAnalyticsConsent()) return;
-      reported = true;
-      const base = { pagePath: PLUS_BASELINE_PATH, pageTitle: document.title, locale: "zh", referrer: document.referrer };
-      if (!eligible || !crypto.randomUUID) {
-        sendEvent({ ...base, eventKey: "page_view", eventName: "Page View", source: "frontend_auto",
-          metadata: { path: PLUS_BASELINE_PATH, eligible_at_entry: false } });
-        return;
-      }
-      function enroll(allowAssignment: boolean) {
-        if (cancelled || withdrawn || readAnalyticsConsent() !== ANALYTICS_CONSENT_GRANTED) return;
-        if (allowAssignment && !readVisitor()) {
-          const secure = location.protocol === "https:" ? "; Secure" : "";
-          document.cookie = "geosub_anon_id=" + crypto.randomUUID() + "; Path=/; Max-Age=31536000; SameSite=Lax" + secure;
-        }
-        const visitorId = readVisitor();
-        const variant = allowAssignment ? variantForVisitor(visitorId) : null;
-        const sessionId = getAnalyticsSessionId();
-        stop = startPlusBaseline((eventKey, fields, eventId) => {
-          sendEvent({ ...base, eventId, eventKey, sessionId,
-            eventName: eventKey === "page_view" ? "Page View" : eventKey,
-            source: eventKey === "page_view" ? "frontend_auto" : "plus_region_baseline",
-            metadata: { ...fields, path: PLUS_BASELINE_PATH, visitor_id: visitorId, build_version: buildVersion,
-              ...(variant ? { experiment_id: PLUS_REGION_EXPERIMENT, variant } : {}) } });
-        }, initialDocument.current);
-        setPlusVariant(variant);
-        initialDocument.current = false;
-      }
-      // Serialize first entry across tabs where Web Locks are available.
-      if (readVisitor()) {
-        enroll(true);
-      } else {
-        void enrollWithPlusVisitorLock(navigator.locks, enroll);
-      }
-    }
-    const onVisible = () => { if (!document.hidden) sync(); };
-    queueMicrotask(sync);
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pageshow", sync);
-    window.addEventListener(ANALYTICS_CONSENT_CHANGE_EVENT, sync);
-    return () => {
-      cancelled = true;
-      setPlusVariant(null);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pageshow", sync);
-      window.removeEventListener(ANALYTICS_CONSENT_CHANGE_EVENT, sync);
-      stop?.(hasAnalyticsConsent());
-    };
-  }, [pathname]);
-
-  useEffect(() => {
-    if (pathname === PLUS_BASELINE_PATH) { lastPathRef.current = ""; return; }
     if (
       consent !== ANALYTICS_CONSENT_GRANTED ||
       !pathname ||

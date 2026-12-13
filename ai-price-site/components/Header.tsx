@@ -729,8 +729,7 @@ export default function Header({
         })
     : rawBaseNavItems;
   const discoveryLabels = discoveryLabelsByLocale[unifiedCanvasLocale];
-  const discoveryItems: NavItem[] = isUnifiedPublicLocale(currentLocaleCode)
-    && pathname !== "/zh/ai-pricing/chatgpt/plus" ? [
+  const discoveryItems: NavItem[] = isUnifiedPublicLocale(currentLocaleCode) && unified ? [
       { href: "/countries", name: discoveryLabels.countries, match: ["/countries"] },
       { href: "/price-history", name: discoveryLabels.history, match: ["/price-history"] },
       ...(currentLocaleCode === "zh" || currentLocaleCode === "en"

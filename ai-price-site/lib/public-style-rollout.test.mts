@@ -13,8 +13,11 @@ test("public language switcher exposes only the 6 unified primary locales while 
   assert.equal(unifiedPublicLocales.length, 6);
 });
 
-test("unified public style rollout covers zh (except Plus experiment), en, zh-tw, ja, ko, and es", () => {
+test("unified public style rollout covers zh, en, zh-tw, ja, ko, and es", () => {
   for (const route of [
+    "/zh/ai-pricing/chatgpt/plus",
+    "/zh/ai-pricing/chatgpt/plus/",
+    "/zh/ai-pricing/chatgpt/plus?x=1",
     "/zh",
     "/zh/",
     "/zh/ai-pricing",
@@ -50,9 +53,6 @@ test("unified public style rollout covers zh (except Plus experiment), en, zh-tw
     assert.equal(usesUnifiedPublicStyle(route), true, route);
   }
   for (const route of [
-    "/zh/ai-pricing/chatgpt/plus",
-    "/zh/ai-pricing/chatgpt/plus/",
-    "/zh/ai-pricing/chatgpt/plus?x=1",
     "/fr",
     "/de",
     "/it",

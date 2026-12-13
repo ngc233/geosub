@@ -1,15 +1,10 @@
 import type { ProductPlan, RegionPrice } from "./public-pricing-model.ts";
 import type { PlanAffordabilityRow } from "./affordability.ts";
 
-/** V8 removes this explicit exception. Locale and the resolved canonical path
- * are both checked so aliases/query parameters cannot opt a locked page in. */
 export function usesPlanCanvas(locale: string, canonicalPath: string) {
   const path = canonicalPath.split(/[?#]/)[0].replace(/\/+$/, "");
-  if (locale === "zh") {
-    return /^\/zh\/(ai-pricing|streaming-pricing|software-pricing)\/[^/]+\/[^/]+$/.test(path)
-      && path !== "/zh/ai-pricing/chatgpt/plus";
-  }
   if (
+    locale === "zh" ||
     locale === "en" ||
     locale === "zh-tw" ||
     locale === "ja" ||
@@ -18,10 +13,17 @@ export function usesPlanCanvas(locale: string, canonicalPath: string) {
   ) {
     return (
       path.startsWith(`/${locale}/`) &&
-      /^\/(?:en|zh-tw|ja|ko|es)\/(ai-pricing|streaming-pricing|software-pricing)\/[^/]+\/[^/]+$/.test(path)
+      /^\/(?:zh|en|zh-tw|ja|ko|es)\/(ai-pricing|streaming-pricing|software-pricing)\/[^/]+\/[^/]+$/.test(path)
     );
   }
   return false;
+}
+
+export function planKeycapPrice(defaultRegions: RegionPrice[]) {
+  if (!defaultRegions.length) return { minUsd: null, hasDiscount: false };
+  const minUsd = Math.min(...defaultRegions.map((region) => region.priceUsd));
+  const usRegion = defaultRegions.find((region) => region.code.toUpperCase() === "US");
+  return { minUsd, hasDiscount: Boolean(usRegion && minUsd < usRegion.priceUsd) };
 }
 
 export function planSaving(usd: number, usPrice?: number) {
