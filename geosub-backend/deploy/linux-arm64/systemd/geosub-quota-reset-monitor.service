@@ -1,0 +1,18 @@
+[Unit]
+Description=GeoSub official quota reset review monitor
+Wants=network-online.target
+After=network-online.target geosub-web.service
+
+[Service]
+Type=oneshot
+User=geosub
+Group=geosub
+EnvironmentFile=-/etc/geosub/geosub.env
+WorkingDirectory=/opt/geosub/geosub-backend
+ExecStart=/bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-system-task.sh quota_reset_monitor -- /bin/bash /opt/geosub/geosub-backend/deploy/linux-arm64/run-quota-reset-monitor.sh
+TimeoutStartSec=3m
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
