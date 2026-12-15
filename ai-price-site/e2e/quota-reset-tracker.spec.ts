@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { spawn } from "node:child_process";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
@@ -90,39 +91,75 @@ for (const locale of ["zh", "en"])
           const errors: string[] = [];
           page.on("pageerror", (e) => errors.push(e.message));
           page.on("console", (m) => {
-            if (/hydration|did not match|react error #418/i.test(m.text()))
+            if (
+              m.type() === "error" ||
+              /hydration|did not match|react error #418/i.test(m.text())
+            )
               errors.push(m.text());
           });
-          await page
-            .context()
-            .addCookies([
-              {
-                url: "http://127.0.0.1:3100",
-                name: "geosub_analytics_consent",
-                value: "denied." + Math.floor(Date.now() / 1000),
-              },
-            ]);
+          await page.context().addCookies([
+            {
+              url: "http://127.0.0.1:3100",
+              name: "geosub_analytics_consent",
+              value: "denied." + Math.floor(Date.now() / 1000),
+            },
+          ]);
           await page.setViewportSize({
             width,
-            height: width === 390 ? 844 : 720,
+            height: width === 390 ? 844 : 800,
           });
           await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
           expect((await page.goto(path))?.status()).toBe(200);
           await page.evaluate(() => document.fonts.ready.then(() => true));
           await expect(page.locator("h1")).toHaveCount(1);
+          const root = page.locator(".gs-quota-reset");
+          await expect(root.locator(".qr-hero dl dt")).toHaveCount(5);
+          await expect(
+            root.locator(".qr-hero nav [aria-current=page]"),
+          ).toHaveAttribute("href", path);
+          await expect(root.locator(".qr-preview a")).toHaveAttribute(
+            "href",
+            /^https:\/\/x\.com\//,
+          );
+          await expect(root.locator("#qr-all")).toBeHidden();
+          await expect(root.locator(".qr-price")).toHaveAttribute(
+            "href",
+            new RegExp(
+              "/" +
+                locale +
+                "/ai-pricing/" +
+                (tool === "codex" ? "chatgpt" : "gemini"),
+            ),
+          );
+          for (const [a, b] of [
+            [".qr-history", ".qr-month"],
+            [".qr-news", ".qr-timer"],
+          ]) {
+            const left = await root.locator(a).boundingBox(),
+              right = await root.locator(b).boundingBox();
+            expect(left).not.toBeNull();
+            expect(right).not.toBeNull();
+            if (width === 390)
+              expect(left!.y + left!.height).toBeLessThanOrEqual(right!.y + 1);
+            else
+              expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x + 1);
+          }
           const size = await page.evaluate(() => ({
             overflow: Math.max(
               0,
               document.documentElement.scrollWidth - innerWidth,
+              document.body.scrollWidth - innerWidth,
             ),
             short: [
               ...document.querySelectorAll(
-                ".gs-quota-reset :is(button,input,a)",
+                ".gs-quota-reset :is(button,input,a,summary)",
               ),
             ]
               .filter(
                 (e) =>
-                  e.checkVisibility() && e.getBoundingClientRect().height < 44,
+                  e.checkVisibility() &&
+                  (e.getBoundingClientRect().height < 44 ||
+                    e.getBoundingClientRect().width < 44),
               )
               .map((e) => e.outerHTML.slice(0, 130)),
           }));
@@ -146,6 +183,35 @@ for (const locale of ["zh", "en"])
           expect(size).toEqual({ overflow: 0, short: [] });
           expect(rows.length).toBeGreaterThan(10);
           expect(rows.filter((r) => r.ratio < 4.5)).toEqual([]);
+          const rail = page.locator(".qr-rail button");
+          await rail.first().click();
+          await expect(rail.first()).toHaveAttribute("aria-pressed", "true");
+          const next = page.getByRole("button", {
+            name: locale === "zh" ? "下个月" : "Next month",
+          });
+          await next.click();
+          await expect(rail.nth(1)).toHaveAttribute("aria-pressed", "true");
+          await page
+            .getByRole("button", {
+              name: locale === "zh" ? "上个月" : "Previous month",
+            })
+            .click();
+          await page.locator(".qr-grid button").first().click();
+          const card = page.locator("article[data-highlight=true]");
+          await expect(card).toBeInViewport();
+          expect(
+            (await page.evaluate(measureContrast)).filter((r) => r.ratio < 4.5),
+          ).toEqual([]);
+          await rail.last().click();
+          await card.getByRole("button").click();
+          await expect(
+            page.locator(".qr-grid button[data-highlight=true]"),
+          ).toBeInViewport();
+          await expect(rail.first()).toHaveAttribute("aria-pressed", "true");
+          await page.locator(".gs-quota-reset summary").nth(1).click();
+          await expect(
+            page.locator(".gs-quota-reset details").nth(1),
+          ).toHaveAttribute("open", "");
           expect(errors).toEqual([]);
         });
       }
@@ -153,10 +219,21 @@ for (const locale of ["zh", "en"])
       const page = await browser.newPage({ javaScriptEnabled: false });
       try {
         expect((await page.goto(path))?.status()).toBe(200);
-        await expect(page.locator(".gs-quota-reset article")).toContainText(
+        await expect(
+          page
+            .locator(".gs-quota-reset article")
+            .filter({
+              hasText: seeds.find((s) => s.tool === tool)!.title[
+                locale as "zh" | "en"
+              ],
+            })
+            .first(),
+        ).toContainText(
           seeds.find((s) => s.tool === tool)!.title[locale as "zh" | "en"],
         );
-        await expect(page.locator(".gs-quota-reset dl dt")).toHaveCount(4);
+        await expect(page.locator(".gs-quota-reset summary")).toHaveCount(
+          tool === "codex" ? 6 : 4,
+        );
         await expect(page.locator("link[rel=canonical]")).toHaveAttribute(
           "href",
           new RegExp(path + "$"),
@@ -190,6 +267,9 @@ test("persistent local timer, keyboard filtering, navigation and clipboard", asy
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/zh/tools/codex-reset");
   const root = page.locator(".gs-quota-reset");
+  await expect(root.getByRole("timer")).toHaveCount(0);
+  await root.getByText("自定义时长").click();
+  await root.getByText("取消").click();
   await root.getByText("+5h").click();
   await expect(root.getByRole("timer")).toHaveText(/05 : 00 : 00|04 : 59/);
   await page.reload();
@@ -198,17 +278,22 @@ test("persistent local timer, keyboard filtering, navigation and clipboard", asy
   await root.locator("[name=minutes]").fill("25");
   await root.getByText("开始").click();
   await expect(root.getByRole("timer")).toHaveText(/00 : 2[45]/);
-  await root.getByText("复制 /usage").click();
+  await root.getByRole("button", { name: "复制 /usage" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe("/usage");
+  await root.locator("[aria-controls=qr-all]").click();
   await root.getByRole("button", { name: "重置券" }).press("Enter");
-  await root.getByText("重置筛选").press("Space");
-  await expect(root.locator("article")).toBeVisible();
+  await expect(root.locator("article").first()).toContainText("重置券");
+  await root.getByRole("button", { name: /全部/ }).press("Space");
+  await expect(root.locator("article").first()).toBeVisible();
   await root.getByText("Google Antigravity", { exact: true }).click();
   await expect(page).toHaveURL(/antigravity-reset$/);
-  await expect(root.getByRole("timer")).toHaveText("-- : -- : --");
-  await root.getByText("复制 agy usage --json").click();
+  await expect(root.getByRole("timer")).toHaveCount(0);
+  await root.locator("[aria-controls=qr-all]").click();
+  await root.getByRole("button", { name: "重置券" }).press("Enter");
+  await root.getByText("重置筛选").press("Space");
+  await root.getByRole("button", { name: "复制 agy usage --json" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe("agy usage --json");
@@ -330,6 +415,42 @@ test.describe("isolated quota review", () => {
     await check(false);
     await approved.getByText("恢复").click();
     await expect(approved.getByText("归档", { exact: true })).toBeVisible();
+    // Mock only in a short-lived second Next process. No test switch in production.
+    const fake = "https://x.com/OpenAI/status/2131602423676641489";
+    const script = `const real=globalThis.fetch;
+    globalThis.fetch=(input,init)=>String(input.url??input).startsWith("https://publish.x.com/oembed?")?
+    Promise.resolve(Response.json({url:"${fake}",author_url:"https://x.com/OpenAI",author_name:"OpenAI",html:"<p>Fixture quota reset confirmed.</p>"})):real(input,init)`;
+    const server = await isolatedServer(3117, script);
+    try {
+      await page.goto("http://127.0.0.1:3117/admin/quota-resets");
+      await page.locator("input[name=url]").fill(fake);
+      await page.getByRole("button", { name: "拉取入审" }).click();
+      const candidate = page.locator("form").filter({ hasText: "批准发布" });
+      await expect(
+        page.getByText("Fixture quota reset confirmed."),
+      ).toBeVisible();
+      const checkPublic = async () =>
+        (
+          await request.get("http://127.0.0.1:3117/zh/tools/codex-reset")
+        ).text();
+      expect(await checkPublic()).not.toContain(
+        "Fixture quota reset confirmed.",
+      );
+      for (const [key, value] of Object.entries({
+        titleZh: "入审测试",
+        titleEn: "Reviewed post",
+        scopeNoteZh: "测试账户",
+        scopeNoteEn: "Fixture",
+        summaryZh: "已确认",
+        summaryEn: "Confirmed",
+      }))
+        await candidate.locator("[name=" + key + "]").fill(value);
+      await candidate.getByText("批准发布").click();
+      await expect(page.getByText(/入审测试/)).toBeVisible();
+      expect(await checkPublic()).toContain("Fixture quota reset confirmed.");
+    } finally {
+      server.kill();
+    }
     const logs = await db.query(
       "select action,new_value->>'eventId' as event from audit_logs where target_id=$1 order by created_at",
       [id],
@@ -340,6 +461,72 @@ test.describe("isolated quota review", () => {
       ["quota_reset_archive", "test-manual"],
       ["quota_reset_archive", "test-draft"],
       ["quota_reset_restore", "test-draft"],
+      ["quota_reset_import_x", "x-2131602423676641489"],
+      ["quota_reset_approve", "x-2131602423676641489"],
     ]);
   });
+});
+async function isolatedServer(port: number, script?: string) {
+  const cli = createRequire(process.cwd() + "/package.json").resolve(
+    "next/dist/bin/next",
+  );
+  const env = script
+    ? process.env
+    : {
+        ...process.env,
+        DATABASE_URL: "postgresql://localhost:1/offline_e2e",
+        ADMIN_DATABASE_URL: "postgresql://localhost:1/offline_e2e",
+      };
+  const child = spawn(
+    process.execPath,
+    [
+      ...(script
+        ? [
+            "--import",
+            "data:text/javascript;base64," +
+              Buffer.from(script).toString("base64"),
+          ]
+        : []),
+      cli,
+      "start",
+      "-H",
+      "127.0.0.1",
+      "-p",
+      String(port),
+    ],
+    { env, stdio: "inherit" },
+  );
+  try {
+    await expect
+      .poll(
+        async () => {
+          try {
+            return (await fetch("http://127.0.0.1:" + port + "/admin-login"))
+              .status;
+          } catch {
+            return 0;
+          }
+        },
+        { timeout: 20000 },
+      )
+      .toBe(200);
+    return child;
+  } catch (e) {
+    child.kill();
+    throw e;
+  }
+}
+test("offline tracker keeps history and product fallback", async ({
+  request,
+}) => {
+  const server = await isolatedServer(3118);
+  try {
+    const res = await request.get(
+      "http://127.0.0.1:3118/en/tools/antigravity-reset",
+    );
+    expect(res.status()).toBe(200);
+    expect(await res.text()).toContain('href="/en/ai-pricing/gemini"');
+  } finally {
+    server.kill();
+  }
 });

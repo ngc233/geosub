@@ -141,6 +141,23 @@ test("transforms cannot escape the single motion file", () => {
   }
 });
 
+test("ink verdicts require a matching dark surface in the same stylesheet", () => {
+  const hero = '.gs-public-unified .hero[data-gs-ui="verdict"]';
+  const ink = `${hero} { background:var(--gs-text); color:var(--gs-on-primary); }`;
+  const dark = (rule: string) => `@media (prefers-color-scheme: dark) { ${rule} }`;
+  const surface = `${hero} { background-color:var(--gs-surface); }`;
+  assert.deepEqual(inspect(ink + dark(surface)), []);
+  assert.deepEqual(inspect(ink + dark(`${hero} { background:var(--gs-page); }`)), []);
+  for (const override of ["", surface, dark(surface.replace(".hero", ".other")), dark(surface.replace("--gs-surface", "--gs-subtle"))]) {
+    assert.ok(inspect(ink + override).some((issue: string) => issue.includes("matching dark surface")), override);
+  }
+  assert.ok(inspectStyles([generated, { filename: "public-a.css", css: ink }, { filename: "public-b.css", css: dark(surface) }])
+    .some((issue: string) => issue.includes("matching dark surface")));
+  for (const target of [hero + " .panel", hero + ">.panel", '.gs-public-unified :not([data-gs-ui="verdict"])']) {
+    assert.ok(inspect(`${target} { background:var(--gs-text); }` + dark(surface)).some((issue: string) => issue.includes("Main text background")));
+  }
+});
+
 test("ink backgrounds fail for cards and aliases but pass for buttons and tags", () => {
   for (const target of [".card", "section", '.card, button', '[data-gs-ui="button"], .panel', '[data-gs-ui="button"] .panel', ':not([data-gs-ui="button"])', ':is([data-gs-ui="button"], .panel)']) {
     assert.ok(inspect(`.gs-public-unified { --alias:var(--gs-text); } .gs-public-unified ${target} { background:var(--alias); }`).some((issue: string) => issue.includes("Main text background")), target);

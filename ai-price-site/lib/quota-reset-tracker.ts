@@ -29,7 +29,7 @@ export const platforms = {
       "aistudio.google.com",
     ],
     github: /^\/(?:google-antigravity|google-gemini)\/.+/,
-    post: /^\/(?:_varunmohan|googleaidevs|GoogleDeepMind|googledevs)\/status\/\d+\/?$/i,
+    post: /^\/(?:_mohansolo|_anshulr|googleaidevs|GoogleDeepMind|googledevs)\/status\/\d+\/?$/i,
   },
 };
 export type Tool = keyof typeof platforms;
@@ -87,6 +87,9 @@ export const eventSchema = z
     announcedAtUtc: when,
     effectiveAtUtc: when.nullable(),
     reviewedAt: z.iso.date(),
+    authorName: text.optional(),
+    authorHandle: text.optional(),
+    evidenceQuote: text.optional(),
     tiers: z.array(text).nonempty(),
     scopeNote: bilingual,
     title: bilingual,
@@ -199,5 +202,74 @@ export function quotaMetadata(locale: Locale, tool: Tool) {
       },
     },
     robots: { index: false, follow: true },
+  };
+}
+
+// Work in civil dates so a DST transition never adds or removes a day.
+export function computeQuotaCadenceStats(
+  events: readonly QuotaResetEvent[],
+  now: number,
+  timeZone = "UTC",
+) {
+  const formatter = new Intl.DateTimeFormat("sv-SE", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  function local(iso: string) {
+    if (iso.length === 10) return iso;
+    return formatter.format(Date.parse(iso));
+  }
+  const today = formatter.format(now).slice(0, 10);
+  const seen = new Set<string>();
+  const resets = events
+    .filter((e) => {
+      const t = e.effectiveAtUtc ?? e.announcedAtUtc;
+      if (
+        e.archivedAt ||
+        !["global_reset", "banked_grant"].includes(e.kind) ||
+        Date.parse(t) > now ||
+        seen.has(e.id)
+      )
+        return false;
+      seen.add(e.id);
+      return true;
+    })
+    .map((event) => {
+      const stamp = local(event.effectiveAtUtc ?? event.announcedAtUtc);
+      return { event, day: stamp.slice(0, 10), time: stamp.slice(11) };
+    })
+    .sort(
+      (a, b) =>
+        Date.parse(b.event.effectiveAtUtc ?? b.event.announcedAtUtc) -
+        Date.parse(a.event.effectiveAtUtc ?? a.event.announcedAtUtc),
+    );
+  const days = (a: string, b: string) =>
+    (Date.parse(a) - Date.parse(b)) / 86400000;
+  const months = new Map<string, typeof resets>();
+  const gaps = new Map<string, number>();
+  for (const [i, row] of resets.entries()) {
+    const key = row.day.slice(0, 7);
+    if (!months.has(key)) months.set(key, []);
+    months.get(key)!.push(row);
+    if (resets[i + 1]) gaps.set(row.event.id, days(row.day, resets[i + 1].day));
+  }
+  const sorted = [...gaps.values()].sort((a, b) => a - b),
+    mid = sorted.length / 2;
+  return {
+    local,
+    today,
+    resets,
+    months,
+    gaps,
+    elapsed: resets.length ? days(today, resets[0].day) : null,
+    median: sorted.length
+      ? (sorted[Math.floor(mid)] + sorted[Math.ceil(mid) - 1]) / 2
+      : null,
+    longest: sorted.at(-1) ?? null,
   };
 }

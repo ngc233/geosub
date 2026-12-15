@@ -57,6 +57,24 @@ export default async function QuotaAdmin() {
         description="核对官方原文、公告时间和适用范围。未说明的生效时间留空。"
       />
       <AdminCard>
+        <h2>从 X 官方推文链接一键拉取入审（免 API Key）</h2>
+        <AdminActionForm
+          capability="settings.manage"
+          action={saveQuota}
+          className="mt-4 space-y-3"
+        >
+          {versionField}
+          <AdminInput
+            name="url"
+            label="X 官方原帖链接"
+            placeholder="https://x.com/…/status/…"
+          />
+          <AdminButton type="submit" name="op" value="import_x">
+            拉取入审
+          </AdminButton>
+        </AdminActionForm>
+      </AdminCard>
+      <AdminCard>
         <h2>手动发布</h2>
         <AdminActionForm
           capability="settings.manage"
@@ -98,6 +116,9 @@ export default async function QuotaAdmin() {
               label="实际生效日期或 UTC 时间（可选）"
             />
           </div>
+          <AdminInput name="authorName" label="作者名（可选）" />
+          <AdminInput name="authorHandle" label="账号（不含 @，可选）" />
+          <AdminTextarea name="evidenceQuote" label="英文原文（可选）" />
           <CopyFields />
           <AdminTextarea
             name="sources"
@@ -147,6 +168,26 @@ export default async function QuotaAdmin() {
           >
             {versionField}
             <input name="candidateId" type="hidden" value={candidateId} />
+            {draft.authorHandle && (
+              <>
+                <AdminSelect
+                  name="kind"
+                  label="核实事件类型"
+                  options={Object.entries(kinds)
+                    .reverse()
+                    .map(([value, k]) => ({ value, label: k.zh }))}
+                />
+                <AdminInput
+                  name="tiers"
+                  label="适用档位"
+                  defaultValue={draft.tiers.join(",")}
+                />
+                <AdminInput
+                  name="effectiveAtUtc"
+                  label="生效时间（UTC，可选）"
+                />
+              </>
+            )}
             <CopyFields draft={draft} />
             <AdminButton name="op" type="submit" value="approve">
               批准发布
