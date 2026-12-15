@@ -219,6 +219,24 @@ for (const locale of ["zh", "en"])
       const page = await browser.newPage({ javaScriptEnabled: false });
       try {
         expect((await page.goto(path))?.status()).toBe(200);
+        const name = tool === "codex" ? "OpenAI Codex" : "Google Antigravity";
+        const title =
+          name + (locale === "zh" ? " 额度重置追踪" : " quota reset tracker");
+        await expect(page.locator("h1")).toHaveText(title);
+        await expect(page).toHaveTitle(title + " - GeoSub");
+        await expect(page.locator("#qr-all article")).toHaveCount(
+          seeds.filter((e) => e.tool === tool).length,
+        );
+        await expect(page.locator(".qr-price")).toHaveAttribute(
+          "href",
+          new RegExp(
+            "/" +
+              locale +
+              "/ai-pricing/" +
+              (tool === "codex" ? "chatgpt" : "gemini") +
+              "(/|$)",
+          ),
+        );
         await expect(
           page
             .locator(".gs-quota-reset article")
@@ -260,6 +278,124 @@ for (const locale of ["zh", "en"])
       }
     });
   }
+test("instant platform switch and history stay local", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/zh/tools/codex-reset");
+  const root = page.locator(".gs-quota-reset");
+  const rail = root.locator(".qr-rail");
+  const latest = rail.locator("button").last();
+  // A working month button proves hydration even in a UTC browser.
+  await rail.locator("button").first().click();
+  await expect(rail.locator("button").first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await root.locator("[aria-controls=qr-all]").click();
+  await root.getByRole("button", { name: /^重置券 ·/ }).click();
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname.includes("/tools/"))
+      requests.push(req.method() + " " + req.resourceType());
+  });
+  const link = root.getByRole("link", { name: "Google Antigravity" });
+  await expect(link).toHaveAttribute("data-route-progress", "off");
+  await expect(link).toHaveAttribute("href", "/zh/tools/antigravity-reset");
+  await link.evaluate((el) => {
+    el.addEventListener(
+      "click",
+      () => {
+        performance.mark("switch-start");
+        requestAnimationFrame(() => {
+          if (
+            document
+              .querySelector("h1")
+              ?.textContent?.includes("Antigravity") &&
+            document
+              .querySelector(".qr-price")
+              ?.getAttribute("href")
+              ?.includes("/gemini")
+          ) {
+            performance.measure("switch-frame", "switch-start");
+          }
+        });
+      },
+      { capture: true, once: true },
+    );
+  });
+  const check = async (tool: "codex" | "antigravity") => {
+    const path = "/tools/" + tool + "-reset";
+    const codex = tool === "codex";
+    const title =
+      (codex ? "OpenAI Codex" : "Google Antigravity") + " 额度重置追踪";
+    await expect(page).toHaveURL("/zh" + path);
+    await expect(root.locator("h1")).toHaveText(title);
+    await expect(page).toHaveTitle(title + " - GeoSub");
+    await expect(root.locator(".qr-hero")).toContainText(
+      (codex ? "Codex" : "Antigravity") + " 今天重置了吗？",
+    );
+    await expect(latest).toHaveAttribute("aria-pressed", "true");
+    await expect(root.locator(".qr-grid")).toBeVisible();
+    await expect(root.locator("#qr-all")).toBeHidden();
+    await expect(root.locator("#qr-all article")).toHaveCount(
+      seeds.filter((e) => e.tool === tool).length,
+    );
+    await expect(root.locator(".qr-faq details")).toHaveCount(codex ? 6 : 4);
+    await expect(root.locator(".qr-price")).toHaveAttribute(
+      "href",
+      codex ? /\/chatgpt/ : /\/gemini/,
+    );
+    await expect(
+      page.locator(".gs-desktop-language a[hreflang=en]"),
+    ).toHaveAttribute("href", "/en" + path);
+    await expect(page.locator("link[rel=canonical]")).toHaveAttribute(
+      "href",
+      new RegExp("/zh" + path + "$"),
+    );
+    for (const lang of ["zh", "en", "x-default"]) {
+      await expect(
+        page.locator('link[hreflang="' + lang + '"]'),
+      ).toHaveAttribute(
+        "href",
+        new RegExp((lang === "zh" ? "/zh" : "/en") + path + "$"),
+      );
+    }
+    expect(requests).toEqual([]);
+  };
+  await link.click();
+  await check("antigravity");
+  const ms = await page.evaluate(
+    () => performance.getEntriesByName("switch-frame")[0]?.duration,
+  );
+  expect(ms).toBeLessThan(100);
+  await page.goBack();
+  await check("codex");
+  await page.goForward();
+  await check("antigravity");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() =>
+        rail.evaluate((el) => {
+          const col = el.firstElementChild!.getBoundingClientRect().width;
+          return [
+            el.clientWidth / col,
+            el.scrollLeft % col,
+            el.scrollWidth - el.clientWidth - el.scrollLeft,
+          ];
+        }),
+      )
+      .toEqual([6, 0, 0]);
+  }
+  expect(requests).toEqual([]);
+  console.log("quota-switch", JSON.stringify({ ms, requests }));
+  await info.attach("switch.json", {
+    body: JSON.stringify({ ms, requests }),
+    contentType: "application/json",
+  });
+});
+
 test("persistent local timer, keyboard filtering, navigation and clipboard", async ({
   page,
   context,

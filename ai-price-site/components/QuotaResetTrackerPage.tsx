@@ -1,5 +1,3 @@
-import Image from "next/image";
-import Link from "next/link";
 import { connection } from "next/server";
 import { getQuotaSnapshot } from "../lib/quota-reset-store";
 import { platforms, type Tool, type Locale } from "../lib/quota-reset-tracker";
@@ -9,109 +7,83 @@ import {
   getPricingChannelLabel,
 } from "../lib/pricing-page-facts";
 import { formatUsd, getDefaultPlanRegions } from "../lib/public-pricing-model";
-import { Board } from "./QuotaResetTrackerClient";
+import { Board, type QuotaPriceSummary } from "./QuotaResetTrackerClient";
 import "../app/public-quota-reset.css";
 
 type Props = { locale: Locale; tool: Tool };
-async function Prices({ locale, tool }: Props) {
+async function priceSummary(
+  locale: Locale,
+  tool: Tool,
+): Promise<QuotaPriceSummary> {
   const slug = platforms[tool].product,
-    href = "/" + locale + "/ai-pricing/" + slug,
-    zh = locale === "zh";
-  const mark = (
-    <Image
-      unoptimized
-      width={32}
-      height={32}
-      alt=""
-      src={"/brand-assets/thumbs/" + slug + ".webp"}
-    />
-  );
-  const product = await getPublicPricingProduct(slug, locale).catch(() => {
-    console.warn("quota_price_unavailable");
-    return null;
-  });
+    href = "/" + locale + "/ai-pricing/" + slug;
+  const product = await getPublicPricingProduct(slug, locale);
   const personal =
     tool === "codex"
       ? ["plus", "go", "pro-5x", "pro", "pro-500"]
       : ["pro", "plus", "pro-10tb", "ultra-20tb", "ultra"];
-  const rows =
-    product?.plans
+  for (const id of personal) {
+    const plan = product?.plans.find(
+      (p) =>
+        p.slug === id &&
+        p.billing === "monthly" &&
+        (!p.priceStatus || p.priceStatus === "published"),
+    );
+    if (!plan) continue;
+    const path = href + "/" + plan.slug;
+    const view = getPricingPagePlan(plan, path);
+    const regions = getDefaultPlanRegions(view)
       .slice()
-      .sort((a, b) => personal.indexOf(a.slug) - personal.indexOf(b.slug))
-      .flatMap((plan) => {
-        if (
-          plan.billing !== "monthly" ||
-          !personal.includes(plan.slug) ||
-          (plan.priceStatus && plan.priceStatus !== "published")
-        )
-          return [];
-        const path = href + "/" + plan.slug,
-          view = getPricingPagePlan(plan, path);
-        const regions = getDefaultPlanRegions(view)
-          .slice()
-          .sort((a, b) => a.priceUsd - b.priceUsd);
-        const low = regions[0],
-          us = regions.find((r) => r.code.toUpperCase() === "US");
-        if (
-          !low ||
-          getPricingChannelLabel({ ...view, regions }) === "available sources"
-        )
-          return [];
-        return [
-          <Link
-            key={path}
-            href={path}
-            className="qr-panel qr-price qr-split"
-            data-gs-ui="card"
-          >
-            <h3>
-              {mark}
-              {plan.name.match(/ChatGPT|Gemini|Google AI/i)
-                ? plan.name
-                : (tool === "codex" ? "ChatGPT " : "Gemini ") + plan.name}
-            </h3>
-            <small>
-              {getPricingChannelLabel({ ...view, regions })} · USD /{" "}
-              {zh ? "月" : "month"}
-            </small>
-            <strong>
-              {zh ? "最低" : "Lowest"} · {low.country} {formatUsd(low.priceUsd)}
-            </strong>
-            <span>
-              {zh ? "美国" : "US"} {us ? formatUsd(us.priceUsd) : "—"}
-            </span>
-            <u>{zh ? "查看全球各地价格 →" : "Compare global prices →"}</u>
-          </Link>,
-        ];
-      }) ?? [];
-  return (
-    <section>
-      {rows[0] ?? (
-        <Link className="qr-panel qr-price qr-split" href={href}>
-          <h3>
-            {mark}
-            {tool === "codex" ? "ChatGPT Plus" : "Gemini Pro"}
-          </h3>
-          {zh ? "查看全球各地价格 →" : "Compare global prices →"}
-        </Link>
-      )}
-    </section>
-  );
+      .sort((a, b) => a.priceUsd - b.priceUsd);
+    const low = regions[0];
+    if (!low) continue;
+    const channel = getPricingChannelLabel({ ...view, regions });
+    if (channel === "available sources") continue;
+    const us = regions.find((r) => r.code.toUpperCase() === "US");
+    return {
+      href: path,
+      name: plan.name.match(/ChatGPT|Gemini|Google AI/i)
+        ? plan.name
+        : (tool === "codex" ? "ChatGPT " : "Gemini ") + plan.name,
+      channel,
+      country: low.country,
+      low: formatUsd(low.priceUsd),
+      us: us ? formatUsd(us.priceUsd) : "—",
+    };
+  }
+  return null;
 }
+
+async function readPrices(
+  locale: Locale,
+): Promise<Record<Tool, QuotaPriceSummary>> {
+  const read = (tool: Tool) =>
+    priceSummary(locale, tool).catch(() => {
+      console.warn("quota_price_unavailable", tool);
+      return null;
+    });
+  const [codex, antigravity] = await Promise.all([
+    read("codex"),
+    read("antigravity"),
+  ]);
+  return { codex, antigravity };
+}
+
 const snapshotTime = () => Date.now();
 export default async function QuotaResetTrackerPage({ locale, tool }: Props) {
   await connection();
-  const { events, monitor } = await getQuotaSnapshot();
+  const [{ events, monitor }, prices] = await Promise.all([
+    getQuotaSnapshot(),
+    readPrices(locale),
+  ]);
   return (
     <div className="gs-public-unified gs-quota-reset">
       <div className="qr-wrap">
         <Board
-          key={tool}
-          {...{ locale, tool, monitor }}
+          key={locale + tool}
+          {...{ locale, tool, monitor, events, prices }}
           initial={snapshotTime()}
-          events={events.filter((e) => e.tool === tool)}
         />
-        <Prices locale={locale} tool={tool} />
       </div>
     </div>
   );
