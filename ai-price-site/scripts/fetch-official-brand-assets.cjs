@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { mkdir, readFile, writeFile } = require("node:fs/promises");
 const { resolve } = require("node:path");
@@ -8,7 +9,7 @@ const sharp = require("sharp");
 const products = [
   { slug: "apple-music", appStoreId: "1108187390", expectedName: /^Apple Music$/i },
   { slug: "anghami", appStoreId: "545395155", expectedName: /Anghami/i },
-  { slug: "boomplay", appStoreId: "1437251983", expectedName: /Boomplay/i },
+  { slug: "boomplay", appStoreId: "1437251983", expectedName: /Boomplay/i, fallbackCountry: "ng" },
   { slug: "captions", appStoreId: "1541407007", expectedName: /Captions/i },
   { slug: "character-ai", appStoreId: "1671705818", expectedName: /Character[.]AI|Character AI/i },
   { slug: "chatgpt", appStoreId: "6448311069", expectedName: /^ChatGPT$/i },
@@ -25,7 +26,7 @@ const products = [
   { slug: "le-chat", appStoreId: "6740410176", expectedName: /Le Chat|Mistral/i },
   { slug: "leonardo-ai", appStoreId: "1662773014", expectedName: /Leonardo/i },
   { slug: "manus", appStoreId: "6740909540", expectedName: /Manus/i },
-  { slug: "microsoft-copilot", appStoreId: "6472538445", expectedName: /Copilot/i },
+  { slug: "microsoft-copilot", appStoreId: "541164041", previousAppStoreIds: ["6472538445"], expectedName: /^Microsoft Copilot$/i },
   { slug: "perplexity", appStoreId: "1668000334", expectedName: /Perplexity/i },
   { slug: "podimo", appStoreId: "1476538730", expectedName: /Podimo/i },
   { slug: "poe", appStoreId: "1640745955", expectedName: /Poe/i },
@@ -81,8 +82,28 @@ async function fetchJson(url) {
   return response.json();
 }
 
+async function readIfPresent(file) {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  }
+}
+
 async function main() {
-  const ids = products.map((product) => product.appStoreId).join(",");
+  const previous = JSON.parse(await readFile(manifestPath, "utf8"));
+  const manifest = {
+    ...previous,
+    generatedAt: new Date().toISOString(),
+    // The batch is a subset. Keep separately reviewed and newer registrations intact.
+    products: { ...previous.products },
+  };
+  // Explicit slug arguments select a reviewed batch. A missing lookup still fails the batch.
+  const requested = new Set(process.argv.slice(2));
+  const batch = requested.size ? products.filter(({ slug }) => requested.has(slug)) : products;
+  assert.ok(!requested.size || batch.length === requested.size, "Unknown product in refresh batch");
+  const ids = batch.map((product) => product.appStoreId).join(",");
   const lookupUrl = `https://itunes.apple.com/lookup?id=${ids}&country=us`;
   const lookup = await fetchJson(lookupUrl);
   const resultsById = new Map(
@@ -90,9 +111,29 @@ async function main() {
   );
   const downloads = [];
 
-  for (const product of products) {
-    const result = resultsById.get(product.appStoreId);
+  for (const product of batch) {
+    let country = "us";
+    let result = resultsById.get(product.appStoreId);
+    if (!result && product.fallbackCountry) {
+      country = product.fallbackCountry;
+      const fallback = await fetchJson(
+        `https://itunes.apple.com/lookup?id=${product.appStoreId}&country=${country}`,
+      );
+      result = fallback.results.find((app) => String(app.trackId) === product.appStoreId);
+    }
     if (!result) throw new Error(`${product.slug}: App Store lookup returned no result`);
+    const prior = previous.products[product.slug];
+    assert.equal(result.trackId, Number(product.appStoreId), product.slug + ": track ID mismatch");
+    const sellerName = result.sellerName || result.artistName;
+    assert.ok(sellerName?.trim(), product.slug + ": missing developer identity");
+    if (prior) {
+      assert.equal(prior.sourceClass, "official-app-store-artwork", product.slug + ": separate review required");
+      assert.ok(
+        prior.appStoreId === product.appStoreId || product.previousAppStoreIds?.includes(prior.appStoreId),
+        product.slug + ": registered ID changed",
+      );
+      assert.equal(sellerName, prior.sellerName, product.slug + ": developer changed");
+    }
     if (!product.expectedName.test(result.trackName || "")) {
       throw new Error(
         `${product.slug}: expected product name did not match ${JSON.stringify(result.trackName)}`,
@@ -102,7 +143,11 @@ async function main() {
       throw new Error(`${product.slug}: App Store lookup returned no 512px artwork`);
     }
 
-    const response = await fetch(result.artworkUrl512, {
+    const artwork = new URL(result.artworkUrl512);
+    assert.ok(artwork.protocol === "https:" && artwork.hostname.endsWith(".mzstatic.com"),
+      product.slug + ": unexpected artwork origin");
+    const response = await fetch(artwork, {
+      redirect: "error",
       headers: { "User-Agent": "GeoSub brand asset maintenance/1.0" },
     });
     if (!response.ok) {
@@ -118,6 +163,8 @@ async function main() {
     downloads.push({
       product,
       result,
+      sellerName,
+      country,
       extension,
       buffer,
       contentType: contentType.split(";")[0],
@@ -126,46 +173,48 @@ async function main() {
 
   await mkdir(outputDirectory, { recursive: true });
   await mkdir(thumbnailDirectory, { recursive: true });
-  const previous = JSON.parse(await readFile(manifestPath, "utf8"));
-  const manifest = {
-    schemaVersion: 1,
-    generatedAt: new Date().toISOString(),
-    usagePurpose: "nominative-product-identification",
-    // Publisher-supplied assets are reviewed separately from the App Store batch.
-    products: Object.fromEntries(Object.entries(previous.products).filter(
-      ([, asset]) => asset.sourceClass !== "official-app-store-artwork",
-    )),
-  };
-
   for (const download of downloads) {
-    const { product, result, extension, buffer, contentType } = download;
+    const { product, result, sellerName, country, extension, buffer, contentType } = download;
     const filename = `${product.slug}.${extension}`;
-    await writeFile(resolve(outputDirectory, filename), buffer);
-    await sharp(buffer)
-      .resize(96, 96, { fit: "cover" })
-      .webp({ quality: 82, effort: 6 })
-      .toFile(resolve(thumbnailDirectory, `${product.slug}.webp`));
+    const original = resolve(outputDirectory, filename);
+    const thumbnail = resolve(thumbnailDirectory, product.slug + ".webp");
+    const hash = sha256(buffer);
+    const prior = previous.products[product.slug];
+    const local = await readIfPresent(original);
+    const unchanged = prior?.sha256 === hash && local && sha256(local) === hash;
+    if (!unchanged || !(await readIfPresent(thumbnail))?.length) {
+      const webp = await sharp(buffer)
+        .resize(96, 96, { fit: "cover" })
+        .webp({ quality: 82, effort: 6 })
+        .toBuffer();
+      if (!local?.equals(buffer)) await writeFile(original, buffer);
+      await writeFile(thumbnail, webp);
+    }
     manifest.products[product.slug] = {
       path: `/brand-assets/${filename}`,
       sourceClass: "official-app-store-artwork",
       usageBasis: "owner-approved-nominative-identification",
-      evidenceReference: `https://apps.apple.com/us/app/id${product.appStoreId}`,
+      evidenceReference: `https://apps.apple.com/${country}/app/id${product.appStoreId}`,
       sourceUrl: result.artworkUrl512,
       appStoreId: product.appStoreId,
       trackName: result.trackName,
-      sellerName: result.sellerName || result.artistName || "",
+      sellerName,
       mimeType: contentType,
       byteLength: buffer.byteLength,
-      sha256: sha256(buffer),
+      sha256: hash,
       reviewedAt,
       displayMode: "app-icon",
     };
     console.log(`FETCH ${product.slug}: ${result.trackName} by ${manifest.products[product.slug].sellerName}`);
   }
 
+  assert.ok(Object.keys(manifest.products).length >= Object.keys(previous.products).length);
+  for (const slug of Object.keys(previous.products)) {
+    assert.ok(Object.hasOwn(manifest.products, slug), "Missing registered product: " + slug);
+  }
   await mkdir(resolve(projectRoot, "data"), { recursive: true });
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  console.log(`WROTE ${downloads.length} local assets and ${manifestPath}`);
+  console.log(`VERIFIED ${downloads.length} official assets and updated ${manifestPath}`);
 }
 
 main().catch((error) => {
