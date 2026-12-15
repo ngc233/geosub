@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, Fragment, useRef } from "react";
+import { useEffect, useMemo, useState, Fragment, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   computeQuotaCadenceStats,
+  quotaMetadata,
   heartbeat,
   platforms,
   kinds,
@@ -225,22 +226,89 @@ function shift(month: string, n: number) {
   d.setUTCMonth(d.getUTCMonth() + n);
   return d.toISOString().slice(0, 7);
 }
-export function Board({
-  events,
-  locale,
+export type QuotaPriceSummary = {
+  href: string;
+  name: string;
+  channel: string;
+  country: string;
+  low: string;
+  us: string;
+} | null;
+
+function Price({
+  price,
   tool,
+  locale,
+}: {
+  price: QuotaPriceSummary;
+  tool: Tool;
+  locale: Locale;
+}) {
+  const zh = locale === "zh";
+  const slug = platforms[tool].product;
+  const action = zh ? "查看全球各地价格 →" : "Compare global prices →";
+  return (
+    <section>
+      <Link
+        className="qr-panel qr-price qr-split"
+        prefetch={false}
+        data-gs-ui={price ? "card" : undefined}
+        href={price?.href ?? "/" + locale + "/ai-pricing/" + slug}
+      >
+        <h3>
+          <Image
+            unoptimized
+            width={32}
+            height={32}
+            alt=""
+            src={"/brand-assets/thumbs/" + slug + ".webp"}
+          />
+          {price?.name ?? (tool === "codex" ? "ChatGPT Plus" : "Gemini Pro")}
+        </h3>
+        {price ? (
+          <>
+            <small>
+              {price.channel} · USD / {zh ? "月" : "month"}
+            </small>
+            <strong>
+              {zh ? "最低" : "Lowest"} · {price.country} {price.low}
+            </strong>
+            <span>
+              {zh ? "美国" : "US"} {price.us}
+            </span>
+            <u>{action}</u>
+          </>
+        ) : (
+          action
+        )}
+      </Link>
+    </section>
+  );
+}
+
+export function Board({
+  events: published,
+  prices,
+  locale,
+  tool: initialTool,
   monitor,
   initial,
 }: {
   events: QuotaResetEvent[];
+  prices: Record<Tool, QuotaPriceSummary>;
   locale: Locale;
   tool: Tool;
   monitor: State["monitor"];
   initial: number;
 }) {
+  const [activeTool, setActiveTool] = useState(initialTool);
+  const toolEvents = useMemo(
+    () => published.filter((e) => e.tool === activeTool),
+    [published, activeTool],
+  );
   const zh = locale === "zh",
     t = (a: string, b: string) => (zh ? a : b),
-    name = platforms[tool].name;
+    name = platforms[activeTool].name;
   const [clock, setClock] = useState({ now: initial, zone: "UTC" });
   const [chosen, choose] = useState(""),
     [highlight, mark] = useState(""),
@@ -261,7 +329,10 @@ export function Board({
     };
   }, []);
   const { local, today, resets, months, gaps, elapsed, median, longest } =
-    computeQuotaCadenceStats(events, clock.now, clock.zone);
+    useMemo(
+      () => computeQuotaCadenceStats(toolEvents, clock.now, clock.zone),
+      [toolEvents, clock.now, clock.zone],
+    );
   const current = today.slice(0, 7),
     first = resets.at(-1)?.day.slice(0, 7) ?? current,
     month = chosen || current,
@@ -271,7 +342,40 @@ export function Board({
   const monthKeys: string[] = [];
   for (let m = first; m <= current; m = shift(m, 1)) monthKeys.push(m);
   const [expanded, expand] = useState(false);
-  const preview = events.find((e) => e.evidenceQuote) ?? events[0];
+  function activate(next: Tool) {
+    setActiveTool(next);
+    choose("");
+    mark("");
+    setFilter("all");
+    expand(false);
+  }
+  useEffect(() => {
+    function restore() {
+      const next = (Object.keys(platforms) as Tool[]).find(
+        (key) =>
+          window.location.pathname ===
+          "/" + locale + "/tools/" + key + "-reset",
+      );
+      if (next) activate(next);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [locale]);
+
+  useEffect(() => {
+    const { title, alternates } = quotaMetadata(locale, activeTool);
+    document.title = title + " - GeoSub";
+    const update = (selector: string, path: string) => {
+      const link = document.head.querySelector<HTMLLinkElement>(selector);
+      if (link) link.href = new URL(path, link.href).href;
+    };
+    update('link[rel="canonical"]', alternates.canonical);
+    for (const [lang, path] of Object.entries(alternates.languages)) {
+      update('link[hreflang="' + lang + '"]', path);
+    }
+  }, [activeTool, locale]);
+
+  const preview = toolEvents.find((e) => e.evidenceQuote) ?? toolEvents[0];
   // Show one verbatim excerpt in the compact card. Full evidence stays in the feed.
   const excerpt = preview?.evidenceQuote
     ?.split(/(?<=[.!?])\s+|\n+/)
@@ -316,10 +420,17 @@ export function Board({
       selected = el?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (!el || !selected) return;
     const index = Array.from(el.children).indexOf(selected);
-    const columns = Math.round(el.clientWidth / selected.offsetWidth);
-    const first = Math.max(0, index - Math.floor(columns / 2));
-    el.scrollLeft = first * selected.offsetWidth;
-  }, [month]);
+    const align = () => {
+      if (!selected.offsetWidth) return;
+      const columns = Math.round(el.clientWidth / selected.offsetWidth);
+      const first = Math.max(0, index - Math.floor(columns / 2));
+      el.scrollLeft = first * selected.offsetWidth;
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [month, activeTool, first, current]);
   const mode = heartbeat(monitor, clock.now);
   const label = (m: string) =>
     zh
@@ -330,7 +441,7 @@ export function Board({
           timeZone: "UTC",
         }).format(new Date(m + "-01"));
   const reviewed =
-    events
+    toolEvents
       .map((e) => e.reviewedAt)
       .sort()
       .at(-1) ?? "—";
@@ -362,7 +473,9 @@ export function Board({
   const date = new Date(month + "-01"),
     offset = (date.getUTCDay() + 6) % 7,
     count = new Date(Date.parse(shift(month, 1) + "-01") - 1).getUTCDate();
-  const visible = events.filter((e) => filter === "all" || e.kind === filter);
+  const visible = toolEvents.filter(
+    (e) => filter === "all" || e.kind === filter,
+  );
   const filters = ["all", ...Object.keys(kinds)] as (Kind | "all")[];
   function locate(id: string, target: string) {
     mark(id);
@@ -387,11 +500,31 @@ export function Board({
       <section className="qr-hero" data-gs-ui="verdict">
         <nav aria-label={t("选择平台", "Platform")}>
           {Object.entries(platforms).map(([key, p]) => (
-            <Link
+            <a
+              data-route-progress="off"
+              onClick={(e) => {
+                if (
+                  e.button !== 0 ||
+                  e.metaKey ||
+                  e.ctrlKey ||
+                  e.shiftKey ||
+                  e.altKey ||
+                  e.defaultPrevented
+                )
+                  return;
+                e.preventDefault();
+                if (key === activeTool) return;
+                activate(key as Tool);
+                window.history.pushState(
+                  null,
+                  "",
+                  e.currentTarget.getAttribute("href"),
+                );
+              }}
               data-gs-ui="button"
               key={key}
               href={"/" + locale + "/tools/" + key + "-reset"}
-              aria-current={key === tool ? "page" : undefined}
+              aria-current={key === activeTool ? "page" : undefined}
             >
               <Image
                 unoptimized
@@ -401,7 +534,7 @@ export function Board({
                 height={22}
               />
               {p.name}
-            </Link>
+            </a>
           ))}
         </nav>
         <span data-mode={mode}>
@@ -414,9 +547,10 @@ export function Board({
         </span>
         <h2>
           {t(
-            (tool === "codex" ? "Codex" : "Antigravity") + " 今天重置了吗？",
+            (activeTool === "codex" ? "Codex" : "Antigravity") +
+              " 今天重置了吗？",
             "Did " +
-              (tool === "codex" ? "Codex" : "Antigravity") +
+              (activeTool === "codex" ? "Codex" : "Antigravity") +
               " reset today?",
           )}
         </h2>
@@ -577,7 +711,7 @@ export function Board({
             <i />
             {title("global_reset")}
           </span>
-          {(tool === "codex" ||
+          {(activeTool === "codex" ||
             resets.some((r) => r.event.kind === "banked_grant")) && (
             <span title={t("需手动兑换", "Redeem manually")}>
               <i data-kind="banked_grant" />
@@ -612,7 +746,7 @@ export function Board({
             >
               {expanded
                 ? t("收起", "Collapse")
-                : t("查看全部", "View all") + " (" + events.length + ")"}
+                : t("查看全部", "View all") + " (" + toolEvents.length + ")"}
               {expanded ? <ChevronUp /> : <ChevronDown />}
             </button>
           </div>
@@ -642,13 +776,13 @@ export function Board({
             <p>{t("暂无已核验记录", "No verified updates")}</p>
           )}
         </section>
-        <Timer tool={tool} locale={locale} />
+        <Timer key={activeTool} tool={activeTool} locale={locale} />
       </div>
       <section id="qr-all" hidden={!expanded}>
         <div className="qr-split">
           <h2>
             {t("官方原帖与公告", "Official posts and notices")} ·{" "}
-            {events.length}
+            {toolEvents.length}
           </h2>
           <div className="qr-row">
             {[-1, 1].map((n) => (
@@ -690,8 +824,8 @@ export function Board({
             >
               {k === "all" ? t("全部", "All") : kinds[k][locale]} ·{" "}
               {k === "all"
-                ? events.length
-                : events.filter((e) => e.kind === k).length}
+                ? toolEvents.length
+                : toolEvents.filter((e) => e.kind === k).length}
             </button>
           ))}
         </div>
@@ -791,7 +925,7 @@ export function Board({
               "No. Past intervals cannot predict the next reset. ",
             ) + stats,
           ],
-          ...(tool === "codex"
+          ...(activeTool === "codex"
             ? [
                 [
                   t(
@@ -881,6 +1015,7 @@ export function Board({
           </details>
         ))}
       </section>
+      <Price price={prices[activeTool]} tool={activeTool} locale={locale} />
     </>
   );
 }

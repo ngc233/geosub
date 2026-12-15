@@ -799,3 +799,9 @@
     font-size: var(--gs-noncritical-caption-size);
   }
 }
+
+/* Hidden language links otherwise intersect the viewport and prefetch both
+   tool routes each time the active pathname changes. */
+.gs-public-unified.gs-header .gs-language .gs-popover[data-open="false"]:has(a:is([href$="/tools/codex-reset"], [href$="/tools/antigravity-reset"])) {
+  display: none;
+}
