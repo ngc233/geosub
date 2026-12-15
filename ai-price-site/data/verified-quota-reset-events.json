@@ -4,12 +4,16 @@
     "tool": "codex",
     "kind": "rule_change",
     "announcedAtUtc": "2026-12-13",
-    "reviewedAt": "2026-12-13",
     "effectiveAtUtc": null,
+    "reviewedAt": "2026-12-13",
     "tiers": [
       "Plus",
       "Pro"
     ],
+    "scopeNote": {
+      "zh": "官方重置仅覆盖指定账户和额度。仅部分 Plus 和 Pro 个人账户可购买即时重置。",
+      "en": "Each offer covers selected accounts and limits. Only some personal Plus and Pro accounts can buy instant resets."
+    },
     "title": {
       "zh": "自动重置、重置券与即时购买",
       "en": "Automatic, banked and purchased resets"
@@ -17,10 +21,6 @@
     "summary": {
       "zh": "自动重置直接生效。至少一项受覆盖额度剩余低于 80% 时，可在 CLI 输入 /usage，选择 Redeem reset 兑换重置券。",
       "en": "Automatic resets apply directly. When a covered allowance falls below 80% remaining, open /usage in the CLI and choose Redeem reset to use a banked reset."
-    },
-    "scopeNote": {
-      "zh": "官方重置仅覆盖指定账户和额度。仅部分 Plus 和 Pro 个人账户可购买即时重置。",
-      "en": "Each offer covers selected accounts and limits. Only some personal Plus and Pro accounts can buy instant resets."
     },
     "sources": [
       {
@@ -38,14 +38,18 @@
     "tool": "antigravity",
     "kind": "rule_change",
     "announcedAtUtc": "2026-12-13",
-    "reviewedAt": "2026-12-13",
     "effectiveAtUtc": null,
+    "reviewedAt": "2026-12-13",
     "tiers": [
       "Free",
       "AI Plus",
       "AI Pro",
       "AI Ultra"
     ],
+    "scopeNote": {
+      "zh": "同组模型共享额度。普通 Pro 试用额度和模型范围更小，部分设备赠送试用例外。Pro 和 Ultra 可选择超额使用 AI Credits。",
+      "en": "Models in a group share limits. Standard Pro trials have lower quotas and fewer models, with exceptions for eligible device bundles. Pro and Ultra can opt into AI credit overages."
+    },
     "title": {
       "zh": "各档刷新周期与模型组上限",
       "en": "Refresh windows and model group limits"
@@ -53,10 +57,6 @@
     "summary": {
       "zh": "付费 Pro 和 Ultra 每 5 小时刷新，达到周上限后暂停。Free 和 Plus 每周刷新。使用 agy usage --json 查看各模型组额度。",
       "en": "Paid Pro and Ultra refresh every five hours until the weekly cap. Free and Plus refresh weekly. Check each model group with agy usage --json."
-    },
-    "scopeNote": {
-      "zh": "同组模型共享额度。普通 Pro 试用额度和模型范围更小，部分设备赠送试用例外。Pro 和 Ultra 可选择超额使用 AI Credits。",
-      "en": "Models in a group share limits. Standard Pro trials have lower quotas and fewer models, with exceptions for eligible device bundles. Pro and Ultra can opt into AI credit overages."
     },
     "sources": [
       {
@@ -74,6 +74,2456 @@
       {
         "url": "https://one.google.com/about/google-ai-plans/",
         "label": "Google One"
+      }
+    ]
+  },
+  {
+    "id": "x-2131602423676641488",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-12-12T04:09:55.719Z",
+    "effectiveAtUtc": "2026-12-12T04:09:55.719Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Happy GPT-6.3 Astra day. Reset landed. https://t.co/ShlqcmZSAj pic.twitter.com/OX5wriCWkq",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2131602423676641488",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2129336314948681895",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-12-05T22:05:13.296Z",
+    "effectiveAtUtc": "2026-12-05T22:05:13.296Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Antigravity is growing quickly, just hit 5 million weekly active users 🚀\n\nResetting Gemini quota for everyone!\n\nOnce again, thank you all for being users and keep the feedback coming, lots more to come!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 额度",
+      "en": "Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 额度",
+      "en": "Antigravity quota reset · Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2129336314948681895",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2128395632465576043",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-12-03T07:47:17.115Z",
+    "effectiveAtUtc": "2026-12-03T07:47:17.115Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "My dot just confirmed that the reset is done",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2128395632465576043",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2127987172976529572",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-12-02T04:44:12.784Z",
+    "effectiveAtUtc": "2026-12-02T04:44:12.784Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Took a while longer to propagate, but all done. Tomorrow, we reset again. Will just say that it will by by EOD and not a specific time to give a little more flexibility. https://t.co/YlY499vyGJ",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2127987172976529572",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2127648858826223888",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-12-01T06:19:52.405Z",
+    "effectiveAtUtc": "2026-12-01T06:19:52.405Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Resetting Gemini quota on AGY for all users 🚀\n\nSome of the models like Gemini 3.8 Flash and Argon are leaving AGY. This allows us to simplify the options we provide in the model selector and consolidate capacity around the models you love like Neon.\n\nKeep swarming with Neon 🐝",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 额度",
+      "en": "Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 额度",
+      "en": "Antigravity quota reset · Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2127648858826223888",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2125853628250599730-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-11-26T07:26:16.082Z",
+    "effectiveAtUtc": "2026-11-26T07:26:16.082Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Banked reset is online",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 原帖未列明档位",
+      "en": "Codex banked reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2125853628250599730",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2125851902009311306",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-11-26T07:19:24.514Z",
+    "effectiveAtUtc": "2026-11-26T07:19:24.514Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Resetting Gemini quota for all Antigravity users for Thanksgiving!\n\nWe’re very thankful for all of our users ❤️\n\nWe’re growing very quickly and are working tirelessly to make sure you all have a great experience!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 额度",
+      "en": "Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 额度",
+      "en": "Antigravity quota reset · Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2125851902009311306",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2125299248782778588-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-11-24T18:43:21.717Z",
+    "effectiveAtUtc": "2026-11-24T18:43:21.717Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "To all the ChatGPT Business teams out there. We have two small things for you, a banked reset and fast mode at no extra charge through Dec 31. Have fun!",
+    "tiers": [
+      "Business"
+    ],
+    "scopeNote": {
+      "zh": "仅 ChatGPT Business 团队",
+      "en": "ChatGPT Business teams only"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 仅 ChatGPT Business 团队",
+      "en": "Codex banked reset · ChatGPT Business teams only"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2125299248782778588",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2124960419429458207",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-11-23T20:16:58.504Z",
+    "effectiveAtUtc": "2026-11-23T20:16:58.504Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Resetting Gemini quotas for everyone on Antigravity because we’re upgrading models across tiers!\n\nPaid Pro users will now have access to Carbon and Hydrogen will be available to all users as promised!\n\nAnd as always, keep swarming with Neon 🚀",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 额度",
+      "en": "Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 额度",
+      "en": "Antigravity quota reset · Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2124960419429458207",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2124070033534161407",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-11-21T09:18:53.964Z",
+    "effectiveAtUtc": "2026-11-21T09:18:53.964Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Reset everyone’s Gemini quota on Antigravity.\n\nThe caching improvements have increased the amount you can get done in quota by 22%. Enjoy building with Neon over the weekend!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 额度",
+      "en": "Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 额度",
+      "en": "Antigravity quota reset · Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2124070033534161407",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2122836883877347836",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-11-17T23:38:48.175Z",
+    "effectiveAtUtc": "2026-11-17T23:38:48.175Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "One more thing…\n\nIn honor of Antigravity turning 1, we’re resetting quota for everyone across all models!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的全部模型",
+      "en": "All models for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的全部模型",
+      "en": "Antigravity quota reset · All models for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2122836883877347836",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2121380918355234957",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-11-13T23:13:18.944Z",
+    "effectiveAtUtc": "2026-11-13T23:13:18.944Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "To mark a week of relentless shipping, we’re resetting everyone’s Gemini quota on Antigravity!\n\nGo build something amazing with swarms 🚀",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 额度",
+      "en": "Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 额度",
+      "en": "Antigravity quota reset · Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2121380918355234957",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2120999993079451919-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-11-12T21:59:39.281Z",
+    "effectiveAtUtc": "2026-11-12T21:59:39.281Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We shipped some good updates to dots today and the banked reset has been activated and should land in everyones accounts sometime soon! https://t.co/Y7Mnp6Cuu1",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 所有用户",
+      "en": "Codex banked reset · All users"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2120999993079451919",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2118855362518675720",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-11-06T23:57:39.510Z",
+    "effectiveAtUtc": "2026-11-06T23:57:39.510Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Resetting everyone’s Gemini and Argon quota on Antigravity.\n\nLots of updates this week so want to make sure everyone can build for the weekend. Lots more to come next week!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Argon 与 Gemini 额度",
+      "en": "Argon and Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Argon 与 Gemini 额度",
+      "en": "Antigravity quota reset · Argon and Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2118855362518675720",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2117035794678546764-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-11-01T23:27:20.731Z",
+    "effectiveAtUtc": "2026-11-01T23:27:20.731Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 28/ Banked 2/2",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 原帖未列明档位",
+      "en": "Codex banked reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2117035794678546764",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2116692529970311254-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-11-01T00:43:20.047Z",
+    "effectiveAtUtc": "2026-11-01T00:43:20.047Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Banked 1/2",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 原帖未列明档位",
+      "en": "Codex banked reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2116692529970311254",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2115273064481218829",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-28T02:42:53.102Z",
+    "effectiveAtUtc": "2026-10-28T02:42:53.102Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 23/ Much requested iCloud Main & Calendar plugins. Just kidding, today is a reset. Still much requested though! https://t.co/tHe09XkVXH",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2115273064481218829",
+        "label": "@thsottiaux"
+      },
+      {
+        "url": "https://x.com/thsottiaux/status/2115330127886463244",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2114588174249071102",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-26T05:21:22.546Z",
+    "effectiveAtUtc": "2026-10-26T05:21:22.546Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 21/ Wonder what happens the remaining seven days. But today is a reset.",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2114588174249071102",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2114200152701575656",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-25T03:39:31.000Z",
+    "effectiveAtUtc": "2026-10-25T03:39:31.000Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 20/ Rest and reset",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2114200152701575656",
+        "label": "@thsottiaux"
+      },
+      {
+        "url": "https://x.com/thsottiaux/status/2114237083652882932",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2113492187770175603",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-23T04:46:19.007Z",
+    "effectiveAtUtc": "2026-10-23T04:46:19.007Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 18/ Decisions API is GA, OpenResponses joined the Linux Foundation, we shipped some performance improvements and Uber is going all-in on codex & work. But yes… that’s a reset!",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2113492187770175603",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2113162277688070445",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-22T06:55:22.314Z",
+    "effectiveAtUtc": "2026-10-22T06:55:22.314Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 17/ Bet you thought we forgot, but no, it’s reset day today.\n\nAlso good time to remind you to get Daybreak Blue access, it only takes 15 mins and you don’t want to have to do it in the middle of an incident.",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2113162277688070445",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2112432076767289678",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-20T06:33:48.848Z",
+    "effectiveAtUtc": "2026-10-20T06:33:48.848Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 15/ Nevermind, we're still cooking... and reset. Enjoy. https://t.co/RZ9WhtI802",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2112432076767289678",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2111220356178751860",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-16T22:18:52.147Z",
+    "effectiveAtUtc": "2026-10-16T22:18:52.147Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Lots of excitement for Argon and Gemini this week on Antigravity. \n\nResetting Argon and Gemini model quotas for everyone. Keep building through the weekend!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Argon 与 Gemini 额度",
+      "en": "Argon and Gemini for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Argon 与 Gemini 额度",
+      "en": "Antigravity quota reset · Argon and Gemini for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2111220356178751860",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2110595484180214059",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-15T04:55:51.053Z",
+    "effectiveAtUtc": "2026-10-15T04:55:51.053Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "The reports of my reset button being lost are greatly exaggerated\n\nDay 10/ Reset",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2110595484180214059",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2109873287853707513",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-13T05:06:06.031Z",
+    "effectiveAtUtc": "2026-10-13T05:06:06.031Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "What would you like with your side of reset? It's done. https://t.co/gpNaB6otgy",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2109873287853707513",
+        "label": "@thsottiaux"
+      },
+      {
+        "url": "https://x.com/thsottiaux/status/2109812216212099456",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2109132167112782291",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-11T04:01:09.077Z",
+    "effectiveAtUtc": "2026-10-11T04:01:09.077Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Put the reset in the bag. All propagated. https://t.co/HGxaD3Zdcj",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2109132167112782291",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2107913674593644711-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-10-07T19:19:17.822Z",
+    "effectiveAtUtc": "2026-10-07T19:19:17.822Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Day 3/\n\nThe big one is GPT-6 in Chat, but today is also a little celebration day with a new high of 40M active users across Codex and ChatGPT Work.\n\nLoading a banked reset in everyone's paid accounts. See you again tomorrow! https://t.co/mHSI0PbWfe",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 付费账户",
+      "en": "Codex banked reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2107913674593644711",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2106131810921136451",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-10-02T21:18:48.417Z",
+    "effectiveAtUtc": "2026-10-02T21:18:48.417Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Reset all propagated. Enjoy. https://t.co/GaVJhbptR0",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2106131810921136451",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2103911959544610829",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-09-26T18:17:54.606Z",
+    "effectiveAtUtc": "2026-09-26T18:17:54.606Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Resets all propagated. That will be all. Have a fantastic weekend.",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2103911959544610829",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2100088051934601229",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-09-16T05:03:03.987Z",
+    "effectiveAtUtc": "2026-09-16T05:03:03.987Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Fixed, rolled out quota resets for everyone https://t.co/PL2I62Jlt4",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户",
+      "en": "Antigravity quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2100088051934601229",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2098685367058612394",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-09-12T08:09:17.852Z",
+    "effectiveAtUtc": "2026-09-12T08:09:17.852Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Reset all propagated. Sweet dreams. https://t.co/VgKVUixoJG",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2098685367058612394",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2097174560412246215",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-09-08T04:05:53.478Z",
+    "effectiveAtUtc": "2026-09-08T04:05:53.478Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "All reset for everyone. Enjoy the week with Astra. https://t.co/WBM38JotGO",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2097174560412246215",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2095568203799806235",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-09-03T17:42:48.217Z",
+    "effectiveAtUtc": "2026-09-03T17:42:48.217Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "We’re resetting Gemini quotas on Antigravity.\n\nTPUs are melting with 3.8 Flash usage but we want you all to keep building!",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "Gemini，未列明档位",
+      "en": "Gemini, plans unspecified"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · Gemini，未列明档位",
+      "en": "Antigravity quota reset · Gemini, plans unspecified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2095568203799806235",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2094251180121854309",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-08-31T02:29:25.303Z",
+    "effectiveAtUtc": "2026-08-31T02:29:25.303Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "What I wanted to say yesterday is that we hit 25M active users and to celebrate we have now reset usage for all paid subscriptions for ChatGPT Work and Codex.\n\nSee you see for more news from The Reset Company. https://t.co/7Yc5znAJIc",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2094251180121854309",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2093801758665715784",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-08-29T20:43:34.878Z",
+    "effectiveAtUtc": "2026-08-29T20:43:34.878Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We are reseting usage for all paid users of Codex and ChatGPT Work.\n\nPlease continue reading for an update on Codex usage limits. The team has been working around the clock, going through thousands of reports and shipping fixes.\n\nDepending on how you use Codex, you should see…",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2093801758665715784",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2093014447833116908",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-08-27T16:35:05.348Z",
+    "effectiveAtUtc": "2026-08-27T16:35:05.348Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Never slept better and feeling reseted. Brand new me and brand new usage for all ChatGPT Work and Codex users. Regaining my youth one button press at a time.\n\nHappy Thursday",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2093014447833116908",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2091688655828246890",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-08-24T00:46:51.902Z",
+    "effectiveAtUtc": "2026-08-24T00:46:51.902Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Good Sunday. Reset has been propagated to accounts and we landed some fixes to usage for things mentioned yesterday as issues we found. You should feel a positive difference. More to come tomorrow and will keep communicating. https://t.co/6mgUetJnhg",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2091688655828246890",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2086188036493344823",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-08-08T20:29:22.056Z",
+    "effectiveAtUtc": "2026-08-08T20:29:22.056Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "That's right, GPT-5.6 Sol is awesome and can be used pretty much anywhere, including in the CC harness. \n\nTo celebrate this, together with the fact that I'm not going anywhere... I have reset usage limits for all paid users of ChatGPT Work and Codex. \n\nHave fun out there! https://t.co/2rtjtOxFt0",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2086188036493344823",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2083395449814229287",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-08-01T03:32:37.508Z",
+    "effectiveAtUtc": "2026-08-01T03:32:37.508Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "To celebrate a week of efficiency and let you run 100'000 Luna threads this weekend... that's right... wait for it... I have reset usage limits for Codex and ChatGPT Work.\n\nEnjoy.",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2083395449814229287",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2082317452755751098",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-29T04:09:02.981Z",
+    "effectiveAtUtc": "2026-07-29T04:09:02.981Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Hello people of Sol! I've reset usage limits for all ChatGPT Work and Codex users. Together with that, a quick update on GPT-5.6 Sol usage limits.\n\nOver the past few weeks, many of you have told us that Sol was using your Codex limits faster than expected. To be clear, we have…",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2082317452755751098",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2081940052154933696",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-28T03:09:23.666Z",
+    "effectiveAtUtc": "2026-07-28T03:09:23.666Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Back at the laptop. The usage limits have been reset for all paid users of Codex and ChatGPT Work. Weeeeeeeee. It's a good day! https://t.co/Li7De9EDHz",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2081940052154933696",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2081096447718723984",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-25T19:17:12.695Z",
+    "effectiveAtUtc": "2026-07-25T19:17:12.695Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We have reset usage limits for all Codex and ChatGPT Work users.\n\nLast night around 2am to 4am we suffered an almost global outage. All well and recovered, but you know what comes next.\n\nWe learn. We reset. Enjoy. https://t.co/rAPzefTyaa",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2081096447718723984",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2079636156589994347",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-21T18:34:32.159Z",
+    "effectiveAtUtc": "2026-07-21T18:34:32.159Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "Gemini 3.6 Flash is out on Antigravity! We just reset everyone's weekly quotas, enjoy building.",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的周额度",
+      "en": "Weekly quota for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的周额度",
+      "en": "Antigravity quota reset · Weekly quota for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2079636156589994347",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2078320950488297917",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-18T03:28:22.589Z",
+    "effectiveAtUtc": "2026-07-18T03:28:22.589Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Oops... I did it again. \n\nEnjoy reset usage limits for all paid users for Codex and ChatGPT Work. Super grateful for an incredible team who is iterating at lightspeed and keeping the infra up as we scale faster than ever.\n\nEnjoy the weekend! https://t.co/3NwNqHG7TV pic.twitter.com/WIuS07doKA",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2078320950488297917",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2077607697487188198",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-16T04:14:09.822Z",
+    "effectiveAtUtc": "2026-07-16T04:14:09.822Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Another reset for our Codex and ChatGPT Work users. Actually hit 9M active users way earlier today, but then got distracted by the approximately millions of things the team is doing to keep the systems up and reliable.\n\nShould have that sweet 100% weekly usage limit back in a few…",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2077607697487188198",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2077114635308986427",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-14T19:34:54.638Z",
+    "effectiveAtUtc": "2026-07-14T19:34:54.638Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Hello. We have reached 8M active users across Codex and ChatGPT Work.\n\nWe are once again resetting the usage limits for all. And we continue to not have the 5h rate limit as well, allowing everyone to explore the boundaries of GPT-5.6 Sol and discover how ambitious you can be.… https://t.co/pKunziOGRm",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2077114635308986427",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2076735790567338203-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-07-13T18:29:31.013Z",
+    "effectiveAtUtc": "2026-07-13T18:29:31.013Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Thank you to the 7M active users who are now using Codex and ChatGPT Work.\n\nWe have added a banked reset to everyone's account to celebrate the milestone. You can apply the reset in the desktop app or on web and it will replenish the weekly usage for you.\n\nHave fun out there.",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 所有用户",
+      "en": "Codex banked reset · All users"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2076735790567338203",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2076418567143408112-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-07-12T21:28:59.055Z",
+    "effectiveAtUtc": "2026-07-12T21:28:59.055Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Added a banked reset to 500k users of ChatGPT Work and Codex.\n\nWhat’s been happening:\n- Just released the ability to use a banked reset from web and mobile. Before today you could only do it in the desktop app\n- Had an issue where less than 10% of users who used a banked reset…",
+    "tiers": [
+      "Selected"
+    ],
+    "scopeNote": {
+      "zh": "50 万名获选用户",
+      "en": "500,000 recipients"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 50 万名获选用户",
+      "en": "Codex banked reset · 500,000 recipients"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2076418567143408112",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2075641131002700120",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-10T17:59:43.835Z",
+    "effectiveAtUtc": "2026-07-10T17:59:43.835Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Hello beautiful people! We have reset usage limits across Codex and ChatGPT Work. And another one will come later in the day. Rejoice.\n\nNow that I have your attention, a quick update on ChatGPT Work, Codex and all the updates we shared yesterday.\n\nWe’ve spent the last 24 hours…",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2075641131002700120",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2075330198887940337",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-07-09T21:24:11.842Z",
+    "effectiveAtUtc": "2026-07-09T21:24:11.842Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Enjoy a full reset of your usage limits for ChatGPT Work and Codex. Propagating in the next hour.@_rajanagarwal just joined to work on model research and push on coding capabilities. You can thank him for pressing the button today. pic.twitter.com/vMMwKJibBI",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2075330198887940337",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2071381664853319742",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-06-28T23:54:07.968Z",
+    "effectiveAtUtc": "2026-06-28T23:54:07.968Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "As we are still investigating, I have reset everyone's Codex usage limits. This is a hard reset given some users had stacked up to three banked resets already that they can apply on their own schedule.\n\nFunnily enough, this week at OpenAI is called the RESET week, which is meant… https://t.co/UdCSbW03QU",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2071381664853319742",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2070653282440405046",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-06-26T23:39:48.068Z",
+    "effectiveAtUtc": "2026-06-26T23:39:48.068Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We are giving all Codex users a usage reset on the house. Should be showing in your accounts in the next few hours.\n\nWe have applied some mitigations, but our investigation hasn't shown users being impacted at large. We are continuing to monitor the situation. https://t.co/rLJrQdI1ks",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2070653282440405046",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2068054113104069058",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-06-19T19:31:37.808Z",
+    "effectiveAtUtc": "2026-06-19T19:31:37.808Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Varun Mohan",
+    "authorHandle": "_mohansolo",
+    "evidenceQuote": "We’ve root caused and mitigated the high rates of output text looping in Gemini 3.5 Flash. The new model export is rolled out. We’ve reset everyone’s weekly Gemini quotas so that you can give it a try in Antigravity asap!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 周额度",
+      "en": "Weekly Gemini quota for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 周额度",
+      "en": "Antigravity quota reset · Weekly Gemini quota for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_mohansolo/status/2068054113104069058",
+        "label": "@_mohansolo"
+      }
+    ]
+  },
+  {
+    "id": "x-2067399435009622521",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-06-18T00:10:10.387Z",
+    "effectiveAtUtc": "2026-06-18T00:10:10.387Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Dearest gentle codexer.\n\nWe did a sneaky double reset. Not only do you get a full reset on us. But you are also getting one into the reset bank to use at your own leisure. \n\nEnjoy https://t.co/eORoaKb3pL",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2067399435009622521",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2067399435009622521-grant",
+    "tool": "codex",
+    "kind": "banked_grant",
+    "announcedAtUtc": "2026-06-18T00:10:10.387Z",
+    "effectiveAtUtc": "2026-06-18T00:10:10.387Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Dearest gentle codexer.\n\nWe did a sneaky double reset. Not only do you get a full reset on us. But you are also getting one into the reset bank to use at your own leisure. \n\nEnjoy https://t.co/eORoaKb3pL",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 发放重置券 · 原帖未列明档位",
+      "en": "Codex banked reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "本次发放可留待兑换的重置券，到账后需手动使用。",
+      "en": "A banked reset was issued for later redemption."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2067399435009622521",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2065159034869830019",
+    "tool": "antigravity",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-06-11T19:47:37.369Z",
+    "effectiveAtUtc": "2026-06-11T19:47:37.369Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Anshul Ramachandran",
+    "authorHandle": "_anshulr",
+    "evidenceQuote": "We’ve heard your feedback and are launching a clearer, more detailed model quota usage dashboard. This can be found in the settings pane in the latest Antigravity 2.0 release. We are also resetting everyone’s weekly Gemini quotas (rolling out) - keep building!\n\nThis dashboard…",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 Gemini 周额度",
+      "en": "Weekly Gemini quota for all users"
+    },
+    "title": {
+      "zh": "Antigravity 额度重置 · 所有用户的 Gemini 周额度",
+      "en": "Antigravity quota reset · Weekly Gemini quota for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/_anshulr/status/2065159034869830019",
+        "label": "@_anshulr"
+      },
+      {
+        "url": "https://x.com/_anshulr/status/2065179167268991064",
+        "label": "@_anshulr"
+      }
+    ]
+  },
+  {
+    "id": "x-2062329981548802523",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-06-04T00:25:58.496Z",
+    "effectiveAtUtc": "2026-06-04T00:25:58.496Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Hi. Over the last 24 hours we had three separate small incidents that affected Codex reliability. Those are three too many and we are taking active steps for them to not reproduce.\n\nI have reset usage limits for Codex across all paid plans. May the tokens flow again.",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2062329981548802523",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2061106703446450392",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-05-31T15:25:06.269Z",
+    "effectiveAtUtc": "2026-05-31T15:25:06.269Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "The Codex usage limits have been reset for all paid ChatGPT subscriptions. You should be back to 100% weekly and 100% hourly limits.\n\nLet the tokens do incredible things today and have fun. https://t.co/e7iJcJ1iHy",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2061106703446450392",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2058280452851638313",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-05-23T20:14:35.618Z",
+    "effectiveAtUtc": "2026-05-23T20:14:35.618Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Some of you noticed limits drained faster in Codex, we root caused it to an optimization that we rolled back that had an impact on cache hit rates when compacting across long running sessions. \n\nWe fixed this and have now reset usage limits for all accounts. Enjoy the weekend. https://t.co/t1O8jCd4PB",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2058280452851638313",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2055707616605835333",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-05-16T17:51:03.656Z",
+    "effectiveAtUtc": "2026-05-16T17:51:03.656Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Codex usage limits have now been reset across all paid plans. Enjoy the weekend! https://t.co/VnYKZ7ND3b",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2055707616605835333",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2048997818673537399",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-04-28T05:28:43.167Z",
+    "effectiveAtUtc": "2026-04-28T05:28:43.167Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Don't just reset Codex rate limits for fun, it costs money.\nDon't just reset Codex rate limits for fun, it costs money.\n\n... but the vibes are good ...\n\nI have reset Codex rate limits for ALL paid plans to celebrate a good week and allow everyone to build more with GPT-5.5. Enjoy",
+    "tiers": [
+      "Paid"
+    ],
+    "scopeNote": {
+      "zh": "付费账户",
+      "en": "Paid accounts"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 付费账户",
+      "en": "Codex quota reset · Paid accounts"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2048997818673537399",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2044943514832871564",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-04-17T00:58:21.806Z",
+    "effectiveAtUtc": "2026-04-17T00:58:21.806Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Hi! To celebrate its 1-year anniversary, I have allowed Codex to reset its own rate limits across all plans. Enjoy all the new features. pic.twitter.com/xIGXQwMzpa",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2044943514832871564",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2042299371602264319",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-04-09T17:51:28.934Z",
+    "effectiveAtUtc": "2026-04-09T17:51:28.934Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We did it, say hi to the $100 plan! \n\nIt should be the sweet spot for a ton of you. It comes with a ton of codex usage. And yes we are resetting the limits again too as I mentioned yesterday. Let’s keep building! https://t.co/eX25QBuWqV",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2042299371602264319",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2041655710346572085",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-04-07T23:13:48.132Z",
+    "effectiveAtUtc": "2026-04-07T23:13:48.132Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Three million people are now using Codex weekly - up from two million a little under a month ago. Incredible to see the growth. Thank you to all of you and to the ecosystem we’re part of. To celebrate, we’re resetting rate limits so you can keep building, and we’ll reset them…",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2041655710346572085",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2039248564967424483",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-04-01T07:48:39.951Z",
+    "effectiveAtUtc": "2026-04-01T07:48:39.951Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Our Codex dashboards are showing increased rate of users hitting rate limits and since we don't fully understand why I have made the cautious decision of resetting the usage limits for all plans. Enjoy.\n\nI also wanted to celebrate us finding a pocket of fraudulent accounts that…",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2039248564967424483",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2037346989244096581",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-03-27T01:52:28.969Z",
+    "effectiveAtUtc": "2026-03-27T01:52:28.969Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Hello. We have reset Codex usage limits across all plans to let everyone experiment with the magnificent plugins we just launched, and because it had been a while! \n\nYou can just build unlimited things with Codex. Have fun!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2037346989244096581",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2031605592352313567",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-03-11T05:38:13.280Z",
+    "effectiveAtUtc": "2026-03-11T05:38:13.280Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "OK, Codex is back and stable and we should be good for a while. \n\nReset button pressed, should see it in a bit https://t.co/cuVrFiFkep",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2031605592352313567",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2030474136024400173",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-03-08T02:42:13.070Z",
+    "effectiveAtUtc": "2026-03-08T02:42:13.070Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We don’t have evidence of a widespread issue with codex usage being drained faster than it should but there are enough reports and we have reset rate limits for plus & pro subscriptions while we work towards wrapping up our investigation over the coming 1-3 days. https://t.co/yhr8K8pOjf",
+    "tiers": [
+      "Plus",
+      "Pro"
+    ],
+    "scopeNote": {
+      "zh": "Plus 和 Pro",
+      "en": "Plus and Pro"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · Plus 和 Pro",
+      "en": "Codex quota reset · Plus and Pro"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2030474136024400173",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2029308599835738218",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2026-03-04T21:30:47.588Z",
+    "effectiveAtUtc": "2026-03-04T21:30:47.588Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We caught an issue that was causing the 2X promotional increase in limits to not be applied to an estimated 9% of plus and pro users for Codex. \n\nWe have now fixed this issue and are reseting the rate limit for all plus and pro users to compensate. Apologies and thank you for the…",
+    "tiers": [
+      "Plus",
+      "Pro"
+    ],
+    "scopeNote": {
+      "zh": "Plus 和 Pro",
+      "en": "Plus and Pro"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · Plus 和 Pro",
+      "en": "Codex quota reset · Plus and Pro"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2029308599835738218",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2004100061933064395",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-12-25T08:01:03.800Z",
+    "effectiveAtUtc": "2025-12-25T08:01:03.800Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "For Codex users, to thank you all for the fun we've had over the last months, our first gift is that we have **reset rate limits and are lifting the usage limits to 2X the usual limits until the 1st of Jan**. Wish you all a merry holiday and lots of coding!!\n\nSpread the word 👀 https://t.co/eN919zx84y pic.twitter.com/uKAZLhpp7r",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。同期用量上限临时翻倍至 1 月 1 日。",
+      "en": "The quota reset was announced. Delivery may vary by account. Limits also doubled until January 1."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2004100061933064395",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2002137269134819610",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-12-19T22:01:37.530Z",
+    "effectiveAtUtc": "2025-12-19T22:01:37.530Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We rewrote the underlying system to track and bill usage in Codex and we have reset usage limits in the process. Backfilling is time consuming and it’s more fun to give free usage. Enjoy! https://t.co/bFwu9mb4RI",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2002137269134819610",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-2001114683047317723",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-12-17T02:18:14.008Z",
+    "effectiveAtUtc": "2025-12-17T02:18:14.008Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Didn’t need to do this in a while, but you know the drill. We have reset everyone’s usage limits, enjoy more Codex and apologies for the disruption. https://t.co/zv4A8hWXzB",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/2001114683047317723",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-1995988609896513743",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-12-02T22:49:02.931Z",
+    "effectiveAtUtc": "2025-12-02T22:49:02.931Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We have reset the usage limits for everyone in Codex, which helps us mitigate the issue the fastest and the team will continue to work on the underlying cause. This should propagate to all users over the next 10 mins, enjoy and apologies for the confusion! https://t.co/UdHowMWBoz",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/1995988609896513743",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-1992370994028388670",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-11-22T23:13:56.096Z",
+    "effectiveAtUtc": "2025-11-22T23:13:56.096Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We have reset rate limits for all Codex users to compensate for the unusual high latencies in or near the US in the previous hours. Grateful for the team working hard behind the scenes to keep Codex running 24/7.\n\nI do recommend trying out GPT-5.1-Codex-Max too if you haven’t! https://t.co/xVe5IC4VFs",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户",
+      "en": "All users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户",
+      "en": "Codex quota reset · All users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/1992370994028388670",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-1986166501435711936",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-11-05T20:19:29.788Z",
+    "effectiveAtUtc": "2025-11-05T20:19:29.788Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "Codex outage resolved.\n\nWe suffered a minor outage for last 45 minutes which turned into a global outage for last 30 minutes, this is now resolved and we have reset the rate limits. Please let me know if you still see issues. https://t.co/ZkvIOaVMv2",
+    "tiers": [
+      "Unspecified"
+    ],
+    "scopeNote": {
+      "zh": "原帖未列明档位",
+      "en": "Plans not specified"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 原帖未列明档位",
+      "en": "Codex quota reset · Plans not specified"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/1986166501435711936",
+        "label": "@thsottiaux"
+      }
+    ]
+  },
+  {
+    "id": "x-1968163721034994139",
+    "tool": "codex",
+    "kind": "global_reset",
+    "announcedAtUtc": "2025-09-17T04:02:52.465Z",
+    "effectiveAtUtc": "2025-09-17T04:02:52.465Z",
+    "reviewedAt": "2026-12-14",
+    "authorName": "Tibo",
+    "authorHandle": "thsottiaux",
+    "evidenceQuote": "We have reset everyone's limits for gpt-5-codex to allow you all to benefit more from it today and as a way to make up for the slowdowns earlier while we were provisioning additional GPUs. We'll continue to add capacity throughout the week to maintain the speed.\n\nEnjoy!",
+    "tiers": [
+      "All"
+    ],
+    "scopeNote": {
+      "zh": "所有用户的 GPT-5-Codex 额度",
+      "en": "GPT-5-Codex for all users"
+    },
+    "title": {
+      "zh": "Codex 额度重置 · 所有用户的 GPT-5-Codex 额度",
+      "en": "Codex quota reset · GPT-5-Codex for all users"
+    },
+    "summary": {
+      "zh": "官方宣布本次额度重置，具体到账时间以账户为准。",
+      "en": "The quota reset was announced. Delivery may vary by account."
+    },
+    "sources": [
+      {
+        "url": "https://x.com/thsottiaux/status/1968163721034994139",
+        "label": "@thsottiaux"
       }
     ]
   }

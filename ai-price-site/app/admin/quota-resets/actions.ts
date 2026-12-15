@@ -1,4 +1,6 @@
 "use server";
+import { requireAdmin } from "../../../lib/admin-auth";
+import { fetchVerifiedXPostOembed } from "../../../lib/quota-reset-monitor";
 import { updateTag } from "next/cache";
 import {
   AdminCommandInputError,
@@ -17,6 +19,18 @@ import {
 } from "../../../lib/quota-reset-tracker";
 
 export async function saveQuota(formData: FormData) {
+  // Avoid holding a database transaction across an external network request.
+  const imported =
+    formData.get("op") === "import_x"
+      ? await (async () => {
+          await requireAdmin("settings.manage");
+          return fetchVerifiedXPostOembed(
+            String(formData.get("url") ?? "").trim(),
+          ).catch(() => null);
+        })()
+      : undefined;
+  if (imported === null)
+    return { error: "无法核验 X 原帖，请检查官方账号、链接及网络。" };
   const result = await executeAdminCommand({
     name: "settings.quota.update",
     capability: "settings.manage",
@@ -25,7 +39,16 @@ export async function saveQuota(formData: FormData) {
       const form = raw as FormData;
       const field = (name: string) => String(form.get(name) ?? "").trim();
       const op = field("op");
-      if (!["publish", "approve", "reject", "archive", "restore"].includes(op))
+      if (
+        ![
+          "import_x",
+          "publish",
+          "approve",
+          "reject",
+          "archive",
+          "restore",
+        ].includes(op)
+      )
         throw new AdminCommandInputError("未知操作");
       return { op, field, recordVersion: form.get("recordVersion") };
     },
@@ -48,7 +71,49 @@ export async function saveQuota(formData: FormData) {
         scopeNote: localized("scopeNote"),
       };
       let eventId = field("id");
-      if (op === "archive" || op === "restore") {
+      if (op === "import_x" && imported) {
+        const { id, url, ...post } = imported;
+        eventId = "x-" + id;
+        const duplicate = [
+          ...records,
+          ...state.candidates.map((c) => c.draft),
+        ].some(
+          (e) =>
+            e.id === eventId ||
+            e.sources.some(
+              (s) =>
+                new URL(s.url).hostname === "x.com" &&
+                new URL(s.url).pathname.split("/")[3] === id,
+            ),
+        );
+        if (duplicate)
+          throw new AdminCommandInputError("此原帖已收录或已入审。");
+        const draft = eventSchema.parse({
+          ...post,
+          id: eventId,
+          kind: "rule_change",
+          effectiveAtUtc: null,
+          reviewedAt: now.slice(0, 10),
+          tiers: ["Unspecified"],
+          title: {
+            zh: post.authorName + " 的公告",
+            en: "Update from " + post.authorName,
+          },
+          summary: {
+            zh: "请核实是否已生效并补充摘要",
+            en: "Review the effective status and summarize this post",
+          },
+          scopeNote: { zh: "待核实", en: "To be verified" },
+          sources: [{ url, label: "@" + post.authorHandle }],
+        });
+        state.candidates.push({
+          candidateId: eventId,
+          status: "pending",
+          detectedAtUtc: now,
+          evidenceQuote: post.evidenceQuote,
+          draft,
+        });
+      } else if (op === "archive" || op === "restore") {
         const event = records.find((e) => e.id === eventId);
         if (!event || Boolean(event.archivedAt) !== (op === "restore"))
           throw new AdminCommandInputError("记录状态已变化，请刷新。");
@@ -69,6 +134,17 @@ export async function saveQuota(formData: FormData) {
         if (op !== "publish" && !pending)
           throw new AdminCommandInputError("候选不存在或已处理。");
         if (pending) {
+          if (
+            op === "approve" &&
+            pending.draft.authorHandle &&
+            (copy.summary.zh === pending.draft.summary.zh ||
+              copy.summary.en === pending.draft.summary.en ||
+              copy.scopeNote.zh === "待核实" ||
+              copy.scopeNote.en === "To be verified")
+          )
+            throw new AdminCommandInputError(
+              "请核实事件类型，补全双语摘要与适用范围。",
+            );
           pending.status = op === "reject" ? "rejected" : "approved";
           eventId = pending.draft.id;
         }
@@ -76,12 +152,22 @@ export async function saveQuota(formData: FormData) {
           let draft: unknown = pending
             ? {
                 ...pending.draft,
+                ...(pending.draft.authorHandle
+                  ? {
+                      kind: field("kind"),
+                      tiers: field("tiers").split(/[,，]/),
+                      effectiveAtUtc: field("effectiveAtUtc") || null,
+                    }
+                  : {}),
                 ...copy,
                 reviewedAt: now.slice(0, 10),
                 archivedAt: null,
               }
             : {
                 ...copy,
+                authorHandle: field("authorHandle") || undefined,
+                authorName: field("authorName") || undefined,
+                evidenceQuote: field("evidenceQuote") || undefined,
                 id: eventId || crypto.randomUUID(),
                 tool: field("tool"),
                 kind: field("kind"),

@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
+  fetchVerifiedXPostOembed,
   applyScan,
   cursorSchema,
   endpoints,
@@ -214,7 +215,7 @@ test("batch account resolution, no historic backfill, since_id and independent e
   const first = await scan(newCursor(now), options);
   assert.equal(first.counts.classified, 0);
   assert.equal(first.candidates.length, 0);
-  assert.equal(first.cursor.posts, 7);
+  assert.equal(first.cursor.posts, 8);
   assert.equal(f.requests.filter((u) => u.pathname.endsWith("/by")).length, 1);
   assert.ok(
     f.requests
@@ -295,7 +296,7 @@ test("budget halts X only, rolls at UTC midnight, missing credentials are explic
     now: new Date("2026-12-14T00:00:00Z"),
     fetchFn: f.fetchFn,
   });
-  assert.equal(b.cursor.posts, 7);
+  assert.equal(b.cursor.posts, 8);
   assert.ok(b.activeSources.includes("x.com"));
   const c = await scan(cursor, { env: {}, now, fetchFn: f.fetchFn });
   assert.equal(c.x, "x_skipped_no_token");
@@ -382,7 +383,7 @@ test("classification failure charges reads without advancing and retries the sam
       throw Error("Bearer secret-token");
     },
   });
-  assert.equal(failed.cursor.posts, 8);
+  assert.equal(failed.cursor.posts, 9);
   assert.equal(failed.cursor.since.thsottiaux, "100");
   assert.ok(!JSON.stringify(failed).includes("secret-token"));
   assert.ok(failed.errors.length);
@@ -530,5 +531,60 @@ test("oversized feeds, unrelated updates and wrong actions cannot produce candid
   assert.equal(
     extractCandidate(source, decision(occurred, "rate_boost"), now),
     null,
+  );
+});
+
+test("oEmbed authenticates author, status, UTC millisecond and plain paragraph", async () => {
+  const url = "https://x.com/thsottiaux/status/2131602423676641488";
+  const post = {
+    url,
+    author_url: "https://x.com/thsottiaux",
+    author_name: "Tibo",
+    html: '<blockquote><p lang="en">Reset &amp; <a href="#">grant</a><br>today!</p>metadata</blockquote>',
+  };
+  assert.equal(handles._anshulr, "antigravity");
+  assert.equal(handles._mohansolo, "antigravity");
+  assert.equal("_varunmohan" in handles, false);
+  const result = await fetchVerifiedXPostOembed(
+    url + "?s=20",
+    async (input, init) => {
+      assert.equal(new URL(String(input)).searchParams.get("url"), url);
+      assert.equal(init?.redirect, "error");
+      assert.ok(init?.signal);
+      return Response.json(post);
+    },
+  );
+  assert.equal(result.evidenceQuote, "Reset & grant\ntoday!");
+  assert.equal(
+    result.announcedAtUtc,
+    new Date(
+      Number(
+        (BigInt("2131602423676641488") >> BigInt(22)) + BigInt(1288834974657),
+      ),
+    ).toISOString(),
+  );
+  for (const invalid of [
+    { author_url: "https://x.com/OpenAI" },
+    { url: url + "1" },
+    { html: "<p></p>" },
+    { html: "x".repeat(65537) },
+  ])
+    await assert.rejects(
+      fetchVerifiedXPostOembed(url, async () =>
+        Response.json({ ...post, ...invalid }),
+      ),
+    );
+  for (const status of [201, 301, 404])
+    await assert.rejects(
+      fetchVerifiedXPostOembed(
+        url,
+        async () => new Response("bad", { status }),
+      ),
+    );
+  await assert.rejects(
+    fetchVerifiedXPostOembed("https://x.com/bad/status/1", async () => {
+      throw Error("unexpected request");
+    }),
+    /untrusted/,
   );
 });

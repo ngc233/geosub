@@ -48,7 +48,7 @@ node scripts/public-design-tokens.cjs --check
 | 面板和次级底槽 | `surface` · #FFFFFF / #1A1D20，`subtle` · #F0F0EC / #23272B | 卡片、弹窗和表单使用面板。表头、切换槽和提示底块使用次级底槽。 |
 | 分隔与控件边界 | `border`、`border-strong` | 前者分隔内容，后者标识输入框和描边控件。键盘焦点另用 `focus`。 |
 | 标题、正文、辅助字 | `text`、`text-secondary`、`text-muted` | 可配 `page`、`surface`、`subtle`。来源与日期仍须可读。 |
-| 主操作 | 底 `text` · #15171A / #EDEEEF，字 `on-primary` | 只用于小型主操作。不得用主文字色铺满卡片。 |
+| 主操作 | 底 `text` · #15171A / #EDEEEF，字 `on-primary` | `--gs-text` 底与 `--gs-on-primary` 字用于小型主操作、标签，以及工具页首屏唯一的状态结论横幅。横幅须显式标记 `[data-gs-ui="verdict"]`，同一文件须在其后用 `@media (prefers-color-scheme: dark)` 将同一选择器的背景改为 `var(--gs-page)` 或 `var(--gs-surface)`。普通内容卡片和推广横幅禁止铺满深墨底。 |
 | 低价、降价、低风险 | `low` · #4D7C0F / #A3E635 | 只配 `surface`、`page`。亮色分别约 4.99∶1、4.61∶1，配 `subtle` 仅 4.37∶1，禁止使用。 |
 | 低价软标签 | `low-on-soft` | 配 `tag-low` 或 `accent-soft`，同时列出节省额或比例。 |
 | 高价、涨价、高风险 | `high` · #C2410C / #FB923C | 配 `surface`、`page`、`subtle`。软标签用 `high-on-soft` 配 `high-soft`。 |

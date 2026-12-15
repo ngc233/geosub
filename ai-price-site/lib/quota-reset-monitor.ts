@@ -17,7 +17,8 @@ export const handles = {
   thsottiaux: "codex",
   OpenAIDevs: "codex",
   OpenAI: "codex",
-  _varunmohan: "antigravity",
+  _mohansolo: "antigravity",
+  _anshulr: "antigravity",
   googleaidevs: "antigravity",
   GoogleDeepMind: "antigravity",
   googledevs: "antigravity",
@@ -925,4 +926,74 @@ export async function runMonitor(
   } finally {
     await client.end();
   }
+}
+
+export async function fetchVerifiedXPostOembed(
+  raw: string,
+  get: typeof fetch = fetch,
+) {
+  const tool = officialSource("codex", raw)
+    ? "codex"
+    : officialSource("antigravity", raw)
+      ? "antigravity"
+      : null;
+  if (!tool || new URL(raw).host !== "x.com") throw Error("untrusted post");
+  const [, authorHandle, , id] = new URL(raw).pathname.split("/");
+  if (!/^[1-9]\d{16,19}$/.test(id)) throw Error("invalid snowflake");
+  const url = "https://x.com/" + authorHandle + "/status/" + id;
+  const body = await request(
+    async (input, init) => {
+      const response = await get(input, init);
+      if (response.status !== 200) {
+        await response.body?.cancel();
+        throw Error("HTTP " + response.status);
+      }
+      return response;
+    },
+    "https://publish.x.com/oembed?url=" + url + "&omit_script=true",
+    { cache: "no-store" },
+    65536,
+  );
+  const post = z
+    .object({
+      url: z.string(),
+      author_url: z.string(),
+      author_name: z.string().trim().min(1),
+      html: z.string(),
+    })
+    .parse(JSON.parse(body));
+  const normalize = (s: string) =>
+    s
+      .replace(/^https:\/\/twitter\.com\//, "https://x.com/")
+      .replace(/\/$/, "")
+      .toLowerCase();
+  if (
+    normalize(post.author_url) !==
+      "https://x.com/" + authorHandle.toLowerCase() ||
+    normalize(post.url) !== url.toLowerCase()
+  )
+    throw Error("author or status mismatch");
+  const p = post.html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1];
+  if (!p) throw Error("missing post");
+  const evidenceQuote = sanitize(p.replace(/<br\s*\/?>/gi, "\n"), {
+    allowedTags: [],
+    allowedAttributes: {},
+  })
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&")
+    .trim();
+  if (!evidenceQuote || evidenceQuote.length > 2000)
+    throw Error("invalid post text");
+  return {
+    tool,
+    id,
+    url,
+    authorHandle,
+    authorName: post.author_name,
+    evidenceQuote,
+    announcedAtUtc: new Date(
+      Number((BigInt(id) >> BigInt(22)) + BigInt(1288834974657)),
+    ).toISOString(),
+  };
 }

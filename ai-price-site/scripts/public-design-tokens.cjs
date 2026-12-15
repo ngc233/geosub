@@ -116,6 +116,7 @@ function inspectStyles(files) {
   };
   for (const { filename, root } of roots) {
     const issue = (decl, message) => issues.push(`${filename}:${decl.source?.start?.line || 1}: ${message}`);
+    const pendingVerdicts = new Map();
     root.walkRules(rule => {
       const context = ancestors(rule);
       if (context.some(item => /^@(?:-webkit-)?keyframes\b/.test(item))) return;
@@ -161,7 +162,23 @@ function inspectStyles(files) {
           return /\[data-gs-ui=["'](?:button|icon-button|tag)["']\]/.test(direct)
             || /^button(?=[.#:\[]|$)/.test(direct);
         };
-        if (usesInk && !postcss.list.comma(decl.parent.selector).every(smallControl)) issue(decl, "Main text background is allowed only on buttons or tags");
+        for (const selector of postcss.list.comma(decl.parent.selector)) {
+          const target = postcss.list.space(selector).at(-1) || "";
+          const verdict = /^(?:[\w.#-]+)?\[data-gs-ui=(["'])verdict\1\]$/.test(target);
+          if (!verdict) {
+            if (usesInk && !smallControl(selector)) issue(decl, "Main text background is allowed only on buttons, tags or registered verdicts");
+            continue;
+          }
+          const key = selector.trim().replace(/\[data-gs-ui='verdict'\]/g, '[data-gs-ui="verdict"]');
+          const dark = context.length === 1 && /^@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/.test(context[0]);
+          if (usesInk) {
+            const prior = pendingVerdicts.get(key);
+            if (!prior?.important || decl.important) pendingVerdicts.set(key, decl);
+          } else if (dark && property !== "background-image" && /^var\(--gs-(?:page|surface)\)$/.test(value)
+              && (!pendingVerdicts.get(key)?.important || decl.important)) {
+            pendingVerdicts.delete(key);
+          }
+        }
       }
       if (!["transform", "box-shadow"].includes(property) || decl.parent.type !== "rule") return;
       // A reset is safe only when ALL media alternatives explicitly require reduce.
@@ -178,6 +195,9 @@ function inspectStyles(files) {
         }
       }
     });
+    for (const [selector, decl] of pendingVerdicts) {
+      issue(decl, `Main text background on ${selector} requires a matching dark surface override in the same stylesheet`);
+    }
   }
   return issues;
 }
