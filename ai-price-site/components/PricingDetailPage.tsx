@@ -6,6 +6,7 @@ import { isContentTarget, type OverviewContent } from "../lib/managed-content";
 import { requireAdmin } from "../lib/admin-auth";
 import OverviewEditorialSections from "./OverviewEditorialSections";
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -27,6 +28,7 @@ import ProductCanvasOverview from "./ProductCanvasOverview";
 import PlanCanvasPage from "./PlanCanvasPage";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
 import { usesPlanCanvas } from "../lib/plan-canvas";
+import { getPlanExchangeCurrencies, getPlanFxStats } from "../lib/pricing-detail-fx";
 import { englishPlanCanvasPath } from "../lib/public-style-rollout";
 import PlanDecisionGuidance from "./PlanDecisionGuidance";
 import PlanTabs from "./PlanTabs";
@@ -221,13 +223,30 @@ async function getProductSeoMeta(slug: string, locale: SiteLocale) {
 }
 
 const getCachedPublicExchangeRates = unstable_cache(
-  () => getLatestUsdExchangeRates(supportedDisplayCurrencies),
+  (currencies: readonly string[] = supportedDisplayCurrencies) => getLatestUsdExchangeRates(currencies),
   ["public-pricing-exchange-rates"],
   {
     revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS,
     tags: [PUBLIC_EXCHANGE_RATE_CACHE_TAG],
   },
 );
+
+// getProduct pins the plans to a single request. Reuse the same batch and
+// evaluation time for metadata, FAQ/JSON-LD, the table and the plan switcher.
+const getPlanSnapshot = cache(async (
+  plans: ProductPlan[], activePlan: ProductPlan, locale: SiteLocale, path: string,
+) => {
+  const contentPlan = getPricingPagePlan(activePlan, path);
+  const canvas = usesPlanCanvas(locale, path);
+  const rates = await getCachedPublicExchangeRates(
+    canvas ? getPlanExchangeCurrencies(plans) : supportedDisplayCurrencies,
+  );
+  const fxNow = new Date();
+  const stats = canvas
+    ? getPlanFxStats(contentPlan, rates, fxNow)
+    : contentPlan.regions.length ? getPlanStats(contentPlan) : null;
+  return { contentPlan, rates, fxNow, stats };
+});
 
 function getCachedPlanAffordability(productSlug: string, planSlug: string) {
   return unstable_cache(
@@ -869,10 +888,9 @@ export async function getPricingDetailMetadata({
 
   const activePlan =
     routePlan || getProductPlan(product, resolvedSearchParams.plan);
-  const contentPlan = getPricingPagePlan(activePlan, getPricingPlanPath(locale, product.category, product.slug, activePlan.slug));
+  const canonicalPath = getPricingPlanPath(locale, product.category, product.slug, activePlan.slug);
+  const { contentPlan, stats } = await getPlanSnapshot(product.plans, activePlan, locale, canonicalPath);
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
-  const stats =
-    contentPlan.regions.length > 0 ? getPlanStats(contentPlan) : null;
   const pageCopy = getPricingDetailPageCopy({
     locale,
     productName: product.name,
@@ -913,12 +931,6 @@ export async function getPricingDetailMetadata({
     stats,
     regionCount: contentPlan.regions.length,
   });
-  const canonicalPath = getPricingPlanPath(
-    locale,
-    product.category,
-    product.slug,
-    activePlan.slug,
-  );
   const configuredTitle = hasChineseText(seoMeta?.title)
     ? stripGeoSubTitleSuffix(seoMeta?.title || "")
     : "";
@@ -1373,8 +1385,6 @@ export default async function PricingDetailPage({
 
   const activePlan =
     routePlan || getProductPlan(product, resolvedSearchParams.plan);
-  const contentPlan = getPricingPagePlan(activePlan, getPricingPlanPath(locale, product.category, product.slug, activePlan.slug));
-  const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
   const canonicalDetailPath = getPricingPlanPath(
     locale,
     product.category,
@@ -1383,7 +1393,7 @@ export default async function PricingDetailPage({
   );
   const defaultCurrency =
     getSiteLocaleDefinition(locale).defaultCurrency;
-  const [affordability, latestExchangeRates] = await Promise.all([
+  const [affordability, { contentPlan, rates, fxNow, stats }] = await Promise.all([
     activePlan.billing === "monthly"
       ? getCachedPlanAffordability(product.slug, activePlan.slug)
       : Promise.resolve({
@@ -1400,37 +1410,9 @@ export default async function PricingDetailPage({
             maxIncomeYear: null,
           },
         }),
-    getCachedPublicExchangeRates(),
+    getPlanSnapshot(product.plans, activePlan, locale, canonicalDetailPath),
   ]);
-  const exchangeRates = Object.fromEntries(
-    supportedDisplayCurrencies.map((currency) => [
-      currency,
-      currency === "USD"
-        ? {
-            baseCurrency: "USD",
-            quoteCurrency: "USD",
-            rate: 1,
-            source: null,
-            rateDate: activePlan.freshness?.fxRateDate || null,
-            fetchedAt: null,
-            isFallback: false,
-            isStale: false,
-            isExpired: false,
-          }
-        : latestExchangeRates[currency] || {
-            baseCurrency: "USD",
-            quoteCurrency: currency,
-            rate: 0,
-            source: null,
-            rateDate: null,
-            fetchedAt: null,
-            isFallback: true,
-            isStale: true,
-            isExpired: true,
-          },
-    ]),
-  ) as Record<DisplayCurrency, ExchangeRateSnapshot>;
-  const stats = contentPlan.regions.length > 0 ? getPlanStats(contentPlan) : null;
+  const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
   const pageCopy = getPricingDetailPageCopy({
     locale,
     productName: product.name,
@@ -1528,7 +1510,7 @@ export default async function PricingDetailPage({
         : "zh";
     return <PlanCanvasPage locale={canvasLocale} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
       availability={planAvailability}
-      rates={exchangeRates} incomes={affordability.rows} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
+      rates={rates} fxNow={fxNow} incomes={affordability.rows} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
       schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
       eligibility={eligibility ? <PurchaseEligibilityNote locale={locale} productSlug={product.slug} plans={[contentPlan]}/> : null}
       reference={<>{product.officialUrl && <TrackedLink href={product.officialUrl} eventKey="click_official" eventName="Open official website" buttonKey={product.slug} placement="product_hero" target="_blank" rel="noreferrer">{pageCopy.visitOfficial}</TrackedLink>}
@@ -1540,6 +1522,34 @@ export default async function PricingDetailPage({
     />;
   }
 
+  const exchangeRates = Object.fromEntries(
+    supportedDisplayCurrencies.map((currency) => [
+      currency,
+      currency === "USD"
+        ? {
+            baseCurrency: "USD",
+            quoteCurrency: "USD",
+            rate: 1,
+            source: null,
+            rateDate: activePlan.freshness?.fxRateDate || null,
+            fetchedAt: null,
+            isFallback: false,
+            isStale: false,
+            isExpired: false,
+          }
+        : rates[currency] || {
+            baseCurrency: "USD",
+            quoteCurrency: currency,
+            rate: 0,
+            source: null,
+            rateDate: null,
+            fetchedAt: null,
+            isFallback: true,
+            isStale: true,
+            isExpired: true,
+          },
+    ]),
+  ) as Record<DisplayCurrency, ExchangeRateSnapshot>;
   return (
     <main className={englishCanvas ? "gs-public-unified gs-en-plan mx-auto flex max-w-6xl gap-5 px-5 py-6" : "mx-auto flex max-w-6xl gap-5 px-5 py-6"}>
       <script

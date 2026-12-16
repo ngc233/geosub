@@ -1,5 +1,28 @@
-import type { ProductPlan, RegionPrice } from "./public-pricing-model.ts";
+import { getPlanFreshness, type ProductPlan, type RegionPrice } from "./public-pricing-model.ts";
 import type { PlanAffordabilityRow } from "./affordability.ts";
+import { convertLocalToUsd, type HubRate } from "./price-fx.ts";
+
+export type PendingPrice = Omit<RegionPrice, "priceUsd"> & { priceUsd: null };
+
+// Preserve all local prices. Only the comparable partition can enter numeric
+// statistics, rankings, the share dialog or work-hour calculations.
+export function planFxRows(plan: ProductPlan, rates: Record<string, HubRate>, now: Date) {
+  const regions: RegionPrice[] = [];
+  const pending: PendingPrice[] = [];
+  for (const row of plan.regions) {
+    const quote = convertLocalToUsd(row.localPriceValue, row.currencyCode, rates, now);
+    if (quote) regions.push({ ...row, priceUsd: quote.usd, fxRateDate: quote.fxDate ?? undefined });
+    else pending.push({ ...row, priceUsd: null, fxRateDate: undefined });
+  }
+  regions.sort((a, b) => a.priceUsd - b.priceUsd || a.code.localeCompare(b.code));
+  regions.forEach((row, i) => { row.rank = i + 1; });
+  pending.sort((a, b) => a.code.localeCompare(b.code));
+  return { comparable: { ...plan, regions, freshness: getPlanFreshness(regions) }, pending };
+}
+
+export function comparablePlan(plan: ProductPlan, rates: Record<string, HubRate>, now: Date): ProductPlan {
+  return planFxRows(plan, rates, now).comparable;
+}
 
 export function usesPlanCanvas(locale: string, canonicalPath: string) {
   const path = canonicalPath.split(/[?#]/)[0].replace(/\/+$/, "");
@@ -64,6 +87,24 @@ export function filterPlanRegions(rows: RegionPrice[], filter: string, query: st
   const term = query.trim().toLocaleLowerCase();
   return rows.filter(row => (!term || `${row.country} ${row.code}`.toLocaleLowerCase().includes(term))
     && (filter === "all" || usPrice !== undefined && (filter === "low" ? row.priceUsd < usPrice : row.priceUsd > usPrice)));
+}
+
+/** A missing target stops all comparisons. An unavailable source never
+ * sorts by its stored price or gets ranked, even in descending order. */
+export function planTable(plan: ProductPlan, pending: PendingPrice[], hasTarget: boolean,
+  filter: string, query: string, order: "asc" | "desc") {
+  const distribution = planDistribution(hasTarget ? plan : { ...plan, regions: [] });
+  const activeFilter = distribution.us ? filter : "all";
+  const valid = filterPlanRegions(distribution.rows, activeFilter, query, distribution.us?.priceUsd);
+  const unavailable = hasTarget ? pending : [
+    ...pending, ...plan.regions.map(row => ({ ...row, priceUsd: null, fxRateDate: undefined })),
+  ].sort((a, b) => a.code.localeCompare(b.code));
+  const term = query.trim().toLocaleLowerCase();
+  const localOnly = activeFilter === "all"
+    ? unavailable.filter(row => !term || `${row.country} ${row.code}`.toLocaleLowerCase().includes(term))
+    : [];
+  const sorted = [...(order === "asc" ? valid : valid.reverse()), ...localOnly];
+  return { distribution, activeFilter, sorted };
 }
 
 /** D7: use the table's current nominal USD price, never the affordability

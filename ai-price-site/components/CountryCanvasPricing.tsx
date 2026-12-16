@@ -5,7 +5,6 @@ import type { countryCanvasRows } from "../lib/country-canvas";
 import { formatPublicPrice } from "../lib/public-price-format";
 import { savingsLabel, savingsPercent } from "../lib/homepage-display";
 import {
-  canvasDefaultCurrency,
   canvasIntlLocale,
   canvasUiCopy,
   type CanvasLocale,
@@ -15,7 +14,7 @@ import PublicIcon from "./PublicIcon";
 import PublicPriceNumber from "./PublicPriceNumber";
 import CountryDataDisclosure from "./CountryDataDisclosure";
 import { PublicComparisonBar, PublicSegments } from "./PublicControls";
-import PublicCurrencySelect, { usePageDisplayRates, usePublicCurrency } from "./PublicCurrencySelect";
+import PublicCurrencySelect, { useCanvasCurrency, usePageDisplayRates } from "./PublicCurrencySelect";
 
 const countryPricingCopy: Record<
   CanvasLocale,
@@ -24,7 +23,6 @@ const countryPricingCopy: Record<
     subheading: string;
     categoryLabel: string;
     cols: [string, string, string, string, string];
-    fxPending: string;
     noUsBaseline: string;
     sameShort: string;
     noSamePlanUs: string;
@@ -45,7 +43,6 @@ const countryPricingCopy: Record<
     subheading: "按比美国低多少排序 · 每月 · App Store",
     categoryLabel: "订阅分类",
     cols: ["订阅", "本地标价", "折合", "美国", "和美国比"],
-    fxPending: "汇率待更新",
     noUsBaseline: "美国基准缺失",
     sameShort: "相同",
     noSamePlanUs: "暂无有效美国同套餐比较",
@@ -65,7 +62,6 @@ const countryPricingCopy: Record<
     subheading: "按比美國低多少排序 · 每月 · App Store",
     categoryLabel: "訂閱分類",
     cols: ["訂閱", "當地標價", "折合", "美國", "和美國比"],
-    fxPending: "匯率待更新",
     noUsBaseline: "缺少美國基準",
     sameShort: "相同",
     noSamePlanUs: "暫無有效美國同方案比較",
@@ -85,7 +81,6 @@ const countryPricingCopy: Record<
     subheading: "Sorted by savings vs US · Monthly · App Store",
     categoryLabel: "Subscription category",
     cols: ["Subscription", "Local price", "Converted", "US", "vs US"],
-    fxPending: "FX pending",
     noUsBaseline: "No US baseline",
     sameShort: "Same",
     noSamePlanUs: "No same-plan US baseline",
@@ -105,7 +100,6 @@ const countryPricingCopy: Record<
     subheading: "米国基準との節約率順 · 月額 · App Store",
     categoryLabel: "カテゴリー",
     cols: ["サービス", "現地価格", "換算価格", "米国", "米国比"],
-    fxPending: "為替更新待ち",
     noUsBaseline: "米国基準なし",
     sameShort: "同額",
     noSamePlanUs: "米国の同一プラン基準なし",
@@ -125,7 +119,6 @@ const countryPricingCopy: Record<
     subheading: "미국 대비 절약률 순 · 월간 · App Store",
     categoryLabel: "구독 카테고리",
     cols: ["서비스", "현지 정가", "환산가", "미국", "미국 대비"],
-    fxPending: "환율 대기 중",
     noUsBaseline: "미국 기준 없음",
     sameShort: "동일",
     noSamePlanUs: "미국 동일 요금제 기준 없음",
@@ -145,7 +138,6 @@ const countryPricingCopy: Record<
     subheading: "Ordenado por ahorro frente a EE. UU. · Mensual · App Store",
     categoryLabel: "Categoría de suscripción",
     cols: ["Suscripción", "Precio local", "Convertido", "EE. UU.", "vs EE. UU."],
-    fxPending: "FX pendiente",
     noUsBaseline: "Sin base EE. UU.",
     sameShort: "Igual",
     noSamePlanUs: "Sin mismo plan en EE. UU.",
@@ -181,10 +173,7 @@ export default function CountryCanvasPricing({
   const copy = canvasUiCopy[locale];
   const localCopy = countryPricingCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const defaultCurrency = canvasDefaultCurrency(locale, rates);
-  const [preferred] = usePublicCurrency(defaultCurrency);
-  const currency = rates[preferred] > 0 ? preferred : "USD";
-  const rate = rates[currency] ?? 1;
+  const { preferred, currency, rate } = useCanvasCurrency(locale, rates);
   const [filter, setFilter] = useState("all");
   const inner = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -217,7 +206,11 @@ export default function CountryCanvasPricing({
         <div className="gs-country-table-tools">
           <div>
             <h2 id="country-prices-title">{localCopy.heading(name)}</h2>
-            <p>{localCopy.subheading}</p>
+            <p role="status">
+              {rows.some(row => row.saving !== null)
+                ? localCopy.subheading
+                : rows.every(row => row.usd === null) ? copy.plan.fxPending : localCopy.noSamePlanUs}
+            </p>
           </div>
           <div>
             <PublicCurrencySelect displayCurrency={currency} locale={locale} />
@@ -291,7 +284,7 @@ export default function CountryCanvasPricing({
                         {formatPublicPrice(row.amount, row.currency, intlLocale)}
                       </span>
                       <span className="gs-country-price" data-tone={tone}>
-                        {row.usd !== null ? price(row.usd) : <small>{localCopy.fxPending}</small>}
+                        {row.usd !== null ? price(row.usd) : <small>{copy.plan.fxPending}</small>}
                       </span>
                       <span className="gs-country-us">
                         {row.usPrice !== null ? (
@@ -301,7 +294,7 @@ export default function CountryCanvasPricing({
                         )}
                       </span>
                       <div className="gs-country-saving">
-                        {row.saving !== null ? (
+                        {row.usd === null ? <small>—</small> : row.saving !== null ? (
                           <>
                             <PublicComparisonBar
                               label={diffAria}

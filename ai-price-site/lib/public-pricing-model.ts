@@ -1,3 +1,5 @@
+import { formatPublicPrice } from "./public-price-format.ts";
+
 export type ProductCategory = "ai" | "streaming" | "software";
 
 export type RegionPrice = {
@@ -85,7 +87,7 @@ export type PlanStats = {
 };
 
 export function formatUsd(price: number) {
-  return `$${price.toFixed(2)}`;
+  return formatPublicPrice(price, "USD", "en-US");
 }
 
 export function getProductPlan(product: SubscriptionProduct, planSlug?: string) {

@@ -146,3 +146,17 @@ test("only direct plan links prefetch and each destination warms once per canvas
   assert.equal(regions.length, rows.length);
   assert.ok(regions.every(link => link.prefetch === false && !link.onPointerEnter && !link.onFocus));
 });
+
+test("Chinese plan switcher shows USD without a display quote and CNY when available", () => {
+  const { PlanKeycapSwitcher } = load(resolve(import.meta.dirname, "PlanCanvasPricing.tsx"), {
+    "next/link": ({ children }: { children: string }) => createElement("a", null, children),
+    "next/navigation": { useRouter: () => ({ prefetch() {} }) },
+    "./SharePriceModal": () => null,
+  });
+  const render = (rates: Record<string, number>) => renderToStaticMarkup(createElement(PlanKeycapSwitcher, {
+    overviewHref: "/fixture", productSlug: "fixture", activeSlug: "plus", locale: "zh", rates,
+    options: [{ slug: "plus", label: "Plus", href: "/fixture/plus", minUsd: 20 }],
+  }));
+  assert.match(render({ USD: 1 }), /\$20\.00/);
+  assert.match(render({ USD: 1, CNY: 7.2 }), /¥144\.00/);
+});

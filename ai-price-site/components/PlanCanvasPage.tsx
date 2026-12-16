@@ -6,7 +6,7 @@ import type { ExchangeRateSnapshot } from "../lib/exchange-rates";
 import type { getProductEditorialContent } from "../lib/product-editorial-content";
 import type { PlanBillingContent } from "../lib/plan-billing-content";
 import type { PlanAvailabilityResolution } from "../lib/plan-availability-state";
-import { planWorkHours, planIncomeSources, planDistribution, planKeycapPrice } from "../lib/plan-canvas";
+import { comparablePlan, planFxRows, planWorkHours, planIncomeSources, planDistribution, planKeycapPrice } from "../lib/plan-canvas";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import { getCoreGuideDefinition } from "../lib/core-guide-content";
 import { getProductInternalLinks } from "../lib/product-internal-links";
@@ -35,6 +35,7 @@ export default function PlanCanvasPage({
   description,
   availability = null,
   rates,
+  fxNow,
   incomes,
   basePath,
   backLabel,
@@ -53,6 +54,7 @@ export default function PlanCanvasPage({
   description: string;
   availability?: PlanAvailabilityResolution | null;
   rates: Record<string, ExchangeRateSnapshot>;
+  fxNow: Date;
   incomes: PlanAffordabilityRow[];
   basePath: string;
   backLabel: string;
@@ -73,8 +75,9 @@ export default function PlanCanvasPage({
   }));
   const internalLinks = getProductInternalLinks(locale, product.slug);
   const guides = internalLinks?.guides.length ? internalLinks.guides : defaultGuides;
-  const work = planWorkHours(plan, incomes);
-  const { us, lowest } = planDistribution(plan);
+  const { comparable, pending } = planFxRows(plan, rates, fxNow);
+  const work = planWorkHours(comparable, incomes);
+  const { us, lowest } = planDistribution(comparable);
   const sources = planIncomeSources(work.rows);
   const displayPlanName =
     locale === "en"
@@ -98,7 +101,7 @@ export default function PlanCanvasPage({
     : plan.regions.length > 0
       ? copy.plan.conciseDesc(editorialLead, plan.regions.length, channelLabel, work.rows.length >= 3)
       : description;
-  const displayRates = homepageDisplayRates(rates);
+  const displayRates = homepageDisplayRates(rates, fxNow);
 
   const keycapOptions = product.plans.map((option) => {
     const optDisplay =
@@ -107,8 +110,9 @@ export default function PlanCanvasPage({
         : getChinesePlanDisplayName(product.name, option.name);
     const label = getPlanTabLabel(product.name, optDisplay);
     const defaultRegions = getDefaultPlanRegions(option);
-    const price = planKeycapPrice(defaultRegions);
-    if (price.minUsd === null) {
+    const converted = comparablePlan({ ...option, regions: defaultRegions }, rates, fxNow);
+    const price = planKeycapPrice(converted.regions.length === defaultRegions.length ? converted.regions : []);
+    if (!defaultRegions.length) {
       return {
         slug: option.slug,
         label,
@@ -196,7 +200,8 @@ export default function PlanCanvasPage({
           {plan.regions.length > 0 ? (
             <PlanCanvasPricing
               locale={locale}
-              plan={plan}
+              plan={comparable}
+              pending={pending}
               product={{
                 name: product.name,
                 slug: product.slug,
@@ -355,9 +360,9 @@ export default function PlanCanvasPage({
               <PlanWorkRows
                 locale={locale}
                 rows={work.rows}
-                rates={homepageDisplayRates(rates)}
+                rates={displayRates}
                 usPrice={us?.priceUsd}
-                lowestCode={lowest?.code}
+                lowestCode={pending.length ? undefined : lowest?.code}
               />
               <div className="gs-plan-work-sources">
                 {sources.map((group) => (
