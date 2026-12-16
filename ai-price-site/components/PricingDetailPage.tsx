@@ -27,6 +27,7 @@ import ProductPlanOverview from "./ProductPlanOverview";
 import ProductCanvasOverview from "./ProductCanvasOverview";
 import PlanCanvasPage from "./PlanCanvasPage";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
+import { optionalAffordability } from "../lib/optional-affordability";
 import { usesPlanCanvas } from "../lib/plan-canvas";
 import { getPlanExchangeCurrencies, getPlanFxStats } from "../lib/pricing-detail-fx";
 import { englishPlanCanvasPath } from "../lib/public-style-rollout";
@@ -248,10 +249,15 @@ const getPlanSnapshot = cache(async (
   return { contentPlan, rates, fxNow, stats };
 });
 
-function getCachedPlanAffordability(productSlug: string, planSlug: string) {
+const emptyAffordabilityQuality: AffordabilityQuality = {
+  publishable: false, reasons: ["no_computed_rows"], coveredRegions: 0, publishedRegions: 0,
+  coverageRatio: 0, minIncomeYear: null, maxIncomeYear: null,
+};
+
+function getCachedPlanAffordability(productSlug: string, planSlug: string, canvas: boolean) {
   return unstable_cache(
-    () => getPlanAffordability(productSlug, planSlug),
-    ["public-pricing-affordability-v3", productSlug, planSlug],
+    () => getPlanAffordability(productSlug, planSlug, canvas),
+    ["public-pricing-affordability-v4", productSlug, planSlug, canvas ? "income" : "full"],
     {
       revalidate: PUBLIC_PRICING_REVALIDATE_SECONDS,
       tags: [
@@ -1393,25 +1399,16 @@ export default async function PricingDetailPage({
   );
   const defaultCurrency =
     getSiteLocaleDefinition(locale).defaultCurrency;
-  const [affordability, { contentPlan, rates, fxNow, stats }] = await Promise.all([
+  const canvas = usesPlanCanvas(locale, canonicalDetailPath);
+  const [result, { contentPlan, rates, fxNow, stats }] = await Promise.all([
     activePlan.billing === "monthly"
-      ? getCachedPlanAffordability(product.slug, activePlan.slug)
-      : Promise.resolve({
-          summary: null,
-          rows: [],
-          bigMacBenchmarks: [],
-          quality: {
-            publishable: false,
-            reasons: ["no_computed_rows" as const],
-            coveredRegions: 0,
-            publishedRegions: 0,
-            coverageRatio: 0,
-            minIncomeYear: null,
-            maxIncomeYear: null,
-          },
-        }),
+      ? optionalAffordability(() => getCachedPlanAffordability(product.slug, activePlan.slug, canvas))
+      : null,
     getPlanSnapshot(product.plans, activePlan, locale, canonicalDetailPath),
   ]);
+  const affordability = result ?? {
+    summary: null, rows: [], bigMacBenchmarks: [], quality: emptyAffordabilityQuality,
+  };
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
   const pageCopy = getPricingDetailPageCopy({
     locale,
@@ -1499,7 +1496,7 @@ export default async function PricingDetailPage({
   });
   const englishCanvas = canonicalDetailPath === englishPlanCanvasPath;
 
-  if (usesPlanCanvas(locale, canonicalDetailPath)) {
+  if (canvas) {
     const canvasLocale =
       locale === "en" ||
       locale === "zh-tw" ||

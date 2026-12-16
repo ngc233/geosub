@@ -261,7 +261,7 @@ test("partner ad placements are wired with cookieless + consented click tracking
 
   assert.match(bannerSrc, /placement\s*=\s*"pricing_card_banner"/);
   assert.match(overviewSrc, /placement="product_overview_banner"/);
-  assert.match(clientSrc, /placement="ip_check_verdict"/);
+  assert.doesNotMatch(clientSrc, /ip_check_verdict/);
   assert.match(clientSrc, /placement="ip_check_bottom"/);
   assert.match(guideSrc, /placement="ip_guide_card"/);
   assert.match(cssSrc, /flex-direction:\s*column/);
@@ -301,12 +301,11 @@ test("the opt-in diagnostic card uses a success-only result and a local clipboar
 
   const helper = readFileSync(resolve(siteDir, "lib", "ip-diagnostic-share.ts"), "utf8");
   assert.doesNotMatch(helper, /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|indexedDB)\b/);
-  for (const placement of ["ip_check_verdict", "ip_check_bottom"]) {
-    const links = client.match(/<PartnerTrackedLink\b[^>]+>/g) ?? [];
-    const link = links.find(markup => markup.includes(`placement="${placement}"`));
-    assert.ok(link);
-    assert.match(link, /rel="sponsored noopener noreferrer"/);
-  }
+  const links = client.match(/<PartnerTrackedLink\b[^>]+>/g) ?? [];
+  assert.equal(links.length, 1);
+  assert.match(links[0], /placement="ip_check_bottom"/);
+  assert.match(links[0], /buttonKey="ip_check_bottom_partner_cta"/);
+  assert.match(links[0], /rel="sponsored noopener noreferrer"/);
 });
 
 test("store comparisons and shared summaries make no payment, card or account guarantees", () => {

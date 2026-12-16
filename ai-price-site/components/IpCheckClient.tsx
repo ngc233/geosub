@@ -388,26 +388,6 @@ export default function IpCheckClient({
                     : assessment.summaryZh
                   : ""}
           </p>
-          {!loading && !error && isElevated && (
-            <div className="gs-ip-verdict-action">
-              <PartnerTrackedLink
-                href={appendPartnerUtmParams(partner.url, "ip_check_verdict")}
-                placement="ip_check_verdict"
-                buttonKey="ip_check_verdict_partner_cta"
-                eventName="IP Partner Click (Verdict Box)"
-                target="_blank"
-                rel="sponsored noopener noreferrer"
-                className="gs-ip-verdict-link"
-              >
-                <span>
-                  {isEn
-                    ? "Switch to LA CN2-GIA native VPN (from ¥19.9)"
-                    : "换用洛杉矶 CN2-GIA 原生 VPN（券后 ¥19.9 起）"}
-                </span>
-                <PublicIcon name="ExternalLink" size={16} />
-              </PartnerTrackedLink>
-            </div>
-          )}
         </div>
 
         {!error && (
