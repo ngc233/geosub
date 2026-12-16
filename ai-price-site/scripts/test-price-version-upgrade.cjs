@@ -66,7 +66,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,
-    "candidate": "3cfed557c961827b025f28a19b1716dedd5c8fad9c08a89b07c05aa183f7e526"
+    "candidate": "6f53e0a7864f7904a589135b09c559b2f17a85ab1da227f1f0d51105133d2fc0"
   },
   "ai-price-site/lib/plan-canvas.ts": {
     "retained": null,
