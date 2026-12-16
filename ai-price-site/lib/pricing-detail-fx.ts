@@ -1,5 +1,5 @@
-import { supportedDisplayCurrencies, type DisplayCurrency } from "./display-currency.ts";
-import { isFreshPriceRate, type HubRate } from "./price-fx.ts";
+import { supportedDisplayCurrencies } from "./display-currency.ts";
+import type { HubRate } from "./price-fx.ts";
 import { comparablePlan } from "./plan-canvas.ts";
 import { getPlanStats, type ProductPlan } from "./public-pricing-model.ts";
 
@@ -16,15 +16,13 @@ export function getPlanExchangeCurrencies(plans: ProductPlan[]) {
   return [...currencies].sort();
 }
 
-// These summaries claim a minimum across the entire published platform.
-// A missing quote must not silently shrink that scope or unpublish local prices.
+// USD summaries require every source price, independently of the display currency.
 export function getPlanFxStats(
   plan: ProductPlan,
-  target: DisplayCurrency,
   rates: Record<string, HubRate>,
   now: Date,
 ) {
-  if (!plan.regions.length || (target !== "USD" && !isFreshPriceRate(rates[target], now))) return null;
+  if (!plan.regions.length) return null;
   const priced = comparablePlan(plan, rates, now);
   return priced.regions.length === plan.regions.length ? getPlanStats(priced) : null;
 }

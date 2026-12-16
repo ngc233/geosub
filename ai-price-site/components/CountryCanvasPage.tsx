@@ -18,7 +18,7 @@ import PublicIcon from "./PublicIcon";
 import PublicPriceNumber from "./PublicPriceNumber";
 import CountryIdentity from "./CountryIdentity";
 import { PublicComparisonBar } from "./PublicControls";
-import CountryCanvasPricing, { CountryComparison } from "./CountryCanvasPricing";
+import CountryCanvasPricing from "./CountryCanvasPricing";
 import CountryDataDisclosure from "./CountryDataDisclosure";
 
 const countryPageCopy: Record<
@@ -292,7 +292,6 @@ export default async function CountryCanvasPage({
   }
   const now = new Date();
   const rows = source ? getCountryHubRows(source.prices, country.code, source.rates, now) : [];
-  const rates = homepageDisplayRates(source?.rates ?? {}, now);
   const summary = countrySummary(rows, country.code, locale);
   const peers = source
     ? homepageCountries(getComparablePriceRows(source.prices, source.rates, now), locale)
@@ -336,43 +335,41 @@ export default async function CountryCanvasPage({
       </section>
 
       {peers.length > 1 && (
-        <CountryComparison rates={rates} locale={locale}>
-          <section className="gs-country-panel gs-country-peers">
-            <div>
-              <h2>{copy.peersHeading}</h2>
-              <small>{copy.peersSub}</small>
-            </div>
-            {peers.map((peer) => {
-              const target = resolvePublicCountryByCode(peer.code)!;
-              const peerHref = getPublicCountryHref(peer.code, locale) ?? `/${locale}/countries`;
-              return (
-                <Link
-                  key={peer.code}
-                  href={peerHref}
-                  aria-current={peer.code === country.code ? "page" : undefined}
-                  data-gs-motion-card
-                >
-                  <span className="gs-country-flag">
-                    <CountryIdentity code={peer.code} defer />
-                  </span>
-                  <strong>{getCountryDisplayName(target, locale)}</strong>
-                  <PublicComparisonBar
-                    label={copy.medianSavingsLabel}
-                    value={Math.abs(peer.median)}
-                    maximum={1}
-                    tone={peer.median >= 0 ? "low" : "high"}
-                    hideValue
-                  />
-                  <span data-tone={peer.median >= 0 ? "low" : "high"}>
-                    {peer.median >= 0 ? "−" : "+"}
-                    {savingsPercent(peer.median)}%
-                  </span>
-                  <small>{copy.basedOnPlans(peer.count)}</small>
-                </Link>
-              );
-            })}
-          </section>
-        </CountryComparison>
+        <section className="gs-country-panel gs-country-peers">
+          <div>
+            <h2>{copy.peersHeading}</h2>
+            <small>{copy.peersSub}</small>
+          </div>
+          {peers.map((peer) => {
+            const target = resolvePublicCountryByCode(peer.code)!;
+            const peerHref = getPublicCountryHref(peer.code, locale) ?? `/${locale}/countries`;
+            return (
+              <Link
+                key={peer.code}
+                href={peerHref}
+                aria-current={peer.code === country.code ? "page" : undefined}
+                data-gs-motion-card
+              >
+                <span className="gs-country-flag">
+                  <CountryIdentity code={peer.code} defer />
+                </span>
+                <strong>{getCountryDisplayName(target, locale)}</strong>
+                <PublicComparisonBar
+                  label={copy.medianSavingsLabel}
+                  value={Math.abs(peer.median)}
+                  maximum={1}
+                  tone={peer.median >= 0 ? "low" : "high"}
+                  hideValue
+                />
+                <span data-tone={peer.median >= 0 ? "low" : "high"}>
+                  {peer.median >= 0 ? "−" : "+"}
+                  {savingsPercent(peer.median)}%
+                </span>
+                <small>{copy.basedOnPlans(peer.count)}</small>
+              </Link>
+            );
+          })}
+        </section>
       )}
     </div>
   );
@@ -391,11 +388,7 @@ export default async function CountryCanvasPage({
               <span className="gs-country-flag">
                 <CountryIdentity code={country.code} fetchPriority="low" />
               </span>
-              <h1>
-                <CountryComparison rates={rates} locale={locale} fallback={copy.titlePlain(countryLabel)}>
-                  {title}
-                </CountryComparison>
-              </h1>
+              <h1>{title}</h1>
             </div>
             <p>
               {copy.introLead(countryLabel)}
@@ -410,47 +403,45 @@ export default async function CountryCanvasPage({
             </p>
           </div>
           {summary && (
-            <CountryComparison rates={rates} locale={locale}>
-              <div className="gs-country-metrics" aria-label={copy.metricsAria}>
-                <div data-highlight={summary.median >= 0}>
-                  <strong>
-                    <PublicPriceNumber
-                      value={savingsPercent(summary.median)}
-                      fractionDigits={0}
-                      locale={intlLocale}
-                      prefix={summary.median >= 0 ? "−" : "+"}
-                      suffix="%"
-                      countIn
-                    />
-                  </strong>
-                  <span>{copy.medianMetricSub(summary.median >= 0)}</span>
-                </div>
-                <div>
-                  <strong>
-                    <PublicPriceNumber
-                      value={summary.cheaper}
-                      fractionDigits={0}
-                      locale={intlLocale}
-                      countIn
-                    />
-                    <small>/{summary.count}</small>
-                  </strong>
-                  <span>{copy.cheaperMetricSub}</span>
-                </div>
-                <div>
-                  <strong data-tone={summary.best >= 0 ? "low" : "high"}>
-                    <PublicPriceNumber
-                      value={savingsPercent(summary.best)}
-                      fractionDigits={0}
-                      locale={intlLocale}
-                      suffix="%"
-                      countIn
-                    />
-                  </strong>
-                  <span>{copy.bestMetricSub(summary.best >= 0)}</span>
-                </div>
+            <div className="gs-country-metrics" aria-label={copy.metricsAria}>
+              <div data-highlight={summary.median >= 0}>
+                <strong>
+                  <PublicPriceNumber
+                    value={savingsPercent(summary.median)}
+                    fractionDigits={0}
+                    locale={intlLocale}
+                    prefix={summary.median >= 0 ? "−" : "+"}
+                    suffix="%"
+                    countIn
+                  />
+                </strong>
+                <span>{copy.medianMetricSub(summary.median >= 0)}</span>
               </div>
-            </CountryComparison>
+              <div>
+                <strong>
+                  <PublicPriceNumber
+                    value={summary.cheaper}
+                    fractionDigits={0}
+                    locale={intlLocale}
+                    countIn
+                  />
+                  <small>/{summary.count}</small>
+                </strong>
+                <span>{copy.cheaperMetricSub}</span>
+              </div>
+              <div>
+                <strong data-tone={summary.best >= 0 ? "low" : "high"}>
+                  <PublicPriceNumber
+                    value={savingsPercent(summary.best)}
+                    fractionDigits={0}
+                    locale={intlLocale}
+                    suffix="%"
+                    countIn
+                  />
+                </strong>
+                <span>{copy.bestMetricSub(summary.best >= 0)}</span>
+              </div>
+            </div>
           )}
         </header>
         {!source ? (
@@ -468,7 +459,7 @@ export default async function CountryCanvasPage({
             locale={locale}
             name={countryLabel}
             rows={countryCanvasRows(rows, now, locale)}
-            rates={rates}
+            rates={homepageDisplayRates(source.rates, now)}
             method={method}
             support={support}
           />

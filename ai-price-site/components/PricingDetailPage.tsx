@@ -243,7 +243,7 @@ const getPlanSnapshot = cache(async (
   );
   const fxNow = new Date();
   const stats = canvas
-    ? getPlanFxStats(contentPlan, getSiteLocaleDefinition(locale).defaultCurrency, rates, fxNow)
+    ? getPlanFxStats(contentPlan, rates, fxNow)
     : contentPlan.regions.length ? getPlanStats(contentPlan) : null;
   return { contentPlan, rates, fxNow, stats };
 });

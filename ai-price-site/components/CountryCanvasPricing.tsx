@@ -5,7 +5,6 @@ import type { countryCanvasRows } from "../lib/country-canvas";
 import { formatPublicPrice } from "../lib/public-price-format";
 import { savingsLabel, savingsPercent } from "../lib/homepage-display";
 import {
-  canvasDefaultCurrency,
   canvasIntlLocale,
   canvasUiCopy,
   type CanvasLocale,
@@ -15,7 +14,7 @@ import PublicIcon from "./PublicIcon";
 import PublicPriceNumber from "./PublicPriceNumber";
 import CountryDataDisclosure from "./CountryDataDisclosure";
 import { PublicComparisonBar, PublicSegments } from "./PublicControls";
-import PublicCurrencySelect, { usePageDisplayRates, usePublicCurrency } from "./PublicCurrencySelect";
+import PublicCurrencySelect, { useCanvasCurrency, usePageDisplayRates } from "./PublicCurrencySelect";
 
 const countryPricingCopy: Record<
   CanvasLocale,
@@ -155,18 +154,6 @@ const countryPricingCopy: Record<
   },
 };
 
-// Keep server-rendered aggregate claims in step with the selected currency,
-// including a change made after hydration.
-export function CountryComparison({ rates, locale, children, fallback = null }: {
-  rates: Record<string, number>;
-  locale: CanvasLocale;
-  children: ReactNode;
-  fallback?: ReactNode;
-}) {
-  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
-  return rates[currency] > 0 ? children : fallback;
-}
-
 export default function CountryCanvasPricing({
   name,
   rows,
@@ -186,11 +173,7 @@ export default function CountryCanvasPricing({
   const copy = canvasUiCopy[locale];
   const localCopy = countryPricingCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
-  const rate = rates[currency];
-  const hasTarget = rate > 0;
-  const displayed = hasTarget ? rows : [...rows].sort((a, b) =>
-    a.productName.localeCompare(b.productName) || a.planSlug.localeCompare(b.planSlug));
+  const { preferred, currency, rate } = useCanvasCurrency(locale, rates);
   const [filter, setFilter] = useState("all");
   const inner = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -224,9 +207,9 @@ export default function CountryCanvasPricing({
           <div>
             <h2 id="country-prices-title">{localCopy.heading(name)}</h2>
             <p role="status">
-              {hasTarget && rows.some(row => row.saving !== null)
+              {rows.some(row => row.saving !== null)
                 ? localCopy.subheading
-                : !hasTarget || rows.every(row => row.usd === null) ? copy.plan.fxPending : localCopy.noSamePlanUs}
+                : rows.every(row => row.usd === null) ? copy.plan.fxPending : localCopy.noSamePlanUs}
             </p>
           </div>
           <div>
@@ -243,6 +226,9 @@ export default function CountryCanvasPricing({
             />
           </div>
         </div>
+        {currency !== preferred && (
+          <p role="status">{copy.common.fxFallbackStatus(preferred)}</p>
+        )}
         <div className="gs-country-table">
           <div className="gs-country-columns" aria-hidden="true">
             {localCopy.cols.map((col) => (
@@ -251,19 +237,19 @@ export default function CountryCanvasPricing({
           </div>
           <div ref={outer} className="gs-country-list-viewport">
             <div ref={inner}>
-              {displayed.map((row, index) => {
+              {rows.map((row, index) => {
                 const path = `/${locale}/${row.category === "ai" ? "ai-pricing" : "streaming-pricing"}/${row.productSlug}/${row.planSlug}`;
                 const tone =
-                  !hasTarget || row.saving === null || row.saving === 0
+                  row.saving === null || row.saving === 0
                     ? "baseline"
                     : row.saving > 0
                       ? "low"
                       : "high";
-                const diffAria = hasTarget && row.saving !== null ? savingsLabel(row.saving, locale) : "";
+                const diffAria = row.saving !== null ? savingsLabel(row.saving, locale) : "";
                 return (
                   <article
                     id={
-                      displayed.find((item) => item.category === row.category) === row
+                      rows.find((item) => item.category === row.category) === row
                         ? `${row.category}-plans`
                         : undefined
                     }
@@ -298,17 +284,17 @@ export default function CountryCanvasPricing({
                         {formatPublicPrice(row.amount, row.currency, intlLocale)}
                       </span>
                       <span className="gs-country-price" data-tone={tone}>
-                        {hasTarget && row.usd !== null ? price(row.usd) : <small>{copy.plan.fxPending}</small>}
+                        {row.usd !== null ? price(row.usd) : <small>{copy.plan.fxPending}</small>}
                       </span>
                       <span className="gs-country-us">
-                        {!hasTarget ? <small>—</small> : row.usPrice !== null ? (
+                        {row.usPrice !== null ? (
                           price(row.usPrice)
                         ) : (
                           <small>{localCopy.noUsBaseline}</small>
                         )}
                       </span>
                       <div className="gs-country-saving">
-                        {!hasTarget || row.usd === null ? <small>—</small> : row.saving !== null ? (
+                        {row.usd === null ? <small>—</small> : row.saving !== null ? (
                           <>
                             <PublicComparisonBar
                               label={diffAria}

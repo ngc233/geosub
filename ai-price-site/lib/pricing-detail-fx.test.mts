@@ -33,25 +33,28 @@ test("plan summaries use live USD facts and cannot claim a minimum for a partial
   const rate = { rate: 151, source: "fixture", rateDate: "2026-12-16",
     fetchedAt: "2026-12-16T00:00:00Z", isFallback: false };
   const rates = { JPY: rate, CNY: { ...rate, rate: 7.2 } };
-  const stats = getPlanFxStats(plan, "CNY", rates, now);
+  const stats = getPlanFxStats(plan, rates, now);
   assert.equal(stats?.minRegion.priceUsd, 3000 / 151);
   assert.equal(stats?.usRegion?.priceUsd, 20);
   const copy = getPricingMetadataExperiment({ locale: "zh", productSlug: "chatgpt",
     planSlug: "plus", displayName: "ChatGPT Plus", stats, regionCount: plan.regions.length });
   assert.match(copy!.description, /\$19\.87（JP）.*\$20\.00/);
   assert.match(copy!.heroDescription!, /\$19\.87（JP）.*\$20\.00/);
-  assert.equal(getPlanFxStats(plan, "CNY", { JPY: rate }, now), null);
-  assert.equal(getPlanFxStats(plan, "CNY", { CNY: rates.CNY }, now), null);
-  assert.equal(getPlanFxStats(plan, "CNY", { ...rates, CNY: { ...rate, isFallback: true } }, now), null);
-  assert.equal(getPlanFxStats(plan, "CNY", rates, new Date(now.getTime() + 1)), null);
-  assert.equal(getPlanFxStats(plan, "USD", { JPY: rate }, now)?.minRegion.code, "JP");
+  assert.deepEqual(getPlanFxStats(plan, { JPY: rate }, now), stats);
+  const stale = { ...rate, fetchedAt: "2026-12-15T23:00:00Z" };
+  assert.deepEqual(getPlanFxStats(plan, { JPY: rate, CNY: stale }, now), stats);
+  assert.deepEqual(getPlanFxStats(plan, { ...rates, CNY: { ...rate, isFallback: true } }, now), stats);
+  assert.equal(getPlanFxStats(plan, { CNY: rates.CNY }, now), null);
+  assert.equal(getPlanFxStats(plan, { ...rates, JPY: stale }, now), null);
+  assert.equal(getPlanFxStats(plan, rates, new Date(now.getTime() + 1)), null);
+  assert.equal(getPlanFxStats({ ...plan, regions: [] }, {}, now), null);
   assert.equal(plan.regions[0].priceUsd, 999);
 });
 
 test("half-cent FX results use the same final USD rounding in SEO, share prices and public rows", () => {
   const actual = { ...plan, regions: [row("JP", "JPY", 3004), row("US", "USD", 20)] };
   const now = new Date("2026-12-16T01:00:00Z");
-  const stats = getPlanFxStats(actual, "USD", { JPY: { rate: 160, source: "fixture", rateDate: "2026-12-16",
+  const stats = getPlanFxStats(actual, { JPY: { rate: 160, source: "fixture", rateDate: "2026-12-16",
     fetchedAt: now.toISOString(), isFallback: false } }, now);
   assert(stats);
   assert.equal(stats.minRegion.priceUsd, 18.775);
@@ -59,4 +62,15 @@ test("half-cent FX results use the same final USD rounding in SEO, share prices 
   const seo = getPricingDetailSeoCopy({ locale: "en", productName: "ChatGPT", planName: "Plus", stats, regionCount: 2 });
   assert.match(seo.description, /\$18\.78/);
   assert.notEqual(formatUsd(2999 / 150), formatUsd(29996 / 1500));
+});
+
+test("USD-only prices support the Chinese title and US comparison without display rates", () => {
+  const usdPlan = { ...plan, regions: [row("US", "USD", 20), row("CA", "USD", 19)] };
+  const stats = getPlanFxStats(usdPlan, {}, new Date("2026-12-16T18:00:00Z"));
+  assert(stats);
+  const copy = getPricingMetadataExperiment({ locale: "zh", productSlug: "chatgpt",
+    planSlug: "plus", displayName: "ChatGPT Plus", stats, regionCount: usdPlan.regions.length });
+  assert.match(copy!.title, /2个地区价格对比/);
+  assert.match(copy!.description, /\$19\.00.*\$20\.00/);
+  assert.match(copy!.heroDescription!, /\$19\.00.*\$20\.00/);
 });

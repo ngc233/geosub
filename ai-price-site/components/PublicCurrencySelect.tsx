@@ -62,6 +62,14 @@ export function usePublicCurrency(defaultCurrency: DisplayCurrency = "CNY") {
   ] as const;
 }
 
+// Rates have already passed the snapshot freshness check. Keep the saved
+// preference intact so it can be used again when its quote returns.
+export function useCanvasCurrency(locale: CanvasLocale, rates: Record<string, number>) {
+  const [preferred] = usePublicCurrency(canvasDefaultCurrency(locale, rates));
+  const currency = rates[preferred] > 0 ? preferred : "USD";
+  return { preferred, currency, rate: rates[currency] ?? 1 };
+}
+
 export default function PublicCurrencySelect({
   onChange,
   displayCurrency,

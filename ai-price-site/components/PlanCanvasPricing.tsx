@@ -8,13 +8,12 @@ import { planTable, planSaving, planPriceTone, type PendingPrice, type planWorkH
 import { formatPublicPrice } from "../lib/public-price-format";
 import { formatPublicDate } from "../lib/public-date";
 import {
-  canvasDefaultCurrency,
   canvasIntlLocale,
   canvasUiCopy,
   type CanvasLocale,
 } from "../lib/canvas-ui-copy";
 import { savingsLabel } from "../lib/homepage-display";
-import PublicCurrencySelect, { usePageDisplayRates, usePublicCurrency } from "./PublicCurrencySelect";
+import PublicCurrencySelect, { useCanvasCurrency, usePageDisplayRates } from "./PublicCurrencySelect";
 import { PublicDisclosure, PublicExpandButton, PublicSegments } from "./PublicControls";
 import PublicPriceNumber from "./PublicPriceNumber";
 import PublicIcon from "./PublicIcon";
@@ -161,8 +160,7 @@ export function PlanKeycapSwitcher({
 }) {
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
-  const rate = rates[currency];
+  const { currency, rate } = useCanvasCurrency(locale, rates);
 
   const router = useRouter();
   const prefetched = useRef(new Set<string>());
@@ -193,7 +191,7 @@ export function PlanKeycapSwitcher({
       {options.map((option) => {
         const active = option.slug === activeSlug;
         const formattedPrice =
-          option.minUsd !== null && rate > 0 ? formatPublicPrice(option.minUsd * rate, currency, intlLocale) : null;
+          option.minUsd !== null ? formatPublicPrice(option.minUsd * rate, currency, intlLocale) : null;
         const { href } = option;
         if (!href) {
           return (
@@ -245,8 +243,7 @@ export function PlanWorkRows({
 }) {
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
-  const rate = rates[currency];
+  const { currency, rate } = useCanvasCurrency(locale, rates);
   const maxHours = Math.max(...rows.map((row) => row.hours), 1);
 
   return (
@@ -261,16 +258,16 @@ export function PlanWorkRows({
           key={row.code}
           className="gs-plan-work-row"
           data-country={row.code}
-          data-lowest={rate > 0 && row.code === lowestCode}
+          data-lowest={row.code === lowestCode}
         >
           <span>
             <Country row={row} />
           </span>
           <span
             className="gs-plan-work-price"
-            data-tone={rate > 0 ? planPriceTone(row.usd, usPrice) : "baseline"}
+            data-tone={planPriceTone(row.usd, usPrice)}
           >
-            {rate > 0 ? formatPublicPrice(row.usd * rate, currency, intlLocale) : copy.plan.fxPending}
+            {formatPublicPrice(row.usd * rate, currency, intlLocale)}
           </span>
           <span className="gs-plan-work-bar" aria-hidden="true">
             <span style={{ width: `${(row.hours / maxHours) * 100}%` }} />
@@ -310,8 +307,10 @@ export default function PlanCanvasPricing({
   usePageDisplayRates(rates);
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
-  const rate = rates[currency];
+  const { preferred, currency, rate } = useCanvasCurrency(locale, rates);
+  const fallbackStatus = currency !== preferred && (
+    <p role="status">{copy.common.fxFallbackStatus(preferred)}</p>
+  );
   const priceFont = /[a-z]/i.test(formatPublicPrice(0, currency, intlLocale)) ? "latin" : "numerals";
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -462,6 +461,7 @@ export default function PlanCanvasPricing({
               {afterCards}
             </div>
           </div>
+          {fallbackStatus}
         </section>
 
         {distribution.visible && (
@@ -534,6 +534,7 @@ export default function PlanCanvasPricing({
             <span role="status">{rows.length ? copy.plan.fxIncomplete : copy.plan.fxPending}</span>
             <PublicCurrencySelect displayCurrency={currency} locale={locale} />
           </div>
+          {fallbackStatus}
         </section>
       )}
 
