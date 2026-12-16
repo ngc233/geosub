@@ -154,8 +154,9 @@ export async function notifyCollectorCacheRevalidation({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${revalidateToken}`,
+        "x-geosub-internal-revalidation": revalidateToken,
       },
+      redirect: "error",
       body: JSON.stringify({ jobId }),
       signal: controller.signal,
     });
@@ -288,18 +289,6 @@ export async function executeClaimedCollectorRun({
     };
   }
 
-  if (outcome.state === "lock_busy") {
-    await db.query(`
-      UPDATE collector_job_runs
-      SET raw_payload = (raw_payload - 'worker_id' - 'worker_claimed_at') || jsonb_build_object(
-        'state', 'queued_from_admin', 'lock_retry_after', NOW() + INTERVAL '10 seconds'
-      )
-      WHERE id = $1::uuid AND status = 'running'
-        AND raw_payload ->> 'state' = 'worker_claimed' AND raw_payload ->> 'worker_id' = $2::text
-    `, [run.runId, config.workerId]);
-    return { ok: false, state: "lock_busy" };
-  }
-
   if (outcome.ok) {
     const reval = await revalidate({
       jobId: run.jobId,
@@ -318,12 +307,37 @@ export async function executeClaimedCollectorRun({
     return { ok: true, revalidated: Boolean(reval?.ok) };
   }
 
-  await markWorkerRunFailed(db, {
-    runId: run.runId,
-    state: outcome.state || "process_failed",
-    message: outcome.message || "Collector worker process failed.",
-    outputExcerpt: outcome.outputExcerpt || "",
-  });
+  try {
+    if (outcome.state === "lock_busy") {
+      await db.query(`
+        UPDATE collector_job_runs
+        SET raw_payload = (raw_payload - 'worker_id' - 'worker_claimed_at') || jsonb_build_object(
+          'state', 'queued_from_admin', 'lock_retry_after', NOW() + INTERVAL '10 seconds'
+        )
+        WHERE id = $1::uuid AND status = 'running'
+          AND raw_payload ->> 'state' = 'worker_claimed' AND raw_payload ->> 'worker_id' = $2::text
+      `, [run.runId, config.workerId]);
+      return { ok: false, state: "lock_busy" };
+    }
+
+    await markWorkerRunFailed(db, {
+      runId: run.runId,
+      state: outcome.state || "process_failed",
+      message: outcome.message || "Collector worker process failed.",
+      outputExcerpt: outcome.outputExcerpt || "",
+    });
+  } catch {
+    // The database may have committed before disconnecting. Never replay a
+    // collector here. Any still-claimed row is covered by reconcileStaleRuns.
+    console.error(JSON.stringify({
+      event: "collector_worker_writeback_failed",
+      workerId: config.workerId,
+      runId: run.runId,
+      jobId: run.jobId,
+      operation: outcome.state === "lock_busy" ? "requeue" : "mark_failed",
+    }));
+    return { ok: false, state: "writeback_failed" };
+  }
   console.error(
     JSON.stringify({
       event: "collector_worker_run_failed",
@@ -362,6 +376,15 @@ export async function runWorkerPollCycle({
       config,
       runProcess,
       revalidate,
+    }).catch(() => {
+      // Polling detaches this task, so handle unexpected rejections here too.
+      console.error(JSON.stringify({
+        event: "collector_worker_task_failed",
+        workerId: config.workerId,
+        runId: claimed.runId,
+        jobId: claimed.jobId,
+      }));
+      return { ok: false, state: "task_failed" };
     }).finally(() => {
       activeRuns.delete(claimed.runId);
     });

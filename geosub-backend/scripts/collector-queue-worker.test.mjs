@@ -205,7 +205,7 @@ test("runWorkerPollCycle respects concurrency cap and runs periodic reconciliati
   }
 });
 
-test("notifyCollectorCacheRevalidation skips cleanly without token and posts bearer token when configured", async () => {
+test("notifyCollectorCacheRevalidation skips cleanly without token and uses the internal header when configured", async () => {
   const skipped = await notifyCollectorCacheRevalidation({
     jobId: "job-1",
     revalidateUrl: "http://127.0.0.1:3000/api/internal/revalidate/collector-success",
@@ -213,16 +213,18 @@ test("notifyCollectorCacheRevalidation skips cleanly without token and posts bea
   });
   assert.deepEqual(skipped, { ok: false, skipped: true });
 
-  let seenAuth = "";
+  let request;
   const sent = await notifyCollectorCacheRevalidation({
     jobId: "job-1",
     revalidateUrl: "http://127.0.0.1:3000/api/internal/revalidate/collector-success",
     revalidateToken: "secret-token",
     fetchImpl: async (_url, init) => {
-      seenAuth = init.headers.Authorization;
+      request = init;
       return new Response("{}", { status: 200 });
     },
   });
   assert.deepEqual(sent, { ok: true, status: 200 });
-  assert.equal(seenAuth, "Bearer secret-token");
+  assert.equal(request.headers["x-geosub-internal-revalidation"], "secret-token");
+  assert.equal(request.headers.Authorization, undefined);
+  assert.equal(request.redirect, "error");
 });

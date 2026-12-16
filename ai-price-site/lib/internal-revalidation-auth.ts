@@ -6,6 +6,9 @@ const tokenKey = Symbol.for("geosub.internal-revalidation-token");
 type TokenGlobal = typeof globalThis & { [tokenKey]?: string };
 
 export function getInternalRevalidationToken() {
+  const configured = process.env.GEOSUB_INTERNAL_REVALIDATE_TOKEN?.trim();
+  if (configured) return configured;
+
   const shared = globalThis as TokenGlobal;
   shared[tokenKey] ??= randomBytes(32).toString("hex");
   return shared[tokenKey];

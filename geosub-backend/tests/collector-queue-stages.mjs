@@ -84,6 +84,73 @@ export async function verifyCollectorQueueStages(db) {
     assert.deepEqual([row.status,row.error_count,row.raw_payload.timeout_minutes], ["failed",1,3]);
     assert.match(row.error_message, /did not start/);
 
+    // Leave a rejected writeback unattended for a full event-loop turn, just
+    // like the daemon. A lost acknowledgement must never replay the runner.
+    await db.query("CREATE TEMP TABLE price_observations (LIKE public.price_observations INCLUDING DEFAULTS)");
+    for (const state of ["lock_busy", "process_failed"]) {
+      const original = await seed("queued_from_admin", "queue");
+      const attempts = [];
+      const logs = [];
+      const unhandled = [];
+      const onRejection = () => unhandled.push(true);
+      const stderr = console.error;
+      const faulty = {
+        async query(sql, params) {
+          if (params?.[0] === original.id && sql.includes("UPDATE collector_job_runs")) {
+            attempts.push(sql.includes("lock_retry_after") ? "requeue" : "mark_failed");
+            throw new Error("private database diagnostics");
+          }
+          return db.query(sql, params);
+        },
+      };
+      process.on("unhandledRejection", onRejection);
+      console.error = entry => logs.push(entry);
+      try {
+        const cycle = await runWorkerPollCycle({
+          db: faulty, config, activeRuns, revalidate,
+          runProcess: async () => ({ ok: false, state }),
+        });
+        assert.deepEqual(cycle.started, [original.id]);
+        await new Promise(resolve => setImmediate(resolve));
+      } finally {
+        process.off("unhandledRejection", onRejection);
+        console.error = stderr;
+      }
+      assert.deepEqual(unhandled, []);
+      assert.equal(activeRuns.size, 0);
+      assert.equal((await read(original.id)).raw_payload.state, "worker_claimed");
+      const operation = state === "lock_busy" ? "requeue" : "mark_failed";
+      assert.deepEqual(attempts, [operation]);
+      assert.deepEqual(logs.map(entry => JSON.parse(entry)), [{
+        event: "collector_worker_writeback_failed", workerId: config.workerId,
+        runId: original.id, jobId: original.job_id, operation,
+      }]);
+
+      const next = await seed("queued_from_admin", "queue");
+      const resumed = await runWorkerPollCycle({
+        db, config, activeRuns, revalidate,
+        runProcess: async ({ runId, jobId }) => {
+          await db.query("INSERT INTO price_observations(product_id,raw_price) VALUES ($1,19.99)", [jobId]);
+          await db.query("UPDATE collector_job_runs SET status='succeeded' WHERE id=$1", [runId]);
+          return { ok: true };
+        },
+      });
+      assert.deepEqual(resumed.started, [next.id]);
+      await Promise.all(activeRuns.values());
+      assert.equal((await read(next.id)).status, "succeeded");
+      await db.query(`UPDATE collector_job_runs SET raw_payload = raw_payload ||
+        jsonb_build_object('worker_claimed_at',NOW()-INTERVAL '4 minutes') WHERE id=$1`, [original.id]);
+      await reconcileStaleRuns(db);
+      await reconcileStaleRuns(db);
+      const recovered = await read(original.id);
+      assert.deepEqual([recovered.status, recovered.error_count, recovered.raw_payload.timeout_minutes], ["failed", 1, 3]);
+      assert.equal(await claimNextQueuedCollectorRun(db, config.workerId), null);
+      const writes = await db.query("SELECT product_id FROM price_observations WHERE product_id=ANY($1::uuid[])",
+        [[original.job_id, next.job_id]]);
+      assert.deepEqual(writes.rows, [{ product_id: next.job_id }]);
+      console.log(`PASS ${operation}: unhandled=0 active=0 next=succeeded stale=failed errors=1 writes=0+1`);
+    }
+
     const clock = (await db.query(`SELECT (NOW()-INTERVAL '21 minutes')::text AS old,
       (NOW()-INTERVAL '1 minute')::text AS fresh`)).rows[0];
     const running = await seed("started","queue","9 hours",{ runner_started_at:clock.fresh });
