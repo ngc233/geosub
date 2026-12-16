@@ -60,23 +60,41 @@ test("one additional FX query covers all non-USD currencies without widening the
   assert.equal(result.rates.PHP.isFallback, false);
 });
 
-test("country and homepage consumers share the same one-hour source cache and both invalidation tags", async () => {
+test("one-hour country and homepage snapshot expires immediately on single-product approval and collection", async () => {
   let reads = 0;
   const snapshot = makeVerifiedPriceScale(100);
   const settings: { keys: string[]; options: { revalidate: number; tags: string[] } }[] = [];
   const entries = new Map<string, Promise<unknown>>();
+  const expire = (tag: string) => {
+    for (const { keys, options } of settings) {
+      if (options.tags.includes(tag)) entries.delete(JSON.stringify(keys));
+    }
+  };
   const load = modules({ "server-only": {}, "react": { cache: (fn: unknown) => fn },
     "./country-hubs.ts": projection,
     "./verified-price-source": { readVerifiedPriceSource: async () => { reads++; return snapshot; } },
     "./verified-price-source.ts": { readVerifiedPriceSource: async () => { throw new Error("Next consumers must use the cached source"); } },
     "./price-evidence-preview": { getPriceEvidencePreview: () => ({ capturedAt: "unit-preview" }) },
-    "next/cache": { unstable_cache: (fn: () => Promise<unknown>, keys: string[], options: { revalidate: number; tags: string[] }) => {
-      settings.push({ keys, options });
-      return () => { const key = JSON.stringify(keys); if (!entries.has(key)) entries.set(key, fn().then(value => {
-        assert.ok("plans" in (value as object), "cache stores the compact DTO, not expanded rows");
-        return JSON.parse(JSON.stringify(value));
-      })); return entries.get(key); };
-    } },
+    "./admin-read-model-cache": { invalidateAdminPricingReadModels() {} },
+    "next/cache": {
+      updateTag: expire,
+      revalidateTag: (tag: string, profile: { expire?: number }) => {
+        if (profile?.expire === 0) expire(tag);
+      },
+      unstable_cache: (fn: () => Promise<unknown>, keys: string[], options: { revalidate: number; tags: string[] }) => {
+        settings.push({ keys, options });
+        return () => {
+          const key = JSON.stringify(keys);
+          if (!entries.has(key)) {
+            entries.set(key, fn().then(value => {
+              assert.ok("plans" in (value as object), "cache stores the compact DTO, not expanded rows");
+              return JSON.parse(JSON.stringify(value));
+            }));
+          }
+          return entries.get(key);
+        };
+      },
+    },
   });
   const country = load("./cached-country-hub").loadCountryHub as (code: string) => Promise<unknown>;
   const comparable = load("./comparable-prices-data").loadComparablePrices as () => Promise<unknown>;
@@ -85,10 +103,19 @@ test("country and homepage consumers share the same one-hour source cache and bo
   assert.equal(JSON.stringify(results[2]), JSON.stringify(projection.getComparablePriceRows(snapshot.prices, snapshot.rates)));
   assert.equal(reads, 1);
   assert.equal(settings.length, 4, "no separate per-country persistent cache");
+  const actions = load("./public-pricing-cache-actions");
+  for (const [index, name] of ["invalidatePublicPricing", "invalidatePublicPricingFromRoute"].entries()) {
+    const invalidate = actions[name] as (slug: string) => void;
+    invalidate("chatgpt");
+    await comparable();
+    assert.equal(reads, index + 2, `${name} must expire the source before the first read`);
+    await country("JP");
+    assert.equal(reads, index + 2, "the second consumer reuses the refreshed source");
+  }
   for (const { keys, options } of settings) {
     assert.equal(JSON.stringify(keys), JSON.stringify(["verified-price-source-v3-display-currencies", "unit-preview"]));
     assert.equal(options.revalidate, 3600);
-    assert.equal(JSON.stringify(options.tags), JSON.stringify(["public-pricing", "public-pricing-exchange-rates"]));
+    assert.equal(JSON.stringify(options.tags), JSON.stringify(["public-pricing", "public-pricing-list", "public-pricing-exchange-rates"]));
   }
 });
 
