@@ -4,6 +4,10 @@
 
 v2.11 更新的是团队工作流与核心治理规则，不要求为了统一编号而重写没有变化的领域规范。仍标记 v2.10 的设计、SEO、数据和信息架构文件代表其最后审阅版本，在被明确修订前继续有效。
 
+## 项目宪法与专项细则
+
+2026 年 12 月 16 日起，新增和修改功能都要兼顾全站一致性与单人维护成本。先读[项目宪法](governance/CONSTITUTION.md)，再用[七项验收清单](governance/CHECKLIST.md)判断影响范围，从[细则目录与示例](governance/00-index.md)选读相关章节。小改动无需逐章填表，已有功能随相关变更核对。
+
 ## 核心规范
 
 - [WORKFLOW.md](WORKFLOW.md)：小团队角色、风险分级、文档要求、授权边界和默认工作流。
@@ -32,7 +36,7 @@ v2.11 更新的是团队工作流与核心治理规则，不要求为了统一�
 
 ## 使用顺序
 
-所有任务先读 `WORKFLOW.md`、`PRODUCT.md` 和 `ENGINEERING_RULES.md`，再按范围补充：
+按根目录 [AGENTS.md](../AGENTS.md) 阅读通用规则。专项细则与下列现行规范配套使用，验收深度沿用原有风险分级。
 
 - UI：`INFORMATION_ARCHITECTURE.md`、`DESIGN_SYSTEM.md`、`TESTING.md`。
 - SEO：`SEO_POLICY.md`、`DATA_POLICY.md`、`TESTING.md`。
