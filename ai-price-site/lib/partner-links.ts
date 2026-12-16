@@ -66,7 +66,7 @@ export function getIpPartnerRecommendation(): IpPartnerRecommendation {
     url: getIpPartnerUrl(),
     couponCode: IP_PARTNER_COUPON_CODE,
     badgeZh: "合作推荐 · 泡泡银河洛杉矶 CN2-GIA 原生 VPN（3 人上限不超售 / 可选独享，券后 ¥19.9/月起）",
-    badgeEn: "Partner · Los Angeles CN2-GIA native VPN (max 3 users or dedicated) — from ¥19.9/mo after ¥5 off",
+    badgeEn: "Partner · Paopao Yinhe (ppyh.net) · Los Angeles CN2-GIA native VPN (max 3 users or dedicated) — from ¥19.9/mo after ¥5 off",
     summaryZh:
       "泡泡银河提供洛杉矶 CN2-GIA 原生低复用 VPN（3 人上限不超售 / 单人独享，通过 GeoSub 链接立减 ¥5，券后 ¥19.9/月起），适合对 Claude、ChatGPT 稳定性与美区订阅风控敏感的用户。",
     summaryEn:
