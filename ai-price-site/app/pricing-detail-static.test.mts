@@ -149,7 +149,11 @@ test("public pricing detail reads use bounded shared caches and batch exchange r
   const navigation = readAppFile("..", "lib", "site-navigation.ts");
 
   assert.match(detailPage, /unstable_cache/);
-  assert.match(detailPage, /getLatestUsdExchangeRates\(supportedDisplayCurrencies\)/);
+  assert.match(detailPage, /getLatestUsdExchangeRates\(currencies\)/);
+  assert.match(detailPage, /getPlanExchangeCurrencies\(plans\)/);
+  assert.match(detailPage, /const getPlanSnapshot = cache\(/);
+  assert.equal(detailPage.match(/getPlanSnapshot\(product\.plans, activePlan, locale,/g)?.length, 2);
+  assert.match(detailPage, /<PlanCanvasPage[\s\S]*?rates=\{rates\} fxNow=\{fxNow\}/);
   assert.doesNotMatch(detailPage, /getLatestExchangeRate\("USD", currency\)/);
   assert.match(detailPage, /getPublicPricingProductCacheTag\(slug\)/);
   assert.match(cachePolicy, /PUBLIC_PRICING_REVALIDATE_SECONDS = 30 \* 60/);

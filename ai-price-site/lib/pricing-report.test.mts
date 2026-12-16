@@ -22,15 +22,54 @@ const product = {
   }],
 };
 
-test("pricing report dataset is deterministic and keeps source provenance", () => {
+const jpy = {
+  baseCurrency: "USD", quoteCurrency: "JPY", rate: 151, source: "Test FX",
+  rateDate: "2026-08-23", fetchedAt: "2026-08-23T09:00:00Z", isFallback: false,
+};
+
+test("pricing report recalculates order, US differences and provenance from one unrounded snapshot", () => {
   const generatedAt = new Date("2026-08-23T10:00:00Z");
-  const first = buildPricingReportDataset({ product, exchangeRates: {}, generatedAt });
-  const second = buildPricingReportDataset({ product, exchangeRates: {}, generatedAt });
+  const exchangeRates = { JPY: jpy };
+  const first = buildPricingReportDataset({ product, exchangeRates, generatedAt });
+  const second = buildPricingReportDataset({ product, exchangeRates, generatedAt });
   assert.equal(first.snapshotId, second.snapshotId);
-  assert.equal(first.rows[1].differenceVsUsPercent, -10);
-  assert.equal(first.rows[0].sourceStatus, "official");
+  const [jp, us] = first.rows;
+  assert.equal(jp.regionCode, "JP");
+  assert.equal(jp.usdEquivalent, 3000 / 151);
+  assert.equal(jp.differenceVsUsPercent, ((3000 / 151 - 20) / 20) * 100);
+  assert.equal(jp.exchangeRateDate, jpy.rateDate);
+  assert.equal(us.exchangeRateDate, null);
+  assert.equal(first.exchangeRateUpdatedAt, jpy.rateDate);
+  assert.deepEqual(first.exchangeRateSources, [{ name: jpy.source, date: jpy.rateDate }]);
+  assert.equal(us.sourceStatus, "official");
   assert.equal(first.canonicalReportUrl, "https://geosub.org/reports/en/chatgpt-global-pricing.pdf");
   assert.match(first.citation, /GeoSub\. ChatGPT Global Pricing Report/);
+  const refreshed = buildPricingReportDataset({ product, exchangeRates: { JPY: { ...jpy, rate: 149 } }, generatedAt });
+  assert.equal(refreshed.rows[0].regionCode, "US");
+  assert.equal(refreshed.rows[1].usdEquivalent, 3000 / 149);
+  assert.notEqual(refreshed.snapshotId, first.snapshotId);
+});
+
+test("reports keep local prices and withhold conversions, differences and unused FX dates after 18 hours", () => {
+  const generatedAt = new Date("2026-08-24T03:00:00Z");
+  const valid = buildPricingReportDataset({ product, exchangeRates: { JPY: jpy }, generatedAt });
+  assert.equal(valid.rows[0].usdEquivalent, 3000 / 151);
+  const snapshots: Array<Record<string, typeof jpy>> = [
+    {}, { JPY: { ...jpy, isFallback: true } }, { JPY: { ...jpy, fetchedAt: "2026-08-23T08:00:00Z" } },
+  ];
+  for (const exchangeRates of snapshots) {
+    const unavailable = buildPricingReportDataset({ product, exchangeRates, generatedAt });
+    const [us, jp] = unavailable.rows;
+    assert.equal(us.usdEquivalent, 20);
+    assert.equal(jp.localCurrency, "JPY");
+    assert.equal(jp.localPrice, 3000);
+    assert.equal(jp.usdEquivalent, null);
+    assert.equal(jp.differenceVsUsPercent, null);
+    assert.equal(jp.exchangeRateDate, null);
+    assert.equal(unavailable.exchangeRateUpdatedAt, null);
+    assert.deepEqual(unavailable.exchangeRateSources, []);
+    assert.notEqual(unavailable.snapshotId, valid.snapshotId);
+  }
 });
 
 test("localized reports share the same canonical price snapshot", () => {
@@ -46,11 +85,13 @@ test("localized reports share the same canonical price snapshot", () => {
   assert.equal(chinese.canonicalReportUrl, "https://geosub.org/reports/zh/chatgpt-global-pricing.pdf");
 });
 
-test("snapshot changes when canonical price data changes", () => {
+test("only changes to the local price affect the report, not the legacy stored USD amount", () => {
   const generatedAt = new Date("2026-08-23T10:00:00Z");
   const first = buildPricingReportDataset({ product, exchangeRates: {}, generatedAt });
   const changed = structuredClone(product);
   changed.plans[0].regions[1].priceUsd = 19;
+  assert.equal(first.snapshotId, buildPricingReportDataset({ product: changed, exchangeRates: {}, generatedAt }).snapshotId);
+  changed.plans[0].regions[1].localPriceValue = 3200;
   const second = buildPricingReportDataset({ product: changed, exchangeRates: {}, generatedAt });
   assert.notEqual(first.snapshotId, second.snapshotId);
 });
@@ -65,6 +106,7 @@ test("reports use one default platform per plan, including its US price and sour
   web[1].currencyCode = "CAD";
   const report = () => buildPricingReportDataset({
     product: { ...product, plans: [{ ...product.plans[0], regions: [...web, ...ios] }] },
+    generatedAt: new Date("2026-08-23T10:00:00Z"),
     exchangeRates: {
       CAD: { baseCurrency: "USD", quoteCurrency: "CAD", rate: 1, source: "Web only",
         rateDate: "2026-08-23", fetchedAt: "2026-08-23T10:00:00Z", isFallback: false },

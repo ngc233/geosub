@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ExchangeRateSnapshot } from "./exchange-rates";
+import { convertLocalToUsd } from "./price-fx.ts";
 import { getDefaultPlanRegions, type RegionPrice, type SubscriptionProduct } from "./public-pricing-model.ts";
 import type { SiteLocale } from "./site-locale";
 
@@ -16,9 +17,9 @@ export type PricingReportRow = {
   billingPlatform: string;
   region: string;
   regionCode: string;
-  localPrice: number;
-  localCurrency: string;
-  usdEquivalent: number;
+  localPrice: number | null;
+  localCurrency: string | null;
+  usdEquivalent: number | null;
   differenceVsUsPercent: number | null;
   taxTreatment: string;
   taxNote: string;
@@ -74,8 +75,8 @@ function sourceStatus(region: RegionPrice): PricingReportSourceStatus {
   return "unlinked";
 }
 
-function differencePercent(price: number, reference: number | null) {
-  if (!reference || reference <= 0) return null;
+function differencePercent(price: number | null, reference: number | null) {
+  if (price === null || !reference || reference <= 0) return null;
   return ((price - reference) / reference) * 100;
 }
 
@@ -120,27 +121,33 @@ export function buildPricingReportDataset({
     const regions = getDefaultPlanRegions(plan);
     const platform = regions[0]?.billingPlatform?.toLowerCase();
     if (!platform) return [];
-    const usPrice = regions.find((region) => region.code.toUpperCase() === "US")?.priceUsd ?? null;
-    return regions.map<PricingReportRow>((region) => ({
+    const prices = regions.map(region => ({
+      region,
+      quote: convertLocalToUsd(region.localPriceValue, region.currencyCode, exchangeRates, generatedAt),
+    }));
+    const usPrice = prices.find(({ region }) => region.code.toUpperCase() === "US")?.quote?.usd ?? null;
+    return prices.map<PricingReportRow>(({ region, quote }) => ({
       planSlug: plan.slug,
       planName: plan.name,
       billingCycle: plan.billing,
       billingPlatform: platform === "google_play" ? "android" : platform,
       region: region.country,
       regionCode: region.code.toUpperCase(),
-      localPrice: region.localPriceValue ?? region.priceUsd,
-      localCurrency: region.currencyCode || "USD",
-      usdEquivalent: region.priceUsd,
-      differenceVsUsPercent: differencePercent(region.priceUsd, usPrice),
+      localPrice: region.localPriceValue ?? null,
+      localCurrency: region.currencyCode || null,
+      usdEquivalent: quote?.usd ?? null,
+      differenceVsUsPercent: differencePercent(quote?.usd ?? null, usPrice),
       taxTreatment: region.taxTreatment || "unknown",
       taxNote: region.taxFrontendNote || region.tax || "No tax note available",
       lastVerified: dateOnly(region.lastCheckedAt),
-      exchangeRateDate: dateOnly(region.fxRateDate),
+      exchangeRateDate: dateOnly(quote?.fxDate),
       sourceName: region.sourceName || "Source not linked",
       sourceUrl: region.sourceUrl || null,
       sourceStatus: sourceStatus(region),
       dataQuality: region.dataQuality || "unknown",
-    }));
+    })).sort((a, b) =>
+      (a.usdEquivalent ?? Infinity) - (b.usdEquivalent ?? Infinity) || a.regionCode.localeCompare(b.regionCode),
+    );
   });
 
   const pricingSources = [...new Map(
@@ -149,7 +156,7 @@ export function buildPricingReportDataset({
       { name: row.sourceName, url: row.sourceUrl, status: row.sourceStatus },
     ]),
   ).values()];
-  const currencies = new Set(rows.map(row => row.localCurrency));
+  const currencies = new Set(rows.filter(row => row.exchangeRateDate).map(row => row.localCurrency));
   const reportRates = Object.values(exchangeRates).filter(rate => currencies.has(rate.quoteCurrency));
   const exchangeRateSources = [...new Map(
     reportRates
@@ -160,10 +167,7 @@ export function buildPricingReportDataset({
       ]),
   ).values()];
   const lastUpdated = latestDate(rows.map((row) => row.lastVerified));
-  const exchangeRateUpdatedAt = latestDate([
-    ...rows.map((row) => row.exchangeRateDate),
-    ...reportRates.map((rate) => rate.rateDate),
-  ]);
+  const exchangeRateUpdatedAt = latestDate(rows.map((row) => row.exchangeRateDate));
   const generatedIso = generatedAt.toISOString();
   const section =
     product.category === "streaming"

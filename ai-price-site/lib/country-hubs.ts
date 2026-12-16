@@ -1,5 +1,7 @@
 import { getAppStoreSourceUrl, isObservationId } from "./price-records.ts";
 import type { CanvasLocale } from "./canvas-ui-copy.ts";
+import { convertLocalToUsd, type HubRate } from "./price-fx.ts";
+export type { HubRate } from "./price-fx.ts";
 
 export const priorityCountries = [
   { slug: "turkey", code: "TR", zh: "土耳其", en: "Turkey" },
@@ -15,7 +17,6 @@ export type CountryHubPrice = {
   platform: string; billingCycle: string; priceType: string; quality: string; confidence: number;
   checkedAt: string | null; sourceUrl: string | null; observationId: string | null;
 };
-export type HubRate = { rate: number; source: string | null; rateDate: string | null; fetchedAt: string | null; isFallback: boolean; isStale?: boolean; isExpired?: boolean };
 export function getVerifiedPriceRows(prices: CountryHubPrice[], rates: Record<string, HubRate>, now = new Date()) {
   const valid = prices.filter(price => price.platform === "ios" && price.billingCycle === "monthly"
     && price.priceType === "list_price" && price.quality === "verified" && price.confidence >= 80
@@ -23,14 +24,7 @@ export function getVerifiedPriceRows(prices: CountryHubPrice[], rates: Record<st
     && Boolean(price.checkedAt) && now.getTime() - Date.parse(price.checkedAt!) >= 0
     && now.getTime() - Date.parse(price.checkedAt!) <= 14 * 86_400_000
     && Boolean(getAppStoreSourceUrl(price.sourceUrl, price.countryCode)));
-  const convert = (price: CountryHubPrice) => {
-    if (price.currency === "USD") return { usd: price.amount, fxDate: null };
-    const rate = rates[price.currency];
-    const age = rate?.fetchedAt ? now.getTime() - Date.parse(rate.fetchedAt) : Infinity;
-    if (!rate || rate.rate <= 0 || !Number.isFinite(rate.rate) || !rate.source || !rate.rateDate
-      || rate.isFallback || rate.isStale || rate.isExpired || !Number.isFinite(age) || age < 0 || age > 18 * 3_600_000) return null;
-    return { usd: price.amount / rate.rate, fxDate: rate.rateDate };
-  };
+  const convert = (price: CountryHubPrice) => convertLocalToUsd(price.amount, price.currency, rates, now);
   // JSON tuple keys avoid delimiter collisions. Keep the first valid US row,
   // exactly like the previous Array.find, even when duplicate baselines exist.
   const identity = (price: CountryHubPrice) => JSON.stringify([

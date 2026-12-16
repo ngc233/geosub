@@ -4,16 +4,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductPlan, RegionPrice } from "../lib/public-pricing-model";
 import { getPlanStats } from "../lib/public-pricing-model";
-import { planDistribution, planSaving, planPriceTone, filterPlanRegions, type planWorkHours } from "../lib/plan-canvas";
+import { planTable, planSaving, planPriceTone, type PendingPrice, type planWorkHours } from "../lib/plan-canvas";
 import { formatPublicPrice } from "../lib/public-price-format";
 import { formatPublicDate } from "../lib/public-date";
 import {
   canvasDefaultCurrency,
   canvasIntlLocale,
-  canvasSavingsText,
   canvasUiCopy,
   type CanvasLocale,
 } from "../lib/canvas-ui-copy";
+import { savingsLabel } from "../lib/homepage-display";
 import PublicCurrencySelect, { usePageDisplayRates, usePublicCurrency } from "./PublicCurrencySelect";
 import { PublicDisclosure, PublicExpandButton, PublicSegments } from "./PublicControls";
 import PublicPriceNumber from "./PublicPriceNumber";
@@ -42,11 +42,8 @@ function Saving({
   const saving = planSaving(usd, usPrice);
   const copy = canvasUiCopy[locale];
   if (saving === null) return <span data-tone="baseline">{copy.plan.noBaseline}</span>;
-  const formatted = canvasSavingsText(saving, locale, false);
-  if (!formatted || formatted.tone === "baseline") {
-    return <span data-tone="baseline">{copy.plan.sameAsUs}</span>;
-  }
-  return <span data-tone={formatted.tone}>{formatted.text}</span>;
+  if (saving === 0) return <span data-tone="baseline">{copy.plan.sameAsUs}</span>;
+  return <span data-tone={planPriceTone(usd, usPrice)}>{savingsLabel(saving, locale)}</span>;
 }
 
 function compactTaxLabel(tax: string | undefined, locale: CanvasLocale) {
@@ -164,10 +161,8 @@ export function PlanKeycapSwitcher({
 }) {
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const defaultCurrency = canvasDefaultCurrency(locale, rates);
-  const [preferred] = usePublicCurrency(defaultCurrency);
-  const currency = rates[preferred] > 0 ? preferred : "USD";
-  const rate = rates[currency] ?? 1;
+  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
+  const rate = rates[currency];
 
   const router = useRouter();
   const prefetched = useRef(new Set<string>());
@@ -198,7 +193,7 @@ export function PlanKeycapSwitcher({
       {options.map((option) => {
         const active = option.slug === activeSlug;
         const formattedPrice =
-          option.minUsd !== null ? formatPublicPrice(option.minUsd * rate, currency, intlLocale) : null;
+          option.minUsd !== null && rate > 0 ? formatPublicPrice(option.minUsd * rate, currency, intlLocale) : null;
         const { href } = option;
         if (!href) {
           return (
@@ -219,7 +214,7 @@ export function PlanKeycapSwitcher({
             data-pending-active={pendingTarget ? pendingTarget === option.slug : undefined}
             aria-current={active ? "page" : undefined}
             className="gs-plan-keycap"
-            data-cheaper={option.hasDiscount ? "true" : undefined}
+            data-cheaper={formattedPrice && option.hasDiscount ? "true" : undefined}
             data-track-event="select_plan"
             data-track-name="Select subscription plan"
             data-track-button={`${productSlug}:${option.slug}`}
@@ -250,10 +245,8 @@ export function PlanWorkRows({
 }) {
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const defaultCurrency = canvasDefaultCurrency(locale, rates);
-  const [preferred] = usePublicCurrency(defaultCurrency);
-  const currency = rates[preferred] > 0 ? preferred : "USD";
-  const rate = rates[currency] ?? 1;
+  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
+  const rate = rates[currency];
   const maxHours = Math.max(...rows.map((row) => row.hours), 1);
 
   return (
@@ -268,16 +261,16 @@ export function PlanWorkRows({
           key={row.code}
           className="gs-plan-work-row"
           data-country={row.code}
-          data-lowest={row.code === lowestCode}
+          data-lowest={rate > 0 && row.code === lowestCode}
         >
           <span>
             <Country row={row} />
           </span>
           <span
             className="gs-plan-work-price"
-            data-tone={planPriceTone(row.usd, usPrice)}
+            data-tone={rate > 0 ? planPriceTone(row.usd, usPrice) : "baseline"}
           >
-            {formatPublicPrice(row.usd * rate, currency, intlLocale)}
+            {rate > 0 ? formatPublicPrice(row.usd * rate, currency, intlLocale) : copy.plan.fxPending}
           </span>
           <span className="gs-plan-work-bar" aria-hidden="true">
             <span style={{ width: `${(row.hours / maxHours) * 100}%` }} />
@@ -297,6 +290,7 @@ export function PlanWorkRows({
 
 export default function PlanCanvasPricing({
   plan,
+  pending,
   product,
   rates,
   rateDates,
@@ -305,6 +299,7 @@ export default function PlanCanvasPricing({
   locale = "zh",
 }: {
   plan: ProductPlan;
+  pending: PendingPrice[];
   product: SharePriceProduct;
   rates: Record<string, number>;
   rateDates: Record<string, string | null>;
@@ -315,21 +310,17 @@ export default function PlanCanvasPricing({
   usePageDisplayRates(rates);
   const copy = canvasUiCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const defaultCurrency = canvasDefaultCurrency(locale, rates);
-  const [preferred] = usePublicCurrency(defaultCurrency);
-  const currency = rates[preferred] > 0 ? preferred : "USD";
-  const rate = rates[currency] ?? 1;
+  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
+  const rate = rates[currency];
   const priceFont = /[a-z]/i.test(formatPublicPrice(0, currency, intlLocale)) ? "latin" : "numerals";
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [expanded, setExpanded] = useState(false);
 
-  const distribution = planDistribution(plan);
+  const { distribution, activeFilter, sorted } = planTable(plan, pending, rate > 0, filter, query, sortOrder);
   const { lowest, highest, us, rows } = distribution;
   const rankByCode = new Map(rows.map((row, idx) => [row.code, idx + 1]));
-  const filtered = filterPlanRegions(rows, filter, query, us?.priceUsd);
-  const sorted = sortOrder === "asc" ? filtered : [...filtered].reverse();
   const shown = expanded ? sorted : sorted.slice(0, 9);
   const overflowRows = !expanded && sorted.length > 9 ? sorted.slice(9) : [];
 
@@ -388,19 +379,16 @@ export default function PlanCanvasPricing({
     />
   );
 
-  if (!lowest || !highest) {
-    return (
-      <section className="gs-plan-panel">
-        <h2>{copy.plan.emptyTitle}</h2>
-        <p>{copy.plan.emptyDesc}</p>
-      </section>
-    );
-  }
-  const max = highest.priceUsd || 1;
+  const max = highest?.priceUsd || 1;
+  const complete = lowest && highest && !pending.length;
+  const fxDate = (source?: string) => {
+    const dates = [source, rateDates[currency]].filter((date): date is string => Boolean(date));
+    return dates.length ? [...new Set(dates)].map(dateText).join(" / ") : copy.plan.usdOriginal;
+  };
 
   return (
     <>
-      <div className="gs-plan-summary" data-price-font={priceFont}>
+      {complete ? <div className="gs-plan-summary" data-price-font={priceFont}>
         <section className="gs-plan-panel gs-plan-lowest" aria-label={copy.plan.lowestAria}>
           <div className="gs-plan-card-top">
             <strong>
@@ -467,16 +455,13 @@ export default function PlanCanvasPricing({
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {currency === "USD"
+                {currency === "USD" && !lowest.fxRateDate
                   ? copy.plan.usdOriginal
-                  : `${copy.plan.fxLabel} ${dateText(rateDates[currency] ?? undefined)}`}
+                  : `${copy.plan.fxLabel} ${fxDate(lowest.fxRateDate)}`}
               </span>
               {afterCards}
             </div>
           </div>
-          {currency !== preferred && (
-            <p role="status">{copy.common.fxFallbackStatus(preferred)}</p>
-          )}
         </section>
 
         {distribution.visible && (
@@ -543,7 +528,14 @@ export default function PlanCanvasPricing({
             )}
           </section>
         )}
-      </div>
+      </div> : (
+        <section className="gs-plan-panel">
+          <div className="gs-plan-card-top">
+            <span role="status">{rows.length ? copy.plan.fxIncomplete : copy.plan.fxPending}</span>
+            <PublicCurrencySelect displayCurrency={currency} locale={locale} />
+          </div>
+        </section>
+      )}
 
       {afterSummary}
 
@@ -553,7 +545,7 @@ export default function PlanCanvasPricing({
           <div className="gs-plan-filters">
             <PublicSegments
               label={copy.plan.filterLabel}
-              value={filter}
+              value={activeFilter}
               onChange={(value) => {
                 setFilter(value);
                 setExpanded(false);
@@ -572,6 +564,7 @@ export default function PlanCanvasPricing({
               type="button"
               data-gs-ui="button"
               aria-label={copy.plan.sortToggleAria}
+              disabled={rows.length < 2}
               onClick={() => setSortOrder((old) => (old === "asc" ? "desc" : "asc"))}
             >
               {sortOrder === "asc" ? copy.common.sortAsc : copy.common.sortDesc}
@@ -606,7 +599,7 @@ export default function PlanCanvasPricing({
                   key={row.code}
                   title={
                     <span className="gs-plan-row" data-country={row.code}>
-                      <span className="gs-plan-rank">{rankByCode.get(row.code)}</span>
+                      <span className="gs-plan-rank">{rankByCode.get(row.code) ?? "—"}</span>
                       <strong>
                         <Country row={row} defer={index >= 12} />
                         <small className="gs-plan-mobile-local">
@@ -615,11 +608,11 @@ export default function PlanCanvasPricing({
                       </strong>
                       <span
                         className="gs-plan-row-price"
-                        data-tone={planPriceTone(row.priceUsd, us?.priceUsd)}
+                        data-tone={row.priceUsd === null ? "baseline" : planPriceTone(row.priceUsd, us?.priceUsd)}
                       >
-                        {price(row.priceUsd, plan.billing)}
+                        {row.priceUsd === null ? <small>{copy.plan.fxPending}</small> : price(row.priceUsd, plan.billing)}
                         <small className="gs-plan-mobile-diff">
-                          {row.code === "US" ? (
+                          {row.priceUsd === null ? null : row.code === "US" ? (
                             copy.plan.usBaselineMobile
                           ) : (
                             <Saving usd={row.priceUsd} usPrice={us?.priceUsd} locale={locale} />
@@ -628,20 +621,22 @@ export default function PlanCanvasPricing({
                       </span>
                       <span className="gs-plan-desktop-local">{row.localPrice}</span>
                       <span className="gs-plan-comparison">
-                        <span className="gs-plan-bar" aria-hidden="true">
-                          <span
-                            data-tone={planPriceTone(row.priceUsd, us?.priceUsd)}
-                            style={{ width: `${(row.priceUsd / max) * 100}%` }}
-                          />
-                          {us && <i style={{ left: `${(us.priceUsd / max) * 100}%` }} />}
-                        </span>
-                        <small>
-                          {row.code === "US" ? (
-                            copy.plan.usBaselineShort
-                          ) : (
-                            <Saving usd={row.priceUsd} usPrice={us?.priceUsd} locale={locale} />
-                          )}
-                        </small>
+                        {row.priceUsd === null ? "—" : <>
+                          <span className="gs-plan-bar" aria-hidden="true">
+                            <span
+                              data-tone={planPriceTone(row.priceUsd, us?.priceUsd)}
+                              style={{ width: `${(row.priceUsd / max) * 100}%` }}
+                            />
+                            {us && <i style={{ left: `${(us.priceUsd / max) * 100}%` }} />}
+                          </span>
+                          <small>
+                            {row.code === "US" ? (
+                              copy.plan.usBaselineShort
+                            ) : (
+                              <Saving usd={row.priceUsd} usPrice={us?.priceUsd} locale={locale} />
+                            )}
+                          </small>
+                        </>}
                       </span>
                       <span className="gs-plan-tax">{compactTaxLabel(row.tax, locale)}</span>
                     </span>
@@ -658,7 +653,7 @@ export default function PlanCanvasPricing({
                     </span>
                     <span>
                       {copy.plan.evidenceFx}
-                      {dateText(row.fxRateDate)}
+                      {row.priceUsd === null ? copy.plan.fxPending : fxDate(row.fxRateDate)}
                     </span>
                     <span>
                       {copy.plan.evidenceStatus}
@@ -691,12 +686,12 @@ export default function PlanCanvasPricing({
             </div>
           </div>
           <div className="gs-plan-table-footer">
-            <span>{copy.plan.tableFooter(shown.length, filtered.length)}</span>
-            {filtered.length > 9 && (
+            <span>{copy.plan.tableFooter(shown.length, sorted.length)}</span>
+            {sorted.length > 9 && (
               <PublicExpandButton
                 expanded={expanded}
-                label={expanded ? copy.plan.collapseRegions : copy.plan.expandRegions(filtered.length)}
-                hint={expanded ? undefined : copy.plan.remainingHint(filtered.length - shown.length)}
+                label={expanded ? copy.plan.collapseRegions : copy.plan.expandRegions(sorted.length)}
+                hint={expanded ? undefined : copy.plan.remainingHint(sorted.length - shown.length)}
                 onClick={() => setExpanded(!expanded)}
               />
             )}
@@ -719,12 +714,12 @@ export default function PlanCanvasPricing({
                   <tbody>
                     {overflowRows.map((row) => (
                       <tr key={row.code} data-overflow-country={row.code}>
-                        <td>{rankByCode.get(row.code)}</td>
+                        <td>{rankByCode.get(row.code) ?? "—"}</td>
                         <td>{row.country}</td>
-                        <td>{formatPublicPrice(row.priceUsd * rate, currency, intlLocale)}</td>
+                        <td>{row.priceUsd === null ? copy.plan.fxPending : formatPublicPrice(row.priceUsd * rate, currency, intlLocale)}</td>
                         <td>{row.localPrice}</td>
                         <td>
-                          {row.code === "US" ? (
+                          {row.priceUsd === null ? "—" : row.code === "US" ? (
                             copy.plan.usBaselineShort
                           ) : (
                             <Saving usd={row.priceUsd} usPrice={us?.priceUsd} locale={locale} />

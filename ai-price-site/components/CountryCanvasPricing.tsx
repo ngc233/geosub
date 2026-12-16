@@ -24,7 +24,6 @@ const countryPricingCopy: Record<
     subheading: string;
     categoryLabel: string;
     cols: [string, string, string, string, string];
-    fxPending: string;
     noUsBaseline: string;
     sameShort: string;
     noSamePlanUs: string;
@@ -45,7 +44,6 @@ const countryPricingCopy: Record<
     subheading: "按比美国低多少排序 · 每月 · App Store",
     categoryLabel: "订阅分类",
     cols: ["订阅", "本地标价", "折合", "美国", "和美国比"],
-    fxPending: "汇率待更新",
     noUsBaseline: "美国基准缺失",
     sameShort: "相同",
     noSamePlanUs: "暂无有效美国同套餐比较",
@@ -65,7 +63,6 @@ const countryPricingCopy: Record<
     subheading: "按比美國低多少排序 · 每月 · App Store",
     categoryLabel: "訂閱分類",
     cols: ["訂閱", "當地標價", "折合", "美國", "和美國比"],
-    fxPending: "匯率待更新",
     noUsBaseline: "缺少美國基準",
     sameShort: "相同",
     noSamePlanUs: "暫無有效美國同方案比較",
@@ -85,7 +82,6 @@ const countryPricingCopy: Record<
     subheading: "Sorted by savings vs US · Monthly · App Store",
     categoryLabel: "Subscription category",
     cols: ["Subscription", "Local price", "Converted", "US", "vs US"],
-    fxPending: "FX pending",
     noUsBaseline: "No US baseline",
     sameShort: "Same",
     noSamePlanUs: "No same-plan US baseline",
@@ -105,7 +101,6 @@ const countryPricingCopy: Record<
     subheading: "米国基準との節約率順 · 月額 · App Store",
     categoryLabel: "カテゴリー",
     cols: ["サービス", "現地価格", "換算価格", "米国", "米国比"],
-    fxPending: "為替更新待ち",
     noUsBaseline: "米国基準なし",
     sameShort: "同額",
     noSamePlanUs: "米国の同一プラン基準なし",
@@ -125,7 +120,6 @@ const countryPricingCopy: Record<
     subheading: "미국 대비 절약률 순 · 월간 · App Store",
     categoryLabel: "구독 카테고리",
     cols: ["서비스", "현지 정가", "환산가", "미국", "미국 대비"],
-    fxPending: "환율 대기 중",
     noUsBaseline: "미국 기준 없음",
     sameShort: "동일",
     noSamePlanUs: "미국 동일 요금제 기준 없음",
@@ -145,7 +139,6 @@ const countryPricingCopy: Record<
     subheading: "Ordenado por ahorro frente a EE. UU. · Mensual · App Store",
     categoryLabel: "Categoría de suscripción",
     cols: ["Suscripción", "Precio local", "Convertido", "EE. UU.", "vs EE. UU."],
-    fxPending: "FX pendiente",
     noUsBaseline: "Sin base EE. UU.",
     sameShort: "Igual",
     noSamePlanUs: "Sin mismo plan en EE. UU.",
@@ -161,6 +154,18 @@ const countryPricingCopy: Record<
     categoryLinkLabel: (cat) => (cat === "ai" ? "Suscripciones IA" : "Streaming"),
   },
 };
+
+// Keep server-rendered aggregate claims in step with the selected currency,
+// including a change made after hydration.
+export function CountryComparison({ rates, locale, children, fallback = null }: {
+  rates: Record<string, number>;
+  locale: CanvasLocale;
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
+  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
+  return rates[currency] > 0 ? children : fallback;
+}
 
 export default function CountryCanvasPricing({
   name,
@@ -181,10 +186,11 @@ export default function CountryCanvasPricing({
   const copy = canvasUiCopy[locale];
   const localCopy = countryPricingCopy[locale];
   const intlLocale = canvasIntlLocale(locale);
-  const defaultCurrency = canvasDefaultCurrency(locale, rates);
-  const [preferred] = usePublicCurrency(defaultCurrency);
-  const currency = rates[preferred] > 0 ? preferred : "USD";
-  const rate = rates[currency] ?? 1;
+  const [currency] = usePublicCurrency(canvasDefaultCurrency(locale));
+  const rate = rates[currency];
+  const hasTarget = rate > 0;
+  const displayed = hasTarget ? rows : [...rows].sort((a, b) =>
+    a.productName.localeCompare(b.productName) || a.planSlug.localeCompare(b.planSlug));
   const [filter, setFilter] = useState("all");
   const inner = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -217,7 +223,11 @@ export default function CountryCanvasPricing({
         <div className="gs-country-table-tools">
           <div>
             <h2 id="country-prices-title">{localCopy.heading(name)}</h2>
-            <p>{localCopy.subheading}</p>
+            <p role="status">
+              {hasTarget && rows.some(row => row.saving !== null)
+                ? localCopy.subheading
+                : !hasTarget || rows.every(row => row.usd === null) ? copy.plan.fxPending : localCopy.noSamePlanUs}
+            </p>
           </div>
           <div>
             <PublicCurrencySelect displayCurrency={currency} locale={locale} />
@@ -233,9 +243,6 @@ export default function CountryCanvasPricing({
             />
           </div>
         </div>
-        {currency !== preferred && (
-          <p role="status">{copy.common.fxFallbackStatus(preferred)}</p>
-        )}
         <div className="gs-country-table">
           <div className="gs-country-columns" aria-hidden="true">
             {localCopy.cols.map((col) => (
@@ -244,19 +251,19 @@ export default function CountryCanvasPricing({
           </div>
           <div ref={outer} className="gs-country-list-viewport">
             <div ref={inner}>
-              {rows.map((row, index) => {
+              {displayed.map((row, index) => {
                 const path = `/${locale}/${row.category === "ai" ? "ai-pricing" : "streaming-pricing"}/${row.productSlug}/${row.planSlug}`;
                 const tone =
-                  row.saving === null || row.saving === 0
+                  !hasTarget || row.saving === null || row.saving === 0
                     ? "baseline"
                     : row.saving > 0
                       ? "low"
                       : "high";
-                const diffAria = row.saving !== null ? savingsLabel(row.saving, locale) : "";
+                const diffAria = hasTarget && row.saving !== null ? savingsLabel(row.saving, locale) : "";
                 return (
                   <article
                     id={
-                      rows.find((item) => item.category === row.category) === row
+                      displayed.find((item) => item.category === row.category) === row
                         ? `${row.category}-plans`
                         : undefined
                     }
@@ -291,17 +298,17 @@ export default function CountryCanvasPricing({
                         {formatPublicPrice(row.amount, row.currency, intlLocale)}
                       </span>
                       <span className="gs-country-price" data-tone={tone}>
-                        {row.usd !== null ? price(row.usd) : <small>{localCopy.fxPending}</small>}
+                        {hasTarget && row.usd !== null ? price(row.usd) : <small>{copy.plan.fxPending}</small>}
                       </span>
                       <span className="gs-country-us">
-                        {row.usPrice !== null ? (
+                        {!hasTarget ? <small>—</small> : row.usPrice !== null ? (
                           price(row.usPrice)
                         ) : (
                           <small>{localCopy.noUsBaseline}</small>
                         )}
                       </span>
                       <div className="gs-country-saving">
-                        {row.saving !== null ? (
+                        {!hasTarget || row.usd === null ? <small>—</small> : row.saving !== null ? (
                           <>
                             <PublicComparisonBar
                               label={diffAria}
