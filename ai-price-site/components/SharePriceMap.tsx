@@ -4,7 +4,7 @@ import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import { getCountryCodeForMapFeature } from '../lib/country-map-codes';
 
-import { type ProductPlan, type RegionPrice } from '../lib/public-pricing-model';
+import { formatUsd, type ProductPlan, type RegionPrice } from '../lib/public-pricing-model';
 import type { SiteLocale } from '../lib/site-locale';
 import { shareCopy } from './SharePriceCopy';
 
@@ -74,8 +74,8 @@ function getMapColor(
     return '#eef0f2';
   }
 
-  if (Math.abs(region.priceUsd - lowestPrice) < 0.005) return '#84cc16';
-  if (Math.abs(region.priceUsd - highestPrice) < 0.005) return '#c56550';
+  if (formatUsd(region.priceUsd) === formatUsd(lowestPrice)) return '#84cc16';
+  if (formatUsd(region.priceUsd) === formatUsd(highestPrice)) return '#c56550';
 
   const diff = getDiffPercent(region.priceUsd, referencePrice);
 

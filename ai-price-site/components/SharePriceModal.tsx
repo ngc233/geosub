@@ -58,10 +58,10 @@ export default function SharePriceModal({
   );
 
   const lowestRegions = sortedRegions.filter(
-    (region) => Math.abs(region.priceUsd - stats.minRegion.priceUsd) < 0.005,
+    (region) => formatUsd(region.priceUsd) === formatUsd(stats.minRegion.priceUsd),
   );
   const highestRegions = sortedRegions.filter(
-    (region) => Math.abs(region.priceUsd - stats.maxRegion.priceUsd) < 0.005,
+    (region) => formatUsd(region.priceUsd) === formatUsd(stats.maxRegion.priceUsd),
   );
 
   const referenceRegion =

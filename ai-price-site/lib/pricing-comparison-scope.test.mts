@@ -6,7 +6,7 @@ import ts from "typescript";
 import { getPlanSpread, type DbPricingProduct } from "./db-pricing-types.ts";
 import { getPricingPagePlan } from "./pricing-page-facts.ts";
 import { buildPricingReportDataset } from "./pricing-report.ts";
-import { planDistribution, planSaving } from "./plan-canvas.ts";
+import { comparablePlan, planDistribution, planSaving } from "./plan-canvas.ts";
 import * as pricing from "./public-pricing-model.ts";
 import type { RegionPrice, SubscriptionProduct } from "./public-pricing-model.ts";
 
@@ -41,7 +41,7 @@ async function listing(regions: RegionPrice[]) {
 
 function quote(code: string, priceUsd: number, platform = "ios", quality: RegionPrice["dataQuality"] = "verified"): RegionPrice {
   return { code, priceUsd, country: code, billingPlatform: platform, priceType: "list_price",
-    rank: 1, localPrice: String(priceUsd), dataQuality: quality, tax: "Unknown" };
+    rank: 1, localPrice: String(priceUsd), localPriceValue: priceUsd, currencyCode: "USD", dataQuality: quality, tax: "Unknown" };
 }
 
 test("card, detail and report share one platform, eligible rows, and a US baseline", async () => {
@@ -57,7 +57,7 @@ test("card, detail and report share one platform, eligible rows, and a US baseli
       plans: [{ slug: "plus", name: "Plus", billing: "monthly", regions }] };
     const card = await listing(regions);
     const view = getPricingPagePlan(product.plans[0], "/zh/ai-pricing/chatgpt/plus");
-    const detail = planDistribution(view);
+    const detail = planDistribution(comparablePlan(view, {}, new Date()));
     const { rows } = buildPricingReportDataset({ product, exchangeRates: {} });
     assert.equal(card.totalRegions, 39);
     assert.equal(detail.rows.length, 39);
@@ -65,7 +65,8 @@ test("card, detail and report share one platform, eligible rows, and a US baseli
     assert.deepEqual(view.regions.map(r => r.rank), Array.from({length: 39}, (_, n) => n + 1));
     assert.equal(card.regions[0].priceUsd, amount);
     assert.equal(detail.lowest.priceUsd, amount);
-    assert.equal(Math.min(...rows.map(r => r.usdEquivalent)), amount);
+    assert(rows.every(r => r.usdEquivalent !== null));
+    assert.equal(Math.min(...rows.map(r => r.usdEquivalent!)), amount);
     assert.equal(getPlanSpread(card), amount === 20 ? 0 : 100);
     const us = card.regions.find(r => r.code === "US")?.priceUsd;
     assert.equal(us, 20);

@@ -1,3 +1,4 @@
+import { isFreshPriceRate } from "./price-fx.ts";
 import { getPlanTabLabel } from "./pricing-labels.ts";
 import { getCanvasPlanDisplayName } from "./homepage-display.ts";
 import { priorityCountries, type getComparablePriceRows, type HubRate } from "./country-hubs.ts";
@@ -48,11 +49,11 @@ export function homepageCountries(rows: Rows, locale: CanvasLocale = "zh") {
   }).sort((a,b)=>b.median-a.median || a.code.localeCompare(b.code));
 }
 export function homepageDisplayRates(rates: Record<string,HubRate>, now = new Date()) {
-  return Object.fromEntries([["USD",1],...Object.entries(rates).filter(([,rate])=>{
-    const age = rate.fetchedAt ? now.getTime()-Date.parse(rate.fetchedAt) : Infinity;
-    return rate.rate>0 && Number.isFinite(rate.rate) && rate.source && rate.rateDate && !rate.isFallback
-      && !rate.isStale && !rate.isExpired && age>=0 && age<=18*3_600_000;
-  }).map(([code,rate])=>[code,rate.rate])]) as Record<string,number>;
+  const display: Record<string, number> = { USD: 1 };
+  for (const [code, rate] of Object.entries(rates)) {
+    if (code !== "USD" && isFreshPriceRate(rate, now)) display[code] = rate.rate;
+  }
+  return display;
 }
 
 /** Keep failures observable without logging messages, SQL, prices or arbitrary error names. */
