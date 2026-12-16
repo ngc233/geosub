@@ -34,7 +34,7 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "caf5d61ad72c3c48815aea8348ade48032603fdadc48fa10f66822c30c8668d3"
+    "candidate": "d879f3b3c96569ca2456b826559c3199fd682847b12798732de505d66d15f265"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
