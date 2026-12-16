@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductPlan, RegionPrice } from "../lib/public-pricing-model";
 import { getPlanStats } from "../lib/public-pricing-model";
 import { planTable, planSaving, planPriceTone, type PendingPrice, type planWorkHours } from "../lib/plan-canvas";
@@ -285,6 +285,86 @@ export function PlanWorkRows({
   );
 }
 
+type ComparisonView = {
+  filter: string;
+  query: string;
+  sortOrder: "asc" | "desc";
+  expanded: boolean;
+  openCodes: string[];
+};
+
+const initialView: ComparisonView = {
+  filter: "all", query: "", sortOrder: "asc", expanded: false, openCodes: [],
+};
+
+function lastOpenRow(view: ComparisonView) {
+  const code = view.openCodes.at(-1);
+  return code ? document.querySelector<HTMLElement>(`.gs-plan-row[data-country="${CSS.escape(code)}"]`) : null;
+}
+
+function useComparisonHistory() {
+  const [view, setView] = useState(initialView);
+
+  useLayoutEffect(() => {
+    const path = location.pathname;
+    let frame = 0;
+    function restore() {
+      if (location.pathname !== path) return;
+      const saved = history.state?.geosubPlan;
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      // A fresh Next.js link has a new entry. A reload may retain the old
+      // entry, but must not inherit the previous document's comparison.
+      if (saved?.path !== path || (saved.documentTime !== performance.timeOrigin && navigation?.type !== "back_forward")) {
+        setView(initialView);
+        return;
+      }
+      setView(saved.view);
+      // Links to related pages may sit well below the selected region.
+      // Restore the viewport after the full list has been committed.
+      frame = requestAnimationFrame(() => {
+        const row = lastOpenRow(saved.view);
+        if (row && saved.rowTop != null) {
+          window.scrollBy({ top: row.getBoundingClientRect().top - saved.rowTop, behavior: "instant" });
+        } else {
+          window.scrollTo({ top: saved.scrollY, behavior: "instant" });
+          row?.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
+      });
+    }
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", restore);
+    };
+  }, []);
+
+  useEffect(() => {
+    const path = location.pathname;
+    let rowTop: number | undefined;
+    function save(event?: Event) {
+      if (event?.type === "click" && !(event.target instanceof Element && event.target.closest("a[href]"))) return;
+      if (location.pathname !== path) return;
+      const bounds = lastOpenRow(view)?.getBoundingClientRect();
+      if (bounds && bounds.top >= 0 && bounds.bottom <= window.innerHeight) rowTop = bounds.top;
+      const geosubPlan = { path, documentTime: performance.timeOrigin, view, scrollY: window.scrollY, rowTop };
+      history.replaceState({ ...history.state, geosubPlan }, "");
+    }
+    // Capture the leaving position before Next commits the destination.
+    if (view !== initialView) save();
+    document.addEventListener("click", save, true);
+    window.addEventListener("scrollend", save);
+    window.addEventListener("pagehide", save);
+    return () => {
+      document.removeEventListener("click", save, true);
+      window.removeEventListener("scrollend", save);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [view]);
+
+  return [view, setView] as const;
+}
+
 export default function PlanCanvasPricing({
   plan,
   pending,
@@ -312,10 +392,8 @@ export default function PlanCanvasPricing({
     <p role="status">{copy.common.fxFallbackStatus(preferred)}</p>
   );
   const priceFont = /[a-z]/i.test(formatPublicPrice(0, currency, intlLocale)) ? "latin" : "numerals";
-  const [filter, setFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useComparisonHistory();
+  const { filter, query, sortOrder, expanded, openCodes } = view;
 
   const { distribution, activeFilter, sorted } = planTable(plan, pending, rate > 0, filter, query, sortOrder);
   const { lowest, highest, us, rows } = distribution;
@@ -323,10 +401,8 @@ export default function PlanCanvasPricing({
   const shown = expanded ? sorted : sorted.slice(0, 9);
   const overflowRows = !expanded && sorted.length > 9 ? sorted.slice(9) : [];
 
-  const focusCountry = (code: string) => {
-    setFilter("all");
-    setQuery("");
-    setExpanded(true);
+  const focusCountry = useCallback((code: string) => {
+    setView(old => ({ ...old, filter: "all", query: "", expanded: true }));
     requestAnimationFrame(() => {
       const target = list.current
         ?.querySelector<HTMLElement>(`[data-country="${code}"]`)
@@ -335,7 +411,7 @@ export default function PlanCanvasPricing({
       target?.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "center" });
       target?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
     });
-  };
+  }, [setView]);
 
   const list = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -351,7 +427,7 @@ export default function PlanCanvasPricing({
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", applyHash);
     };
-  }, []);
+  }, [focusCountry]);
 
   useEffect(() => {
     const inner = list.current;
@@ -548,8 +624,7 @@ export default function PlanCanvasPricing({
               label={copy.plan.filterLabel}
               value={activeFilter}
               onChange={(value) => {
-                setFilter(value);
-                setExpanded(false);
+                setView({ ...view, filter: value, expanded: false });
               }}
               options={[
                 { value: "all", label: copy.common.all },
@@ -566,7 +641,7 @@ export default function PlanCanvasPricing({
               data-gs-ui="button"
               aria-label={copy.plan.sortToggleAria}
               disabled={rows.length < 2}
-              onClick={() => setSortOrder((old) => (old === "asc" ? "desc" : "asc"))}
+              onClick={() => setView({ ...view, sortOrder: sortOrder === "asc" ? "desc" : "asc" })}
             >
               {sortOrder === "asc" ? copy.common.sortAsc : copy.common.sortDesc}
               <PublicIcon name={sortOrder === "asc" ? "ArrowDown" : "ArrowUp"} size={16} />
@@ -580,8 +655,7 @@ export default function PlanCanvasPricing({
                 placeholder={copy.plan.searchRegionPlaceholder}
                 value={query}
                 onChange={(e) => {
-                  setQuery(e.target.value);
-                  setExpanded(false);
+                  setView({ ...view, query: e.target.value, expanded: false });
                 }}
               />
             </label>
@@ -598,6 +672,11 @@ export default function PlanCanvasPricing({
               {shown.map((row, index) => (
                 <PublicDisclosure
                   key={row.code}
+                  open={openCodes.includes(row.code)}
+                  onOpenChange={open => setView({
+                    ...view,
+                    openCodes: open ? [...openCodes, row.code] : openCodes.filter(code => code !== row.code),
+                  })}
                   title={
                     <span className="gs-plan-row" data-country={row.code}>
                       <span className="gs-plan-rank">{rankByCode.get(row.code) ?? "—"}</span>
@@ -693,7 +772,7 @@ export default function PlanCanvasPricing({
                 expanded={expanded}
                 label={expanded ? copy.plan.collapseRegions : copy.plan.expandRegions(sorted.length)}
                 hint={expanded ? undefined : copy.plan.remainingHint(sorted.length - shown.length)}
-                onClick={() => setExpanded(!expanded)}
+                onClick={() => setView({ ...view, expanded: !expanded })}
               />
             )}
           </div>
