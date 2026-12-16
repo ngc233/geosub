@@ -14,7 +14,7 @@ test.describe("partner click & visible impression tracking", () => {
       await route.fulfill({ status: 200, contentType: "text/plain", body: "intercepted" });
     });
 
-    // Mock IP check API so verdict CTA is deterministically visible (high risk)
+    // Mock IP check API to verify that even high risk keeps ads outside the verdict
     await page.route("**/api/ip-check*", async (route) => {
       await route.fulfill({
         status: 200,
@@ -22,7 +22,7 @@ test.describe("partner click & visible impression tracking", () => {
         body: JSON.stringify({
           checkedAt: "2026-12-06T08:00:00.000Z",
           intelligence: {
-            ip: "143.198.10.20",
+            ip: "192.0.2.10",
             ipVersion: "IPv4",
             country: "United States",
             countryCode: "US",
@@ -80,49 +80,51 @@ test.describe("partner click & visible impression tracking", () => {
     // 1. Unconsented visit to /zh/ip-check
     await page.goto("/zh/ip-check", { waitUntil: "domcontentloaded" });
 
-    const verdictLink = page.locator('a[data-track-placement="ip_check_verdict"]');
-    const bottomLink = page.locator('a[data-track-placement="ip_check_bottom"]');
-    await expect(verdictLink).toBeVisible();
+    const verdict = page.locator('.gs-ip-verdict[data-level="high"]');
+    await expect(verdict).toBeVisible();
+    await expect(verdict.locator("a")).toHaveCount(0);
+    await expect(page.locator('a[data-track-placement="ip_check_verdict"]')).toHaveCount(0);
+    const bottomLink = page.locator('.gs-ip-partner-row a[data-track-placement="ip_check_bottom"]');
     await expect(bottomLink).toBeVisible();
-
-    // Verify independent UTM params on href
-    const verdictHref = await verdictLink.getAttribute("href");
+    await expect(bottomLink).toHaveAttribute("rel", "sponsored noopener noreferrer");
     const bottomHref = await bottomLink.getAttribute("href");
-    expect(verdictHref).toContain("coupon=geosub5");
-    expect(verdictHref).toContain("utm_content=ip_check_verdict");
+    expect(bottomHref).toContain("coupon=geosub5");
     expect(bottomHref).toContain("utm_content=ip_check_bottom");
 
     // Visible impression: wait > 1.1s while visible
-    await verdictLink.scrollIntoViewIfNeeded();
+    await bottomLink.scrollIntoViewIfNeeded();
     await page.waitForTimeout(1200);
-    const verdictImpressionsAfterFirstDwell = partnerImpressions.filter(
-      (item) => item.placement === "ip_check_verdict",
+    const bottomImpressionsAfterFirstDwell = partnerImpressions.filter(
+      (item) => item.placement === "ip_check_bottom",
     ).length;
-    expect(verdictImpressionsAfterFirstDwell).toBe(1);
+    expect(bottomImpressionsAfterFirstDwell).toBe(1);
 
     // Scroll away and back: must NOT double-count in same page visit
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
-    await verdictLink.scrollIntoViewIfNeeded();
+    await bottomLink.scrollIntoViewIfNeeded();
     await page.waitForTimeout(1200);
     expect(
-      partnerImpressions.filter((item) => item.placement === "ip_check_verdict").length,
+      partnerImpressions.filter((item) => item.placement === "ip_check_bottom").length,
     ).toBe(1);
 
+    // Exercise tracking on an intercepted, synthetic destination only.
+    await context.route("https://partner.invalid/**", route => route.fulfill({ body: "fixture" }));
+    await bottomLink.evaluate((a) => { a.href = "https://partner.invalid/fixture"; });
     // Unconsented left click -> cookieless +1, consented click_affiliate +0
     const [popup1] = await Promise.all([
       context.waitForEvent("page"),
-      verdictLink.click(),
+      bottomLink.click(),
     ]);
     await popup1.close();
     await expect.poll(() => partnerClicks.length).toBe(1);
-    expect(partnerClicks[0].placement).toBe("ip_check_verdict");
+    expect(partnerClicks[0].placement).toBe("ip_check_bottom");
     expect(
       consentedEvents.filter((e) => e?.eventKey === "click_affiliate").length,
     ).toBe(0);
 
     // Middle click (auxclick button=1) -> cookieless +1 (total 2)
-    await verdictLink.dispatchEvent("auxclick", { button: 1, bubbles: true });
+    await bottomLink.dispatchEvent("auxclick", { button: 1, bubbles: true });
     await expect.poll(() => partnerClicks.length).toBe(2);
 
     // Keyboard Enter -> cookieless +1 (total 3)
@@ -149,7 +151,7 @@ test.describe("partner click & visible impression tracking", () => {
 
     const [popup3] = await Promise.all([
       context.waitForEvent("page"),
-      verdictLink.click(),
+      bottomLink.click(),
     ]);
     await popup3.close();
     await expect.poll(() => partnerClicks.length).toBe(4);
@@ -184,13 +186,18 @@ test.describe("partner click & visible impression tracking", () => {
 
     const [popup4] = await Promise.all([
       context.waitForEvent("page"),
-      verdictLink.click(),
+      bottomLink.click(),
     ]);
     await popup4.close();
     await expect.poll(() => partnerClicks.length).toBe(6);
     expect(
       consentedEvents.filter((e) => e?.eventKey === "click_affiliate").length,
     ).toBe(2);
+
+    await page.goto("/en/ip-check");
+    await expect(page.locator(".gs-ip-partner-copy")).toContainText("Paopao Yinhe (ppyh.net)");
+    await expect(verdict).toBeVisible();
+    await expect(verdict.locator("a")).toHaveCount(0);
 
     // 4. Internal IP-check guide link must NOT count as external partner click
     await page.goto("/zh/guides/claude-ban-ip", { waitUntil: "domcontentloaded" });
