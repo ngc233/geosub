@@ -41,7 +41,6 @@ import AffordabilityComparison from "./AffordabilityComparison";
 import PricingPressureSwitcher from "./PricingPressureSwitcher";
 import {
   formatUsd,
-  getDefaultPlanRegions,
   getPlanStats,
   getProductPlan,
   type ProductPlan,
@@ -292,20 +291,15 @@ function getSortedRegions(plan: ProductPlan) {
   return [...plan.regions].sort((a, b) => a.priceUsd - b.priceUsd);
 }
 
-function getReferenceRegion(plan: ProductPlan) {
-  return (
-    plan.regions.find((region) => region.code.toUpperCase() === "US") ||
-    getSortedRegions(plan)[0]
-  );
-}
-
 export function PricePositionSection({
   plan,
+  referenceRegion,
   bigMacBenchmarks = [],
   locale,
   preserveEmptyBenchmarks = false,
 }: {
   plan: ProductPlan;
+  referenceRegion: ProductPlan["regions"][number];
   bigMacBenchmarks: BigMacBenchmark[];
   locale: SiteLocale;
   preserveEmptyBenchmarks?: boolean;
@@ -313,7 +307,6 @@ export function PricePositionSection({
   const copy = getPricingPressureCopy(locale).position;
   const intlLocale = getSiteLocaleDefinition(locale).intlLocale;
   const sortedRegions = getSortedRegions(plan);
-  const referenceRegion = getReferenceRegion(plan);
   const referencePrice = referenceRegion.priceUsd;
   const bigMacByCountry = new Map(
     bigMacBenchmarks.map((benchmark) => [benchmark.countryCode.toUpperCase(), benchmark]),
@@ -880,11 +873,6 @@ export async function getPricingDetailMetadata({
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
   const stats =
     contentPlan.regions.length > 0 ? getPlanStats(contentPlan) : null;
-  const metadataRegions = getDefaultPlanRegions(activePlan);
-  const metadataStats =
-    metadataRegions.length > 0
-      ? getPlanStats({ ...activePlan, regions: metadataRegions })
-      : null;
   const pageCopy = getPricingDetailPageCopy({
     locale,
     productName: product.name,
@@ -922,8 +910,8 @@ export async function getPricingDetailMetadata({
     productSlug: product.slug,
     planSlug: activePlan.slug,
     displayName: getPlanDisplayName(product.name, activePlan.name),
-    stats: metadataStats,
-    regionCount: metadataRegions.length,
+    stats,
+    regionCount: contentPlan.regions.length,
   });
   const canonicalPath = getPricingPlanPath(
     locale,
@@ -1443,11 +1431,6 @@ export default async function PricingDetailPage({
     ]),
   ) as Record<DisplayCurrency, ExchangeRateSnapshot>;
   const stats = contentPlan.regions.length > 0 ? getPlanStats(contentPlan) : null;
-  const metadataRegions = getDefaultPlanRegions(activePlan);
-  const metadataStats =
-    metadataRegions.length > 0
-      ? getPlanStats({ ...activePlan, regions: metadataRegions })
-      : null;
   const pageCopy = getPricingDetailPageCopy({
     locale,
     productName: product.name,
@@ -1506,8 +1489,8 @@ export default async function PricingDetailPage({
     productSlug: product.slug,
     planSlug: activePlan.slug,
     displayName: getPlanDisplayName(product.name, activePlan.name),
-    stats: metadataStats,
-    regionCount: metadataRegions.length,
+    stats,
+    regionCount: contentPlan.regions.length,
   });
   const heroDescription =
     metadataExperiment?.heroDescription ||
@@ -1709,12 +1692,13 @@ export default async function PricingDetailPage({
               />
             ) : null}
 
-            <PricingPressureSwitcher
+            {stats?.usRegion && <PricingPressureSwitcher
               locale={locale}
               productName={product.name}
               priceView={(
                 <PricePositionSection
                   plan={getPricePositionPlan(contentPlan)}
+                  referenceRegion={stats.usRegion}
                   bigMacBenchmarks={affordability.bigMacBenchmarks}
                   locale={locale}
                   preserveEmptyBenchmarks={locale === "zh" && product.slug === "chatgpt" && activePlan.slug === "plus"}
@@ -1735,7 +1719,7 @@ export default async function PricingDetailPage({
                 <PriceBurdenMatrix rows={affordability.rows} locale={locale} />
               ) : undefined}
               unavailableReason={getAffordabilityUnavailableReason(affordability.quality, locale, getPricingChannelLabel(contentPlan))}
-            />
+            />}
           </>
         ) : (
           <>

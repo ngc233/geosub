@@ -78,6 +78,7 @@ export type SubscriptionProduct = {
 export type PlanStats = {
   minRegion: RegionPrice;
   maxRegion: RegionPrice;
+  usRegion: RegionPrice | null;
   referenceRegion: RegionPrice;
   spreadPercent: number;
   savingPercent: number;
@@ -99,10 +100,7 @@ export function getProductPlan(product: SubscriptionProduct, planSlug?: string) 
 }
 
 export function getReferenceRegion(plan: ProductPlan) {
-  return (
-    plan.regions.find((region) => region.code.toUpperCase() === "US") ||
-    [...plan.regions].sort((a, b) => a.priceUsd - b.priceUsd || a.code.localeCompare(b.code))[0]
-  );
+  return plan.regions.find((region) => region.code.toUpperCase() === "US") ?? null;
 }
 
 export function getPlanStats(plan: ProductPlan): PlanStats {
@@ -111,33 +109,46 @@ export function getPlanStats(plan: ProductPlan): PlanStats {
   );
   const minRegion = sorted[0];
   const maxRegion = sorted[sorted.length - 1];
-  const referenceRegion = getReferenceRegion(plan);
+  const usRegion = getReferenceRegion(plan);
   const spreadPercent = ((maxRegion.priceUsd - minRegion.priceUsd) / minRegion.priceUsd) * 100;
   const savingPercent = ((maxRegion.priceUsd - minRegion.priceUsd) / maxRegion.priceUsd) * 100;
 
   return {
     minRegion,
     maxRegion,
-    referenceRegion,
+    usRegion,
+    referenceRegion: usRegion ?? minRegion,
     spreadPercent: Math.round(spreadPercent),
     savingPercent: Math.round(savingPercent),
   };
 }
 
-export function getDefaultPlanRegions(plan: ProductPlan) {
-  const normalizePlatform = (region: RegionPrice) => {
-    const platform = (region.billingPlatform || "unknown").toLowerCase();
-    return platform === "google_play" ? "android" : platform;
-  };
+type PriceCandidate = { billingPlatform?: string; dataQuality?: string; priceType?: string };
 
-  for (const platform of ["ios", "web", "android"]) {
-    const regions = plan.regions.filter(
-      (region) => normalizePlatform(region) === platform,
-    );
-    if (regions.length > 0) return regions;
+// Listing rows use Prisma enums and nested countries; detail and report rows use
+// public names. Pick the platform once per plan, before deduplicating countries.
+export function selectDefaultPlanPrices<T extends PriceCandidate>(
+  prices: readonly T[],
+  countryCode: (price: T) => string,
+): T[] {
+  const verified = prices.filter(price => price.dataQuality?.toLowerCase() === "verified");
+  const listPrices = verified.filter(price => price.priceType?.toLowerCase() === "list_price");
+  const candidates = listPrices.length ? listPrices : verified;
+  for (const platform of ["ios", "web", "android", "steam", "gift_card"]) {
+    const selected = new Map<string, T>();
+    for (const price of candidates) {
+      const source = price.billingPlatform?.toLowerCase();
+      if (source !== platform && !(platform === "android" && source === "google_play")) continue;
+      const code = countryCode(price).toUpperCase();
+      if (!selected.has(code)) selected.set(code, price);
+    }
+    if (selected.size) return [...selected.values()];
   }
+  return [];
+}
 
-  return plan.regions;
+export function getDefaultPlanRegions(plan: ProductPlan) {
+  return selectDefaultPlanPrices(plan.regions, region => region.code);
 }
 
 function getLatestDate(values: Array<Date | string | null | undefined>) {

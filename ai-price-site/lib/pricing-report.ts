@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ExchangeRateSnapshot } from "./exchange-rates";
-import type { RegionPrice, SubscriptionProduct } from "./public-pricing-model";
+import { getDefaultPlanRegions, type RegionPrice, type SubscriptionProduct } from "./public-pricing-model.ts";
 import type { SiteLocale } from "./site-locale";
 
 export type PricingReportSourceStatus =
@@ -13,6 +13,7 @@ export type PricingReportRow = {
   planSlug: string;
   planName: string;
   billingCycle: string;
+  billingPlatform: string;
   region: string;
   regionCode: string;
   localPrice: number;
@@ -115,13 +116,16 @@ export function buildPricingReportDataset({
   generatedAt?: Date;
   siteOrigin?: string;
 }): PricingReportDataset {
-  const plans = product.plans.filter((plan) => plan.regions.length > 0);
-  const rows = plans.flatMap((plan) => {
-    const usPrice = plan.regions.find((region) => region.code.toUpperCase() === "US")?.priceUsd || null;
-    return plan.regions.map<PricingReportRow>((region) => ({
+  const rows = product.plans.flatMap((plan) => {
+    const regions = getDefaultPlanRegions(plan);
+    const platform = regions[0]?.billingPlatform?.toLowerCase();
+    if (!platform) return [];
+    const usPrice = regions.find((region) => region.code.toUpperCase() === "US")?.priceUsd ?? null;
+    return regions.map<PricingReportRow>((region) => ({
       planSlug: plan.slug,
       planName: plan.name,
       billingCycle: plan.billing,
+      billingPlatform: platform === "google_play" ? "android" : platform,
       region: region.country,
       regionCode: region.code.toUpperCase(),
       localPrice: region.localPriceValue ?? region.priceUsd,
@@ -145,8 +149,10 @@ export function buildPricingReportDataset({
       { name: row.sourceName, url: row.sourceUrl, status: row.sourceStatus },
     ]),
   ).values()];
+  const currencies = new Set(rows.map(row => row.localCurrency));
+  const reportRates = Object.values(exchangeRates).filter(rate => currencies.has(rate.quoteCurrency));
   const exchangeRateSources = [...new Map(
-    Object.values(exchangeRates)
+    reportRates
       .filter((rate) => rate.source)
       .map((rate) => [
         `${rate.source}|${rate.rateDate || ""}`,
@@ -156,7 +162,7 @@ export function buildPricingReportDataset({
   const lastUpdated = latestDate(rows.map((row) => row.lastVerified));
   const exchangeRateUpdatedAt = latestDate([
     ...rows.map((row) => row.exchangeRateDate),
-    ...Object.values(exchangeRates).map((rate) => rate.rateDate),
+    ...reportRates.map((rate) => rate.rateDate),
   ]);
   const generatedIso = generatedAt.toISOString();
   const section =
@@ -170,6 +176,7 @@ export function buildPricingReportDataset({
   const fingerprintRows = rows.map((row) => ({
     planSlug: row.planSlug,
     billingCycle: row.billingCycle,
+    billingPlatform: row.billingPlatform,
     regionCode: row.regionCode,
     localPrice: row.localPrice,
     localCurrency: row.localCurrency,

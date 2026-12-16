@@ -9,7 +9,7 @@ const code=ts.transpileModule(readFileSync(new URL('../app/reports/[locale]/[fil
 
 test('PDF response validator changes with rendered bytes even when the pricing snapshot is unchanged',async()=>{
   let pdf=Buffer.from('%PDF-1.7\nOriginal rendered representation\n%%EOF');
-  const dataset={snapshotId:'geosub-fixture-same-data',datasetVersion:'geosub-fixture',canonicalReportUrl:'https://geosub.org/reports/en/fixture-global-pricing.pdf'};
+  const dataset={rows:[{}],snapshotId:'geosub-fixture-same-data',datasetVersion:'geosub-fixture',canonicalReportUrl:'https://geosub.org/reports/en/fixture-global-pricing.pdf'};
   const result={exports:{} as {GET:(request:Request,context:{params:Promise<{locale:string;filename:string}>})=>Promise<Response>}};
   const mocks:Record<string,unknown>={
     'next/server':{NextResponse:Response},
@@ -33,4 +33,6 @@ test('PDF response validator changes with rendered bytes even when the pricing s
   assert.equal(fixed.headers.get('Cache-Control'),'no-cache, max-age=0, must-revalidate');
   for(const name of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control'])assert.equal(fixed.headers.get(name),'public, max-age=300, must-revalidate');
   assert.equal(fixed.headers.get('Link'),`<${dataset.canonicalReportUrl}>; rel="canonical"`);
+  dataset.rows.length=0;
+  assert.equal((await get()).status,404,'a product without comparable rows must not issue an empty PDF');
 });

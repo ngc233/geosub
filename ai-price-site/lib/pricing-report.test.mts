@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildPricingReportDataset } from "./pricing-report.ts";
+import type { RegionPrice } from "./public-pricing-model.ts";
 
 const product = {
   slug: "chatgpt",
@@ -15,8 +16,8 @@ const product = {
     name: "Plus",
     billing: "monthly" as const,
     regions: [
-      { rank: 1, country: "United States", code: "US", priceUsd: 20, localPrice: "$20", localPriceValue: 20, currencyCode: "USD", tax: "Tax varies", lastCheckedAt: "2026-08-23", sourceName: "OpenAI", sourceUrl: "https://openai.com/chatgpt/pricing/", dataQuality: "verified" as const },
-      { rank: 2, country: "Japan", code: "JP", priceUsd: 18, localPrice: "JPY 3000", localPriceValue: 3000, currencyCode: "JPY", tax: "Tax included", lastCheckedAt: "2026-08-22", fxRateDate: "2026-08-22", sourceName: "App Store", sourceUrl: "https://apps.apple.com/jp/app/id1", dataQuality: "verified" as const },
+      { rank: 1, billingPlatform: "ios", priceType: "list_price", country: "United States", code: "US", priceUsd: 20, localPrice: "$20", localPriceValue: 20, currencyCode: "USD", tax: "Tax varies", lastCheckedAt: "2026-08-23", sourceName: "OpenAI", sourceUrl: "https://openai.com/chatgpt/pricing/", dataQuality: "verified" as const },
+      { rank: 2, billingPlatform: "ios", priceType: "list_price", country: "Japan", code: "JP", priceUsd: 18, localPrice: "JPY 3000", localPriceValue: 3000, currencyCode: "JPY", tax: "Tax included", lastCheckedAt: "2026-08-22", fxRateDate: "2026-08-22", sourceName: "App Store", sourceUrl: "https://apps.apple.com/jp/app/id1", dataQuality: "verified" as const },
     ],
   }],
 };
@@ -52,4 +53,44 @@ test("snapshot changes when canonical price data changes", () => {
   changed.plans[0].regions[1].priceUsd = 19;
   const second = buildPricingReportDataset({ product: changed, exchangeRates: {}, generatedAt });
   assert.notEqual(first.snapshotId, second.snapshotId);
+});
+
+test("reports use one default platform per plan, including its US price and sources", () => {
+  const row = (code: string, billingPlatform: string, priceUsd: number): RegionPrice => ({
+    rank: 1, code, country: code, billingPlatform, priceUsd, priceType: "list_price", dataQuality: "verified",
+    localPrice: `$${priceUsd}`, localPriceValue: priceUsd, currencyCode: "USD", sourceName: billingPlatform, tax: "Unknown",
+  });
+  const ios = Array.from({ length: 39 }, (_, i) => row(i === 0 ? "US" : i === 1 ? "JP" : `I${i}`, "ios", 20));
+  const web = Array.from({ length: 10 }, (_, i) => row(i === 0 ? "US" : `W${i}`, "web", 1));
+  web[1].currencyCode = "CAD";
+  const report = () => buildPricingReportDataset({
+    product: { ...product, plans: [{ ...product.plans[0], regions: [...web, ...ios] }] },
+    exchangeRates: {
+      CAD: { baseCurrency: "USD", quoteCurrency: "CAD", rate: 1, source: "Web only",
+        rateDate: "2026-08-23", fetchedAt: "2026-08-23T10:00:00Z", isFallback: false },
+    },
+  });
+  const uniform = report();
+  assert.equal(uniform.rows.length, 39);
+  assert.ok(uniform.rows.every(r => r.billingPlatform === "ios" && r.usdEquivalent === 20 && r.differenceVsUsPercent === 0));
+  assert.deepEqual(uniform.pricingSources.map(s => s.name), ["ios"]);
+  assert.deepEqual(uniform.exchangeRateSources, []);
+  assert.equal(uniform.exchangeRateUpdatedAt, null);
+
+  ios[1] = row("JP", "ios", 10);
+  const cheaper = report();
+  assert.equal(cheaper.rows.find(r => r.regionCode === "JP")?.differenceVsUsPercent, -50);
+  ios[0].dataQuality = "pending_review";
+  ios[1].dataQuality = "stale";
+  const noUs = report();
+  assert.equal(noUs.rows.length, 37);
+  assert.ok(noUs.rows.every(r => r.usdEquivalent === 20 && r.differenceVsUsPercent === null));
+});
+
+test("the platform is part of the pricing snapshot even when amounts and sources match", () => {
+  const webProduct = structuredClone(product);
+  for (const region of webProduct.plans[0].regions) region.billingPlatform = "web";
+  const web = buildPricingReportDataset({ product: webProduct, exchangeRates: {} });
+  assert.equal(web.rows[0].billingPlatform, "web");
+  assert.notEqual(web.snapshotId, buildPricingReportDataset({ product, exchangeRates: {} }).snapshotId);
 });

@@ -10,7 +10,7 @@ import {buildPricingReportDataset} from './lib/pricing-report.ts';
 const rows=[];
 for(const locale of ['zh','zh-tw','en','ja','ko','es','tr','ar','fr','it','de','pt']) {
  for(const scenario of ['empty','short','continued']) {
-  const plans=scenario==='empty'?[]:Array.from({length:scenario==='short'?2:1},(_,i)=>({slug:'plan-'+i,name:'Premium '+i,billing:'monthly',regions:Array.from({length:scenario==='short'?1:100},(_,n)=>({rank:n+1,country:'Region '+n,code:n===0?'US':'R'+n,priceUsd:12.99+i,localPriceValue:12.99+i,currencyCode:'USD',tax:'Tax varies',lastCheckedAt:'2026-10-25',sourceName:'Official',sourceUrl:'https://www.spotify.com/us/premium/',dataQuality:'verified'}))}));
+  const plans=scenario==='empty'?[]:Array.from({length:scenario==='short'?2:1},(_,i)=>({slug:'plan-'+i,name:'Premium '+i,billing:'monthly',regions:Array.from({length:scenario==='short'?1:100},(_,n)=>({rank:n+1,country:'Region '+n,code:n===0?'US':'R'+n,billingPlatform:'web',priceType:'list_price',priceUsd:12.99+i,localPriceValue:12.99+i,currencyCode:'USD',tax:'Tax varies',lastCheckedAt:'2026-10-25',sourceName:'Official',sourceUrl:'https://www.spotify.com/us/premium/',dataQuality:'verified'}))}));
   const dataset=buildPricingReportDataset({product:{slug:'fixture',category:'streaming',name:'Premium',plans},exchangeRates:{},locale,generatedAt:new Date('2026-10-25T00:00:00Z')});
   const before=JSON.stringify(dataset),pdf=await renderPricingReportPdf(dataset);
   if(JSON.stringify(dataset)!==before)throw Error('Renderer mutated canonical input');

@@ -49,17 +49,16 @@ export function getPrimaryProductBillingPlatform(platforms: readonly (string | u
 export function getProductOverviewDecisionPlans(
   product: SubscriptionProduct,
 ) {
+  const comparablePlans = product.plans.map(plan => ({
+    ...plan,
+    regions: getDefaultPlanRegions(plan),
+  }));
   const primaryPlatform = getPrimaryProductBillingPlatform(
-    product.plans.flatMap((plan) => plan.regions.map((region) => region.billingPlatform)),
+    comparablePlans.flatMap(plan => plan.regions.map(region => region.billingPlatform)),
   );
-  const publishedPlans = product.plans
-    .map((plan) => ({
-      ...plan,
-      regions: primaryPlatform
-        ? plan.regions.filter((region) => region.billingPlatform?.toLowerCase() === primaryPlatform)
-        : getDefaultPlanRegions(plan),
-    }))
-    .filter((plan) => plan.regions.length > 0);
+  const publishedPlans = comparablePlans.filter(plan =>
+    plan.regions.length > 0 && (!primaryPlatform || plan.regions[0].billingPlatform?.toLowerCase() === primaryPlatform),
+  );
   return selectCurrentOrLegacyPlans(publishedPlans, (plan) =>
     getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
   );

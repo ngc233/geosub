@@ -26,6 +26,11 @@ export function planKeycapPrice(defaultRegions: RegionPrice[]) {
   return { minUsd, hasDiscount: Boolean(usRegion && minUsd < usRegion.priceUsd) };
 }
 
+export function planPriceTone(usd: number, usPrice?: number) {
+  if (usPrice === undefined || usd === usPrice) return "baseline";
+  return usd < usPrice ? "low" : "high";
+}
+
 export function planSaving(usd: number, usPrice?: number) {
   return usPrice !== undefined && usPrice > 0 ? 1 - usd / usPrice : null;
 }

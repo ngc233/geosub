@@ -26,6 +26,8 @@ const product: SubscriptionProduct = {
       regions: [
         {
           rank: 1,
+          billingPlatform: "ios",
+          dataQuality: "verified",
           country: "Philippines",
           code: "PH",
           priceUsd: 16.27,
@@ -41,6 +43,8 @@ const product: SubscriptionProduct = {
       regions: [
         {
           rank: 1,
+          billingPlatform: "ios",
+          dataQuality: "verified",
           country: "United States",
           code: "US",
           priceUsd: 199.99,
@@ -56,6 +60,8 @@ const product: SubscriptionProduct = {
       regions: [
         {
           rank: 1,
+          billingPlatform: "ios",
+          dataQuality: "verified",
           country: "Canada",
           code: "CA",
           priceUsd: 9,
@@ -121,6 +127,8 @@ test("legacy renewal tiers cannot become the product overview recommendation", (
         regions: [
           {
             rank: 1,
+            billingPlatform: "ios",
+            dataQuality: "verified",
             country: "Turkey",
             code: "TR",
             priceUsd: 3,
@@ -136,6 +144,8 @@ test("legacy renewal tiers cannot become the product overview recommendation", (
         regions: [
           {
             rank: 1,
+            billingPlatform: "ios",
+            dataQuality: "verified",
             country: "Pakistan",
             code: "PK",
             priceUsd: 5,

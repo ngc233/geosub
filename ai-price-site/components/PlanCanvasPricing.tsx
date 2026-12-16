@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProductPlan, RegionPrice } from "../lib/public-pricing-model";
 import { getPlanStats } from "../lib/public-pricing-model";
-import { planDistribution, planSaving, filterPlanRegions, type planWorkHours } from "../lib/plan-canvas";
+import { planDistribution, planSaving, planPriceTone, filterPlanRegions, type planWorkHours } from "../lib/plan-canvas";
 import { formatPublicPrice } from "../lib/public-price-format";
 import { formatPublicDate } from "../lib/public-date";
 import {
@@ -41,10 +41,10 @@ function Saving({
 }) {
   const saving = planSaving(usd, usPrice);
   const copy = canvasUiCopy[locale];
-  if (saving === null) return <span>{copy.plan.noUsRef}</span>;
+  if (saving === null) return <span data-tone="baseline">{copy.plan.noBaseline}</span>;
   const formatted = canvasSavingsText(saving, locale, false);
   if (!formatted || formatted.tone === "baseline") {
-    return <span data-tone="low">{copy.plan.sameAsUs}</span>;
+    return <span data-tone="baseline">{copy.plan.sameAsUs}</span>;
   }
   return <span data-tone={formatted.tone}>{formatted.text}</span>;
 }
@@ -123,13 +123,7 @@ function PlanPriceDistribution({
           key={row.code}
           className="gs-plan-dot"
           aria-hidden="true"
-          data-tone={
-            row.code === "US"
-              ? "baseline"
-              : us && row.priceUsd > us.priceUsd
-                ? "high"
-                : "low"
-          }
+          data-tone={planPriceTone(row.priceUsd, us?.priceUsd)}
           style={{ left: `${offset(row.priceUsd)}%` }}
           title={`${row.country} · ${amount(row)}`}
           onClick={() => onSelect(row.code)}
@@ -281,15 +275,7 @@ export function PlanWorkRows({
           </span>
           <span
             className="gs-plan-work-price"
-            data-tone={
-              row.code === "US"
-                ? "baseline"
-                : usPrice !== undefined
-                  ? row.usd > usPrice
-                    ? "high"
-                    : "low"
-                  : "baseline"
-            }
+            data-tone={planPriceTone(row.usd, usPrice)}
           >
             {formatPublicPrice(row.usd * rate, currency, intlLocale)}
           </span>
@@ -436,7 +422,7 @@ export default function PlanCanvasPricing({
           </div>
           <div className="gs-plan-hero-price">{price(lowest.priceUsd, plan.billing, "hero")}</div>
           <div className="gs-plan-local">
-            <span className="gs-plan-saving">
+            <span className={us && lowest.priceUsd < us.priceUsd ? "gs-plan-saving" : undefined}>
               <Saving usd={lowest.priceUsd} usPrice={us?.priceUsd} locale={locale} />
             </span>
             <span>
@@ -522,7 +508,7 @@ export default function PlanCanvasPricing({
             <div className="gs-plan-statistics">
               <div>
                 <span>
-                  <strong>{copy.plan.usBaselineTitle}</strong>
+                  <strong>{us ? copy.plan.usBaselineTitle : copy.plan.usSamePlan}</strong>
                   <small>{us ? compactTaxLabel(us.tax, locale) : copy.plan.missingBaseline}</small>
                 </span>
                 {us ? price(us.priceUsd) : <span>{copy.plan.noneShort}</span>}
@@ -546,7 +532,7 @@ export default function PlanCanvasPricing({
                       : highest.localPrice}
                   </small>
                 </span>
-                <span data-tone="high">{price(highest.priceUsd)}</span>
+                <span data-tone={planPriceTone(highest.priceUsd, us?.priceUsd)}>{price(highest.priceUsd)}</span>
               </div>
             </div>
             {distribution.cheaper !== null && (
@@ -629,13 +615,7 @@ export default function PlanCanvasPricing({
                       </strong>
                       <span
                         className="gs-plan-row-price"
-                        data-tone={
-                          row.code === "US"
-                            ? "baseline"
-                            : us && row.priceUsd > us.priceUsd
-                              ? "high"
-                              : "low"
-                        }
+                        data-tone={planPriceTone(row.priceUsd, us?.priceUsd)}
                       >
                         {price(row.priceUsd, plan.billing)}
                         <small className="gs-plan-mobile-diff">
@@ -650,13 +630,7 @@ export default function PlanCanvasPricing({
                       <span className="gs-plan-comparison">
                         <span className="gs-plan-bar" aria-hidden="true">
                           <span
-                            data-tone={
-                              row.code === "US"
-                                ? "baseline"
-                                : us && row.priceUsd > us.priceUsd
-                                  ? "high"
-                                  : "low"
-                            }
+                            data-tone={planPriceTone(row.priceUsd, us?.priceUsd)}
                             style={{ width: `${(row.priceUsd / max) * 100}%` }}
                           />
                           {us && <i style={{ left: `${(us.priceUsd / max) * 100}%` }} />}

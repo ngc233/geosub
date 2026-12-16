@@ -9,6 +9,10 @@ import type { SiteLocale } from "./site-locale";
 
 const MARGIN = 40;
 
+const platformNames: Record<string, string> = {
+  ios: "App Store", web: "Web", android: "Google Play", steam: "Steam", gift_card: "Gift Card",
+};
+
 const reportCopy: Record<SiteLocale, {
   subtitle: string; product: string; plans: string; rows: string; lastVerified: string;
   fxDate: string; generated: string; datasetVersion: string; snapshotId: string;
@@ -172,13 +176,15 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   doc.text(`${copy.reportUrl}: ${dataset.canonicalReportUrl}`, MARGIN, y, { width: contentWidth, link: reportLink(dataset.canonicalReportUrl) });
 
   const sourceKeys = new Map(dataset.pricingSources.map((source, index) => [`${source.name}|${source.url || ""}`, `S${index + 1}`]));
-  const planGroups = [...new Map(dataset.rows.map((row) => [row.planSlug, { name: row.planName, billing: row.billingCycle }])).entries()];
-  for (const [planSlug, planInfo] of planGroups) {
+  for (const planSlug of new Set(dataset.rows.map(row => row.planSlug))) {
+    const planRows = dataset.rows.filter(row => row.planSlug === planSlug);
+    const { planName, billingCycle, billingPlatform } = planRows[0];
+    const platform = platformNames[billingPlatform] ?? billingPlatform;
     addPage();
     y = 65;
-    font(true).fontSize(17).fillColor(ink).text(planInfo.name, MARGIN, y);
+    font(true).fontSize(17).fillColor(ink).text(planName, MARGIN, y);
     y = doc.y + 4;
-    font(false).fontSize(8).fillColor(muted).text(copy.billing(planInfo.billing, dataset.rows.filter((row) => row.planSlug === planSlug).length), MARGIN, y);
+    font(false).fontSize(8).fillColor(muted).text(`${platform} - ${copy.billing(billingCycle, planRows.length)}`, MARGIN, y);
     y = doc.y + 19;
     const columns = [
       { label: copy.region, x: MARGIN, width: 86 }, { label: copy.localPrice, x: MARGIN + 90, width: 80 },
@@ -191,7 +197,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       y += 25;
     };
     tableHeader();
-    for (const row of dataset.rows.filter((item) => item.planSlug === planSlug)) {
+    for (const row of planRows) {
       const sourceKey = sourceKeys.get(`${row.sourceName}|${row.sourceUrl || ""}`) || "-";
       const sourceLabel = `${sourceKey} ${copy.sourceStatus[row.sourceStatus]}`;
       const taxText = `${formatTaxTreatment(row.taxTreatment, dataset.locale)}. ${row.taxNote}`;
@@ -200,7 +206,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       const rowHeight = Math.max(29, regionName.height + 14, doc.heightOfString(taxText, { width: 124, lineGap: 0 }) + 10);
       if (y + rowHeight > 780) {
         addPage(); y = 66;
-        font(true).fontSize(12).fillColor(ink).text(`${planInfo.name} - ${copy.continued}`, MARGIN, y);
+        font(true).fontSize(12).fillColor(ink).text(`${planName} - ${platform} - ${copy.continued}`, MARGIN, y);
         y = doc.y + 14; tableHeader();
       }
       doc.moveTo(MARGIN, y).lineTo(pageWidth - MARGIN, y).lineWidth(0.45).stroke(line);
