@@ -2,6 +2,10 @@
 
 These rules apply to the whole repository. More specific nested `AGENTS.md` files add requirements and do not replace these rules unless they explicitly say so.
 
+## Project governance
+
+Start with the [project constitution](docs/governance/CONSTITUTION.md) and the [seven-area checklist](docs/governance/CHECKLIST.md). Use the [specialty index](docs/governance/00-index.md) to read only affected chapters alongside the applicable policies below. Find the closest existing implementation and check the full user or data path, including effects beyond the edited module. Keep the existing risk-based verification gates. Raise material conflicts or cumulative maintenance costs with the project owner before expanding scope.
+
 ## Required reading
 
 Before changing any file, read:
