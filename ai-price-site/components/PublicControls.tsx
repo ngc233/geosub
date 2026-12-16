@@ -19,9 +19,18 @@ export function PublicSegments({ label, options, value, onChange }: {
   </div>;
 }
 
-export function PublicDisclosure({ title, children, defaultOpen=false }: {title:ReactNode;children:ReactNode;defaultOpen?:boolean}) {
-  const [open,setOpen]=useState(defaultOpen);const id=useId();
-  return <section data-gs-disclosure data-open={open}><button className="gs-disclosure-header" type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(!open)}>{title}<PublicIcon name="ChevronDown" className="gs-disclosure-chevron" size={16}/></button>
+export function PublicDisclosure({ title, children, defaultOpen = false, open: controlled, onOpenChange }: {
+  title: ReactNode; children: ReactNode; defaultOpen?: boolean;
+  open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
+  const [localOpen, setLocalOpen] = useState(defaultOpen);
+  const open = controlled ?? localOpen;
+  const id = useId();
+  function toggle() {
+    if (controlled === undefined) setLocalOpen(!open);
+    onOpenChange?.(!open);
+  }
+  return <section data-gs-disclosure data-open={open}><button className="gs-disclosure-header" type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>{title}<PublicIcon name="ChevronDown" className="gs-disclosure-chevron" size={16}/></button>
     <div className="gs-disclosure-grid"><div id={id} inert={!open}>{children}</div></div>
   </section>;
 }
