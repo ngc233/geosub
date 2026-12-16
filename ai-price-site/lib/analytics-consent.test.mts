@@ -4,6 +4,7 @@ import {
   ANALYTICS_CONSENT_DENIED,
   ANALYTICS_CONSENT_GRANTED,
   getAnalyticsConsentCopy,
+  hasAnalyticsConsent,
   isAnalyticsConsentRequired,
   parseAnalyticsConsent,
   serializeAnalyticsConsent,
@@ -65,3 +66,26 @@ test("every public locale offers equally visible accept and reject copy", () => 
     assert.notEqual(copy.accept, copy.reject);
   }
 });
+
+for (const setting of ["on", "off"]) {
+  test('client consent ' + setting + ' respects denials and revocation', (t) => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, "document", original);
+      else Reflect.deleteProperty(globalThis, "document");
+    });
+    const page = {
+      documentElement: { dataset: { analyticsConsentRequired: String(isAnalyticsConsentRequired(setting)) } },
+      cookie: "",
+    };
+    Object.defineProperty(globalThis, "document", { configurable: true, value: page });
+    assert.equal(hasAnalyticsConsent(), setting === "off");
+    for (const [choice, allowed] of [
+      ["denied.1786451445", false], ["granted.1786451446", true],
+      ["denied.1786451447", false], ["denied", false],
+    ] as const) {
+      page.cookie = "other=value; geosub_analytics_consent=" + choice;
+      assert.equal(hasAnalyticsConsent(), allowed, choice);
+    }
+  });
+}

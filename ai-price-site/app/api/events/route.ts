@@ -7,7 +7,9 @@ import {
   ANALYTICS_CONSENT_GRANTED,
   isAnalyticsConsentRequired,
   parseAnalyticsConsent,
+  resolveAnalyticsConsent,
 } from "../../../lib/analytics-consent";
+import { analyticsSearchTerm, stripAnalyticsUrlSuffix } from "../../../lib/analytics-url";
 import { ANALYTICS_EVENTS } from "../../../lib/analytics-events";
 import {
   buildEventRateLimitDecision,
@@ -115,13 +117,22 @@ function cleanUuid(value: unknown) {
   return text;
 }
 
+function cleanUrl(value: unknown) {
+  return typeof value === "string" ? cleanString(stripAnalyticsUrlSuffix(value), 1000) : null;
+}
+
 function cleanMetadata(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
   }
 
   try {
-    const serialized = JSON.stringify(value);
+    // Legacy clients sent raw parameters without a leading "?" in metadata.search.
+    const serialized = JSON.stringify(value, (key, item: unknown) => {
+      if (key === "search") return undefined;
+      if (typeof item !== "string") return item;
+      return key === "query" ? analyticsSearchTerm(item) : stripAnalyticsUrlSuffix(item);
+    });
 
     if (Buffer.byteLength(serialized, "utf8") > MAX_METADATA_BYTES) {
       return undefined;
@@ -152,6 +163,11 @@ function getDeviceType(userAgent: string | null) {
 }
 
 export async function POST(request: NextRequest) {
+  const choice = parseAnalyticsConsent(request.cookies.get(ANALYTICS_CONSENT_COOKIE_NAME)?.value);
+  if (resolveAnalyticsConsent(choice, isAnalyticsConsentRequired()) !== ANALYTICS_CONSENT_GRANTED) {
+    return new NextResponse(null, { status: 204 });
+  }
+
   const contentLength = Number(request.headers.get("content-length") || "0");
 
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
@@ -164,15 +180,6 @@ export async function POST(request: NextRequest) {
         status: 413,
       }
     );
-  }
-
-  if (
-    isAnalyticsConsentRequired() &&
-    parseAnalyticsConsent(
-      request.cookies.get(ANALYTICS_CONSENT_COOKIE_NAME)?.value,
-    ) !== ANALYTICS_CONSENT_GRANTED
-  ) {
-    return new NextResponse(null, { status: 204 });
   }
 
   const rateLimitEnabled = isEventRateLimitEnabled();
@@ -319,9 +326,9 @@ export async function POST(request: NextRequest) {
     eventKey,
     eventName: cleanString(body.eventName, 200),
 
-    pagePath: cleanString(body.pagePath, 1000),
+    pagePath: cleanUrl(body.pagePath),
     pageTitle: cleanString(body.pageTitle, 300),
-    referrer: cleanString(body.referrer, 1000) || cleanString(referrerFromHeader, 1000),
+    referrer: cleanUrl(body.referrer) || cleanUrl(referrerFromHeader),
 
     locale: cleanString(body.locale, 20) || "zh",
     sessionId: cleanString(body.sessionId, 200),

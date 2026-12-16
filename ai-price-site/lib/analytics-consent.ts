@@ -158,6 +158,9 @@ export function parseAnalyticsConsent(value: string | null | undefined) {
     return null;
   }
 
+  // Honor a bare opt-out. A grant still requires a valid timestamp.
+  if (value === ANALYTICS_CONSENT_DENIED) return ANALYTICS_CONSENT_DENIED;
+
   const [consent, decidedAtSeconds, unexpected] = value.split(
     ANALYTICS_CONSENT_VALUE_SEPARATOR,
   );
@@ -199,12 +202,19 @@ export function readAnalyticsConsent(): AnalyticsConsent | null {
   return parseAnalyticsConsent(value);
 }
 
-export function hasAnalyticsConsent() {
-  if (!isClientAnalyticsConsentRequired()) {
-    return true;
-  }
+export function resolveAnalyticsConsent(
+  choice: AnalyticsConsent | null,
+  required: boolean,
+): AnalyticsConsent | null {
+  return choice ?? (required ? null : ANALYTICS_CONSENT_GRANTED);
+}
 
-  return readAnalyticsConsent() === ANALYTICS_CONSENT_GRANTED;
+export function getClientAnalyticsConsent() {
+  return resolveAnalyticsConsent(readAnalyticsConsent(), isClientAnalyticsConsentRequired());
+}
+
+export function hasAnalyticsConsent() {
+  return getClientAnalyticsConsent() === ANALYTICS_CONSENT_GRANTED;
 }
 
 export function setAnalyticsConsent(consent: AnalyticsConsent) {
