@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   ANALYTICS_CONSENT_CHANGE_EVENT,
-  ANALYTICS_CONSENT_GRANTED,
-  isClientAnalyticsConsentRequired,
-  readAnalyticsConsent,
+  getClientAnalyticsConsent,
   type AnalyticsConsent,
 } from "../../lib/analytics-consent";
 
@@ -15,11 +13,7 @@ export function useAnalyticsConsent() {
 
   useEffect(() => {
     const syncConsent = () => {
-      setConsent(
-        isClientAnalyticsConsentRequired()
-          ? readAnalyticsConsent()
-          : ANALYTICS_CONSENT_GRANTED,
-      );
+      setConsent(getClientAnalyticsConsent());
       setReady(true);
     };
 

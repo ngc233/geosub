@@ -22,6 +22,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { analyticsSearchTerm, stripAnalyticsUrlSuffix } from "../lib/analytics-url";
 import { hasAnalyticsConsent } from "../lib/analytics-consent";
 import { getAnalyticsSessionId } from "../lib/client-analytics-session";
 import type { PublicSearchResult, PublicSearchResultKind } from "../lib/public-search";
@@ -290,13 +291,14 @@ function trackSearch(eventKey: "search_digital_service" | "search_no_result", qu
       sessionId: getAnalyticsSessionId(),
       placement: "global_search",
       source: "frontend_search",
-      metadata: { query: query.slice(0, 80), resultCount: count },
+      metadata: { query: analyticsSearchTerm(query).slice(0, 80), resultCount: count },
     });
     fetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
       keepalive: true,
+      referrerPolicy: "no-referrer",
     }).catch(() => undefined);
   } catch {
     // Search analytics must never interrupt search.
@@ -322,10 +324,10 @@ function trackSearchResult(query: string, result: PublicSearchResult) {
       planId: result.planId,
       articleId: result.articleId,
       metadata: {
-        query: query.trim().slice(0, 80),
+        query: analyticsSearchTerm(query.trim()).slice(0, 80),
         resultKind: result.kind,
         resultTitle: result.title.slice(0, 160),
-        resultHref: result.href.slice(0, 300),
+        resultHref: stripAnalyticsUrlSuffix(result.href).slice(0, 300),
       },
     });
     fetch("/api/events", {
@@ -333,6 +335,7 @@ function trackSearchResult(query: string, result: PublicSearchResult) {
       headers: { "Content-Type": "application/json" },
       body,
       keepalive: true,
+      referrerPolicy: "no-referrer",
     }).catch(() => undefined);
   } catch {
     // Search analytics must never interrupt navigation.

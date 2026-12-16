@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import { Suspense, useEffect, useRef } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { stripAnalyticsUrlSuffix } from "../../lib/analytics-url";
 import {
   ANALYTICS_CONSENT_GRANTED,
   hasAnalyticsConsent,
@@ -76,15 +77,7 @@ function sendEvent(payload: TrackPayload) {
       sessionId: payload.sessionId || getAnalyticsSessionId(),
     });
 
-    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-      const beaconBody = new Blob([body], { type: "application/json" });
-      const sent = navigator.sendBeacon("/api/events", beaconBody);
-
-      if (sent) {
-        return;
-      }
-    }
-
+    // sendBeacon cannot suppress the current page's full Referer header.
     fetch("/api/events", {
       method: "POST",
       headers: {
@@ -92,6 +85,7 @@ function sendEvent(payload: TrackPayload) {
       },
       body,
       keepalive: true,
+      referrerPolicy: "no-referrer",
     }).catch(() => {});
   } catch {
     // analytics must never break user experience
@@ -100,7 +94,6 @@ function sendEvent(payload: TrackPayload) {
 
 function AnalyticsInner() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { consent } = useAnalyticsConsent();
   const lastPathRef = useRef("");
 
@@ -113,29 +106,23 @@ function AnalyticsInner() {
       return;
     }
 
-    const search = searchParams?.toString();
-    const fullPath = search ? `${pathname}?${search}` : pathname;
-
-    if (lastPathRef.current === fullPath) {
+    if (lastPathRef.current === pathname) {
       return;
     }
 
-    lastPathRef.current = fullPath;
+    lastPathRef.current = pathname;
 
     sendEvent({
       eventKey: "page_view",
       eventName: "Page View",
-      pagePath: fullPath,
+      pagePath: pathname,
       pageTitle: typeof document !== "undefined" ? document.title : undefined,
-      referrer: typeof document !== "undefined" ? document.referrer : undefined,
+      referrer: stripAnalyticsUrlSuffix(document.referrer),
       locale: getLocaleFromPath(pathname),
       source: "frontend_auto",
-      metadata: {
-        path: pathname,
-        search: search || "",
-      },
+      metadata: { path: pathname },
     });
-  }, [consent, pathname, searchParams]);
+  }, [consent, pathname]);
 
   useEffect(() => {
     if (consent !== ANALYTICS_CONSENT_GRANTED) {
@@ -162,9 +149,9 @@ function AnalyticsInner() {
       sendEvent({
         eventKey: element.dataset.trackEvent || "click",
         eventName: element.dataset.trackName || "Click",
-        pagePath: window.location.pathname + window.location.search,
+        pagePath: pathnameNow,
         pageTitle: document.title,
-        referrer: document.referrer,
+        referrer: stripAnalyticsUrlSuffix(document.referrer),
         locale: getLocaleFromPath(pathnameNow),
         buttonKey: element.dataset.trackButton,
         placement: element.dataset.trackPlacement,
@@ -174,11 +161,12 @@ function AnalyticsInner() {
         countryId: element.dataset.trackCountryId,
         articleId: element.dataset.trackArticleId,
         metadata: {
-          text: element.innerText?.trim().slice(0, 120) || "",
-          href:
+          text: stripAnalyticsUrlSuffix(element.innerText?.trim() || "").slice(0, 120),
+          href: stripAnalyticsUrlSuffix(
             element instanceof HTMLAnchorElement
               ? element.href
               : element.getAttribute("href") || "",
+          ),
         },
       });
     }
