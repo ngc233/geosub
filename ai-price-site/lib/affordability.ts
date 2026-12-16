@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
 export type AffordabilityLevel =
@@ -55,11 +56,11 @@ type RawDetailRow = {
   income_metric_type: string | null;
   income_indicator_code: string | null;
   income_synced_at: Date | string | null;
-  big_mac_local_price: unknown;
-  big_mac_currency: string | null;
-  big_mac_price_usd: unknown;
-  big_mac_observed_on: Date | string | null;
-  big_mac_source_name: string | null;
+  big_mac_local_price?: unknown;
+  big_mac_currency?: string | null;
+  big_mac_price_usd?: unknown;
+  big_mac_observed_on?: Date | string | null;
+  big_mac_source_name?: string | null;
 };
 
 type RawBigMacRow = {
@@ -233,9 +234,9 @@ function mapDetail(row: RawDetailRow): PlanAffordabilityRow {
     incomeIndicatorCode: row.income_indicator_code,
     incomeSyncedAt: row.income_synced_at,
     bigMacLocalPrice: toNullableNumber(row.big_mac_local_price),
-    bigMacCurrency: row.big_mac_currency,
+    bigMacCurrency: row.big_mac_currency ?? null,
     bigMacPriceUsd,
-    bigMacObservedOn: row.big_mac_observed_on,
+    bigMacObservedOn: row.big_mac_observed_on ?? null,
     bigMacUsesRegionalReference: row.big_mac_source_name?.includes("Euro area") || false,
     bigMacEquivalent: bigMacPriceUsd ? priceUsd / bigMacPriceUsd : null,
   };
@@ -299,16 +300,23 @@ export function assessAffordabilityQuality({
   };
 }
 
-export async function getPlanAffordability(productSlug: string, planSlug: string) {
-  const [summaryRows, detailRows, bigMacRows, coverageRows] = await Promise.all([
-    prisma.$queryRaw<RawSummaryRow[]>`
+// Canvas uses income metrics only. Keep the same quality gate without
+// depending on either the Big Mac join or the full benchmark list.
+async function readAffordability(tx: Prisma.TransactionClient, productSlug: string, planSlug: string, canvas: boolean) {
+  return Promise.all([
+    tx.$queryRaw<RawSummaryRow[]>`
       SELECT *
       FROM plan_affordability_summary_view
       WHERE product_slug = ${productSlug}
         AND plan_slug = ${planSlug}
       LIMIT 1
     `,
-    prisma.$queryRaw<RawDetailRow[]>`
+    canvas ? tx.$queryRaw<RawDetailRow[]>`
+      SELECT *
+      FROM plan_affordability_detail_view
+      WHERE product_slug = ${productSlug} AND plan_slug = ${planSlug}
+      ORDER BY income_share_percent DESC
+    ` : tx.$queryRaw<RawDetailRow[]>`
       SELECT
         affordability.*,
         big_mac.local_price AS big_mac_local_price,
@@ -323,7 +331,7 @@ export async function getPlanAffordability(productSlug: string, planSlug: string
         AND affordability.plan_slug = ${planSlug}
       ORDER BY affordability.income_share_percent DESC
     `,
-    prisma.$queryRaw<RawBigMacRow[]>`
+    canvas ? [] : tx.$queryRaw<RawBigMacRow[]>`
       SELECT
         country_code,
         country_iso3,
@@ -335,7 +343,7 @@ export async function getPlanAffordability(productSlug: string, planSlug: string
       FROM latest_big_mac_prices
       ORDER BY country_code
     `,
-    prisma.$queryRaw<RawCoverageRow[]>`
+    tx.$queryRaw<RawCoverageRow[]>`
       SELECT COUNT(DISTINCT country.id)::INTEGER AS published_regions
       FROM region_prices price
       JOIN products product ON product.id = price.product_id
@@ -348,6 +356,14 @@ export async function getPlanAffordability(productSlug: string, planSlug: string
         AND price.price_usd IS NOT NULL
     `,
   ]);
+}
+
+export async function getPlanAffordability(productSlug: string, planSlug: string, canvas: boolean) {
+  const [summaryRows, detailRows, bigMacRows, coverageRows] = await prisma.$transaction(async (tx) => {
+    // Cancel slow statements at the database, scoped to this optional read.
+    await tx.$executeRaw`SET LOCAL statement_timeout = '300ms'`;
+    return readAffordability(tx, productSlug, planSlug, canvas);
+  }, { maxWait: 100, timeout: 400 });
 
   const summary = summaryRows[0] ? mapSummary(summaryRows[0]) : null;
   const mappedRows = detailRows.map(mapDetail);

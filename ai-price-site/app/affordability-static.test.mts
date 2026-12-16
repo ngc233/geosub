@@ -48,10 +48,10 @@ test("public detail pages read affordability from the shared database view", () 
 
   assert.match(zhPage, /<PricingDetailPage \{\.\.\.props\} locale="zh"/);
   assert.match(enPage, /<PricingDetailPage \{\.\.\.props\} locale="en"/);
-  assert.match(sharedPage, /getCachedPlanAffordability\(product\.slug, activePlan\.slug\)/);
+  assert.match(sharedPage, /getCachedPlanAffordability\(product\.slug, activePlan\.slug, canvas\)/);
   assert.match(
     sharedPage,
-    /\(\) => getPlanAffordability\(productSlug, planSlug\)/,
+    /\(\) => getPlanAffordability\(productSlug, planSlug, canvas\)/,
   );
   assert.match(sharedPage, /<AffordabilityComparison/);
   assert.match(sharedPage, /locale=\{locale\}/);
