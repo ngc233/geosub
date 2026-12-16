@@ -1,5 +1,6 @@
-import { getProductOverviewDecisionPlans } from "./pricing-product-overview-copy.ts";
-import { getPlanFreshness, type ProductPlan, type SubscriptionProduct } from "./public-pricing-model.ts";
+import { selectCurrentOrLegacyPlans } from "./current-plan-scope.ts";
+import { getPlanEditorialIndexingStatus } from "./product-editorial-content.ts";
+import { getDefaultPlanRegions, getPlanFreshness, type ProductPlan, type SubscriptionProduct } from "./public-pricing-model.ts";
 import type { SiteLocale } from "./site-locale.ts";
 
 export function hasPlanComparison(locale: SiteLocale, productSlug: string) {
@@ -21,11 +22,18 @@ export function getMonthlyAppStoreReferenceQuote(plan: ProductPlan, countryCode:
 // A common country, channel and billing period; never substitute another
 // country's minimum or a web price when the US App Store price is absent.
 export function getMonthlyAppStoreComparison(product: SubscriptionProduct) {
-  return getProductOverviewDecisionPlans(product)
-    .filter((plan) => plan.priceStatus !== "pending" && plan.priceStatus !== "empty")
+  // Keep a published tier's identity even if its last iOS quote is no longer
+  // comparable. Otherwise another tier's US price can move into its place.
+  const published = product.plans.filter(plan =>
+    plan.regions.length > 0 && plan.priceStatus !== "pending" && plan.priceStatus !== "empty",
+  );
+  const plans = selectCurrentOrLegacyPlans(published, plan =>
+    getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
+  );
+  return plans
     .map((plan) => {
       const regions = plan.billing === "monthly"
-        ? plan.regions.filter((region) => region.billingPlatform?.toLowerCase() === "ios" && region.dataQuality === "verified")
+        ? getDefaultPlanRegions(plan).filter(region => region.billingPlatform?.toLowerCase() === "ios")
         : [];
       const us = regions.find((region) => region.code.toUpperCase() === "US");
       const usPrice = us?.currencyCode === "USD" && Number.isFinite(us.localPriceValue) && (us.localPriceValue ?? 0) > 0

@@ -45,14 +45,14 @@ export function getPricingMetadataExperiment({
     planSlug === "plus"
   ) {
     const lowestPrice = formatExactUsd(stats.minRegion.priceUsd);
-    const referencePrice = formatExactUsd(stats.referenceRegion.priceUsd);
+    const usComparison = stats.usRegion ? `，美国基准 ${formatExactUsd(stats.usRegion.priceUsd)}` : "";
     const year = new Date().getFullYear();
 
     return {
       id: CHATGPT_PLUS_BING_METADATA_EXPERIMENT_ID,
       title: `${displayName} 多少钱？${regionCount}个地区价格对比（${year}）`,
-      description: `${displayName} 月费最低约 ${lowestPrice}（${stats.minRegion.country}），美国基准 ${referencePrice}。比较 ${regionCount} 个已核验地区的当地价格、税费、汇率与购买力，数据持续更新。`,
-      heroDescription: `比较 ${regionCount} 个已核验地区的 ${displayName} 月费：当前最低约 ${lowestPrice}（${stats.minRegion.country}），美国基准 ${referencePrice}；并查看当地货币、税费、汇率与购买力。`,
+      description: `${displayName} 月费最低约 ${lowestPrice}（${stats.minRegion.country}）${usComparison}。比较 ${regionCount} 个已核验地区的当地价格、税费、汇率与购买力，数据持续更新。`,
+      heroDescription: `比较 ${regionCount} 个已核验地区的 ${displayName} 月费：当前最低约 ${lowestPrice}（${stats.minRegion.country}）${usComparison}；并查看当地货币、税费、汇率与购买力。`,
     };
   }
 

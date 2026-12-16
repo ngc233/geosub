@@ -7,7 +7,7 @@ import { homepageDisplayRates } from "./homepage-summary.ts";
 import type { SubscriptionProduct, RegionPrice } from "./public-pricing-model.ts";
 
 // Handwritten fictional prices. Never sourced from production or the canvas.
-const region = (code: string, usd: number, platform = "ios"): RegionPrice => ({code, country:code, priceUsd:usd, localPrice:`USD ${usd}`, rank:1, tax:"", billingPlatform:platform});
+const region = (code: string, usd: number, platform = "ios"): RegionPrice => ({code, country:code, priceUsd:usd, localPrice:`USD ${usd}`, rank:1, tax:"", billingPlatform:platform, dataQuality:"verified"});
 const fixture: SubscriptionProduct = {slug:"fictional-product", name:"Fixture", brand:"Fixture", description:"虚构测试数据", category:"ai", updatedAt:"2026-11-08", defaultPlan:"plus", plans:[
   {slug:"plus", name:"Plus", billing:"monthly", regions:[region("US",20),region("PH",10.005),region("CA",30),region("JP",1,"web")]},
   {slug:"premium", name:"Premium", billing:"yearly", regions:[region("US",100),region("JP",30)]},

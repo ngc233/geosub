@@ -11,7 +11,7 @@ import { getProductEditorialContent } from "./product-editorial-content.ts";
 import { getPurchaseEligibility } from "./purchase-eligibility.ts";
 
 function row(code: string, billingPlatform = "ios", priceUsd = 20): RegionPrice {
-  return { code, country: code, billingPlatform, priceUsd, localPrice: `$${priceUsd}`, tax: "Unknown", rank: 1 };
+  return { code, country: code, billingPlatform, dataQuality: "verified", priceUsd, localPrice: `$${priceUsd}`, tax: "Unknown", rank: 1 };
 }
 function plan(regions: RegionPrice[], name = "Plus"): ProductPlan {
   return { slug: "plus", name, billing: "monthly", regions };

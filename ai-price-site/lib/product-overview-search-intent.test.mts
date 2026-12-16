@@ -19,6 +19,8 @@ const product: SubscriptionProduct = {
       regions: [
         {
           rank: 1,
+          billingPlatform: "ios",
+          dataQuality: "verified",
           country: "Philippines",
           code: "PH",
           priceUsd: 16.27,
@@ -34,6 +36,8 @@ const product: SubscriptionProduct = {
       regions: [
         {
           rank: 1,
+          billingPlatform: "ios",
+          dataQuality: "verified",
           country: "United States",
           code: "US",
           priceUsd: 199.99,

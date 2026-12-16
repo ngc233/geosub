@@ -35,6 +35,9 @@ export async function GET(
   );
   const exchangeRates = await getLatestUsdExchangeRates(currencies);
   const dataset = buildPricingReportDataset({ product, exchangeRates, locale });
+  if (dataset.rows.length === 0) {
+    return new NextResponse("Report not found", { status: 404 });
+  }
   const pdf = await renderPricingReportPdf(dataset);
 
   return new NextResponse(Buffer.from(pdf), {

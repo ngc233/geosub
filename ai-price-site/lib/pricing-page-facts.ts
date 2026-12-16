@@ -24,7 +24,7 @@ export function getCountryPricingPlans(plans: ProductPlan[], countryCode: string
     .filter((plan) => plan.billing === "monthly")
     .map((plan) => ({
       ...plan,
-      regions: plan.regions.filter((region) => region.billingPlatform?.toLowerCase() === "ios")
+      regions: getDefaultPlanRegions(plan).filter((region) => region.billingPlatform?.toLowerCase() === "ios")
         .sort((a, b) => a.priceUsd - b.priceUsd)
         .map((region, index) => ({ ...region, rank: index + 1 })),
     }))

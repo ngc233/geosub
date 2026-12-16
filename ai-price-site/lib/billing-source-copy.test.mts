@@ -13,7 +13,7 @@ import { supportedSiteLocales } from './site-locale.ts';
 
 const product:SubscriptionProduct={slug:'spotify',name:'Spotify Premium',brand:'Spotify',category:'streaming',
   description:'',defaultPlan:'individual',updatedAt:'2026-10-22',plans:[{slug:'individual',name:'Spotify Premium Individual',billing:'monthly',
-  regions:[{rank:1,code:'US',country:'United States',billingPlatform:'web',priceUsd:12.99,localPrice:'USD 12.99',tax:'Unknown'}]}]};
+  regions:[{rank:1,code:'US',country:'United States',billingPlatform:'web',dataQuality:'verified',priceUsd:12.99,localPrice:'USD 12.99',tax:'Unknown'}]}]};
 
 test('Web-only canonical dataset selects Web copy, including non-English metadata',()=>{
   assert.equal(getProductOverviewChannel(product),'Web');

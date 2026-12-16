@@ -22,7 +22,7 @@ const chatgptFixture: SubscriptionProduct = {
       name: "ChatGPT Go",
       billing: "monthly",
       regions: [
-        { rank: 1, country: "Indonesia", code: "ID", priceUsd: 4.07, localPrice: "IDR 69,000", tax: "VAT included", billingPlatform: "ios" },
+        { rank: 1, country: "Indonesia", code: "ID", priceUsd: 4.07, localPrice: "IDR 69,000", tax: "VAT included", billingPlatform: "ios", dataQuality: "verified" },
       ],
     },
     {
@@ -30,8 +30,8 @@ const chatgptFixture: SubscriptionProduct = {
       name: "ChatGPT Plus",
       billing: "monthly",
       regions: [
-        { rank: 1, country: "Philippines", code: "PH", priceUsd: 15.59, localPrice: "PHP 999", tax: "VAT included", billingPlatform: "ios" },
-        { rank: 2, country: "United States", code: "US", priceUsd: 19.99, localPrice: "$19.99", tax: "Varies by state", billingPlatform: "ios" },
+        { rank: 1, country: "Philippines", code: "PH", priceUsd: 15.59, localPrice: "PHP 999", tax: "VAT included", billingPlatform: "ios", dataQuality: "verified" },
+        { rank: 2, country: "United States", code: "US", priceUsd: 19.99, localPrice: "$19.99", tax: "Varies by state", billingPlatform: "ios", dataQuality: "verified" },
       ],
     },
     {
@@ -39,7 +39,7 @@ const chatgptFixture: SubscriptionProduct = {
       name: "ChatGPT Pro 100",
       billing: "monthly",
       regions: [
-        { rank: 1, country: "United States", code: "US", priceUsd: 99.99, localPrice: "$99.99", tax: "Varies by state", billingPlatform: "ios" },
+        { rank: 1, country: "United States", code: "US", priceUsd: 99.99, localPrice: "$99.99", tax: "Varies by state", billingPlatform: "ios", dataQuality: "verified" },
       ],
     },
   ],
@@ -61,6 +61,34 @@ test("ChatGPT overview comparison matrix maps canonical plan prices and verified
     getProductOverviewComparisonModule("zh", { ...chatgptFixture, slug: "claude" }),
     null,
   );
+});
+
+test("ChatGPT overview compares only the selected platform and never fills a missing US quote", () => {
+  const [go, plus, pro] = chatgptFixture.plans;
+  const [ph, us] = plus.regions;
+  const mixed: SubscriptionProduct = {
+    ...chatgptFixture,
+    plans: [
+      go,
+      { ...plus, regions: [
+        { ...us, billingPlatform: "web", priceUsd: 1 },
+        { ...us, dataQuality: "stale", priceUsd: 2 },
+        ph,
+      ] },
+      { ...pro, regions: [{ ...us, dataQuality: "pending_review" }] },
+    ],
+  };
+  for (const locale of ["zh", "en"] as const) {
+    const mod = getProductOverviewComparisonModule(locale, mixed);
+    assert.ok(mod);
+    const [, plusRow, proRow] = mod.rows;
+    assert.equal(plusRow.coverageCount, 1);
+    assert.match(plusRow.lowestLabel, /\$15\.59/);
+    assert.equal(plusRow.usReferenceLabel, locale === "zh" ? "暂无美区基准" : "No US baseline");
+    assert.equal(proRow.coverageCount, 0);
+    assert.equal(proRow.href, null);
+    assert.doesNotMatch(proRow.lowestLabel, /\$/);
+  }
 });
 
 test("ChatGPT overview specific FAQs cover tier differences, channel scope, and API billing separation", () => {

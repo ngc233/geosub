@@ -19,7 +19,7 @@ const localPrice = "KRW 9,999,999,999.99 / 月";
 function region(code: string, priceUsd: number): RegionPrice {
   return { rank: 99, code, country: code === "US" ? "美国" : "韩国", priceUsd,
     localPrice: code === "US" ? "$5.00 / 月" : localPrice, currencyCode: code === "US" ? "USD" : "KRW",
-    tax: "虚构测试税务说明", taxConfidence: "unknown", billingPlatform: "ios",
+    tax: "虚构测试税务说明", taxConfidence: "unknown", billingPlatform: "ios", dataQuality: "verified",
     lastCheckedAt: "2026-11-17", fxRateDate: "2026-11-16", sourceName: "虚构测试来源" };
 }
 function product(): SubscriptionProduct {

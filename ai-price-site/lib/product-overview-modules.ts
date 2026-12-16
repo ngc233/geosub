@@ -1,6 +1,7 @@
 import type { PricingFaq } from "./pricing-seo.ts";
 import type { ProductPlan, SubscriptionProduct } from "./public-pricing-model.ts";
 import { formatUsd, getPlanStats } from "./public-pricing-model.ts";
+import { getProductOverviewDecisionPlans } from "./pricing-product-overview-copy.ts";
 import { getProductEditorialContent } from "./product-editorial-content.ts";
 import { getChinesePlanDisplayName, getPlanDisplayName } from "./pricing-labels.ts";
 import { getPricingPlanPath } from "./pricing-routes.ts";
@@ -58,22 +59,17 @@ const chatgptSources: Record<"zh" | "en", readonly { label: string; href: string
   ],
 };
 
-function buildPlanPriceLabels(locale: "zh" | "en", plan: ProductPlan) {
-  if (plan.regions.length === 0) {
+function buildPlanPriceLabels(locale: "zh" | "en", plan: ProductPlan | undefined) {
+  if (!plan?.regions.length) {
     return {
       lowestLabel: locale === "zh" ? "地区价格审核中" : "Under review",
       usReferenceLabel: locale === "zh" ? "暂无美区基准" : "No US baseline",
     };
   }
-  const stats = getPlanStats(plan);
-  const usRegion = plan.regions.find((r) => r.code.toUpperCase() === "US");
-  const lowestLabel = stats
-    ? locale === "zh"
-      ? `${formatUsd(stats.minRegion.priceUsd)}（${stats.minRegion.country} · ${plan.regions.length} 区）`
-      : `${formatUsd(stats.minRegion.priceUsd)} (${stats.minRegion.country} · ${plan.regions.length} regions)`
-    : locale === "zh"
-      ? `已覆盖 ${plan.regions.length} 区`
-      : `${plan.regions.length} regions`;
+  const { minRegion, usRegion } = getPlanStats(plan);
+  const lowestLabel = locale === "zh"
+    ? `${formatUsd(minRegion.priceUsd)}（${minRegion.country} · ${plan.regions.length} 区）`
+    : `${formatUsd(minRegion.priceUsd)} (${minRegion.country} · ${plan.regions.length} regions)`;
   const usReferenceLabel = usRegion
     ? `${formatUsd(usRegion.priceUsd)} / ${locale === "zh" ? "月" : "mo"}`
     : locale === "zh"
@@ -90,13 +86,16 @@ export function getProductOverviewComparisonModule(
     return null;
   }
 
+  // Keep the tier descriptions even if a plan has no comparable prices.
+  const pricedPlans = new Map(getProductOverviewDecisionPlans(product).map(plan => [plan.slug, plan]));
   const rows: OverviewComparisonRow[] = product.plans.map((plan) => {
     const editorial = getProductEditorialContent(locale, product.slug, plan.slug);
     const displayName =
       locale === "zh"
         ? getChinesePlanDisplayName(product.name, plan.name)
         : getPlanDisplayName(product.name, plan.name);
-    const { lowestLabel, usReferenceLabel } = buildPlanPriceLabels(locale, plan);
+    const pricedPlan = pricedPlans.get(plan.slug);
+    const { lowestLabel, usReferenceLabel } = buildPlanPriceLabels(locale, pricedPlan);
     return {
       slug: plan.slug,
       displayName,
@@ -107,11 +106,11 @@ export function getProductOverviewComparisonModule(
       keyDifference:
         editorial?.plan.difference ??
         (locale === "zh" ? "按使用额度与可用工具范围区分。" : "Differentiated by included usage and tool access."),
-      coverageCount: plan.regions.length,
+      coverageCount: pricedPlan?.regions.length ?? 0,
       lowestLabel,
       usReferenceLabel,
       href:
-        plan.regions.length > 0
+        pricedPlan
           ? getPricingPlanPath(locale, product.category, product.slug, plan.slug)
           : null,
     };

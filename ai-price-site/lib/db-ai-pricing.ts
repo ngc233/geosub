@@ -1,5 +1,6 @@
 ﻿import { ProductCategory } from "@prisma/client";
 import { prisma } from "./prisma";
+import { selectDefaultPlanPrices } from "./public-pricing-model.ts";
 import type {
   DbPricingCategory,
   DbPricingProduct,
@@ -495,55 +496,21 @@ export async function getDbAiPricingProducts({
 
       const displayName = product.name;
 
-      const defaultPlan =
-        product.plans.find(
-          (plan) =>
-            getPlanEditorialIndexingStatus(product.slug, plan.slug) ===
-            "current",
-        ) || product.plans[0];
-      const plansToMap = compactForListing
-        ? defaultPlan
-          ? [defaultPlan]
-          : []
-        : product.plans;
+      const pricedPlans = product.plans
+        .map(plan => ({
+          ...plan,
+          regionPrices: selectDefaultPlanPrices(plan.regionPrices, price => price.country.code),
+        }))
+        .filter(plan => plan.regionPrices.length > 0);
+      if (pricedPlans.length === 0) return null;
+      const defaultPlan = pricedPlans.find(plan =>
+        getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
+      ) ?? pricedPlans[0];
+      const plansToMap = compactForListing ? [defaultPlan] : pricedPlans;
 
       const plans = plansToMap
         .map<DbPricingPlan | null>((plan) => {
-          const listPriceCandidates = plan.regionPrices.filter(
-            (price) => String(price.priceType) === "LIST_PRICE",
-          );
-          const comparableCandidates = listPriceCandidates.length > 0
-            ? listPriceCandidates
-            : plan.regionPrices;
-          const platformPriority = new Map(
-            ["IOS", "WEB", "ANDROID", "STEAM", "GIFT_CARD", "UNKNOWN"].map(
-              (platform, index) => [platform, index],
-            ),
-          );
-          const listingPriceByCountry = new Map<
-            string,
-            (typeof comparableCandidates)[number]
-          >();
-
-          if (compactForListing) {
-            for (const price of comparableCandidates) {
-              const code = price.country.code.toUpperCase();
-              const current = listingPriceByCountry.get(code);
-              const nextPriority =
-                platformPriority.get(String(price.billingPlatform)) ?? Number.MAX_SAFE_INTEGER;
-              const currentPriority = current
-                ? platformPriority.get(String(current.billingPlatform)) ?? Number.MAX_SAFE_INTEGER
-                : Number.MAX_SAFE_INTEGER;
-
-              if (!current || nextPriority < currentPriority) {
-                listingPriceByCountry.set(code, price);
-              }
-            }
-          }
-
-          const comparablePrices = compactForListing
-            ? [...listingPriceByCountry.values()]
-            : plan.regionPrices;
+          const comparablePrices = plan.regionPrices;
           const sortedPrices = [...comparablePrices].sort(
             (a, b) => Number(a.priceUsd) - Number(b.priceUsd)
           );
@@ -623,15 +590,13 @@ export async function getDbAiPricingProducts({
       }
 
       const latestDate =
-        product.plans
+        plansToMap
           .flatMap((plan) => plan.regionPrices)
           .map((price) => price.lastCheckedAt || price.updatedAt)
           .filter(isDate)
           .sort((a, b) => b.getTime() - a.getTime())[0] || product.updatedAt;
 
-      const totalPlans = product.plans.filter(
-        (plan) => plan.regionPrices.length > 0,
-      ).length;
+      const totalPlans = pricedPlans.length;
 
       return {
         slug: product.slug,
