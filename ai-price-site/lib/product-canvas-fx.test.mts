@@ -4,6 +4,7 @@ import { comparableOverview, productCanvasModel } from "./product-canvas.ts";
 import { getProductOverviewPriceFact } from "./pricing-product-overview-copy.ts";
 import { getProductOverviewSearchFaqs } from "./product-overview-search-intent.ts";
 import { getProductOverviewComparisonModule } from "./product-overview-modules.ts";
+import { minimumSearchPrice } from "./public-chrome-search.ts";
 import { homepageDisplayRates } from "./homepage-summary.ts";
 import { getPlanExchangeCurrencies } from "./pricing-detail-fx.ts";
 import type { RegionPrice, SubscriptionProduct } from "./public-pricing-model.ts";
@@ -79,4 +80,28 @@ test("an unavailable default plan gives way only to a comparable sibling", () =>
   const model = productCanvasModel(priced);
   assert.equal(model.plans[model.defaultPlan].slug, "plus");
   assert.equal(model.plans[0].lowest.usd, 25);
+});
+
+test("product and plan search use the same fresh unrounded minimum as the destination", () => {
+  const display = homepageDisplayRates(rates, now);
+  for (const slug of [undefined, "plus"]) {
+    const price = minimumSearchPrice(product, slug, "zh", rates, now);
+    assert.equal(price?.country, "JP");
+    assert.equal((price!.usd * display.CNY).toFixed(2), "143.05");
+    assert.equal(minimumSearchPrice(product, slug, "en", { JPY: { ...jpy, rate: 151 } }, now)?.usd, 3000 / 151);
+    const expired = new Date(now.getTime() + 3_600_000);
+    assert.equal(minimumSearchPrice(product, slug, "zh", rates, expired)?.usd, 25);
+    const onlyJpy = { ...product, plans: [{ ...product.plans[0], regions: [row("JP", "JPY", 3000), row("GB", "USD", 1, "web")] }] };
+    assert.equal(minimumSearchPrice(onlyJpy, slug, "en", {}, now), null);
+    assert.equal(minimumSearchPrice(onlyJpy, slug, "zh", rates, expired), null);
+  }
+});
+
+test("search prefers comparable monthly plans and falls back to yearly only when monthly FX is unavailable", () => {
+  const monthly = { ...product.plans[0], regions: [row("JP", "JPY", 3000)] };
+  const yearly = { ...product.plans[1], billing: "yearly" as const, regions: [row("US", "USD", 10)] };
+  const tiers = { ...product, plans: [monthly, yearly] };
+  assert.equal(minimumSearchPrice(tiers, undefined, "zh", rates, now)?.usd, 20);
+  assert.equal(minimumSearchPrice(tiers, undefined, "zh", {}, now)?.usd, 10);
+  assert.equal(minimumSearchPrice(tiers, "plus", "zh", {}, now), null);
 });
