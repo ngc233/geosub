@@ -44,23 +44,25 @@ export async function configureOfficialWebJob(client, source, execute=false, {pl
     const database=await loadDatabaseContext(client,source,countryCodes,execute?[]:additions.map(([code])=>code),execute?[]:definitions.map(([slug])=>slug));
     const catalogAdditions=additions.filter(([code])=>!database.countries.has(code)).map(([code,row])=>({code,...row}));
     if (!['draft','review','published'].includes(database.product.status)) throw Error('official_web_product_not_active');
-    const jobs=await client.query(`SELECT j.id,j.status,j.job_config FROM collector_jobs j
+    const jobs=await client.query(`SELECT j.id,j.status,j.job_type,j.job_config FROM collector_jobs j
       LEFT JOIN price_sources s ON s.id=j.source_id WHERE j.product_id=$1 AND j.status<>'archived'
       AND (j.job_config->>'collector_kind' IN ('app_store','pricing_page','official_site') OR s.type='official_page') ${execute?'FOR UPDATE OF j':''}`,[database.product.id]);
     const config={collector_kind:'pricing_page',official_web_source_key:source.product_slug,country_codes:countryCodes,
       interval_hours:12,url:source.base_url,automatic_review_rule:source.auto_review.rule_id};
     if (jobs.rows.length) {
-      if (jobs.rows.length !== 1 || jobs.rows[0].job_config.official_web_source_key !== source.product_slug
+      if (jobs.rows.length !== 1 || jobs.rows[0].job_type !== 'streaming_pricing'
+        || jobs.rows[0].job_config.official_web_source_key !== source.product_slug
         || !((source.product_slug==='apple-music' ? ['active','paused'] : ['active']).includes(jobs.rows[0].status))) throw Error('official_web_existing_job_requires_explicit_resolution');
       const current=jobs.rows[0].job_config;
-      const matches=jobs.rows[0].status==='active' && current.interval_hours===12 && current.url===source.base_url && JSON.stringify(current.country_codes)===JSON.stringify(countryCodes)
+      const matches=jobs.rows[0].status==='active' && current.collector_kind===config.collector_kind
+        && current.interval_hours===config.interval_hours && current.url===source.base_url && JSON.stringify(current.country_codes)===JSON.stringify(countryCodes)
         && current.automatic_review_rule===config.automatic_review_rule;
       if (!matches && execute) {
         const sourceId=await ensureSource(client,source);
         await client.query(`UPDATE collector_jobs SET status='active',source_id=$3,
           job_config=(job_config-'pilot')||$2::jsonb,
-          next_run_at=CASE WHEN status='active' AND $4::boolean THEN next_run_at ELSE NOW() END,updated_at=NOW()
-          WHERE id=$1`,[jobs.rows[0].id,JSON.stringify(config),sourceId,source.product_slug==='apple-music']);
+          next_run_at=CASE WHEN status='active' THEN next_run_at ELSE NOW() END,updated_at=NOW()
+          WHERE id=$1`,[jobs.rows[0].id,JSON.stringify(config),sourceId]);
       }
       await client.query('COMMIT');return {action:matches?'existing':execute?'updated':'update-required',
         product:source.product_slug,jobId:jobs.rows[0].id,config:matches?undefined:config,

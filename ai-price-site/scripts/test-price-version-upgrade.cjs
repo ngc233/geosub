@@ -161,7 +161,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "01a4fdbd9241d47bb7953bc43fe228b408784c51ca902f991b828a560f54d700", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "965d72381224741798501ab4f1a726e2860ac31fc148e30d19d5c8c3be4627c0", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {

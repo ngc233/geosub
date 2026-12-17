@@ -62,11 +62,19 @@ test('real PostgreSQL official Web pipeline publishes, isolates and recovers wit
     assert.equal((await client.query("SELECT currency FROM countries WHERE code='AO'")).rows[0].currency,'AOA');
     assert.equal((await configureOfficialWebJob(client,source,true)).jobId,configured.jobId);
     assert.equal((await client.query('SELECT count(*)::int n FROM collector_jobs')).rows[0].n,1);
-    await client.query("UPDATE collector_jobs SET job_config=jsonb_set(job_config,'{country_codes}','[\"US\"]'::jsonb) WHERE id=$1",[configured.jobId]);
+    const overdue = new Date(Date.now()-24*3600000);
+    await client.query("UPDATE collector_jobs SET next_run_at=$2,job_config=jsonb_set(job_config,'{country_codes}','[\"US\"]'::jsonb) WHERE id=$1",[configured.jobId,overdue]);
     assert.equal((await configureOfficialWebJob(client,source)).action,'update-required');
     assert.equal((await configureOfficialWebJob(client,source,true)).action,'updated');
-    assert.deepEqual((await client.query('SELECT job_config FROM collector_jobs WHERE id=$1',[configured.jobId])).rows[0].job_config.country_codes,
-      source.markets.map(m=>m.country_code));
+    assert.equal((await configureOfficialWebJob(client,source,true)).action,'existing');
+    const refreshed=(await client.query('SELECT * FROM collector_jobs WHERE id=$1',[configured.jobId])).rows[0];
+    assert.equal(+refreshed.next_run_at,+overdue,'config sync preserves accumulated waiting time');
+    assert.equal(refreshed.job_config.interval_hours,12);
+    assert.equal(refreshed.job_config.automatic_review_rule,source.auto_review.rule_id);
+    assert.deepEqual(refreshed.job_config.country_codes,source.markets.map(m=>m.country_code));
+    await client.query("UPDATE collector_jobs SET job_type='price_check' WHERE id=$1",[configured.jobId]);
+    await assert.rejects(configureOfficialWebJob(client,source,true),/existing_job_requires_explicit_resolution/);
+    await client.query("UPDATE collector_jobs SET job_type='streaming_pricing' WHERE id=$1",[configured.jobId]);
     // Same product/plan/country iOS row is a real regression risk in the old
     // approve_price_observation function. Preserve it byte-for-byte.
     await client.query(`INSERT INTO region_prices(product_id,plan_id,country_id,local_price,currency,price_usd,billing_platform,status)
@@ -194,10 +202,11 @@ test('real PostgreSQL Apple Music paused pilot resumes once; stable observations
     assert.equal((await configureOfficialWebJob(client,source,true)).jobId,job.id);
     assert.equal((await configureOfficialWebJob(client,source,true)).action,'existing');
     const scheduled=new Date(Date.now()+2*3600000);
-    await client.query("UPDATE collector_jobs SET next_run_at=$2,job_config=jsonb_set(job_config,'{country_codes}','[\"US\",\"BR\",\"TR\",\"JP\",\"DE\"]'::jsonb) WHERE id=$1",[job.id,scheduled]);
+    await client.query("UPDATE collector_jobs SET priority=90,next_run_at=$2,job_config=jsonb_set(job_config,'{country_codes}','[\"US\",\"BR\",\"TR\",\"JP\",\"DE\"]'::jsonb) WHERE id=$1",[job.id,scheduled]);
     assert.equal((await configureOfficialWebJob(client,source,true)).action,'updated');
     assert.equal(+(await client.query('SELECT next_run_at FROM collector_jobs WHERE id=$1',[job.id])).rows[0].next_run_at,+scheduled,'expansion preserves existing collection schedule');
     const config=(await client.query('SELECT * FROM collector_jobs WHERE id=$1',[job.id])).rows[0];
+    assert.equal(config.priority,90,'keep existing operator priority');
     assert.equal(config.status,'active');assert.equal(config.job_config.interval_hours,12);assert.equal(config.job_config.pilot,undefined);
     assert.equal((await client.query('SELECT count(*)::int n FROM collector_jobs')).rows[0].n,1);
     const market=source.markets[0],country=database.countries.get('US');
