@@ -181603,8 +181603,8 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
-      "evidence": "Verified retained fingerprint at 4579a12. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
+      "evidence": "Verified retained fingerprint at 4579a12. English ChatGPT overview without facts. Reverse rollback requires code defaults."
     },
     {
       "format": 2,
@@ -181617,7 +181617,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at a5fcf1d. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181631,7 +181631,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 2d02db1. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181645,7 +181645,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 0f861be. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181659,7 +181659,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at bf51354. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181673,7 +181673,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 24e038e. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181687,7 +181687,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 71f8549. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181701,7 +181701,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 70659ca. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181715,7 +181715,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at d629ebb. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181729,7 +181729,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 07369ed. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181743,7 +181743,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at d31bcb1. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181757,7 +181757,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at a8f54b2. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181816,7 +181816,7 @@
           "facts": true
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 5395416. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181866,7 +181866,7 @@
           "facts": true
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at ead5051. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181925,7 +181925,7 @@
           "facts": true
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at bfd0e1a. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181950,7 +181950,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at a3e1cf7. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -181994,7 +181994,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at d4f80b9. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -182008,7 +182008,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 84df0bf. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -182022,7 +182022,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 86d841c. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     },
     {
@@ -182036,7 +182036,7 @@
           "facts": false
         }
       ],
-      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "reason": "GeoSub 2.50.5 changes VERSION and three Canvas overview inputs since 2.50.4 for consistent 18-hour FX pricing. Managed content storage, target registry, fact tokens and validation are unchanged.",
       "evidence": "Verified retained fingerprint at 5bcf506. Preserves the 2.50.4 target and fact restrictions. Reverse rollback requires code defaults."
     }
   ]
