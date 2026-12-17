@@ -257,7 +257,7 @@ const emptyAffordabilityQuality: AffordabilityQuality = {
 function getCachedPlanAffordability(productSlug: string, planSlug: string, canvas: boolean) {
   return unstable_cache(
     () => getPlanAffordability(productSlug, planSlug, canvas),
-    ["public-pricing-affordability-v4", productSlug, planSlug, canvas ? "income" : "full"],
+    ["public-pricing-affordability-v4", productSlug, planSlug, canvas ? "gni-atlas" : "full"],
     {
       revalidate: PUBLIC_PRICING_REVALIDATE_SECONDS,
       tags: [
@@ -1406,7 +1406,7 @@ export default async function PricingDetailPage({
       : null,
     getPlanSnapshot(product.plans, activePlan, locale, canonicalDetailPath),
   ]);
-  const affordability = result ?? {
+  const affordability = result && "summary" in result ? result : {
     summary: null, rows: [], bigMacBenchmarks: [], quality: emptyAffordabilityQuality,
   };
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
@@ -1507,7 +1507,7 @@ export default async function PricingDetailPage({
         : "zh";
     return <PlanCanvasPage locale={canvasLocale} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
       availability={planAvailability}
-      rates={rates} fxNow={fxNow} incomes={affordability.rows} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
+      rates={rates} fxNow={fxNow} incomes={result?.rows ?? []} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
       schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
       eligibility={eligibility ? <PurchaseEligibilityNote locale={locale} productSlug={product.slug} plans={[contentPlan]}/> : null}
       reference={<>{product.officialUrl && <TrackedLink href={product.officialUrl} eventKey="click_official" eventName="Open official website" buttonKey={product.slug} placement="product_hero" target="_blank" rel="noreferrer">{pageCopy.visitOfficial}</TrackedLink>}

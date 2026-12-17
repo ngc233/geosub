@@ -1,5 +1,5 @@
 import { getPlanFreshness, type ProductPlan, type RegionPrice } from "./public-pricing-model.ts";
-import type { PlanAffordabilityRow } from "./affordability.ts";
+import type { PlanWorkIncome } from "./affordability.ts";
 import { convertLocalToUsd, type HubRate } from "./price-fx.ts";
 
 export type PendingPrice = Omit<RegionPrice, "priceUsd"> & { priceUsd: null };
@@ -108,12 +108,12 @@ export function planTable(plan: ProductPlan, pending: PendingPrice[], hasTarget:
 }
 
 /** D7: use the table's current nominal USD price, never the affordability
- * view's cached quote. PPP is not comparable to market-FX nominal prices. */
-export function planWorkHours(plan: ProductPlan, incomes: PlanAffordabilityRow[]) {
+ * view's cached quote. Use one income series across all countries. */
+export function planWorkHours(plan: ProductPlan, incomes: PlanWorkIncome[]) {
   const counts: Record<string, number> = {};
   for (const row of incomes) counts[row.incomeMetricType ?? "UNKNOWN"] = (counts[row.incomeMetricType ?? "UNKNOWN"] ?? 0) + 1;
   const eligible = plan.billing === "monthly" ? plan.regions.flatMap(price => {
-    const income = incomes.find(row => row.countryCode === price.code && ["GNI_ATLAS", "GDP_NOMINAL"].includes(row.incomeMetricType ?? "")
+    const income = incomes.find(row => row.countryCode === price.code && row.incomeMetricType === "GNI_ATLAS"
       && Number.isFinite(row.monthlyIncomeUsd) && row.monthlyIncomeUsd > 0 && row.incomeDataYear && row.incomeSource);
     return income ? [{ code: price.code, country: price.country, usd: price.priceUsd, hours: price.priceUsd / (income.monthlyIncomeUsd / 160),
       year: income.incomeDataYear!, source: income.incomeSource!, metric: income.incomeMetricType! }] : [];

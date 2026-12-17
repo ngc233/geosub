@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getDefaultPlanRegions, type SubscriptionProduct, type ProductPlan } from "../lib/public-pricing-model";
-import type { PlanAffordabilityRow } from "../lib/affordability";
+import type { PlanWorkIncome } from "../lib/affordability";
 import type { ExchangeRateSnapshot } from "../lib/exchange-rates";
 import type { getProductEditorialContent } from "../lib/product-editorial-content";
 import type { PlanBillingContent } from "../lib/plan-billing-content";
@@ -55,7 +55,7 @@ export default function PlanCanvasPage({
   availability?: PlanAvailabilityResolution | null;
   rates: Record<string, ExchangeRateSnapshot>;
   fxNow: Date;
-  incomes: PlanAffordabilityRow[];
+  incomes: PlanWorkIncome[];
   basePath: string;
   backLabel: string;
   schema: ReactNode;

@@ -44,13 +44,27 @@ test("distribution hit areas group near and equal prices without dropping a regi
   assert.deepEqual(narrow.get(0), rows);
   assert.deepEqual([...compact.values()].flat(), rows);
 });
-test("D7 excludes PPP and unknown sources, uses current table USD and hides sparse/yearly data", () => {
+test("D7 accepts only Atlas, uses current table USD and hides sparse/yearly data", () => {
   const p = plan([10, 20, 30, 40, 50]);
   const rows = p.regions.map((r, i) => ({ countryCode: r.code, monthlyIncomeUsd: 1600, priceUsd: 999,
     incomeMetricType: i === 0 ? "GNI_PPP" : i === 1 ? "GDP_NOMINAL" : "GNI_ATLAS", incomeSource: "Synthetic source", incomeDataYear: 2025 } as PlanAffordabilityRow));
-  const result = planWorkHours(p, rows);assert.equal(result.counts.GNI_PPP, 1);assert.equal(result.rows.length, 4);
-  assert.equal(result.rows[0].hours, 2);assert(!result.rows.some(r => r.code === "AA"));
-  assert.equal(planWorkHours(p, rows.slice(0, 3)).rows.length, 0);assert.equal(planWorkHours({ ...p, billing: "yearly" }, rows).rows.length, 0);
+  const result = planWorkHours(p, rows);
+  assert.equal(result.counts.GNI_PPP, 1);
+  assert.deepEqual(result.rows.map(r => [r.code, r.hours]), [["CC", 3], ["DD", 4], ["US", 5]]);
+  for (const incomeMetricType of ["GDP_NOMINAL", "GNI_PPP", null]) {
+    assert.equal(planWorkHours(p, rows.map(r => ({ ...r, incomeMetricType }))).eligibleCount, 0);
+  }
+  assert.equal(planWorkHours(p, rows.slice(0, 4)).rows.length, 0);
+  assert.equal(planWorkHours({ ...p, billing: "yearly" }, rows).rows.length, 0);
+});
+
+test("work hours keep the cheapest and US rows within the five-country limit", () => {
+  const p = plan([10, 20, 30, 40, 100, 50]);
+  const incomes = p.regions.map(({ code }) => ({
+    countryCode: code, monthlyIncomeUsd: code === "AA" ? 10 : 1600,
+    incomeMetricType: "GNI_ATLAS", incomeDataYear: 2025, incomeSource: "Synthetic",
+  }));
+  assert.deepEqual(planWorkHours(p, incomes).rows.map(r => r.code), ["BB", "CC", "DD", "US", "AA"]);
 });
 
 test("income source footnotes deduplicate shared attribution without losing regional provenance", () => {
