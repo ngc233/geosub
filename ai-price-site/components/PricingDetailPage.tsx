@@ -29,6 +29,7 @@ import PlanCanvasPage from "./PlanCanvasPage";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
 import { optionalAffordability } from "../lib/optional-affordability";
 import { usesPlanCanvas } from "../lib/plan-canvas";
+import { comparableOverview } from "../lib/product-canvas";
 import { getPlanExchangeCurrencies, getPlanFxStats } from "../lib/pricing-detail-fx";
 import { englishPlanCanvasPath } from "../lib/public-style-rollout";
 import PlanDecisionGuidance from "./PlanDecisionGuidance";
@@ -47,6 +48,7 @@ import {
   getPlanStats,
   getProductPlan,
   type ProductPlan,
+  type SubscriptionProduct,
 } from "../lib/public-pricing-model";
 import { getPublicPricingProduct as getProduct } from "../lib/pricing-product-store";
 import { renderFactContent } from "../lib/managed-content-facts";
@@ -247,6 +249,29 @@ const getPlanSnapshot = cache(async (
     ? getPlanFxStats(contentPlan, rates, fxNow)
     : contentPlan.regions.length ? getPlanStats(contentPlan) : null;
   return { contentPlan, rates, fxNow, stats };
+});
+
+// Metadata and the page share one request-scoped projection. Keep the
+// original product for managed facts, editorial precedence and eligibility.
+const getOverviewSnapshot = cache(async (product: SubscriptionProduct, locale: SiteLocale) => {
+  const canvas = locale === "zh" || locale === "en";
+  const rates = canvas ? await getCachedPublicExchangeRates(getPlanExchangeCurrencies(product.plans)) : {};
+  const fxNow = new Date();
+  const overview = canvas ? comparableOverview(product, rates, fxNow) : product;
+  const publishedPlans = product.plans.filter(plan => plan.regions.length > 0);
+  const hasOverviewEditorial = publishedPlans.some(plan =>
+    Boolean(getProductEditorialContent(locale, product.slug, plan.slug)),
+  );
+  const billingChannel = getProductOverviewChannel(product);
+  const overviewCopy = getPricingProductOverviewCopy({
+    locale,
+    productName: product.name,
+    planCount: getProductOverviewDecisionPlans(overview).length,
+    regionCount: getProductOverviewRegionCount(overview),
+    lowest: getProductOverviewPriceFact(overview),
+    billingChannel,
+  });
+  return { overview, rates, fxNow, overviewCopy, publishedPlans, hasOverviewEditorial, billingChannel };
 });
 
 const emptyAffordabilityQuality: AffordabilityQuality = {
@@ -825,32 +850,18 @@ export async function getPricingDetailMetadata({
   if (isProductOverview) {
     const template = (await getPublishedContent(locale, product.slug))?.content;
     const managed = template ? renderFactContent(template, findContentTarget(locale, product.slug)!.id, product).content : template;
-    const publishedPlans = product.plans.filter(
-      (plan) => plan.regions.length > 0,
-    );
-    const regionCount = getProductOverviewRegionCount(product);
-    const overviewCopy = getPricingProductOverviewCopy({
-      locale,
-      productName: product.name,
-      planCount: getProductOverviewDecisionPlans(product).length,
-      regionCount,
-      lowest: getProductOverviewPriceFact(product),
-      billingChannel: getProductOverviewChannel(product),
-    });
-    const hasOverviewEditorial = publishedPlans.some((plan) =>
-      Boolean(getProductEditorialContent(locale, product.slug, plan.slug)),
-    );
+    const { overviewCopy, hasOverviewEditorial, billingChannel } = await getOverviewSnapshot(product, locale);
     const configuredTitle = hasChineseText(seoMeta?.title)
       ? stripGeoSubTitleSuffix(seoMeta?.title || "")
       : "";
     const title = managed?.title || (
-      locale === "zh" && configuredTitle && !hasOverviewEditorial && getProductOverviewChannel(product) !== 'Web'
+      locale === "zh" && configuredTitle && !hasOverviewEditorial && billingChannel !== 'Web'
         ? configuredTitle
         : overviewCopy.metadataTitle);
     const description = managed?.description || (
       locale === "zh" &&
       hasChineseText(seoMeta?.description) &&
-      !hasOverviewEditorial && getProductOverviewChannel(product) !== 'Web'
+      !hasOverviewEditorial && billingChannel !== 'Web'
         ? seoMeta?.description || overviewCopy.description
         : overviewCopy.description);
     const robots = getProductRobotsPolicy(
@@ -1208,41 +1219,28 @@ export default async function PricingDetailPage({
       : null;
     const rendered = template ? renderFactContent(template, findContentTarget(locale, product.slug)!.id, product) : null;
     const managed = rendered?.content;
-    const publishedPlans = product.plans.filter(
-      (plan) => plan.regions.length > 0,
-    );
-    const regionCount = getProductOverviewRegionCount(product);
-    const overviewCopy = getPricingProductOverviewCopy({
-      locale,
-      productName: product.name,
-      planCount: getProductOverviewDecisionPlans(product).length,
-      regionCount,
-      lowest: getProductOverviewPriceFact(product),
-      billingChannel: getProductOverviewChannel(product),
-    });
-    const hasOverviewEditorial = publishedPlans.some((plan) =>
-      Boolean(getProductEditorialContent(locale, product.slug, plan.slug)),
-    );
+    const { overview, rates, fxNow, overviewCopy, publishedPlans, hasOverviewEditorial, billingChannel } =
+      await getOverviewSnapshot(product, locale);
     const pageTitle = managed?.heading || (
       locale === "zh" &&
       hasChineseText(seoMeta?.h1) &&
-      !hasOverviewEditorial && getProductOverviewChannel(product) !== 'Web'
+      !hasOverviewEditorial && billingChannel !== 'Web'
         ? seoMeta?.h1 || overviewCopy.pageTitle
         : overviewCopy.pageTitle);
     const pageDescription = managed?.description || (
       locale === "zh" &&
       hasChineseText(seoMeta?.description) &&
-      !hasOverviewEditorial && getProductOverviewChannel(product) !== 'Web'
+      !hasOverviewEditorial && billingChannel !== 'Web'
         ? seoMeta?.description || overviewCopy.description
         : overviewCopy.description);
     const overviewFaqs = managed
       ? managed.faqs
       : [
-          ...getProductOverviewSearchFaqs({ locale, product }),
-          ...getProductOverviewSpecificFaqs({ locale, product }),
+          ...getProductOverviewSearchFaqs({ locale, product: overview }),
+          ...getProductOverviewSpecificFaqs({ locale, product: overview }),
         ];
     const overviewComparisonModule = !managed
-      ? getProductOverviewComparisonModule(locale, product)
+      ? getProductOverviewComparisonModule(locale, overview)
       : null;
     const overviewInternalLinks = getProductInternalLinks(locale, product.slug);
     const structuredData = buildProductOverviewStructuredData({
@@ -1250,7 +1248,7 @@ export default async function PricingDetailPage({
       path: productCanonicalPath,
       title: pageTitle,
       description: pageDescription,
-      product,
+      product: managed ? product : overview,
       faqs: overviewFaqs,
     });
     const pageCopy = getPricingDetailPageCopy({
@@ -1261,8 +1259,8 @@ export default async function PricingDetailPage({
     });
 
     if (locale === "zh" || locale === "en") {
-      return <ProductCanvasOverview locale={locale} product={product} title={pageTitle} description={pageDescription}
-        basePath={detailBasePath} backLabel={pageCopy.backToPricing} rates={await getCachedPublicExchangeRates()}
+      return <ProductCanvasOverview locale={locale} product={overview} title={pageTitle} description={pageDescription}
+        basePath={detailBasePath} backLabel={pageCopy.backToPricing} rates={rates} fxNow={fxNow}
         contentAttributes={{ "data-content-facts-hash": rendered?.factsHash, "data-content-kind": managed ? "managed" : "fallback",
           "data-content-mode-generation": revision?.modeGeneration, "data-content-version": contentPreview !== undefined ? "preview" : revision?.version || "baseline" }}
         schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
