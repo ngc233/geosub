@@ -1,6 +1,8 @@
 import type { SubscriptionProduct } from "./public-pricing-model.ts";
 import { getDefaultPlanRegions, getPlanStats } from "./public-pricing-model.ts";
-import { getProductOverviewDecisionPlans } from "./pricing-product-overview-copy.ts";
+import { comparableOverview } from "./product-canvas.ts";
+import { comparablePlan } from "./plan-canvas.ts";
+import type { HubRate } from "./price-fx.ts";
 import { getPricingPagePlan } from "./pricing-page-facts.ts";
 import { getPricingPlanPath } from "./pricing-routes.ts";
 import { scoreSearchText, type PublicSearchResult } from "./public-search.ts";
@@ -119,8 +121,10 @@ export function matchChromeSearchCatalog(
 /** Match ProductPlanOverview and PricingDetailPage; no search-only freshness/quality policy. */
 export function minimumSearchPrice(
   product: SubscriptionProduct,
-  planSlug?: string,
-  locale: SiteLocale = "zh",
+  planSlug: string | undefined,
+  locale: SiteLocale,
+  rates: Record<string, HubRate>,
+  fxNow: Date,
 ) {
   let plans;
   if (planSlug) {
@@ -128,9 +132,11 @@ export function minimumSearchPrice(
     const contentPlan =
       plan && getPricingPagePlan(plan, getPricingPlanPath(locale, product.category, product.slug, plan.slug));
     // PricingPlatformView selects the default platform even for locked Plus copy.
-    plans = contentPlan ? [{ ...contentPlan, regions: getDefaultPlanRegions(contentPlan) }] : [];
+    if (!contentPlan) return null;
+    const selected = { ...contentPlan, regions: getDefaultPlanRegions(contentPlan) };
+    plans = [comparablePlan(selected, rates, fxNow)];
   } else {
-    const decisionPlans = getProductOverviewDecisionPlans(product);
+    const decisionPlans = comparableOverview(product, rates, fxNow).plans;
     const monthly = decisionPlans.filter((plan) => plan.billing === "monthly");
     plans = monthly.length ? monthly : decisionPlans;
   }

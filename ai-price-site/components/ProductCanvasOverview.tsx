@@ -22,6 +22,7 @@ export default function ProductCanvasOverview({
   basePath,
   backLabel,
   rates,
+  fxNow,
   contentAttributes,
   schema,
   eligibility,
@@ -36,6 +37,7 @@ export default function ProductCanvasOverview({
   basePath: string;
   backLabel: string;
   rates: Record<string, ExchangeRateSnapshot>;
+  fxNow: Date;
   contentAttributes: Record<string, string | number | undefined>;
   schema: ReactNode;
   eligibility: ReactNode;
@@ -46,7 +48,7 @@ export default function ProductCanvasOverview({
 }) {
   const copy = canvasUiCopy[locale];
   const model = productCanvasModel(product, locale);
-  const date = formatPublicDate(product.updatedAt, new Date(), locale);
+  const date = formatPublicDate(product.updatedAt, fxNow, locale);
   const isManaged = contentAttributes["data-content-kind"] === "managed";
   const heroDescription = description.trim()
     ? description
@@ -77,7 +79,7 @@ export default function ProductCanvasOverview({
           <ProductCanvasPricing
             locale={locale}
             model={model}
-            rates={homepageDisplayRates(rates)}
+            rates={homepageDisplayRates(rates, fxNow)}
             hero={
               <div className="gs-product-intro">
                 <div className="gs-product-identity">

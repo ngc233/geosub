@@ -7,7 +7,9 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as search from "../../../lib/public-search.ts";
 import * as chrome from "../../../lib/public-chrome-search.ts";
-import { PUBLIC_PRICING_NAVIGATION_CACHE_TAG } from "../../../lib/public-pricing-cache.ts";
+import * as pricingFx from "../../../lib/pricing-detail-fx.ts";
+import type { HubRate } from "../../../lib/price-fx.ts";
+import { PUBLIC_EXCHANGE_RATE_CACHE_TAG, PUBLIC_PRICING_NAVIGATION_CACHE_TAG } from "../../../lib/public-pricing-cache.ts";
 import * as labels from "../../../lib/pricing-labels.ts";
 import * as routes from "../../../lib/pricing-routes.ts";
 
@@ -29,6 +31,7 @@ function product(slug: string, name: string, plans: string[] = [], description =
 function handler(production = false) {
   const state = {
     now: 0, fixture: false, fail: false, cacheReads: 0, builds: 0, active: 0, peak: 0,
+    rates: {} as Record<string, HubRate>, batches: [] as string[][],
     price: 12, gate: Promise.resolve(), generationGate: Promise.resolve(), locales: new Set<string>(),
     products: [product("microsoft-365", "Microsoft 365", ["Basic", "Personal", "Family"])],
     after: [] as (() => Promise<void>)[],
@@ -45,14 +48,15 @@ function handler(production = false) {
   const disk = new Map<string, Snapshot>();
   let generation: Promise<string | Snapshot> | undefined;
   function expireTag(tag: string) {
-    if (tag !== PUBLIC_PRICING_NAVIGATION_CACHE_TAG) return;
+    if (![PUBLIC_PRICING_NAVIGATION_CACHE_TAG, PUBLIC_EXCHANGE_RATE_CACHE_TAG].includes(tag)) return;
     generation = undefined;
     disk.clear();
   }
   function unstable_cache(build: () => Promise<string | Snapshot>, keyParts: string[], options: { tags?: string[] }) {
     const [key] = keyParts;
-    if (key === "public-chrome-search-generation-v1") {
+    if (key === "public-chrome-search-generation-v2") {
       assert.ok(options.tags?.includes(PUBLIC_PRICING_NAVIGATION_CACHE_TAG));
+      assert.ok(options.tags?.includes(PUBLIC_EXCHANGE_RATE_CACHE_TAG));
       return async () => {
         const observed = generation ??= build();
         await state.generationGate;
@@ -61,6 +65,7 @@ function handler(production = false) {
     }
     if (key !== "public-chrome-search-index-v3") return build;
     assert.ok(options.tags?.includes(PUBLIC_PRICING_NAVIGATION_CACHE_TAG));
+    assert.ok(options.tags?.includes(PUBLIC_EXCHANGE_RATE_CACHE_TAG));
     const cacheKey = JSON.stringify(keyParts);
     return async () => {
       state.cacheReads++;
@@ -78,7 +83,12 @@ function handler(production = false) {
   }
   const imports: Record<string, unknown> = {
     server: { NextResponse: Response, after: (work: () => Promise<void>) => state.after.push(work) },
-    "public-pricing-cache": { PUBLIC_PRICING_NAVIGATION_CACHE_TAG },
+    "public-pricing-cache": { PUBLIC_PRICING_NAVIGATION_CACHE_TAG, PUBLIC_EXCHANGE_RATE_CACHE_TAG },
+    "pricing-detail-fx": pricingFx,
+    "exchange-rates": { getLatestUsdExchangeRates: async (codes: string[]) => {
+      state.batches.push(codes);
+      return state.rates;
+    } },
     cache: { unstable_cache }, client: { PublishStatus: {}, ProductCategory: {}, Locale: {}, Prisma: { sql: () => "" } },
     prisma: { prisma: db }, "public-search": search, "pricing-labels": labels, "pricing-routes": routes,
     "site-locale": { isPreparedSiteLocale: () => true, normalizeSiteLocale: (value: string) => value },
@@ -94,15 +104,23 @@ function handler(production = false) {
       try {
         await state.gate;
         const product = state.products.find(row => row.slug === slug);
-        return product && { ...product, usd };
+        return product && { ...product, plans: product.plans.map(plan => ({
+          ...plan, billing: "monthly", regions: [
+            { code: "US", country: "US", billingPlatform: "ios", dataQuality: "verified", currencyCode: "USD", localPriceValue: usd, priceUsd: usd },
+            { code: "NG", country: "NG", billingPlatform: "ios", dataQuality: "verified", currencyCode: "NGN", localPriceValue: 3000, priceUsd: 1 },
+          ],
+        })) };
       } finally { state.active--; }
     } },
-    "public-chrome-search": { ...chrome, minimumSearchPrice: (p: ReturnType<typeof product> & { usd: number }, slug?: string) =>
-      ({ usd: p.usd, country: "CA", cycle: "monthly", plan: p.plans.find(plan => plan.slug === slug)?.name || p.name }) },
+    "public-chrome-search": chrome,
   };
   const route = {} as { GET: (request: { nextUrl: URL }) => Promise<Response> };
   runInNewContext(source, {
-    exports: route, crypto: webcrypto, Date: { now: () => state.now }, process: { env: { NODE_ENV: production ? "production" : "test" } },
+    exports: route, crypto: webcrypto, process: { env: { NODE_ENV: production ? "production" : "test" } },
+    Date: class extends Date {
+      constructor() { super(state.now); }
+      static now() { return state.now; }
+    },
     console: { warn() {} }, require: (id: string) => imports[id.split("/").at(-1)!] ?? {},
   });
   const get = (params = "index=1", locale = "zh") =>
@@ -147,6 +165,26 @@ test("publishing a lower price invalidates a fresh, prewarmed search index", asy
   expireTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG);
   assert.equal(await price(), 18.40);
   assert.equal(state.builds, 3); // Initial zh/en warmup, then one fresh zh catalog.
+});
+
+test("FX refresh replaces both cached layers and batches product and plan source currencies once", async () => {
+  const { state, get, expireTag } = handler();
+  state.products.push(product("apple-music", "Apple Music", ["Family"]));
+  const prices = async () => ((await (await get()).json()) as Snapshot["payload"]).entries.map(row => row.minimumUsd);
+  state.price = 19.99;
+  const initial = await prices();
+  assert.equal(initial.length, 6);
+  assert.ok(initial.every(n => n === 19.99));
+  state.rates = { NGN: { rate: 200, fetchedAt: new Date(0).toISOString(), rateDate: "1970-01-01", source: "fixture", isFallback: false } };
+  assert.deepEqual(await prices(), initial);
+  expireTag(PUBLIC_EXCHANGE_RATE_CACHE_TAG);
+  assert.deepEqual(await prices(), initial.map(() => 15));
+  assert.equal(state.batches.length, 2);
+  for (const batch of state.batches) {
+    assert.equal(batch.filter(code => code === "NGN").length, 1);
+    assert.ok(batch.includes("CNY"));
+  }
+  assert.equal(state.builds, 2);
 });
 
 test("a query after publication rechecks a tag read that started before publication", async () => {
