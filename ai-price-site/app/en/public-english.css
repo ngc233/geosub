@@ -33,12 +33,6 @@
   stroke-width: var(--gs-border-width);
   pointer-events: none;
 }
-.gs-public-unified.gs-plan-scope .gs-plan-tax {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .gs-public-unified :is(.gs-home,.gs-country-overview-map,.gs-history-radar-panel,.gs-plan-scope .gs-plan-filters) .gs-segments {
   display: grid;
   grid-template-columns: repeat(var(--gs-count), minmax(max-content, 1fr));
