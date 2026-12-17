@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "./prisma";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "./prisma.ts";
 
 export type AffordabilityLevel =
   | "LOW"
@@ -242,13 +242,19 @@ function mapDetail(row: RawDetailRow): PlanAffordabilityRow {
   };
 }
 
+export type PlanWorkIncome = Pick<PlanAffordabilityRow,
+  "countryCode" | "monthlyIncomeUsd" | "incomeDataYear" | "incomeSource" | "incomeMetricType"
+>;
+
 export function assessAffordabilityQuality({
   rows,
   publishedRegions,
   hasSummary,
   currentYear = new Date().getUTCFullYear(),
 }: {
-  rows: PlanAffordabilityRow[];
+  rows: Pick<PlanAffordabilityRow,
+    "countryCode" | "incomeDataYear" | "monthlyIncomeUsd" | "incomeSharePercent" | "usIncomeSharePercent" | "burdenVsUs"
+  >[];
   publishedRegions: number;
   hasSummary: boolean;
   currentYear?: number;
@@ -300,9 +306,59 @@ export function assessAffordabilityQuality({
   };
 }
 
-// Canvas uses income metrics only. Keep the same quality gate without
-// depending on either the Big Mac join or the full benchmark list.
-async function readAffordability(tx: Prisma.TransactionClient, productSlug: string, planSlug: string, canvas: boolean) {
+// Keep uncovered countries in the denominator. The standard burden snapshot
+// prefers PPP, so it cannot supply Atlas income for market-FX work hours.
+async function readCanvasIncomes(tx: Prisma.TransactionClient, productSlug: string, planSlug: string) {
+  const prices = await tx.$queryRaw<{
+    code: string;
+    price_usd: unknown;
+    monthly_value_usd: unknown;
+    year: number | null;
+    source: string | null;
+  }[]>`
+    WITH published AS (
+      SELECT DISTINCT ON (country.id) country.code, price.price_usd
+      FROM region_prices price
+      JOIN products product ON product.id = price.product_id
+      JOIN plans plan ON plan.id = price.plan_id
+      JOIN countries country ON country.id = price.country_id
+      WHERE product.slug = ${productSlug} AND plan.slug = ${planSlug}
+        AND price.status = 'published' AND price.billing_platform = 'ios'
+        AND price.price_usd IS NOT NULL
+      ORDER BY country.id, price.last_checked_at DESC NULLS LAST, price.updated_at DESC, price.id
+    )
+    SELECT p.code, p.price_usd, income.monthly_value_usd, income.year, income.source
+    FROM published p
+    LEFT JOIN LATERAL (
+      SELECT monthly_value_usd, year, source
+      FROM country_income_metrics
+      WHERE country_code = p.code AND metric_type = 'GNI_ATLAS'
+      ORDER BY year DESC
+      LIMIT 1
+    ) income ON true
+  `;
+
+  // Stored USD is only for the quality checks. planWorkHours uses live table prices.
+  const covered = prices.flatMap(price => {
+    if (!price.year || !price.source?.trim()) return [];
+    const monthlyIncomeUsd = toNumber(price.monthly_value_usd);
+    return [{
+      countryCode: price.code, monthlyIncomeUsd, incomeDataYear: price.year,
+      incomeSource: price.source, incomeMetricType: "GNI_ATLAS",
+      incomeSharePercent: toNumber(price.price_usd) / monthlyIncomeUsd * 100,
+    }];
+  });
+  const usIncomeSharePercent = covered.find(row => row.countryCode === "US")?.incomeSharePercent ?? 0;
+  const rows = covered.map(row => ({
+    ...row, usIncomeSharePercent, burdenVsUs: row.incomeSharePercent / usIncomeSharePercent,
+  }));
+  const quality = assessAffordabilityQuality({
+    rows, publishedRegions: prices.length, hasSummary: covered.length > 0,
+  });
+  return { rows: quality.publishable ? rows : [], quality };
+}
+
+async function readAffordability(tx: Prisma.TransactionClient, productSlug: string, planSlug: string) {
   return Promise.all([
     tx.$queryRaw<RawSummaryRow[]>`
       SELECT *
@@ -311,12 +367,7 @@ async function readAffordability(tx: Prisma.TransactionClient, productSlug: stri
         AND plan_slug = ${planSlug}
       LIMIT 1
     `,
-    canvas ? tx.$queryRaw<RawDetailRow[]>`
-      SELECT *
-      FROM plan_affordability_detail_view
-      WHERE product_slug = ${productSlug} AND plan_slug = ${planSlug}
-      ORDER BY income_share_percent DESC
-    ` : tx.$queryRaw<RawDetailRow[]>`
+    tx.$queryRaw<RawDetailRow[]>`
       SELECT
         affordability.*,
         big_mac.local_price AS big_mac_local_price,
@@ -331,7 +382,7 @@ async function readAffordability(tx: Prisma.TransactionClient, productSlug: stri
         AND affordability.plan_slug = ${planSlug}
       ORDER BY affordability.income_share_percent DESC
     `,
-    canvas ? [] : tx.$queryRaw<RawBigMacRow[]>`
+    tx.$queryRaw<RawBigMacRow[]>`
       SELECT
         country_code,
         country_iso3,
@@ -359,12 +410,15 @@ async function readAffordability(tx: Prisma.TransactionClient, productSlug: stri
 }
 
 export async function getPlanAffordability(productSlug: string, planSlug: string, canvas: boolean) {
-  const [summaryRows, detailRows, bigMacRows, coverageRows] = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Cancel slow statements at the database, scoped to this optional read.
     await tx.$executeRaw`SET LOCAL statement_timeout = '300ms'`;
-    return readAffordability(tx, productSlug, planSlug, canvas);
+    if (canvas) return readCanvasIncomes(tx, productSlug, planSlug);
+    return readAffordability(tx, productSlug, planSlug);
   }, { maxWait: 100, timeout: 400 });
 
+  if (!Array.isArray(result)) return result;
+  const [summaryRows, detailRows, bigMacRows, coverageRows] = result;
   const summary = summaryRows[0] ? mapSummary(summaryRows[0]) : null;
   const mappedRows = detailRows.map(mapDetail);
   const quality = assessAffordabilityQuality({
