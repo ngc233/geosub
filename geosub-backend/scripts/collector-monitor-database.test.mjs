@@ -95,14 +95,32 @@ test('real monitoring SQL observes queue, claim and execution clocks and both ex
     await db.end();
   }
 });
-test('real due-job SQL selects legacy snapshots and both configured game stores within their product scope', {skip:!process.env.DATABASE_URL}, async()=>{
- const url=new URL(process.env.DATABASE_URL);assert.ok(['localhost','127.0.0.1','::1','[::1]'].includes(url.hostname));
- const out=spawnSync('pwsh',['-NoProfile','-File',path.join(import.meta.dirname,'../tests/collector-batch-reliability.ps1')],{encoding:'utf8',env:{...process.env,GEOSUB_TEST_DUE_SQL:'true'}});assert.equal(out.status,0,out.stderr);const sql=JSON.parse(out.stdout.trim());
- const {Client}=req('pg');const db=new Client({connectionString:process.env.DATABASE_URL});await db.connect();
- try {await db.query('BEGIN');await db.query(`CREATE TEMP TABLE products(id text,slug text,name text,category text);
- CREATE TEMP TABLE price_sources(id text,type text,base_url text);
- CREATE TEMP TABLE collector_jobs(id text,product_id text,source_id text,job_type text,schedule text,status text,next_run_at timestamptz,error_count int,last_error text,job_config jsonb,priority int,created_at timestamptz);
- CREATE TEMP TABLE collector_job_runs(id text,job_id text,status text,started_at timestamptz);
+async function withDueJobs(check) {
+  const url = new URL(process.env.DATABASE_URL);
+  assert.ok(['localhost','127.0.0.1','::1','[::1]'].includes(url.hostname));
+  const out = spawnSync('pwsh', ['-NoProfile','-File',path.join(import.meta.dirname,'../tests/collector-batch-reliability.ps1')], {
+    encoding: 'utf8', env: {...process.env, GEOSUB_TEST_DUE_SQL:'true'},
+  });
+  assert.equal(out.status, 0, out.stderr);
+  const sql = JSON.parse(out.stdout.trim());
+  const {Client} = req('pg');
+  const db = new Client({connectionString: url.href});
+  await db.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query(`CREATE TEMP TABLE products(id text,slug text,name text,category text);
+      CREATE TEMP TABLE price_sources(id text,type text,base_url text);
+      CREATE TEMP TABLE collector_jobs(id text,product_id text,source_id text,job_type text,schedule text,status text,
+        next_run_at timestamptz,error_count int,last_error text,job_config jsonb,priority int,created_at timestamptz);
+      CREATE TEMP TABLE collector_job_runs(id text,job_id text,status text,started_at timestamptz);`);
+    await check(db, async () => (await db.query(sql)).rows[0].coalesce.map(job => job.id));
+  } finally {
+    await db.query('ROLLBACK');
+    await db.end();
+  }
+}
+test('real due-job SQL selects legacy snapshots and both configured game stores within their product scope', {skip:!process.env.DATABASE_URL}, () => withDueJobs(async (db, select) => {
+ await db.query(`
  INSERT INTO products VALUES ('p','chatgpt','ChatGPT','ai'),('g','gta-6','GTA 6','game');
  INSERT INTO price_sources VALUES ('s','official_site','https://openai.com/');
  INSERT INTO collector_jobs SELECT n,'p','s',kind,'daily',state,now()-interval '1 hour',0,NULL,config,1,now() FROM (VALUES
@@ -114,10 +132,62 @@ test('real due-job SQL selects legacy snapshots and both configured game stores 
    jsonb_build_object('collector_kind','pricing_page','official_web_source_key',source_key),1,now() FROM (VALUES
    ('ps5','g','playstation-store'),('xbox','g','xbox-store'),('other','g','other-store'),('wrong-product','p','xbox-store')
  ) g(n,product,source_key);`);
- const rows=(await db.query(sql)).rows[0].coalesce;
- assert.deepEqual(rows.map(x=>x.id).sort(),['legacy','ps5','xbox']);
- } finally {await db.query('ROLLBACK');await db.end();}
-});
+ assert.deepEqual((await select()).sort(),['legacy','ps5','xbox']);
+}));
+
+test('overdue work wins both within a product and across a saturated batch', {skip:!process.env.DATABASE_URL}, () => withDueJobs(async (db, select) => {
+  await db.query(`
+    INSERT INTO products SELECT n,n,n,'ai' FROM generate_series(1,12) n;
+    INSERT INTO collector_jobs SELECT 'hot-'||id,id,NULL,'ai_pricing','anomaly_watch','active',now(),0,NULL,
+      '{"collector_kind":"app_store"}',99,now() FROM products;
+    INSERT INTO collector_jobs SELECT name,product,NULL,'ai_pricing','weekly_full',state,due,0,NULL,
+      '{"collector_kind":"app_store"}',priority,created FROM (VALUES
+        ('running','1','active',now()-interval '2 days',100,now()),
+        ('paused','1','paused',now()-interval '2 days',100,now()),
+        ('future','1','active',now()+interval '1 hour',100,now()),
+        ('weekly','1','active',now()-interval '4 hours',50,now()),
+        ('initial','2','active',NULL,10,now()-interval '3 hours'),
+        ('recent','3','active',now()-interval '1 hour',10,now()),
+        ('urgent','4','active',now(),100,now())
+      ) v(name,product,state,due,priority,created);
+    INSERT INTO collector_job_runs VALUES ('r','running','running',now());`);
+  const ids = await select();
+  assert.deepEqual(ids.slice(0,3), ['weekly','initial','urgent']);
+  assert.equal(ids.length,5);
+  assert.ok(ids.slice(3).every(id => /^hot-/.test(id) && !['hot-1','hot-2','hot-4'].includes(id)));
+  // A new wave of priority 99 jobs is eligible every half hour.
+  for (let tick=1; tick<=3; tick++) {
+    await db.query(`UPDATE collector_jobs SET next_run_at=next_run_at-interval '30 minutes' WHERE id='recent'`);
+    assert.equal((await select()).includes('recent'), tick === 3, 'age must exceed two hours');
+  }
+}));
+
+test('one due Web sample gets through a permanent backlog without monopolizing the batch', {skip:!process.env.DATABASE_URL}, () => withDueJobs(async (db, select) => {
+  await db.query(`
+    INSERT INTO products SELECT n,n,n,'ai' FROM generate_series(1,250) n;
+    INSERT INTO collector_jobs SELECT 'hot-'||id,id,NULL,'ai_pricing','daily_light','active',now()-interval '1 day',0,NULL,
+      '{"collector_kind":"app_store"}',100,now() FROM products;
+    INSERT INTO products VALUES ('spotify','spotify','Spotify','streaming'),('apple-music','apple-music','Apple Music','streaming'),
+      ('snapshot','snapshot','Snapshot','streaming');
+    INSERT INTO collector_jobs SELECT id,id,NULL,'streaming_pricing','daily','active',now(),0,NULL,
+      jsonb_build_object('collector_kind','pricing_page','official_web_source_key',id,'automatic_review_rule','sample','interval_hours',12),
+      CASE WHEN id='spotify' THEN 10 ELSE 90 END,now() FROM products WHERE category='streaming';
+    UPDATE collector_jobs SET job_config=job_config-'official_web_source_key', priority=100 WHERE id='snapshot';`);
+  // Advance the fixture's clock in half-hour ticks. The high-priority backlog never drains.
+  const samples = {'apple-music':[],spotify:[]};
+  for (let tick=0; tick<=49; tick++) {
+    const ids = await select();
+    assert.equal(ids.length,5);
+    assert.ok(ids.filter(id => id.startsWith('hot-')).length >= 4);
+    assert.ok(!ids.includes('snapshot'), 'an unconfigured snapshot cannot take the reserved slot');
+    for (const id of ids) if (samples[id]) samples[id].push(tick);
+    await db.query(`UPDATE collector_jobs SET next_run_at = (CASE
+      WHEN NOT (id = ANY($1)) THEN next_run_at
+      WHEN job_type='streaming_pricing' THEN now()+interval '12 hours'
+      ELSE now()+interval '24 hours' END) - interval '30 minutes'`, [ids]);
+  }
+  assert.deepEqual(Object.values(samples).sort((a,b)=>a[0]-b[0]), [[0,24,48],[1,25,49]]);
+}));
 
 test('health report resolves the active rolling release and rejects malformed identity', async()=>{
  const os=await import('node:os');

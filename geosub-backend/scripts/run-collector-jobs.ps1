@@ -136,7 +136,7 @@ function Get-DueJobs {
   }
 
   $jobs = Invoke-PsqlJson @"
-WITH ranked_jobs AS (
+WITH due_jobs AS (
   SELECT
     job.id,
     job.product_id,
@@ -153,16 +153,19 @@ WITH ranked_jobs AS (
     product.category::text AS product_category,
     source.type::text AS source_type,
     source.base_url AS source_url,
-    job.priority,
-    job.created_at,
     COALESCE(job.job_config ->> 'collector_kind', source.type::text, 'unknown') AS collector_kind_key,
+    NOT $forceSql AND job.job_type = 'streaming_pricing'
+      AND job.job_config ->> 'collector_kind' = 'pricing_page'
+      AND job.job_config ->> 'official_web_source_key' = product.slug
+      AND job.job_config ->> 'interval_hours' = '12'
+      AND NULLIF(job.job_config ->> 'automatic_review_rule', '') IS NOT NULL AS stability_sample,
+    -- After the health monitor's two-hour grace period, age outranks priority.
+    -- Never-run jobs age from creation. Explicit forced runs keep the old order.
     ROW_NUMBER() OVER (
-      PARTITION BY
-        job.product_id,
-        COALESCE(job.job_config ->> 'collector_kind', source.type::text, 'unknown'),
-        CASE WHEN product.category = 'game' THEN job.job_config ->> 'official_web_source_key' END
-      ORDER BY job.priority DESC, job.next_run_at NULLS FIRST, job.created_at
-    ) AS product_kind_rank
+      ORDER BY CASE WHEN NOT $forceSql AND COALESCE(job.next_run_at, job.created_at) < NOW() - INTERVAL '2 hours'
+                    THEN COALESCE(job.next_run_at, job.created_at) END NULLS LAST,
+               job.priority DESC, job.next_run_at NULLS FIRST, job.created_at, job.id
+    ) AS due_rank
   FROM collector_jobs job
   JOIN products product ON product.id = job.product_id
   LEFT JOIN price_sources source ON source.id = job.source_id
@@ -199,6 +202,14 @@ WITH ranked_jobs AS (
         AND running_run.status = 'running'
         $currentRunFilterSql
     )
+), ranked_jobs AS (
+  SELECT job.*,
+    ROW_NUMBER() OVER (
+      PARTITION BY job.product_id, job.collector_kind_key,
+        CASE WHEN job.product_category = 'game' THEN job.job_config ->> 'official_web_source_key' END
+      ORDER BY job.due_rank
+    ) AS product_kind_rank
+  FROM due_jobs job
 )
 SELECT COALESCE(json_agg(row_to_json(j)), '[]'::json)
 FROM (
@@ -220,7 +231,9 @@ FROM (
     source_url
   FROM ranked_jobs
   WHERE product_kind_rank = 1
-  ORDER BY priority DESC, next_run_at NULLS FIRST, created_at
+  -- Guarantee one eligible 12h sample after deduplication. All other slots
+  -- follow the same fair order, including when no sample is due.
+  ORDER BY (due_rank = MIN(due_rank) FILTER (WHERE stability_sample) OVER ()) DESC, due_rank
   LIMIT $Limit
 ) j;
 "@
