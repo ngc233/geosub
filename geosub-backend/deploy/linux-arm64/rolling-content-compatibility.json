@@ -181581,6 +181581,20 @@
     {
       "format": 2,
       "from": "965d72381224741798501ab4f1a726e2860ac31fc148e30d19d5c8c3be4627c0",
+      "to": "01a4fdbd9241d47bb7953bc43fe228b408784c51ca902f991b828a560f54d700",
+      "retainedCommit": "6db3c324defad0e475c20de9f3a64cc074760bc7",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "GeoSub 2.50.5 changes only VERSION in the 35 content contract inputs since 2.50.4. All other reader, storage and validation files are byte-identical.",
+      "evidence": "Verified the 2.50.4 fingerprint at 6db3c32. English ChatGPT overview without facts. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "965d72381224741798501ab4f1a726e2860ac31fc148e30d19d5c8c3be4627c0",
       "to": "1a9e0680fda17ed9990538ad0c8e4fbeff0a985a6ddc0e1c4431560c7d116648",
       "retainedCommit": "4579a123546ae76888f29ad6520e38610cbf8b6f",
       "targets": [

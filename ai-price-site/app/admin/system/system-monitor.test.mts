@@ -89,6 +89,16 @@ test("Linux scheduled services record start and completion heartbeats", () => {
   }
 });
 
+test("Linux collector cadence matches the monitor and keeps small serialized batches", () => {
+  const timer = readRepoFile("geosub-backend/deploy/linux-arm64/systemd/geosub-collector-jobs.timer");
+  const wrapper = readRepoFile("geosub-backend/deploy/linux-arm64/run-collector-jobs.sh");
+  const monitor = readProjectFile("lib/system-task-monitor.ts");
+  assert.match(timer, /^OnUnitActiveSec=15min$/m);
+  assert.match(timer, /^RandomizedDelaySec=5min$/m);
+  assert.match(wrapper, /GEOSUB_COLLECTOR_JOB_LIMIT:-5/);
+  assert.match(monitor, /key: "collector_runner",[^}]*cadence: "每 15 分钟",\s*cadenceHours: 0\.25,/);
+});
+
 test("Windows collector task records the same operational heartbeat", () => {
   const wrapper = readRepoFile("geosub-backend/scripts/run-collector-jobs-task.ps1");
   const installer = readRepoFile("geosub-backend/scripts/install-collector-jobs-task.ps1");
