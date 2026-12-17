@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getPublicPricingProduct } from "../lib/pricing-product-store";
 import { minimumSearchPrice } from "../lib/public-chrome-search";
 import { getLatestUsdExchangeRates } from "../lib/exchange-rates";
-import { supportedDisplayCurrencies } from "../lib/display-currency";
+import { getPlanExchangeCurrencies } from "../lib/pricing-detail-fx";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import { getGuideArticleUiCopy } from "../lib/guide-hub-copy";
 import { guidePriceLinks, type GuideLink } from "../lib/guide-presentation";
@@ -13,17 +13,17 @@ async function readRelatedPrices(links: GuideLink[], locale: CanvasLocale) {
   const candidates = guidePriceLinks(links, locale as "zh" | "en");
   if (!candidates.length) return null;
   try {
-    const [products, snapshots] = await Promise.all([
-      Promise.all(candidates.map((link) => getPublicPricingProduct(link.productSlug, locale))),
-      getLatestUsdExchangeRates(supportedDisplayCurrencies),
-    ]);
+    const products = await Promise.all(candidates.map(link => getPublicPricingProduct(link.productSlug, locale)));
+    const currencies = getPlanExchangeCurrencies(products.flatMap(product => product?.plans ?? []));
+    const snapshots = await getLatestUsdExchangeRates(currencies);
+    const fxNow = new Date();
     const rows = candidates.flatMap((link, i) => {
       const product = products[i];
-      const price = product && minimumSearchPrice(product, link.planSlug);
+      const price = product && minimumSearchPrice(product, link.planSlug, locale, snapshots, fxNow);
       return price ? [{ link, price }] : [];
     });
     if (!rows.length) return null;
-    const rates = homepageDisplayRates(snapshots);
+    const rates = homepageDisplayRates(snapshots, fxNow);
     return { rows, rates };
   } catch (error) {
     console.error("guide_related_prices_unavailable", error instanceof Error ? "Error" : typeof error);

@@ -32,7 +32,9 @@ import {
   type PreparedSiteLocale,
 } from "../../../lib/site-locale";
 import { prisma } from "../../../lib/prisma";
-import { PUBLIC_PRICING_NAVIGATION_CACHE_TAG } from "../../../lib/public-pricing-cache";
+import { getLatestUsdExchangeRates } from "../../../lib/exchange-rates";
+import { getPlanExchangeCurrencies } from "../../../lib/pricing-detail-fx";
+import { PUBLIC_EXCHANGE_RATE_CACHE_TAG, PUBLIC_PRICING_NAVIGATION_CACHE_TAG } from "../../../lib/public-pricing-cache";
 import { getPlanEditorialIndexingStatus } from "../../../lib/product-editorial-content";
 import { getActiveSearchAliases } from "../../../lib/search-aliases";
 import { fictionalHomepageSource, isHomepageFixtureEnabled } from "../../../lib/test-fixtures/homepage";
@@ -291,6 +293,9 @@ async function buildChromeSearchIndexUncached(
       pricingProducts.push(result.value);
     }
   }
+  const currencies = getPlanExchangeCurrencies(pricingProducts.flatMap(({ detail }) => detail?.plans ?? []));
+  const rates = await getLatestUsdExchangeRates(currencies);
+  const fxNow = new Date();
   const planLabel = (productName: string, plan: string) =>
     locale === "zh" ? getChinesePlanDisplayName(productName, plan) : plan;
 
@@ -301,7 +306,7 @@ async function buildChromeSearchIndexUncached(
     if (!detail) continue;
     const aliases = [...getProductSearchAliases(product.slug), ...(productAliasesById.get(product.id) || [])];
     const productTerms = [...aliases, product.name, product.slug, product.provider || ""].filter(Boolean);
-    const prodMin = minimumSearchPrice(detail, undefined, pricingLocale);
+    const prodMin = minimumSearchPrice(detail, undefined, pricingLocale, rates, fxNow);
     if (prodMin) {
       seenProductSlugs.add(product.slug);
       entries.push({
@@ -322,7 +327,7 @@ async function buildChromeSearchIndexUncached(
       getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
     );
     for (const plan of searchablePlans) {
-      const planMin = minimumSearchPrice(detail, plan.slug, pricingLocale);
+      const planMin = minimumSearchPrice(detail, plan.slug, pricingLocale, rates, fxNow);
       if (!planMin) continue;
       const resultTitle = getPlanResultTitle(product.name, plan.name);
       const title = planLabel(detail.name, planMin.plan);
@@ -487,10 +492,11 @@ type Snapshot = { payload: ChromeSearchIndexPayload; freshUntil: number; generat
 type IndexSlot = Omit<Snapshot, "payload"> & { payload?: ChromeSearchIndexPayload; refreshing?: Promise<ChromeSearchIndexPayload> };
 const indexSlots = new Map<CanvasLocale, IndexSlot>();
 const builds = new Map<string, Promise<Snapshot>>();
+const searchIndexTags = [PUBLIC_PRICING_NAVIGATION_CACHE_TAG, PUBLIC_EXCHANGE_RATE_CACHE_TAG];
 const getSearchIndexGeneration = unstable_cache(
   async () => crypto.randomUUID(),
-  ["public-chrome-search-generation-v1"],
-  { revalidate: false, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
+  ["public-chrome-search-generation-v2"],
+  { revalidate: false, tags: searchIndexTags },
 );
 let generationRead: Promise<string> | undefined;
 let buildQueue = Promise.resolve();
@@ -515,14 +521,14 @@ function getCachedChromeSearchIndex(locale: CanvasLocale, generation: string) {
   // Keep one disk entry per locale. The reader checks its generation before reuse.
   return unstable_cache(
     () => rebuild(locale, generation),
-    ["public-chrome-search-index-v3", "snapshot-v2", locale],
-    { revalidate: 300, tags: [PUBLIC_PRICING_NAVIGATION_CACHE_TAG] },
+    ["public-chrome-search-index-v3", "snapshot-v3", locale],
+    { revalidate: 300, tags: searchIndexTags },
   )();
 }
 
 async function loadChromeSearchIndex(locale: CanvasLocale): Promise<ChromeSearchIndexPayload> {
   if (isHomepageFixtureEnabled()) return buildChromeSearchIndexUncached(locale);
-  // An explicit pricing publication invalidates even a fresh in-process snapshot.
+  // A price publication or FX refresh invalidates even a fresh in-process snapshot.
   // Waiters may share the next read, which starts after their request arrived.
   if (generationRead) await generationRead;
   generationRead ??= getSearchIndexGeneration().finally(() => { generationRead = undefined; });

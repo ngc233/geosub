@@ -3,9 +3,21 @@ import { getPlanTabLabel } from "./pricing-labels.ts";
 import { getCanvasPlanDisplayName } from "./homepage-display.ts";
 import { getProductEditorialContent } from "./product-editorial-content.ts";
 import { getPricingPlanPath } from "./pricing-routes.ts";
+import { comparablePlan } from "./plan-canvas.ts";
+import type { HubRate } from "./price-fx.ts";
 import { productSaving } from "./product-canvas-order.ts";
 import type { SubscriptionProduct } from "./public-pricing-model.ts";
 import type { CanvasLocale } from "./canvas-ui-copy.ts";
+
+// Pick the platform and current tiers before filtering FX. An unavailable
+// source must not promote a different platform or a legacy subscription.
+// comparablePlan uses convertLocalToUsd and ranks the unrounded results.
+export function comparableOverview(product: SubscriptionProduct, rates: Record<string, HubRate>, fxNow: Date): SubscriptionProduct {
+  const plans = getProductOverviewDecisionPlans(product)
+    .map(plan => comparablePlan(plan, rates, fxNow))
+    .filter(plan => plan.regions.length > 0);
+  return { ...product, plans };
+}
 
 /** D5 is a projection of the existing overview scope, not a second price reader.
  * Each column retains its own billing/platform scope. A missing US price never

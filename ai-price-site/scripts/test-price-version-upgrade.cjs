@@ -34,7 +34,7 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "5cf2b9182a47e2387717a0817b322a6c40e2da02404262732ffe312665cda82c"
+    "candidate": "e41912c3ca3b79e2c4e514443ca675be608e73d30f8f0efafc53243d84f0a610"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
@@ -46,7 +46,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/ProductCanvasOverview.tsx": {
     "retained": null,
-    "candidate": "2e3f830018907cf4a08bb07e80cc8bca34f983d5f57c61cf153da0c8c27ccb4a"
+    "candidate": "19eedaa787ee11a0f866ed8ddf7f9e249ef1b57d96782be4e7b253822277b28b"
   },
   "ai-price-site/components/ProductCanvasPricing.tsx": {
     "retained": null,
@@ -54,7 +54,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/product-canvas.ts": {
     "retained": null,
-    "candidate": "def71531671b6bb2ebf1a5504336fdf13707001f37212688abad1ad94249aeef"
+    "candidate": "8c531518c56d1d5f2265bf94fe5881b08db71a1eb8080afb064694f167983e53"
   },
   "ai-price-site/lib/product-canvas-order.ts": {
     "retained": null,
@@ -161,7 +161,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "73a730b792c0cf75b62dc560524fae2cb4308d31355ee9353028f6f366eb29aa", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "965d72381224741798501ab4f1a726e2860ac31fc148e30d19d5c8c3be4627c0", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {
