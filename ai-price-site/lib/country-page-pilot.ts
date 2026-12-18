@@ -350,7 +350,15 @@ export function getCountryPagePilotLanguageAlternates(
 }
 
 // Claims about current prices follow the monthly iOS rows rendered in the table.
-export function getCountryPageCopy(pilot: CountryPagePilot, locale: CountryPagePilotLocale, plans: Pick<ProductPlan, "name" | "slug">[]) {
+export function getCountryPageCopy(
+  pilot: CountryPagePilot,
+  locale: CountryPagePilotLocale,
+  plans: (Pick<ProductPlan, "name" | "slug"> & { usdReference?: string })[],
+) {
+  const example = plans.find(plan => plan.usdReference);
+  const description = pilot.description[locale] + (!example ? "" : locale === "zh"
+    ? `${example.name} 月费折合约 ${example.usdReference}。`
+    : ` ${example.name} is about ${example.usdReference}/month.`);
   if (pilot.productSlug === "claude" && pilot.countryCode === "KR") {
     const oldPlans = [
       { slug: "max-5x", name: "Max 5x" },
@@ -360,7 +368,7 @@ export function getCountryPageCopy(pilot: CountryPagePilot, locale: CountryPageP
       .filter((oldPlan) => !plans.some((plan) => plan.slug === oldPlan.slug))
       .map((oldPlan) => oldPlan.name);
     return {
-      description: pilot.description[locale],
+      description,
       decisionSummary: pilot.decisionSummary[locale],
       currentPriceNote: missingNames.length === 0
         ? undefined
@@ -370,13 +378,15 @@ export function getCountryPageCopy(pilot: CountryPagePilot, locale: CountryPageP
     };
   }
   if (pilot.productSlug !== "chatgpt" || plans.length === 0) {
-    return { description: pilot.description[locale], decisionSummary: pilot.decisionSummary[locale] };
+    return { description, decisionSummary: pilot.decisionSummary[locale] };
   }
   const names = plans.map((plan) => plan.name).join(locale === "zh" ? "、" : ", ");
+  const prices = plans.map(plan => plan.usdReference ? `${plan.name} ≈${plan.usdReference}` : plan.name)
+    .join(locale === "zh" ? "、" : ", ");
   return {
     description: locale === "zh"
-      ? `比较${pilot.countryName.zh} App Store 当前已发布的 ${plans.length} 档月付套餐（${names}）及本币价格。`
-      : `Compare ${plans.length} published monthly App Store plans in ${pilot.countryName.en}: ${names}, with local prices.`,
+      ? `比较${pilot.countryName.zh} App Store 当前已发布的 ${plans.length} 档月付套餐（${prices}）及本币价格。`
+      : `Compare ${plans.length} published monthly App Store plans in ${pilot.countryName.en}: ${prices}, with local prices.`,
     decisionSummary: locale === "zh"
       ? `下表包含 ${plans.length} 档月付套餐：${names}。${pilot.decisionSummary.zh}`
       : `The table contains ${plans.length} monthly plans: ${names}. ${pilot.decisionSummary.en}`,
