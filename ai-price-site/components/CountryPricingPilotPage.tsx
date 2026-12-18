@@ -1,3 +1,13 @@
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { supportedDisplayCurrencies } from "../lib/display-currency";
+import { planFxRows } from "../lib/plan-canvas";
+import { getPlanExchangeCurrencies } from "../lib/pricing-detail-fx";
+import { isFreshPriceRate } from "../lib/price-fx";
+import {
+  PUBLIC_EXCHANGE_RATE_CACHE_TAG,
+  PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS,
+} from "../lib/public-pricing-cache";
 import { getCountryPricingPlans } from "../lib/pricing-page-facts";
 import PurchaseEligibilityNote from "./PurchaseEligibilityNote";
 import type { Metadata } from "next";
@@ -46,6 +56,7 @@ function getCopy(locale: CountryPagePilotLocale) {
         plan: "套餐",
         localPrice: "本币价格",
         usdReference: "美元参考",
+        conversionUnavailable: "暂无法折算",
         checked: "价格采集",
         trust: "可信状态",
         verified: "已核验",
@@ -83,6 +94,7 @@ function getCopy(locale: CountryPagePilotLocale) {
         plan: "Plan",
         localPrice: "Local price",
         usdReference: "USD reference",
+        conversionUnavailable: "Conversion unavailable",
         checked: "Collected",
         trust: "Trust",
         verified: "Reviewed",
@@ -149,21 +161,47 @@ function getTaxConfidenceLabel(
   return labels[value || "unknown"];
 }
 
+// Match PricingDetailPage's cache key and callback. Only raw quotes are
+// cached across requests, as they can age past 18 hours before the next read.
+const getCachedPublicExchangeRates = unstable_cache(
+  (currencies: readonly string[] = supportedDisplayCurrencies) => getLatestUsdExchangeRates(currencies),
+  [PUBLIC_EXCHANGE_RATE_CACHE_TAG],
+  { revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS, tags: [PUBLIC_EXCHANGE_RATE_CACHE_TAG] },
+);
+
+const getPilotSnapshot = cache(async (
+  slug: string, country: string, locale: CountryPagePilotLocale, category: ProductCategory,
+) => {
+  const pilot = getCountryPagePilot(slug, country, category);
+  if (!pilot) return null;
+  const product = await getPricingDetailProduct(slug, locale);
+  if (!product || product.category !== category) return null;
+
+  const eligiblePlans = getCountryPricingPlans(product.plans, pilot.countryCode);
+  if (!eligiblePlans.length) return null;
+  const exchangeRates = await getCachedPublicExchangeRates(getPlanExchangeCurrencies(eligiblePlans));
+  const fxNow = new Date();
+  const plans = eligiblePlans.map((plan) => {
+    const { comparable, pending } = planFxRows(plan, exchangeRates, fxNow);
+    // The eligible target is in exactly one partition, even without a quote.
+    const isTarget = (row: { code: string }) => row.code.toUpperCase() === pilot.countryCode;
+    const region = comparable.regions.find(isTarget) ?? pending.find(isTarget)!;
+    const usdReference = region.priceUsd === null ? undefined : formatUsd(region.priceUsd);
+    return { name: plan.name, slug: plan.slug, comparable, region, usdReference };
+  });
+  const pageCopy = getCountryPageCopy(pilot, locale, plans);
+  return { pilot, product, eligiblePlans, plans, pageCopy, exchangeRates, fxNow };
+});
+
 export async function getCountryPricingPilotMetadata({
   params,
   locale,
   category,
 }: CountryPricingPilotPageOptions): Promise<Metadata> {
   const { slug, country } = await params;
-  const pilot = getCountryPagePilot(slug, country, category);
-  if (!pilot) return {};
-
-  const product = await getPricingDetailProduct(slug, locale);
-  if (!product || product.category !== category) return {};
-  const plans = getCountryPricingPlans(product.plans, pilot.countryCode);
-  if (!plans.length) return {};
-  const pageCopy = getCountryPageCopy(pilot, locale, plans);
-
+  const snapshot = await getPilotSnapshot(slug, country, locale, category);
+  if (!snapshot) return {};
+  const { pilot, pageCopy } = snapshot;
   const path = getCountryPagePilotPath(pilot, locale);
   const indexApproved = isCountryPagePilotIndexApproved(pilot);
   const languages = getCountryPagePilotLanguageAlternates(pilot);
@@ -184,39 +222,25 @@ export default async function CountryPricingPilotPage({
   category,
 }: CountryPricingPilotPageOptions) {
   const { slug, country } = await params;
-  const pilot = getCountryPagePilot(slug, country, category);
-  if (!pilot) notFound();
-
-  const product = await getPricingDetailProduct(slug, locale);
-  if (!product || product.category !== category) notFound();
-
-  const plans = getCountryPricingPlans(product.plans, pilot.countryCode);
-  if (plans.length === 0) notFound();
-
+  const snapshot = await getPilotSnapshot(slug, country, locale, category);
+  if (!snapshot) notFound();
+  const { pilot, product, eligiblePlans, plans, pageCopy, exchangeRates, fxNow } = snapshot;
   const copy = getCopy(locale);
-  const pageCopy = getCountryPageCopy(pilot, locale, plans);
   const categoryPath = getCategoryPath(category);
   const productPath = `/${locale}/${categoryPath}/${product.slug}`;
   const latestCheckedAt = plans
-    .map((plan) => plan.region?.lastCheckedAt)
+    .map((plan) => plan.region.lastCheckedAt)
     .filter((value): value is string => Boolean(value))
     .sort()
     .at(-1);
-  const currencyCodes = [
-    ...new Set(
-      plans
-        .map((plan) => plan.region?.currencyCode)
-        .filter((value): value is string => Boolean(value)),
-    ),
-  ];
-  const exchangeRates = await getLatestUsdExchangeRates(currencyCodes);
-  const primaryRegion = plans[0].region!;
+  const primaryRegion = plans[0].region;
   const currencyCode = primaryRegion.currencyCode;
   const exchangeRate = currencyCode ? exchangeRates[currencyCode] : undefined;
+  const freshRate = isFreshPriceRate(exchangeRate, fxNow);
   const sourceLabel = [
     ...new Set(
       plans
-        .map((plan) => plan.region?.sourceName)
+        .map((plan) => plan.region.sourceName)
         .filter((value): value is string => Boolean(value)),
     ),
   ].join(" + ") || "App Store";
@@ -273,7 +297,7 @@ export default async function CountryPricingPilotPage({
             <p className={cn("mt-4 max-w-3xl text-base leading-8 text-zinc-600 dark:text-zinc-300", "gs-product-country-lead")}>
               {pageCopy.description}
             </p>
-            <PurchaseEligibilityNote locale={locale} productSlug={product.slug} plans={plans} />
+            <PurchaseEligibilityNote locale={locale} productSlug={product.slug} plans={eligiblePlans} />
           </div>
         </div>
       </header>
@@ -302,17 +326,19 @@ export default async function CountryPricingPilotPage({
         <div className={cn("border-t border-zinc-200 py-6 sm:border-l sm:border-t-0 sm:px-6 xl:border-l-0 xl:border-r dark:border-zinc-800 dark:xl:border-zinc-800", "gs-product-country-summary-item")}>
           <div className={cn("text-xs font-bold text-zinc-500 dark:text-zinc-400", "gs-product-country-summary-label")}>{copy.fx}</div>
           {exchangeRate &&
+          exchangeRate.source && exchangeRate.rateDate && exchangeRate.fetchedAt &&
+          Date.parse(exchangeRate.fetchedAt) <= fxNow.getTime() &&
           !exchangeRate.isFallback &&
           !exchangeRate.isExpired &&
-          exchangeRate.rate > 0 &&
+          Number.isFinite(exchangeRate.rate) && exchangeRate.rate > 0 &&
           currencyCode ? (
             <>
               <div className={cn("mt-2 font-black text-zinc-950 dark:text-white", "gs-product-country-summary-value")}>
                 1 USD = {formatRate(exchangeRate.rate, locale)} {currencyCode}
               </div>
               <div className={cn("mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400", "gs-product-country-meta")}>
-                {exchangeRate.rateDate || primaryRegion.fxRateDate || "-"}
-                {exchangeRate.isStale ? ` · ${copy.fxStale}` : ""}
+                {exchangeRate.rateDate}
+                {!freshRate ? ` · ${copy.fxStale}` : ""}
               </div>
             </>
           ) : (
@@ -416,15 +442,15 @@ export default async function CountryPricingPilotPage({
             </thead>
             <tbody className={cn("divide-y divide-zinc-200 dark:divide-zinc-800", undefined)}>
               {plans.map((plan) => {
-                const region = plan.region!;
+                const { region, comparable } = plan;
                 const planPath = `${productPath}/${plan.slug}`;
-                const usRegion = plan.regions.find(
+                const usRegion = comparable.regions.find(
                   (candidate) => candidate.code.toUpperCase() === "US",
                 );
-                const usDifference = usRegion && usRegion.priceUsd > 0
+                const usDifference = region.priceUsd !== null && usRegion && usRegion.priceUsd > 0
                   ? Math.round(((region.priceUsd - usRegion.priceUsd) / usRegion.priceUsd) * 100)
                   : null;
-                const nearbyRegions = getNearbyRegions(plan, pilot.countryCode);
+                const nearbyRegions = getNearbyRegions(comparable, pilot.countryCode);
                 return (
                   <tr key={plan.slug} data-gs-motion-row={chineseCanvas ? "" : undefined} className={cn("bg-white dark:bg-zinc-950", undefined)}>
                     <td data-gs-motion-row={chineseCanvas ? "" : undefined} className={cn("px-5 py-4 font-bold text-zinc-950 dark:text-white", "gs-product-country-plan")}>
@@ -436,17 +462,27 @@ export default async function CountryPricingPilotPage({
                         data-gs-number={chineseCanvas ? "" : undefined}
                         data-gs-price-cycle={chineseCanvas && region.localPrice.includes("/") ? "true" : undefined}
                       >{chineseCanvas ? renderLocalPrice(region.localPrice) : region.localPrice}</div>
-                      <div className={cn("mt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400", "gs-product-country-meta")}>
-                        {copy.globalRank} {region.rank}/{plan.regions.length}
-                      </div>
+                      {region.priceUsd !== null && (
+                        <div className={cn("mt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400", "gs-product-country-meta")}>
+                          {copy.globalRank} {region.rank}/{comparable.regions.length}
+                        </div>
+                      )}
                     </td>
                     <td data-gs-motion-row={chineseCanvas ? "" : undefined} className={cn("px-5 py-4 text-zinc-600 dark:text-zinc-300", "gs-product-country-usd")}>
-                      <div className={chineseCanvas ? "gs-product-country-number" : undefined} data-gs-number={chineseCanvas ? "" : undefined}>{formatUsd(region.priceUsd)}</div>
-                      <div className={cn("mt-1 text-xs text-zinc-500 dark:text-zinc-400", "gs-product-country-meta")}>
-                        {usDifference === null
-                          ? copy.noUsReference
-                          : `${copy.versusUs} ${usDifference > 0 ? "+" : ""}${usDifference}%`}
-                      </div>
+                      {plan.usdReference ? (
+                        <div className={chineseCanvas ? "gs-product-country-number" : undefined} data-gs-number={chineseCanvas ? "" : undefined}>
+                          {plan.usdReference}
+                        </div>
+                      ) : (
+                        <div className="gs-product-country-meta">{copy.conversionUnavailable}</div>
+                      )}
+                      {(!usRegion || usDifference !== null) && (
+                        <div className={cn("mt-1 text-xs text-zinc-500 dark:text-zinc-400", "gs-product-country-meta")}>
+                          {usDifference === null
+                            ? copy.noUsReference
+                            : `${copy.versusUs} ${usDifference > 0 ? "+" : ""}${usDifference}%`}
+                        </div>
+                      )}
                       {nearbyRegions.length > 0 ? (
                         <div className={cn("mt-1 max-w-60 text-xs leading-5 text-zinc-500 dark:text-zinc-400", "gs-product-country-meta")}>
                           {copy.nearby} · {nearbyRegions

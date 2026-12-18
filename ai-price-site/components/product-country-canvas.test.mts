@@ -9,6 +9,9 @@ import ts from "typescript";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { SubscriptionProduct, ProductPlan, RegionPrice } from "../lib/public-pricing-model.ts";
+import { PUBLIC_EXCHANGE_RATE_CACHE_TAG, PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS } from "../lib/public-pricing-cache.ts";
+import { planFxRows } from "../lib/plan-canvas.ts";
+import { getPlanExchangeCurrencies } from "../lib/pricing-detail-fx.ts";
 import { countryPagePilots } from "../lib/country-page-pilot.ts";
 
 // Handwritten fictional boundary prices, never inserted into a DB or exposed by
@@ -18,6 +21,7 @@ const source = resolve(import.meta.dirname, "CountryPricingPilotPage.tsx");
 const localPrice = "KRW 9,999,999,999.99 / 月";
 function region(code: string, priceUsd: number): RegionPrice {
   return { rank: 99, code, country: code === "US" ? "美国" : "韩国", priceUsd,
+    localPriceValue: code === "US" ? priceUsd : priceUsd * 1234.5,
     localPrice: code === "US" ? "$5.00 / 月" : localPrice, currencyCode: code === "US" ? "USD" : "KRW",
     tax: "虚构测试税务说明", taxConfidence: "unknown", billingPlatform: "ios", dataQuality: "verified",
     lastCheckedAt: "2026-11-17", fxRateDate: "2026-11-16", sourceName: "虚构测试来源" };
@@ -27,9 +31,9 @@ function product(): SubscriptionProduct {
   return { slug: "claude", name: "虚构测试产品", brand: "Fixture", category: "ai", description: "只用于测试", defaultPlan: "max-5x", updatedAt: "2026-11-17",
     officialUrl: "https://example.invalid/fictional-official", plans: [plan("max-5x"), plan("max-20x")] };
 }
-type Rate = { rate: number; rateDate: string; isFallback?: boolean; isExpired?: boolean; isStale?: boolean };
-const fresh: Rate = { rate: 1234.5, rateDate: "2026-11-17", isFallback: false, isExpired: false, isStale: false };
-type Options = { product?: SubscriptionProduct | null; rate?: Rate | null; slug?: string; country?: string; locale?: "zh" | "en" };
+type Rate = { rate: number; rateDate: string; source: string; fetchedAt: string; isFallback: boolean; isExpired?: boolean; isStale?: boolean };
+const fresh: Rate = { rate: 1234.5, source: "fixture", fetchedAt: new Date().toISOString(), rateDate: "2026-11-17", isFallback: false, isExpired: false, isStale: false };
+type Options = { product?: SubscriptionProduct | null; rate?: Rate | null; rates?: Record<string, Rate>; slug?: string; country?: string; locale?: "zh" | "en" };
 async function execute(options: Options = {}) {
   const value = options.product === undefined ? product() : options.product;
   const rate = options.rate === undefined ? fresh : options.rate;
@@ -41,10 +45,25 @@ async function execute(options: Options = {}) {
     const mod = { exports: {} as Record<string, unknown> }; modules.set(file, mod);
     const code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
     vm.runInNewContext(code, { exports: mod.exports, module: mod, Intl, URL, Date, process, require: (name: string) => {
+      if (name === "next/cache") return { unstable_cache: (read: unknown, keys: string[], options: { tags: string[]; revalidate: number }) => {
+        assert.deepEqual([...keys], [PUBLIC_EXCHANGE_RATE_CACHE_TAG]);
+        assert.deepEqual([...options.tags], [PUBLIC_EXCHANGE_RATE_CACHE_TAG]);
+        assert.equal(options.revalidate, PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS);
+        return read;
+      } };
+      if (name === "react") return { ...require("react"), cache: (read: (...args: string[]) => unknown) => {
+        const request = new Map<string, unknown>();
+        return (...args: string[]) => {
+          assert.ok(args.every(key => typeof key === "string"));
+          const key = JSON.stringify(args);
+          if (!request.has(key)) request.set(key, read(...args));
+          return request.get(key);
+        };
+      } };
       if (name === "next/link") return tag("a");
       if (name === "next/navigation") return { notFound: () => { throw new Error("NEXT_NOT_FOUND"); } };
       if (name.endsWith("/pricing-detail-adapter")) return { getPricingDetailProduct: async (...args: unknown[]) => { calls.push({ reader: "product", args }); return value; } };
-      if (name.endsWith("/exchange-rates")) return { getLatestUsdExchangeRates: async (...args: unknown[]) => { calls.push({ reader: "rates", args }); return rate ? { KRW: rate } : {}; } };
+      if (name.endsWith("/exchange-rates")) return { getLatestUsdExchangeRates: async (...args: unknown[]) => { calls.push({ reader: "rates", args }); return options.rates ?? (rate ? { KRW: rate } : {}); } };
       if (name === "./BrandIcon") return () => null;
       if (name.startsWith(".")) {
         const base = resolve(dirname(file), name);
@@ -83,7 +102,7 @@ test("product-country preserves historical evidence and long fictional current p
   for (const index of [1, 4]) { assert.equal(allLinks[index].rel, "noopener noreferrer"); assert.equal(allLinks[index].target, "_blank"); }
   assert.match(result.html, /data-track-event="click_related_plan"/);
   assert.match(result.html, /data-track-placement="country_page_price_table"/);
-  assert.deepEqual(JSON.parse(JSON.stringify(result.calls.filter(c => c.reader === "rates").map(c => c.args))), [[["KRW"]]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.calls.filter(c => c.reader === "rates").map(c => c.args))), [[getPlanExchangeCurrencies(product().plans)]]);
 });
 
 test("other pilots keep active event display and current source fallback", async () => {
@@ -141,6 +160,99 @@ test("no US reference and unusable FX retain existing truthful fallbacks", async
   assert.match(text(stale.html), /1 USD = 1,234\.5 KRW/);
   assert.match(text(stale.html), /汇率快照已超过 18 小时，等待下一轮同步/);
 });
+
+test("the pilot and plan page share one unrounded FX basis for PHP, metadata and neighbours", async () => {
+  const p = philippines();
+  const quotes = { PHP: { ...fresh, rate: 64.148 }, PLN: { ...fresh, rate: 4 }, CAD: { ...fresh, rate: 1.4 } };
+  const before = await execute({ ...p, rates: { ...quotes, PHP: { ...fresh, rate: 64.036 } } });
+  assert.match(text(before.html), /\$15\.60/);
+  assert.match(text(before.html), /全球价格位次 3\/4/);
+
+  const expected = planFxRows(p.product.plans[0], quotes, new Date()).comparable.regions;
+  assert.equal(expected[1].priceUsd, 999 / 64.148);
+  for (const locale of ["zh", "en"] as const) {
+    const { html, metadata, calls } = await execute({ ...p, rates: quotes, locale });
+    const body = text(html);
+    assert.equal(calls.filter(c => c.reader === "product").length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.find(c => c.reader === "rates")?.args)), [getPlanExchangeCurrencies(p.product.plans)]);
+    assert.equal(calls.filter(c => c.reader === "rates").length, 1);
+    assert.match(String(metadata.description), /Plus.*\$15\.57/);
+    assert.ok(body.includes(String(metadata.description)));
+    assert.match(body, /PHP 999/);
+    assert.match(body, /(?:全球价格位次|Global price position) 2\/4/);
+    assert.match(body, /(?:对比美国|Versus the US) -22%/);
+    assert.match(body, /波兰 \$15\.00 · 加拿大 \$15\.58/);
+    assert.doesNotMatch(body, /\$15\.60|\$0\.01/);
+  }
+  assert.equal(p.product.plans[0].regions[0].priceUsd, 15.60);
+});
+
+test("one batched snapshot covers all pilot plans and excludes unpriced rows from the summary", async () => {
+  const p = philippines();
+  const plus = p.product.plans[0];
+  const pro = { ...plus, name: "ChatGPT Pro", slug: "pro", regions: [
+    { ...plus.regions[0], currencyCode: "EUR", localPriceValue: 100, localPrice: "EUR 100/月", priceUsd: 111.11 },
+    { ...region("NO", 50), currencyCode: "NOK", localPriceValue: 500, localPrice: "NOK 500/月" },
+  ] };
+  p.product.plans.push(pro);
+  const { html, metadata, calls } = await execute({ ...p, rates: { PHP: { ...fresh, rate: 64.148 } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.filter(c => c.reader === "rates").map(c => c.args))), [[getPlanExchangeCurrencies(p.product.plans)]]);
+  assert.match(String(metadata.description), /Plus ≈\$15\.57、ChatGPT Pro）/);
+  assert.match(text(html), /EUR 100.*暂无法折算/);
+  assert.doesNotMatch(text(html), /\$111\.11/);
+});
+
+test("cached quotes remain usable at exactly 18 hours and expire one millisecond later", async t => {
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const rates = { PHP: { ...fresh, rate: 64.148, fetchedAt: new Date(now - 18 * 3_600_000).toISOString() } };
+  const valid = await execute({ ...philippines(), rates });
+  assert.match(String(valid.metadata.description), /\$15\.57/);
+  assert.match(text(valid.html), /全球价格位次 1\/2/);
+  t.mock.timers.tick(1);
+  const expired = await execute({ ...philippines(), rates });
+  assert.doesNotMatch(String(expired.metadata.description), /\$/);
+  assert.match(text(expired.html), /超过 18 小时[\s\S]*暂无法折算/);
+  assert.doesNotMatch(text(expired.html), /全球价格位次|\$15\.(57|60)/);
+});
+
+test("a missing or aged PHP rate retains the local amount without stored USD or a rank", async () => {
+  for (const age of [null, 19]) {
+    const rates: Record<string, Rate> = age === null ? {} : { PHP: { ...fresh, rate: 64.148, fetchedAt: new Date(Date.now() - age * 3600000).toISOString() } };
+    for (const locale of ["zh", "en"] as const) {
+      const { html, metadata } = await execute({ ...philippines(), rates, locale });
+      const body = text(html);
+      assert.match(body, /PHP 999/);
+      assert.match(body, age ? /超过 18 小时|over 18 hours/ : /当前没有可安全展示|No exchange-rate snapshot/);
+      assert.match(body, /暂无法折算|Conversion unavailable/);
+      assert.doesNotMatch(body, /全球价格位次|Global price position|相邻价位|Nearby price points|对比美国|Versus the US|\$15\.60/);
+      assert.doesNotMatch(String(metadata.description), /\$/);
+    }
+  }
+});
+
+test("missing US baseline suppresses only the percentage when the target has a fresh rate", async () => {
+  const p = philippines();
+  p.product.plans[0].regions = p.product.plans[0].regions.filter(r => r.code !== "US");
+  const { html } = await execute({ ...p, rates: { PHP: { ...fresh, rate: 64.148 }, CAD: { ...fresh, rate: 1.4 } } });
+  assert.match(text(html), /全球价格位次 1\/2/);
+  assert.match(text(html), /暂无同套餐美国参考价/);
+  assert.match(text(html), /相邻价位 · 加拿大 \$15\.58/);
+});
+
+function philippines() {
+  const p = product();
+  p.slug = "chatgpt";
+  p.plans = [{ slug: "plus", name: "ChatGPT Plus", billing: "monthly", regions: [
+    { ...region("PH", 15.60), country: "菲律宾", currencyCode: "PHP", localPriceValue: 999, localPrice: "PHP 999/月" },
+    { ...region("US", 19.99), localPrice: "$19.99/月" },
+    { ...region("CA", 16), country: "加拿大", currencyCode: "CAD", localPriceValue: 21.81, localPrice: "CAD 21.81/月" },
+    { ...region("PL", 18), country: "波兰", currencyCode: "PLN", localPriceValue: 60, localPrice: "PLN 60/月" },
+    { ...region("GB", 0.01), country: "英国", currencyCode: "GBP", localPriceValue: 1, localPrice: "GBP 1/月" },
+  ] }];
+  return { product: p, slug: p.slug, country: "philippines" };
+}
+
 
 test("nonmonthly and non-iOS rows cannot leak into the table or create extra plan links", async () => {
   const p = product();
