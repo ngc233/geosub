@@ -60,7 +60,7 @@ WITH candidate AS (
           AND CASE a.purchasable_status
             WHEN 'unavailable' THEN a.proof->>'availability' IN ('https://schema.org/OutOfStock','https://schema.org/Discontinued','https://schema.org/SoldOut')
             ELSE a.proof->>'eligibility'='None' AND (a.proof->>'availability')<>''
-              AND a.proof->'public_offer'=to_jsonb(a.public_price) AND a.proof->'list'=to_jsonb(a.public_price) END
+              AND (a.proof->'public_offer'=to_jsonb(a.public_price) OR a.proof->'public_offer'='null'::jsonb) AND a.proof->'list'=to_jsonb(a.public_price) END
       END
       AND (a.purchasable_status='unavailable' OR (
           a.public_price>0 AND a.currency=a.expected_currency AND a.currency=v.currency

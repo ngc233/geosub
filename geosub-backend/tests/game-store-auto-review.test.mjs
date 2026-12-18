@@ -19,13 +19,13 @@ test("official game review uses current evidence, human baselines and atomic sys
   const actor = randomUUID();
   sql.push(`INSERT INTO admin_users(id,email,password_hash) VALUES ('${actor}','${actor}@test.invalid','disabled');`);
   let counter = 0;
-  function capture(name, {platform="xbox", price=568, mode="regular_due", mutate, age} = {}) {
+  function capture(name, {platform="xbox", price, mode="regular_due", mutate, age} = {}) {
     const fixture = sample(platform);
     const target = fixture.target;
     const offer = structuredClone(fixture.result);
-    if (offer.purchasable_status === "available") {
+    if (price !== undefined && offer.purchasable_status === "available") {
       offer.public_price = offer.base_price = price.toFixed(2);
-      if (platform === "xbox") Object.assign(offer.proof,{list:price, public_offer:price, msrp:price});
+      if (target.platform === "xbox") Object.assign(offer.proof,{list:price, public_offer:price, msrp:price});
       else Object.assign(offer.proof,{public_minor:price*100, base_minor:price*100});
     }
     mutate?.(offer);
@@ -37,7 +37,7 @@ test("official game review uses current evidence, human baselines and atomic sys
         jsonb_build_object('target_id',t.id,'source_key',j.job_config->>'official_web_source_key','game_run_mode','${mode}',
           'game_offer',${sqlText(JSON.stringify(offer))}::jsonb || jsonb_build_object('observed_at',${stamp}))
       FROM game_offer_targets t JOIN game_offer_jobs b ON b.target_id=t.id JOIN collector_jobs j ON j.id=b.job_id
-      JOIN products p ON p.id=t.product_id WHERE p.slug='gta-6' AND t.market='HK' AND t.store_product_id=${sqlText(target.store_product_id)};`);
+      JOIN products p ON p.id=t.product_id WHERE p.slug='gta-6' AND t.market=${sqlText(target.market)} AND t.store_product_id=${sqlText(target.store_product_id)};`);
     return {name,id};
   }
   function apply(run) {
@@ -78,6 +78,7 @@ test("official game review uses current evidence, human baselines and atomic sys
     ["wrong market",{mutate:o=>{o.proof.market="US";}}], ["missing proof",{mutate:o=>{delete o.proof;}}],
     ["not a public purchase",{mutate:o=>{o.proof.eligibility="Subscriber";}}],
     ["conflicting public price",{mutate:o=>{o.proof.public_offer=38;}}],
+    ["missing Xbox offer key",{mutate:o=>{delete o.proof.public_offer;}}],
     ["expired sale",{mutate:o=>{o.public_promotion=true; o.promo_ends_at=new Date(Date.now()-60000).toISOString();}}],
     ["sale without end",{mutate:o=>{o.public_promotion=true;}}],
     ["unavailable transition",{mutate:o=>{for(const k of ["currency","base_price","public_price","public_promotion"]) delete o[k];o.purchasable_status="unavailable";}}],
@@ -117,6 +118,29 @@ test("official game review uses current evidence, human baselines and atomic sys
       RAISE EXCEPTION 'Expansion accepted a missing human audit';
     END $gate$;`,"ROLLBACK TO missing_anchor;",expand);
   check("SELECT count(*)=12 FROM collector_jobs j JOIN game_offer_jobs b ON j.id=b.job_id WHERE j.status='active'","separate expansion accepts human-anchored renewals");
+  const us = {platform:"xbox-us-standard"};
+  const firstUS = capture("US Xbox cannot reuse the HK human baseline",us);
+  check(`SELECT j.status='active' AND t.market='US' AND a.currency='USD' AND a.public_price=79.99
+    AND r.raw_payload#>'{game_offer,proof,public_offer}'='null'::jsonb
+    FROM game_offer_attempts a JOIN game_offer_targets t ON t.id=a.target_id
+    JOIN collector_jobs j ON j.id=a.job_id JOIN collector_job_runs r ON r.id=a.run_id
+    WHERE a.run_id='${firstUS.id}'`,"active US Xbox first observation has explicit JSON null");
+  apply(firstUS); state(firstUS,"pending",0); human(firstUS,"approved");
+  const renewedUS = capture("US Xbox explicit null with its own human baseline",us);
+  apply(renewedUS); state(renewedUS,"approved",1);
+  check(`SELECT s.status='fresh' AND s.market='US' AND s.currency='USD' AND s.price->>'public_price'='79.99'
+    AND s.verified_at=a.observed_at AND r.raw_payload#>'{game_offer,proof,public_offer}'='null'::jsonb
+    FROM game_offer_public_state s JOIN game_offer_attempts a ON a.target_id=s.id
+    JOIN collector_job_runs r ON r.id=a.run_id WHERE a.run_id='${renewedUS.id}'`,"fresh US Xbox renewal");
+  check(`SELECT actor_id IS NULL AND action='approved' AND new_value->>'rule'='gta6-official-buyout-v1'
+    AND new_value->>'human_baseline_run_id'='${firstUS.id}'
+    FROM audit_logs WHERE target_type='game_offer_attempt' AND target_id='${renewedUS.id}'`,"US Xbox system audit references its own human baseline");
+  for (const [name,mutate] of [
+    ["US Xbox missing offer key",o=>{delete o.proof.public_offer;}],
+    ["US Xbox conflicting offer",o=>{o.proof.public_offer=38;}]
+  ]) {
+    const r=capture(name,{...us,mutate}); apply(r); state(r,"pending",0);
+  }
   const unavailable = capture("first unavailable upgrade",{platform:"upgrade"});
   apply(unavailable); state(unavailable,"pending",0); human(unavailable,"approved");
   const stillUnavailable = capture("independently verified unavailable upgrade",{platform:"upgrade"});

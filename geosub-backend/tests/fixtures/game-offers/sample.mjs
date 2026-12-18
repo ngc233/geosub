@@ -6,13 +6,13 @@ export const xboxId = "9NP019G7NZXT";
 export function sample(name, edit = () => {}, locale) {
   const data = JSON.parse(readFileSync(new URL("./" + name + ".json", import.meta.url)));
   edit(data);
-  const isXbox = name === "xbox";
-  const target = {platform:isXbox ? "xbox" : "ps5", market:"HK", expected_currency:"HKD",
+  const isXbox = name.startsWith("xbox");
+  const target = data.target ?? {platform:isXbox ? "xbox" : "ps5", market:"HK", expected_currency:"HKD",
     offer_type:name === "upgrade" ? "upgrade" : "full_game",
     store_product_id:isXbox ? xboxId.toLowerCase() : (name === "upgrade" ? "EP1004-PPSA01547_00-ULTEDTIONUPGRADE" : "EP1004-PPSA01547_00-GTAVISTANDARD001")};
   let html;
   if (isXbox) {
-    target.store_url = "https://www.xbox.com/" + (locale || "zh-HK") + "/games/store/grand-theft-auto-vi/" + target.store_product_id;
+    target.store_url ??= "https://www.xbox.com/" + (locale || "zh-HK") + "/games/store/grand-theft-auto-vi/" + target.store_product_id;
     html = '<script type="application/ld+json">' + JSON.stringify(data.structured) + '</script><script>window.__PRELOADED_STATE__ = ' +
       JSON.stringify(data.state) + ';</script>';
   } else {

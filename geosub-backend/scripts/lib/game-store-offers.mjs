@@ -129,15 +129,28 @@ function parsePlayStation(scripts, target, observedAt) {
     observed_currency:p.currencyCode, public_minor:p.discountedValue, base_minor:p.basePriceValue}};
 }
 function xboxStructuredOffer(scripts, target, id) {
-  const linked = scripts.filter(s => /application\/ld\+json/i.test(s.attributes))
-    .flatMap(s => JSON.parse(s.text)["@graph"] || [])
-    .filter(n => [n["@type"]].flat().includes("Product") && n.url &&
-      new URL(n.url).pathname.split("/").filter(Boolean).at(-1)?.toUpperCase() === id);
-  requireEvidence(linked.length === 1 && linked[0].offers?.["@type"] === "Offer",
-    "missing_evidence", "Missing matching Xbox public offer");
-  checkStoreUrl(linked[0].url, target);
-  checkStoreUrl(linked[0].offers.url, target);
-  return linked[0].offers;
+  const graph = scripts.filter(s => /application\/ld\+json/i.test(s.attributes))
+    .flatMap(s => JSON.parse(s.text)["@graph"] || []);
+  const nodes = type => graph.filter(n => [n["@type"]].flat().includes(type));
+  const pages = nodes("WebPage");
+  for (const page of pages) checkStoreUrl(page.url, target);
+  const products = nodes("Product");
+  const linked = products.filter(n => n.url &&
+    new URL(n.url).pathname.split("/").filter(Boolean).at(-1)?.toUpperCase() === id);
+  requireEvidence(!products.length || linked.length, "sku_mismatch", "Unexpected Xbox structured product");
+  requireEvidence(linked.length <= 1, "parse_ambiguous", "Multiple Xbox structured products");
+  const product = linked[0];
+  if (product) checkStoreUrl(product.url, target);
+  // US pages may only identify the WebPage. Never treat a malformed Offer as absent.
+  if (product?.offers === undefined) {
+    requireEvidence(product || pages.length, "missing_evidence", "Missing Xbox structured product URL");
+    requireEvidence(!nodes("Offer").length && !graph.some(n => n.offers !== undefined),
+      "parse_ambiguous", "Unmatched Xbox offer");
+    return null;
+  }
+  requireEvidence(product.offers?.["@type"] === "Offer", "parse_ambiguous", "Invalid Xbox offer");
+  checkStoreUrl(product.offers.url, target);
+  return product.offers;
 }
 function parseXbox(scripts, target, observedAt) {
   const source = scripts.find(s => /^\s*window\.__PRELOADED_STATE__\s*=/.test(s.text));
@@ -151,36 +164,41 @@ function parseXbox(scripts, target, observedAt) {
   const product = products?.productSummaries?.[id];
   requireEvidence(product?.productId === id, "sku_mismatch", "Target Xbox product missing");
   const skuId = product.preferredSkuId, sku = products.skuSummaries?.[id]?.[skuId];
-  requireEvidence(sku?.productId === id && sku.skuId === skuId, "sku_mismatch", "Preferred Xbox SKU missing");
+  requireEvidence(typeof skuId === "string" && skuId && sku?.productId === id && sku.skuId === skuId,
+    "sku_mismatch", "Preferred Xbox SKU missing");
   requireEvidence(product.productKind === (target.offer_type === "full_game" ? "Game" : "Durable") &&
     sku.isGamesWithGoldSku === false, "parse_ambiguous", "Unexpected Xbox product or entitlement");
   const offers = products.availabilitySummaries?.[id]?.[skuId];
   const ld = xboxStructuredOffer(scripts, target, id);
   const unavailable = ["https://schema.org/OutOfStock", "https://schema.org/Discontinued", "https://schema.org/SoldOut"];
-  if (unavailable.includes(ld.availability) && offers && Object.keys(offers).length > 0 &&
+  if (unavailable.includes(ld?.availability) && offers && Object.keys(offers).length > 0 &&
       Object.values(offers).every(item => Array.isArray(item.actions) && !item.actions.includes("Purchase"))) {
     return {purchasable_status:"unavailable", proof:{product_id:product.productId, sku:skuId, market, availability:ld.availability}};
   }
-  requireEvidence(offers && Object.keys(offers).length, "missing_evidence", "Missing Xbox availability");
+  const purchases = Object.entries(offers ?? {}).filter(([, item]) =>
+    Array.isArray(item.actions) && item.actions.includes("Purchase"));
+  requireEvidence(purchases.length, "missing_evidence", "Missing Xbox purchase item");
   const publicItems = [];
-  for (const [key, item] of Object.entries(offers)) {
-    if (!item.actions?.includes("Purchase")) continue;
+  for (const [key, item] of purchases) {
     const price = item.price;
     requireEvidence(item.productId === id && item.skuId === skuId && item.availabilityId === key &&
       price?.skuId === skuId && price.availabilityId === key, "sku_mismatch", "Mismatched Xbox availability");
     requireEvidence(price.eligibilityInfo?.eligibility && typeof price.hasXPriceOffer === "boolean" &&
-      price.availabilityActions?.includes("Purchase"), "parse_ambiguous", "Missing Xbox purchase eligibility");
+      Array.isArray(price.availabilityActions) && price.availabilityActions.includes("Purchase"),
+      "parse_ambiguous", "Missing Xbox purchase eligibility");
     if (price.eligibilityInfo.eligibility === "None" && price.eligibilityInfo.type === "Unknown" && !price.hasXPriceOffer) publicItems.push(item);
   }
   requireEvidence(publicItems.length === 1, "parse_ambiguous", "Expected one unrestricted Xbox purchase item");
   const {price, availabilityId} = publicItems[0];
   const fields = priceFields(target, price.currency, price.msrp, price.listPrice, price.endDateUtc, observedAt);
-  requireEvidence(ld.priceCurrency === fields.currency && typeof ld.price === "number" && ld.price === price.listPrice &&
-    ld.availability === "https://schema.org/InStock", "parse_ambiguous", "Public offer disagrees with storefront availability");
+  if (ld) {
+    requireEvidence(ld.priceCurrency === fields.currency && typeof ld.price === "number" && ld.price === price.listPrice &&
+      ld.availability === "https://schema.org/InStock", "parse_ambiguous", "Public offer disagrees with storefront availability");
+  }
   return {purchasable_status:"available", ...fields, included_in_subscription:Array.isArray(product.includedWithPassesProductIds)
     ? product.includedWithPassesProductIds.length > 0 : null,
     proof:{product_id:product.productId, sku:skuId, availability:availabilityId, market, eligibility:price.eligibilityInfo.eligibility,
-      observed_currency:price.currency, list:price.listPrice, msrp:price.msrp, public_offer:ld.price}};
+      observed_currency:price.currency, list:price.listPrice, msrp:price.msrp, public_offer:ld?.price ?? null}};
 }
 export function parseGameStorePage(target, finalUrl, html, observedAt = new Date().toISOString()) {
   try {
