@@ -17,11 +17,9 @@ GeoSub 的 SEO 目标是让完整、可信、具有独立搜索价值的页面�
 ## 2. 当前索引边界
 
 - 站点已准备并可访问多种语言。
-- 当前主动允许索引和进入 sitemap 的语言仅为中文 `zh` 与英文 `en`。
-- 其他语言保持可访问、可跟随，但在内容、本地货币、税费、搜索意图和套餐覆盖门槛达标前不得主动推广。
-- 扩大索引语言必须修改统一策略并通过 SEO 检查，不能只在单页解除 `noindex`。
-
-代码事实来源：`ai-price-site/lib/seo-indexing-policy.ts`。
+- 全站默认主动允许索引和进入 sitemap 的语言仅为中文 `zh` 与英文 `en`。其他语言的公开页面默认保持 `noindex, follow`，不进入 sitemap。
+- 其他语言须满足内容、本地货币、税费、搜索意图和套餐覆盖门槛，经产品负责人明确批准并通过 SEO 检查后，才可按规范路径分批放行。 [REQ]
+- 对上述例外，统一策略层（`ai-price-site/lib/seo-indexing-policy.ts` 与 `ai-price-site/lib/product-seo-indexing-policy.ts`）须精确匹配静态白名单中的规范路径并核验运行时资格。不得按语言、产品或路径前缀扩大例外，严禁单页绕过统一策略解除 `noindex`。 [BND]
 
 ## 3. URL 与 canonical
 
@@ -33,8 +31,8 @@ GeoSub 的 SEO 目标是让完整、可信、具有独立搜索价值的页面�
 
 ## 4. hreflang
 
-- hreflang 只指向真实存在、内容可访问的语言版本。
-- 语言可访问不等于允许索引；robots 政策仍由语言和页面质量共同决定。
+- 每个规范路径按第 2 节的统一策略逐一判定等价语言页。`hreflang` 只在真实存在、内容可访问且当前允许索引的等价页面之间双向对称互指。
+- 未放行或运行时退回 `noindex` 的语言页不输出 `hreflang` 语言组。对应的 `zh`、`en` 页须同步移除该语言项，保留其余可索引版本之间的互指。
 - 新语言上线必须同时验证 HTML `lang`、方向、默认币种、canonical 和所有互指语言。
 
 ## 5. robots 与 sitemap
@@ -199,3 +197,28 @@ SEO 相关变更至少通过：
 - 按 [PRODUCT.md](PRODUCT.md) 与 [本政策第 1 节](#1-原则) 的单一事实来源原则，取消该路径在事实层跳过默认计费平台过滤的特判。每个套餐先用 `getDefaultPlanRegions` 选取单一默认计费平台的地区数据，首屏统计、套餐切换键帽、地区价格表、价格分布图、购买力工时及 `Dataset`、`FAQPage` 结构化数据均使用该套餐的同一份数据。 [REQ]
 - 不得将 V8 登记为任一版本统计显著胜出或实验验收成功。保留原 URL、自引用 canonical、hreflang 和 robots `index, follow`，不改变 sitemap 预算、套餐推广名单或其他产品的模板边界。 [BND]
 - `UI-04A` 仅登记政策，不改前台实现。代码切换、统计恢复、回退指纹配对及实验文档归档由后续独立 PR `UI-04B` 执行。生产生效时间以实际发布回执为准。本次不授权生产数据库写入、自动合并 PR、生产部署或提交 IndexNow。 [BND]
+
+## 2026-12-18 繁体中文（台湾向）首批六款 AI 套餐按路径白名单开放索引
+
+依据[产品负责人当期批准记录](APPROVALS.md#2026-12-18-繁体中文台湾向首批六款-ai-套餐按路径白名单开放索引)，台湾市场首批 `zh-tw` 静态白名单仅限以下六个规范路径。 [REQ]
+
+1. `/zh-tw/ai-pricing/chatgpt/go`
+2. `/zh-tw/ai-pricing/chatgpt/plus`
+3. `/zh-tw/ai-pricing/claude/pro`
+4. `/zh-tw/ai-pricing/gemini/pro`
+5. `/zh-tw/ai-pricing/perplexity/pro`
+6. `/zh-tw/ai-pricing/perplexity/max`
+
+在既有质量门禁和套餐推广规则下，统一策略层须逐页核验以下全部条件。 [REQ]
+
+1. 规范路径精确命中当前静态白名单。
+2. 产品与套餐均为 `PUBLISHED`。
+3. 套餐编辑状态 `indexingStatus` 非 `legacy`。
+4. 独立的 `zh-tw` 文案符合台湾用户的搜索意图，并与共享编辑字段（`summary`、`bestFor`、`difference`、`availabilityNote`）一并通过审核。
+5. 该套餐在页面采用的单一默认计费平台上有已发布、有效且未过期的台湾（`TW`）正式标价记录。不得以其他平台的记录补缺，也不得以汇率折算值冒充台湾标价。
+
+- 全部条件满足时，该页使用 `index, follow` 和自引用 canonical，纳入 `sitemap.xml`，并与可索引的等价 `zh-CN`、`en-US` 页面双向互指。 [REQ]
+- 任一条件不满足时，该页自动退回 `noindex, follow`，同步移出 `sitemap.xml`。`zh-tw` 页不输出 `hreflang` 语言组，`zh`、`en` 页同步移除 `zh-TW` 项。其余 `/zh-tw/` 页面不在本批放行范围内。 [BND]
+- `sitemap-lkg` 快照校验、发布后检查脚本 `post-deploy-check.sh` 与采集刷新路径 `collection-revalidation` 须读取同一份静态白名单，按同一运行时口径核验路径。名单收缩或页面失去资格后，含已撤地址的旧 LKG 快照不得回放。 [REQ]
+- 上线后分别在 Google 和 Bing 独立观察 14～28 天，逐页记录收录情况、台湾地区的展示次数与点击次数，以及对应 `/zh/` 页面相对上线前的流量变化。若发现 canonical 错误、价格证据失效或简中页面流量异常受损，提交收缩或清空静态白名单的变更即可回退。 [REQ]
+- 本批不整体开放 `/zh-tw/`，不新增数据库表或后台管理开关。Sitemap 预算仍为全站 `500` 条、产品概览与套餐合计 `300` 条。PR-1 仅登记政策，代码与测试留待 PR-2。 [BND]
