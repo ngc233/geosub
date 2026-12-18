@@ -1,0 +1,89 @@
+{
+  "target": {
+    "platform": "xbox",
+    "market": "US",
+    "expected_currency": "USD",
+    "offer_type": "full_game",
+    "store_product_id": "9np019g7nzxt",
+    "store_url": "https://www.xbox.com/en-US/games/store/grand-theft-auto-vi/9np019g7nzxt"
+  },
+  "state": {
+    "appContext": {
+      "marketInfo": {
+        "market": "US",
+        "locale": "en-US"
+      }
+    },
+    "user": {
+      "isSignedIn": false
+    },
+    "core2": {
+      "products": {
+        "productSummaries": {
+          "9NP019G7NZXT": {
+            "productId": "9NP019G7NZXT",
+            "productKind": "Game",
+            "preferredSkuId": "0010",
+            "includedWithPassesProductIds": []
+          }
+        },
+        "skuSummaries": {
+          "9NP019G7NZXT": {
+            "0010": {
+              "skuId": "0010",
+              "productId": "9NP019G7NZXT",
+              "isGamesWithGoldSku": false
+            }
+          }
+        },
+        "availabilitySummaries": {
+          "9NP019G7NZXT": {
+            "0010": {
+              "9PL0QPHCKFX5": {
+                "actions": [
+                  "Details",
+                  "Purchase",
+                  "Browse",
+                  "Curate",
+                  "Redeem"
+                ],
+                "availabilityId": "9PL0QPHCKFX5",
+                "productId": "9NP019G7NZXT",
+                "skuId": "0010",
+                "price": {
+                  "skuId": "0010",
+                  "availabilityId": "9PL0QPHCKFX5",
+                  "availabilityActions": [
+                    "Details",
+                    "Purchase",
+                    "Browse",
+                    "Curate",
+                    "Redeem"
+                  ],
+                  "endDateUtc": "12/30/9998 00:00:00",
+                  "hasXPriceOffer": false,
+                  "listPrice": 79.99,
+                  "msrp": 79.99,
+                  "currency": "USD",
+                  "eligibilityInfo": {
+                    "eligibility": "None",
+                    "type": "Unknown"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "structured": {
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "url": "https://www.xbox.com/en-US/games/store/grand-theft-auto-vi/9np019g7nzxt"
+      }
+    ]
+  },
+  "source_sha256": "58aab1ac78e8598a23a18b6643a0cdb111344e26778fc78ac29a4d7a80b34660"
+}

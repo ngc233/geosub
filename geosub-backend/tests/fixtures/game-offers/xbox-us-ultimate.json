@@ -1,0 +1,89 @@
+{
+  "target": {
+    "platform": "xbox",
+    "market": "US",
+    "expected_currency": "USD",
+    "offer_type": "full_game",
+    "store_product_id": "9pn8dw2wtff8",
+    "store_url": "https://www.xbox.com/en-US/games/store/grand-theft-auto-vi-ultimate-edition/9pn8dw2wtff8"
+  },
+  "state": {
+    "appContext": {
+      "marketInfo": {
+        "market": "US",
+        "locale": "en-US"
+      }
+    },
+    "user": {
+      "isSignedIn": false
+    },
+    "core2": {
+      "products": {
+        "productSummaries": {
+          "9PN8DW2WTFF8": {
+            "productId": "9PN8DW2WTFF8",
+            "productKind": "Game",
+            "preferredSkuId": "0010",
+            "includedWithPassesProductIds": []
+          }
+        },
+        "skuSummaries": {
+          "9PN8DW2WTFF8": {
+            "0010": {
+              "skuId": "0010",
+              "productId": "9PN8DW2WTFF8",
+              "isGamesWithGoldSku": false
+            }
+          }
+        },
+        "availabilitySummaries": {
+          "9PN8DW2WTFF8": {
+            "0010": {
+              "9ZQGLDD4PDPS": {
+                "actions": [
+                  "Details",
+                  "Purchase",
+                  "Browse",
+                  "Curate",
+                  "Redeem"
+                ],
+                "availabilityId": "9ZQGLDD4PDPS",
+                "productId": "9PN8DW2WTFF8",
+                "skuId": "0010",
+                "price": {
+                  "skuId": "0010",
+                  "availabilityId": "9ZQGLDD4PDPS",
+                  "availabilityActions": [
+                    "Details",
+                    "Purchase",
+                    "Browse",
+                    "Curate",
+                    "Redeem"
+                  ],
+                  "endDateUtc": "12/30/9998 00:00:00",
+                  "hasXPriceOffer": false,
+                  "listPrice": 99.99,
+                  "msrp": 99.99,
+                  "currency": "USD",
+                  "eligibilityInfo": {
+                    "eligibility": "None",
+                    "type": "Unknown"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "structured": {
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "url": "https://www.xbox.com/en-US/games/store/grand-theft-auto-vi-ultimate-edition/9pn8dw2wtff8"
+      }
+    ]
+  },
+  "source_sha256": "0817d79dc5d1337b64f19c09221283a449891650073e61f9d8d7d925167d6a45"
+}

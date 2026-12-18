@@ -24,6 +24,64 @@ test("anonymous Hong Kong standard editions have their own public buyout price a
     assert.equal(result.proof.product_id.toLowerCase(), target.store_product_id.toLowerCase());
   }
 });
+test("anonymous US Xbox pages without an Offer require one exact public buyout for each edition", () => {
+  for (const [edition, id, price] of [["standard","9NP019G7NZXT","79.99"],["ultimate","9PN8DW2WTFF8","99.99"]]) {
+    const {result} = sample("xbox-us-" + edition);
+    assert.equal(result.purchasable_status, "available");
+    assert.equal(result.currency, "USD");
+    assert.equal(result.public_price, price);
+    assert.equal(result.proof.product_id, id);
+    assert.equal(result.proof.sku, "0010");
+    assert.equal(result.proof.market, "US");
+    assert.equal(result.proof.list, Number(price));
+    assert.equal(result.proof.public_offer, null);
+  }
+});
+test("Xbox without an Offer still requires an anonymous, exact and unrestricted purchase", () => {
+  for (const [reason, edit] of [
+    ["missing_evidence", d => { d.state.user.isSignedIn = true; }],
+    ["region_mismatch", d => { d.state.appContext.marketInfo.market = "HK"; }],
+    ["region_mismatch", d => { const page = d.structured["@graph"][0]; page.url = page.url.replace("en-US","zh-HK"); }],
+    ["sku_mismatch", d => { const page = d.structured["@graph"][0]; page.url = page.url.replace("9np019g7nzxt","9pn8dw2wtff8"); }],
+    ["sku_mismatch", d => { d.state.core2.products.productSummaries[xboxId].preferredSkuId = "0000"; }],
+    ["sku_mismatch", d => { xboxItem(d).price.availabilityId = "unrelated"; }],
+    ["parse_ambiguous", d => { d.state.core2.products.productSummaries[xboxId].productKind = "Durable"; }],
+    ["parse_ambiguous", d => { d.state.core2.products.skuSummaries[xboxId]["0010"].isGamesWithGoldSku = true; }],
+    ["parse_ambiguous", d => { xboxItem(d).price.eligibilityInfo.eligibility = "Subscription"; }],
+    ["parse_ambiguous", d => { xboxItem(d).price.eligibilityInfo.type = "Member"; }],
+    ["parse_ambiguous", d => { xboxItem(d).price.hasXPriceOffer = true; }],
+    ["parse_ambiguous", d => { xboxItem(d).price.availabilityActions = ["Browse"]; }],
+    ["currency_mismatch", d => { xboxItem(d).price.currency = "HKD"; }],
+    ["missing_evidence", d => { delete xboxItem(d).price.listPrice; }],
+    ["missing_evidence", d => { xboxItem(d).actions = ["Browse"]; }],
+    ["missing_evidence", d => { xboxItem(d).actions = "NotPurchase"; }],
+    ["parse_ambiguous", d => { d.structured["@graph"].push({"@type":"Offer",price:1}); }],
+    ["missing_evidence", d => { d.structured["@graph"] = []; }]
+  ]) {
+    const {result} = sample("xbox-us-standard", edit);
+    assert.equal(result.failure_reason, reason, String(edit));
+    assert.equal(result.public_price, undefined);
+    assert.equal(result.purchasable_status, undefined);
+  }
+});
+test("Xbox Product URLs, offers and stock declarations cannot be bypassed as absent evidence", () => {
+  const offer = edit => sample("xbox", d => edit(d.structured["@graph"][0], xboxItem(d))).result;
+  assert.equal(sample("xbox").result.proof.public_offer, 568);
+  assert.equal(offer(p => { delete p.offers; }).proof.public_offer, null);
+  assert.equal(offer(p => { p.url = p.url.replace("zh-HK","en-US"); }).failure_reason, "region_mismatch");
+  assert.equal(offer(p => { p.offers.url = p.url.replace("zh-HK","en-US"); }).failure_reason, "region_mismatch");
+  assert.equal(offer(p => { p.offers.priceCurrency = "USD"; }).failure_reason, "parse_ambiguous");
+  assert.equal(offer(p => { p.offers = null; }).failure_reason, "parse_ambiguous");
+  assert.equal(offer(p => { p.offers["@type"] = "AggregateOffer"; }).failure_reason, "parse_ambiguous");
+  const soldOut = p => { p.offers.availability = "https://schema.org/OutOfStock"; };
+  assert.equal(offer(soldOut).failure_reason, "parse_ambiguous");
+  assert.equal(offer((p,item) => { item.actions = []; }).failure_reason, "missing_evidence");
+  const unavailable = offer((p,item) => { soldOut(p); item.actions = []; });
+  assert.equal(unavailable.purchasable_status, "unavailable");
+  assert.equal(unavailable.public_price, undefined);
+  const duplicate = sample("xbox", d => { d.structured["@graph"].push(d.structured["@graph"][0]); });
+  assert.equal(duplicate.result.failure_reason, "parse_ambiguous");
+});
 test("Xbox edition, upgrade and other add-on prices are present but isolated", () => {
   const {result} = sample("xbox", d => {
     const offers = Object.values(d.state.core2.products.availabilitySummaries).flatMap(s=>Object.values(s).flatMap(Object.values));
@@ -71,12 +129,14 @@ test("subscription access, targeted discounts and membership never become a publ
   assert.equal(sample("ps5",d=>{psCart(d).price.isTiedToSubscription=true;}).result.failure_reason,"parse_ambiguous");
 });
 test("duplicate unrestricted Xbox offers fail closed and elapsed promo prices do not enter review", () => {
-  const duplicate=sample("xbox",d=>{
+  const duplicateItem=d=>{
     const item=structuredClone(xboxItem(d));
     item.availabilityId=item.price.availabilityId="duplicate";
     d.state.core2.products.availabilitySummaries[xboxId][item.skuId].duplicate=item;
-  });
-  assert.equal(duplicate.result.failure_reason,"parse_ambiguous");
+  };
+  for (const name of ["xbox","xbox-us-standard"]) {
+    assert.equal(sample(name,duplicateItem).result.failure_reason,"parse_ambiguous");
+  }
   const elapsed=sample("ps5",d=>{
     const p=psCart(d).price;p.discountedValue=50000;p.endTime=at;
   });
@@ -98,14 +158,16 @@ test("PS membership buyout is optional detail and an expired or subscription-onl
   }
 });
 test("HTTP rejects wrong-market redirects before making another request", async () => {
-  const {target}=sample("xbox");
-  let count=0;
-  const result=await collectGameOffer(target,{request:async()=>{
-    count++;
-    return Response.redirect(target.store_url.replace("zh-HK","en-US"),302);
-  }});
-  assert.equal(result.failure_reason,"region_mismatch");
-  assert.equal(count,1);
+  for (const [name, from, to] of [["xbox","zh-HK","en-US"],["xbox-us-standard","en-US","zh-HK"]]) {
+    const {target} = sample(name);
+    let count = 0;
+    const result = await collectGameOffer(target, {request:async () => {
+      count++;
+      return Response.redirect(target.store_url.replace(from, to), 302);
+    }});
+    assert.equal(result.failure_reason, "region_mismatch");
+    assert.equal(count, 1);
+  }
 });
 test("HTTP transport handles both a real response shape and a transient failure", async () => {
   const {target,html}=sample("ps5");
