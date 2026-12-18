@@ -1,4 +1,5 @@
-import { getDefaultPlanRegions, getPlanFreshness, type ProductPlan } from "./public-pricing-model.ts";
+import { getDefaultPlanRegions, getPlanFreshness, type ProductPlan, type RegionPrice } from "./public-pricing-model.ts";
+import { isPlanSummaryProtected } from "./plan-summary-protection.ts";
 import { getActiveSeoExperimentLock } from "./seo-experiment-locks.ts";
 
 export function getPricingPagePlan(plan: ProductPlan, canonicalPath: string): ProductPlan {
@@ -9,6 +10,18 @@ export function getPricingPagePlan(plan: ProductPlan, canonicalPath: string): Pr
     .slice().sort((a, b) => a.priceUsd - b.priceUsd)
     .map((region, index) => ({ ...region, rank: index + 1 }));
   return { ...plan, regions, freshness: getPlanFreshness(regions) };
+}
+
+// Only the lowest-price card describes one quote. The plan header and
+// Dataset continue to describe the freshness of the full selected platform.
+export function getLowestPriceCollectedAt(
+  canonicalPath: string,
+  plan: ProductPlan,
+  lowest: RegionPrice | undefined,
+) {
+  return isPlanSummaryProtected(canonicalPath)
+    ? plan.freshness?.priceCollectedAt
+    : lowest?.lastCheckedAt;
 }
 
 // The price-position chart must use the table's platform, including on pages
