@@ -19,6 +19,8 @@ const currencies = Object.freeze({
   IL: "ILS", ZA: "ZAR", EG: "EGP", NG: "NGN", KE: "USD",
 });
 
+export { currencies as shadowrocketCurrencies };
+
 class EvidenceError extends Error {}
 
 function storefront(countryCode) {
@@ -64,6 +66,34 @@ export function parseShadowrocketOffer({ html, countryCode, finalUrl }) {
   }
   return { countryCode, sourceUrl, rawPrice, currency: offer.priceCurrency,
     developerUrl, contentHash: createHash("sha256").update(html).digest("hex") };
+}
+
+export function shadowrocketPayload(offer, capturedAt, countryCurrency, fx, convertedUsd) {
+  const { countryCode, currency, rawPrice, sourceUrl } = offer;
+  const priceText = `${currency} ${rawPrice}`;
+  const anomaly = evaluateObservationAnomaly({
+    countryCurrency: countryCurrency, observedCurrency: currency, convertedUsd,
+    originalPriceText: priceText, planSpec: plan,
+  });
+  if (!anomaly.flag) throw new EvidenceError("review_guard_missing");
+  return {
+    collector: "collect-shadowrocket-prices.mjs", parser, review_only: true,
+    review_note: anomaly.reason, anomaly_reason: anomaly.reason,
+    observed_price_text: priceText, item_name: "Shadowrocket", app_store_country: countryCode,
+    fx_rate_to_usd: Number((1 / fx.rate).toFixed(8)), fx_rate_date: fx.rate_date,
+    raw_snapshot: {
+      snapshotSchemaVersion: 1, capturedAt, originalObservedPriceText: priceText,
+      billingCycle: plan.billing_cycle, planSpecSlug: plan.slug, country: countryCode,
+      observedCurrency: currency, sourceUrl, finalUrl: sourceUrl, parserVersion: parser,
+      identityEvidence: "SoftwareApplication.offers", appId, developer, developerId: "687237009", developerUrl: offer.developerUrl,
+      contentHash: offer.contentHash, price: rawPrice,
+      priceSelection: {
+        selectedCurrency: currency, selectedRawPrice: rawPrice, selectedCount: 1, runnerUpCount: 0,
+        variantCount: 1, variants: [{ currency, rawPrice, count: 1 }],
+        identityEvidence: "SoftwareApplication.offers", billingCycle: plan.billing_cycle,
+      },
+    },
+  };
 }
 
 // A caller must supply a dedicated connected client. Never read DATABASE_URL or open a connection here.
@@ -127,37 +157,14 @@ export async function stageShadowrocketOffer(client, evidence) {
     if (!Number.isFinite(fx?.rate) || fx.rate <= 0) throw new EvidenceError("missing_fresh_fx");
     const convertedUsd = Number((rawPrice / fx.rate).toFixed(2));
     if (!(convertedUsd > 0 && convertedUsd < 1e10)) throw new EvidenceError("invalid_conversion");
-    const priceText = `${currency} ${rawPrice}`;
-    const anomaly = evaluateObservationAnomaly({
-      countryCurrency: identity.currency, observedCurrency: currency, convertedUsd,
-      originalPriceText: priceText, planSpec: plan,
-    });
-    if (!anomaly.flag) throw new EvidenceError("review_guard_missing");
-    const payload = {
-      collector: "collect-shadowrocket-prices.mjs", parser, review_only: true,
-      review_note: anomaly.reason, anomaly_reason: anomaly.reason,
-      observed_price_text: priceText, item_name: "Shadowrocket", app_store_country: countryCode,
-      fx_rate_to_usd: Number((1 / fx.rate).toFixed(8)), fx_rate_date: fx.rate_date,
-      raw_snapshot: {
-        snapshotSchemaVersion: 1, capturedAt, originalObservedPriceText: priceText,
-        billingCycle: plan.billing_cycle, planSpecSlug: plan.slug, country: countryCode,
-        observedCurrency: currency, sourceUrl, finalUrl: evidence.finalUrl, parserVersion: parser,
-        identityEvidence: "SoftwareApplication.offers", appId, developer, developerUrl: offer.developerUrl,
-        contentHash: offer.contentHash, price: rawPrice,
-        priceSelection: {
-          selectedCurrency: currency, selectedRawPrice: rawPrice, selectedCount: 1, runnerUpCount: 0,
-          variantCount: 1, variants: [{ currency, rawPrice, count: 1 }],
-          identityEvidence: "SoftwareApplication.offers", billingCycle: plan.billing_cycle,
-        },
-      },
-    };
+    const payload = shadowrocketPayload(offer, capturedAt, identity.currency, fx, convertedUsd);
     await client.query(
       `INSERT INTO price_observations (
          product_id, plan_id, country_id, source_id, source_level, billing_platform, price_type,
          raw_price, currency, converted_usd, source_url, raw_payload,
          confidence_score, status, anomaly_flag, anomaly_reason, parser_version, observed_at
        ) VALUES ($1,$2,$3,$4,'A','ios','list_price',$5,$6,$7,$8,$9::jsonb,88,'pending',TRUE,$10,$11,$12)`,
-      [...ids, rawPrice, currency, convertedUsd, sourceUrl, JSON.stringify(payload), anomaly.reason, parser, capturedAt]);
+      [...ids, rawPrice, currency, convertedUsd, sourceUrl, JSON.stringify(payload), payload.anomaly_reason, parser, capturedAt]);
     await client.query("COMMIT");
     return { ...offer, status: "inserted", convertedUsd, capturedAt };
   } catch (error) {

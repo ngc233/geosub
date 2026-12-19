@@ -554,6 +554,16 @@ async function checkCollectorRuns(client) {
 }
 
 async function checkAppStoreProductRunFreshness(client, trackedProducts) {
+  const { paidApp } = await import("../lib/software-purchase-scope.ts");
+  if (!configuredTrackedProducts.length || trackedProducts.includes(paidApp.slug)) {
+    const { checkPaidAppCatalog, assertPaidAppPrices } = await import("./shadowrocket-quality.mts");
+    const tracked = trackedProducts.includes(paidApp.slug);
+    const app = await checkPaidAppCatalog(client, tracked);
+    if (tracked || app?.status === "published") {
+      await assertPaidAppPrices(client, Math.min(8, maxAppStoreProductRunAgeDays, maxPublishedAgeDays));
+      printRow("ok", `evidence ${paidApp.slug}`, "40/40 approved paid downloads, no scheduled jobs");
+    }
+  }
   if (!(await tableExists(client, "collector_job_runs"))) {
     return;
   }
@@ -575,7 +585,9 @@ async function checkAppStoreProductRunFreshness(client, trackedProducts) {
       GROUP BY tracked.slug
       ORDER BY tracked.slug
     `,
-    [trackedProducts]
+    // Only the paid download just verified above uses approved observations
+    // instead of a collector run. Keep every subscription in the regular gate.
+    [trackedProducts.filter((slug) => slug !== paidApp.slug)]
   );
 
   for (const row of result.rows) {
