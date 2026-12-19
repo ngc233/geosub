@@ -160,6 +160,7 @@ export function buildPlanSitemapPromotionRecommendations({
       qualityStatus: audit.status,
       gateMode,
       currentPlanCount: audit.currentPlanCount,
+      taiwanPaths: audit.taiwanPaths,
       promotedProductSlugs,
     });
     const external = externalBySlug.get(audit.slug) || {

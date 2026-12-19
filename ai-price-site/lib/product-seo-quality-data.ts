@@ -1,3 +1,4 @@
+import { getTaiwanPlanOffer, isProductIndexReleaseHeld } from "./product-seo-indexing-policy.ts";
 import { ProductCategory } from "@prisma/client";
 import { prisma } from "./prisma.ts";
 import {
@@ -34,6 +35,8 @@ export type ProductSeoQualityAudit = ProductSeoQualityResult & {
   editPath: string;
   planCount: number;
   currentPlanCount: number;
+  taiwanPaths?: string[];
+  taiwanOffers?: { path: string; amount: number }[];
   legacyPlanCount: number;
   priceCount: number;
   countryCount: number;
@@ -101,6 +104,7 @@ export async function getProductSeoQualityAudits({
             slug: true,
             name: true,
             billingCycle: true,
+            status: true,
             regionPrices: {
               where: {
                 status: "PUBLISHED",
@@ -108,6 +112,8 @@ export async function getProductSeoQualityAudits({
               },
               select: {
                 countryId: true,
+                status: true, dataQuality: true, priceType: true,
+                localPrice: true, currency: true,
                 billingPlatform: true,
                 country: { select: { code: true, nameZh: true, nameEn: true } },
                 priceUsd: true,
@@ -244,7 +250,21 @@ export async function getProductSeoQualityAudits({
         completeSeoLocaleCount,
       });
 
+      const taiwanOffers = product.category === ProductCategory.AI
+        ? product.plans.flatMap(plan => {
+          const offer = getTaiwanPlanOffer({
+            path: `/zh-tw/ai-pricing/${product.slug}/${plan.slug}`,
+            productStatus: product.status, planStatus: plan.status,
+            editorialStatus: getPlanEditorialIndexingStatus(product.slug, plan.slug),
+            billing: plan.billingCycle, prices: plan.regionPrices, now: databaseClockRows[0].current_time,
+          });
+          return offer ? [offer] : [];
+        }) : [];
+      const taiwanPaths = quality.status === "indexable" && !isProductIndexReleaseHeld(product.slug)
+        ? taiwanOffers.map(offer => offer.path) : [];
+
       return {
+        taiwanPaths, taiwanOffers,
         id: product.id,
         slug: product.slug,
         title: product.name,

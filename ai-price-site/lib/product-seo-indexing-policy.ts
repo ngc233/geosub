@@ -1,3 +1,6 @@
+import { taiwanPlanPaths } from "./seo-indexing-policy.ts";
+import { selectDefaultPlanPrices } from "./public-pricing-model.ts";
+import { getTaiwanReview } from "./taiwan-plan-copy.ts";
 import type { SiteLocale } from "./site-locale.ts";
 import {
   getLocaleRobotsPolicy,
@@ -57,12 +60,14 @@ export function getProductPlanSitemapPromotion({
   qualityStatus,
   gateMode,
   currentPlanCount,
+  taiwanPaths = [],
   promotedProductSlugs,
 }: {
   productSlug: string;
   qualityStatus: ProductSeoQualityStatus;
   gateMode: ProductSeoGateMode;
   currentPlanCount: number;
+  taiwanPaths?: readonly string[];
   promotedProductSlugs?: readonly string[];
 }) {
   const qualityDecision = getProductSitemapDecision(qualityStatus, gateMode, productSlug);
@@ -70,7 +75,9 @@ export function getProductPlanSitemapPromotion({
     ? seoIndexableLocales.length
     : 0;
   const potentialPlanPages = Math.max(0, currentPlanCount)
-    * seoIndexableLocales.length;
+    * seoIndexableLocales.length
+    + (qualityDecision.eligible ? taiwanPlanPaths.filter(path =>
+      path.split("/")[3] === productSlug && taiwanPaths.includes(path)).length : 0);
 
   if (!qualityDecision.included) {
     return {
@@ -114,6 +121,7 @@ export function getProductRobotsPolicy(
   mode: ProductSeoGateMode,
   planStatus: PlanEditorialIndexingStatus = "current",
   productSlug?: string,
+  eligibleTaiwanPath?: string,
 ) {
   if (isProductIndexReleaseHeld(productSlug) || planStatus === "legacy") {
     return {
@@ -122,6 +130,10 @@ export function getProductRobotsPolicy(
     };
   }
 
+  if (locale === "zh-tw") {
+    return { index: status === "indexable" && !!eligibleTaiwanPath &&
+      taiwanPlanPaths.includes(eligibleTaiwanPath) && eligibleTaiwanPath.split("/")[3] === productSlug, follow: true };
+  }
   if (mode === "observe") {
     return getLocaleRobotsPolicy(locale);
   }
@@ -148,4 +160,47 @@ export function getPlanSitemapDecision(
         : "观察模式，当前仍保留"
       : "暂不进入 sitemap",
   };
+}
+
+type TaiwanPrice = {
+  country: { code: string };
+  billingPlatform: string;
+  priceType: string;
+  dataQuality: string;
+  status: string;
+  currency: string;
+  localPrice: unknown;
+  priceUsd: unknown;
+  lastCheckedAt: Date | null;
+};
+
+// The reviewed copy describes monthly App Store prices. A platform change
+// needs its own review even if another channel has a valid TWD quote.
+export function getTaiwanPlanOffer(input: {
+  path: string;
+  productStatus: string;
+  planStatus: string;
+  editorialStatus: PlanEditorialIndexingStatus;
+  billing: string;
+  prices: TaiwanPrice[];
+  now: Date;
+}) {
+  if (!taiwanPlanPaths.includes(input.path) || input.productStatus !== "PUBLISHED" ||
+      input.planStatus !== "PUBLISHED" || input.editorialStatus !== "current" ||
+      input.billing !== "MONTHLY" || !getTaiwanReview(input.path)) return null;
+  const tw = selectDefaultPlanPrices(input.prices.filter(p => p.status === "PUBLISHED"),
+    p => p.country.code).find(p => p.country.code === "TW");
+  if (!tw?.lastCheckedAt || tw.billingPlatform !== "IOS" || tw.priceType !== "LIST_PRICE" ||
+      tw.currency !== "TWD") return null;
+  const age = input.now.getTime() - tw.lastCheckedAt.getTime();
+  const amount = Number(tw.localPrice);
+  if (!(age >= 0 && age <= 14 * 86400000) || ![amount, Number(tw.priceUsd)].every(
+    value => Number.isFinite(value) && value > 0)) return null;
+  return { path: input.path, amount };
+}
+
+export function getPlanIndexLocales(path: string, paths: readonly string[] = []) {
+  return taiwanPlanPaths.includes(path) && paths.includes(path)
+    ? [...seoIndexableLocales, "zh-tw"] as const
+    : seoIndexableLocales;
 }

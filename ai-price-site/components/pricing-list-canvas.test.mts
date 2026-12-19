@@ -30,6 +30,7 @@ function load(file: string, mocks: Record<string, unknown> = {}, modules = new M
     if (name === "./BrandIcon" || name === "./HomepageCountryFlag") return () => null;
     if (name.startsWith(".")) {
       const base = resolve(dirname(file), name);
+      if (base.endsWith(".json")) return require(base);
       const target = [base, `${base}.ts`, `${base}.tsx`].find(p => existsSync(p));
       if (target) return load(target, mocks, modules);
     }

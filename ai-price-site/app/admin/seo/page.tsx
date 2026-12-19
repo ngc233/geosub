@@ -225,6 +225,7 @@ export default async function AdminSeoPage({
         qualityStatus: item.status,
         gateMode,
         currentPlanCount: item.currentPlanCount,
+        taiwanPaths: item.taiwanPaths,
         promotedProductSlugs: planPromotionState.activeSlugs,
       }),
     ]),
