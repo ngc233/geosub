@@ -11,6 +11,7 @@ import {
   assertAdminVersion,
 } from "../../../lib/admin-save";
 import { adminPrisma } from "../../../lib/prisma";
+import { paidApp } from "../../../lib/software-purchase-scope";
 import { invalidatePublicPricing } from "../../../lib/public-pricing-cache-actions";
 
 const cycles = new Set<string>(Object.values(BillingCycle));
@@ -70,6 +71,9 @@ export async function createPlanAction(formData: FormData) {
       const product = await tx.product.findUnique({ where: { id: input.productId } });
       if (!product || product.status === "ARCHIVED") {
         throw new AdminSaveConflict("产品不存在或已归档，请核对后重试。");
+      }
+      if (product.slug === paidApp.slug) {
+        throw new AdminSaveConflict("Shadowrocket 仅允许通过受控建档创建唯一买断规格。");
       }
       const plan = await tx.plan.create({
         data: {
@@ -164,6 +168,9 @@ export async function updatePlanAction(formData: FormData) {
         throw new AdminSaveConflict("套餐已不存在，请返回套餐库核对。");
       }
       assertAdminVersion(current, input.recordVersion);
+      if (current.product.slug === paidApp.slug) {
+        throw new AdminSaveConflict("请通过 Shadowrocket 受控流程同步核验和变更产品、规格与中英文 SEO。");
+      }
 
       const priceCount = await tx.regionPrice.count({ where: { planId: input.id } });
       const observationCount = await tx.priceObservation.count({

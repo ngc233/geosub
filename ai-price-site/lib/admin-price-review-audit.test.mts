@@ -15,7 +15,7 @@ type AuditRecord = {
   note?: string;
 };
 
-function loadReviewModule({ failSql = false } = {}) {
+function loadReviewModule({ failSql = false, productSlug = "chatgpt" } = {}) {
   const code = ts.transpileModule(
     readFileSync(new URL("./admin-price-review.ts", import.meta.url), "utf8"),
     {
@@ -30,12 +30,17 @@ function loadReviewModule({ failSql = false } = {}) {
   const audits: Array<{ record: AuditRecord; inTx: boolean }> = [];
   let txCount = 0;
 
-  const runRaw = async (parts: TemplateStringsArray, inTx: boolean) => {
+  const runRaw = async (parts: TemplateStringsArray, inTx: boolean, values: unknown[] = []) => {
     const sql = parts.join("?");
     queries.push({ sql, inTx });
     if (failSql) throw new Error("sql review failed");
     if (sql.includes("approve_price_observation")) {
+      if (sql.includes("product.slug <> ?") && values[1] === productSlug) return [];
       return [{ region_price_id: "22222222-2222-4222-8222-222222222222" }];
+    }
+    if (sql.includes("reject_price_observation") || sql.includes("ignore_price_observation")) {
+      if (sql.includes("product.slug IS DISTINCT FROM ?") && values[2] === productSlug) return [];
+      return [{ result: "" }];
     }
     if (sql.includes("refresh_matching_app_store_prices")) {
       return [{ revalidated_prices: 4 }];
@@ -64,7 +69,7 @@ function loadReviewModule({ failSql = false } = {}) {
     ) => {
       txCount += 1;
       return callback({
-        $queryRaw: (parts: TemplateStringsArray) => runRaw(parts, true),
+        $queryRaw: (parts: TemplateStringsArray, ...values: unknown[]) => runRaw(parts, true, values),
         auditLog: {
           create: async ({ data }: { data: AuditRecord }) => {
             audits.push({ record: data, inTx: true });
@@ -140,6 +145,19 @@ test("approvePriceObservation records actorId and promoted price id atomically b
   );
 });
 
+test("individual approval cannot bypass the controlled paid-download batch", async () => {
+  const ctx = loadReviewModule({ productSlug: "shadowrocket" });
+  await assert.rejects(
+    ctx.mod.approvePriceObservation("11111111-1111-4111-8111-111111111111", {
+      actorId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    }),
+    /Shadowrocket/,
+  );
+  assert.match(ctx.queries[0].sql, /JOIN products product ON product.id = observation.product_id/);
+  assert.equal(ctx.queries.length, 1);
+  assert.equal(ctx.audits.length, 0);
+});
+
 test("reject and ignore observation write transactional audit logs and skip audit on SQL error", async () => {
   const obsId = "11111111-1111-4111-8111-111111111111";
   const actorId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -193,4 +211,12 @@ test("review action entrypoints never discard requireAdmin actor for mutations",
 
   assert.doesNotMatch(reviewActions, /^\s*await requireAdmin\("manage"\);$/m);
   assert.doesNotMatch(obsActions, /^\s*await requireAdmin\("manage"\);$/m);
+});
+
+test("rejecting or ignoring one paid app observation cannot strand a full intake", async () => {
+  const { mod, audits } = loadReviewModule({ productSlug: "shadowrocket" });
+  for (const act of [mod.rejectPriceObservation, mod.ignorePriceObservation]) {
+    await assert.rejects(act("11111111-1111-4111-8111-111111111111", "test", "actor"), /Shadowrocket/);
+  }
+  assert.equal(audits.length, 0);
 });

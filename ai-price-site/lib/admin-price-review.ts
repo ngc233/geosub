@@ -1,6 +1,7 @@
 import "server-only";
 
 import { adminPrisma as prisma } from "./prisma";
+import { paidApp } from "./software-purchase-scope.ts";
 
 type ReviewRefreshOptions = {
   taxProfiles?: boolean;
@@ -31,9 +32,16 @@ export async function approvePriceObservation(
 ) {
   await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<Array<{ region_price_id: string | null }>>`
-      SELECT approve_price_observation(CAST(${observationId} AS uuid))::text AS region_price_id
+      SELECT approve_price_observation(observation.id)::text AS region_price_id
+      FROM price_observations observation
+      JOIN products product ON product.id = observation.product_id
+      WHERE observation.id = CAST(${observationId} AS uuid)
+        AND product.slug <> ${paidApp.slug}
     `;
-    const promotedRegionPriceId = rows[0]?.region_price_id ?? null;
+    const promotedRegionPriceId = rows[0]?.region_price_id;
+    if (!promotedRegionPriceId) {
+      throw new Error("找不到可单独批准的观测。Shadowrocket 需使用受控批次审核。");
+    }
 
     await tx.auditLog.create({
       data: {
@@ -62,9 +70,14 @@ export async function ignorePriceObservation(
   actorId: string,
 ) {
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-      SELECT ignore_price_observation(CAST(${observationId} AS uuid), ${note})::text AS result
+    const rows = await tx.$queryRaw<Array<{ result: string }>>`
+      SELECT ignore_price_observation(observation.id, ${note})::text AS result
+      FROM price_observations observation
+      LEFT JOIN products product ON product.id = observation.product_id
+      WHERE observation.id = CAST(${observationId} AS uuid)
+        AND product.slug IS DISTINCT FROM ${paidApp.slug}
     `;
+    if (!rows.length) throw new Error("找不到可单独处理的观测。Shadowrocket 需使用受控批次撤销。");
 
     await tx.auditLog.create({
       data: {
@@ -87,9 +100,14 @@ export async function rejectPriceObservation(
   actorId: string,
 ) {
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-      SELECT reject_price_observation(CAST(${observationId} AS uuid), ${note})::text AS result
+    const rows = await tx.$queryRaw<Array<{ result: string }>>`
+      SELECT reject_price_observation(observation.id, ${note})::text AS result
+      FROM price_observations observation
+      LEFT JOIN products product ON product.id = observation.product_id
+      WHERE observation.id = CAST(${observationId} AS uuid)
+        AND product.slug IS DISTINCT FROM ${paidApp.slug}
     `;
+    if (!rows.length) throw new Error("找不到可单独处理的观测。Shadowrocket 需使用受控批次撤销。");
 
     await tx.auditLog.create({
       data: {

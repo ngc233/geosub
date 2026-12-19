@@ -1,5 +1,6 @@
 "use server";
 import { appStoreJobSql } from "../../../lib/admin-product-scope";
+import { paidApp } from "../../../lib/software-purchase-scope";
 import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 
 import { type Prisma, ProductCategory, PublishStatus, StructuredDataType } from "@prisma/client";
@@ -205,6 +206,9 @@ async function configureAppStoreSourceForProduct({
   appStoreUrl: string;
   appStoreId: string;
 }, db: Prisma.TransactionClient = prisma) {
+  if (appStoreId === paidApp.id || extractAppStoreId(appStoreUrl) === paidApp.id) {
+    throw new AdminSaveConflict("Shadowrocket 买断价不使用内购采集任务。");
+  }
   const jobType = productCategory === "SOFTWARE" ? "price_check"
     : productCategory === "STREAMING" ? "streaming_pricing" : "ai_pricing";
   return db.$queryRaw<Array<{ source_id: string }>>`
@@ -340,6 +344,9 @@ export async function createProductAction(formData: FormData) {
       const slug = normalizeSlug(cleanText(fd.get("slug")));
       if (!name || !slug) {
         throw new AdminCommandInputError("请填写名称和网址标识，输入仍保留。");
+      }
+      if (slug === paidApp.slug) {
+        throw new AdminCommandInputError("请通过受控流程为 Shadowrocket 建立无任务草稿。");
       }
       return {
         name,
@@ -491,6 +498,9 @@ export async function updateProductAction(formData: FormData) {
       }
 
       assertAdminVersion(current, input.recordVersion);
+      if (current.slug === paidApp.slug || input.slug === paidApp.slug) {
+        throw new AdminSaveConflict("Shadowrocket 的身份和上下架状态由受控流程维护。");
+      }
 
       const slugOwner = await tx.product.findUnique({
         where: { slug: input.slug },
@@ -610,6 +620,9 @@ export async function saveProductAppStoreSourceAction(formData: FormData) {
       }
 
       assertAdminVersion(product, input.recordVersion);
+      if (product.slug === paidApp.slug) {
+        throw new AdminSaveConflict("Shadowrocket 买断价不使用内购采集任务。");
+      }
       const rows = await configureAppStoreSourceForProduct(
         {
           productId: product.id,
@@ -833,6 +846,9 @@ export async function saveProductSeoAction(formData: FormData) {
         throw new AdminSaveConflict("产品已不存在，请保留输入后返回列表核对。");
       }
 
+      if (product.slug === paidApp.slug) {
+        throw new AdminSaveConflict("请通过受控流程同步变更 Shadowrocket 的中英文 SEO。");
+      }
       const existing = await tx.seoMeta.findFirst({
         where: {
           productId: input.productId,
