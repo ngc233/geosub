@@ -12,7 +12,7 @@ import { getCoreGuideDefinition } from "../lib/core-guide-content";
 import { getProductInternalLinks } from "../lib/product-internal-links";
 import ProductInternalLinksSection from "./ProductInternalLinksSection";
 import { publicBillingLabel } from "../lib/public-price-format";
-import { getPricingChannelLabel } from "../lib/pricing-page-facts";
+import { getLowestPriceCollectedAt, getPricingChannelLabel } from "../lib/pricing-page-facts";
 import { getChinesePlanDisplayName, getPlanDisplayName, getPlanTabLabel } from "../lib/pricing-labels";
 import { getPricingDetailPath, getPricingPlanPath } from "../lib/pricing-routes";
 import { formatPublicDate } from "../lib/public-date";
@@ -201,6 +201,11 @@ export default function PlanCanvasPage({
             <PlanCanvasPricing
               locale={locale}
               plan={comparable}
+              lowestCollectedAt={getLowestPriceCollectedAt(
+                getPricingPlanPath(locale, product.category, product.slug, plan.slug),
+                comparable,
+                lowest,
+              )}
               pending={pending}
               product={{
                 name: product.name,

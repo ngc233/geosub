@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planDistribution, planKeycapPrice } from "./plan-canvas.ts";
+import { planDistribution, planKeycapPrice, planTable } from "./plan-canvas.ts";
 import { buildPricingStructuredData } from "./pricing-seo.ts";
 import { getPlanBillingContent } from "./plan-billing-content.ts";
-import { getPricingPagePlan, getCountryPricingPlans, getPricePositionPlan } from "./pricing-page-facts.ts";
+import { getLowestPriceCollectedAt, getPricingPagePlan, getCountryPricingPlans, getPricePositionPlan } from "./pricing-page-facts.ts";
 import { getDefaultPlanRegions, getPlanStats, type ProductPlan, type RegionPrice } from "./public-pricing-model.ts";
 import { getCountryPagePilot, getCountryPageCopy } from "./country-page-pilot.ts";
 import { getPlanSearchIntentCopy } from "./plan-search-intent.ts";
@@ -145,6 +145,24 @@ test("freshness and source labels use the selected price rows, not another chann
   assert.equal(view.freshness?.priceCollectedAt, "2026-10-19");
   assert.equal(view.freshness?.sourceLabel, "Apple");
   assert.equal(getPricingPagePlan(plan([]), "/en/ai-pricing/chatgpt/plus").freshness?.trustStatus, "needs_review");
+});
+
+test("the lowest quote keeps its own collection date across ties, sorting and filters", () => {
+  const path = "/en/ai-pricing/claude/pro";
+  const view = getPricingPagePlan(plan([
+    { ...row("US"), lastCheckedAt: "2026-12-18" },
+    { ...row("PH", "ios", 10), lastCheckedAt: "2026-12-15" },
+    { ...row("ID", "ios", 10), lastCheckedAt: "2026-12-14" },
+    { ...row("JP", "web", 1), lastCheckedAt: "2026-12-19" },
+  ]), path);
+  const { lowest } = planTable(view, [], true, "all", "US", "desc").distribution;
+  assert.equal(lowest.code, "ID");
+  assert.equal(getLowestPriceCollectedAt(path, view, lowest), "2026-12-14");
+  assert.equal(getLowestPriceCollectedAt(path, view, { ...lowest, lastCheckedAt: undefined }), undefined);
+  assert.equal(getLowestPriceCollectedAt(path, view, undefined), undefined);
+  assert.equal(view.freshness?.priceCollectedAt, "2026-12-18");
+  assert.equal(getLowestPriceCollectedAt("/zh/ai-pricing/claude/pro/", view, lowest), "2026-12-18");
+  assert.equal(getLowestPriceCollectedAt("/zh/ai-pricing/claude/max-20x", view, lowest), "2026-12-14");
 });
 
 test("regional rank is recalculated after platform filtering", () => {

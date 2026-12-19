@@ -367,6 +367,7 @@ function useComparisonHistory() {
 
 export default function PlanCanvasPricing({
   plan,
+  lowestCollectedAt,
   pending,
   product,
   rates,
@@ -376,6 +377,7 @@ export default function PlanCanvasPricing({
   locale = "zh",
 }: {
   plan: ProductPlan;
+  lowestCollectedAt: string | undefined;
   pending: PendingPrice[];
   product: SharePriceProduct;
   rates: Record<string, number>;
@@ -526,7 +528,7 @@ export default function PlanCanvasPricing({
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {copy.plan.collectedLabel} {dateText(plan.freshness?.priceCollectedAt)}
+                {copy.plan.collectedLabel} {dateText(lowestCollectedAt)}
               </span>
               <span aria-hidden="true">·</span>
               <span>

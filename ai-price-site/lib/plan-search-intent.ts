@@ -2,6 +2,7 @@ import type { ProductPlan } from "./public-pricing-model";
 import type { ProductEditorialContent } from "./product-editorial-content";
 import type { PricingFaq } from "./pricing-seo";
 import type { SiteLocale } from "./site-locale";
+import { isPlanSummaryProtected } from "./plan-summary-protection.ts";
 
 type EditorialContent = ProductEditorialContent & {
   plan: ProductEditorialContent["plans"][string];
@@ -77,8 +78,22 @@ function buildIntentDescription({
   return `${prefix}${summarizeSegment(difference, available)}${separator}${context}`;
 }
 
+function englishDescription(priceLead: string, difference: string, context: string) {
+  // Keep the verified facts together. An optional editorial sentence must
+  // fit in full, including punctuation. Its full text remains in the FAQ.
+  const facts = `${priceLead} ${context}`;
+  if (facts.length > SEO_DESCRIPTION_MAX_LENGTH) {
+    return priceLead.length <= SEO_DESCRIPTION_MAX_LENGTH ? priceLead : context;
+  }
+  const sentence = difference.trim().replace(/\s+/g, " ").match(/^.+?[.!?](?=\s|$)/u)?.[0];
+  if (!sentence || sentence.includes("…") || sentence.includes("...")) return facts;
+  const detailed = `${priceLead} ${sentence} ${context}`;
+  return detailed.length <= SEO_DESCRIPTION_MAX_LENGTH ? detailed : facts;
+}
+
 export function getPlanSearchIntentCopy({
   locale,
+  canonicalPath,
   displayName,
   productName,
   regionCount,
@@ -90,6 +105,7 @@ export function getPlanSearchIntentCopy({
   platformLabel = "App Store",
 }: {
   locale: SiteLocale;
+  canonicalPath?: string;
   displayName: string;
   productName: string;
   regionCount: number;
@@ -143,13 +159,16 @@ export function getPlanSearchIntentCopy({
       ? `${displayName}${priceScope ? ` ${priceScope}` : ""} ${priceScope ? "start" : "starts"} at ${lowestPrice} ${cycle[1]} in ${lowestCountry}.`
       : `${displayName} prices are compared across ${regionCount} reviewed regions.`;
 
+  const context = `Compare ${regionCount} reviewed ${platformLabel} regions.`;
   return {
-    description: buildIntentDescription({
-      prefix: `${priceLead} `,
-      difference: primaryDifference,
-      separator: " ",
-      context: `Compare ${regionCount} reviewed ${platformLabel} regions.`,
-    }),
+    description: canonicalPath && isPlanSummaryProtected(canonicalPath)
+      ? buildIntentDescription({
+          prefix: `${priceLead} `,
+          difference: primaryDifference,
+          separator: " ",
+          context,
+        })
+      : englishDescription(priceLead, content.plan.difference, context),
     faqs: [
       {
         q: `Who is ${displayName} best for?`,

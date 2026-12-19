@@ -36,17 +36,20 @@ test("current Chinese and English plans publish distinct search-intent copy", ()
       assert.ok(copy.description.length <= 160);
       if (locale === "zh") {
         assert.match(copy.description, /价格：/);
+        assert.ok(
+          copy.description.includes(
+            entry.content.plan.difference
+              .replace(/[。.!?！？]+$/u, "")
+              .split(/[。.!?！？]/u, 1)[0]
+              .slice(0, 24),
+          ),
+        );
       } else {
         assert.ok(copy.description.startsWith(`${displayName} starts at $19.99`));
+        assert.match(copy.description, /\. Compare 24 reviewed App Store regions\.$/);
+        assert.doesNotMatch(copy.description, /…|\.\.\./);
       }
-      assert.ok(
-        copy.description.includes(
-          entry.content.plan.difference
-            .replace(/[。.!?！？]+$/u, "")
-            .split(/[。.!?！？]/u, 1)[0]
-            .slice(0, 24),
-        ),
-      );
+      assert.ok(copy.faqs[1].a.includes(entry.content.plan.difference.trim()));
       assert.match(copy.description, /\$19\.99/);
       assert.ok(copy.description.includes(locale === "zh" ? "日本" : "Japan"));
       assert.equal(copy.faqs.length, 2);
@@ -60,6 +63,38 @@ test("current Chinese and English plans publish distinct search-intent copy", ()
       }
     }
   }
+});
+
+test("English summaries keep complete sentences, decimal values and billing scope", () => {
+  const content = getProductEditorialCatalog("en")[0].content;
+  const copy = (difference: string, displayName = "Example Pro") => getPlanSearchIntentCopy({
+    locale: "en", canonicalPath: "/en/ai-pricing/example/pro", productName: "Example",
+    displayName, lowestPrice: "$9.99", lowestCountry: "Japan", regionCount: 12,
+    priceScope: "App Store renewal prices", billing: "yearly",
+    content: { ...content, plan: { ...content.plan, difference } },
+  })!;
+  const lead = "Example Pro App Store renewal prices start at $9.99 per year in Japan.";
+  const context = "Compare 12 reviewed App Store regions.";
+  assert.equal(copy("It offers 2.5 GB. A second sentence.").description,
+    `${lead} It offers 2.5 GB. ${context}`);
+  const long = "The plan includes " + "additional storage and ".repeat(5) + "support.";
+  assert.equal(copy(long).description, `${lead} ${context}`);
+  assert.equal(copy(long).faqs[1].a, long);
+  assert.equal(copy(long, "Long ".repeat(40)).description, context);
+});
+
+test("SEO-01 keeps the original English description on exact protected routes", () => {
+  const entry = getProductEditorialCatalog("en")
+    .find(({ productSlug, planSlug }) => productSlug === "chatgpt" && planSlug === "plus")!;
+  const describe = (canonicalPath: string) => getPlanSearchIntentCopy({
+    locale: "en", canonicalPath, productName: "ChatGPT", displayName: "ChatGPT Plus",
+    regionCount: 24, lowestCountry: "Japan", lowestPrice: "$19.99", content: entry.content,
+  })!.description;
+  const path = "/en/ai-pricing/chatgpt/plus";
+  const existing = "ChatGPT Plus starts at $19.99 per month in Japan. Higher message, upload, memory and context limits than Go, with… Compare 24 reviewed App Store regions.";
+  assert.equal(describe(path), existing);
+  assert.equal(describe(path + "/?currency=EUR"), existing);
+  assert.doesNotMatch(describe(path + "-other"), /…/);
 });
 
 test("no two current plans reuse near-identical decision content", () => {
