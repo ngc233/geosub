@@ -3,6 +3,7 @@ import type { ProductEditorialContent } from "./product-editorial-content";
 import type { PricingFaq } from "./pricing-seo";
 import type { SiteLocale } from "./site-locale";
 import { isPlanSummaryProtected } from "./plan-summary-protection.ts";
+import { getShadowrocketPlanCopy, shadowrocketMainlandCheck } from "./shadowrocket-metadata.ts";
 
 type EditorialContent = ProductEditorialContent & {
   plan: ProductEditorialContent["plans"][string];
@@ -96,6 +97,7 @@ export function getPlanSearchIntentCopy({
   canonicalPath,
   displayName,
   productName,
+  productSlug,
   regionCount,
   lowestCountry,
   lowestPrice,
@@ -108,6 +110,7 @@ export function getPlanSearchIntentCopy({
   canonicalPath?: string;
   displayName: string;
   productName: string;
+  productSlug?: string;
   regionCount: number;
   lowestCountry?: string | null;
   lowestPrice?: string | null;
@@ -127,6 +130,67 @@ export function getPlanSearchIntentCopy({
   const availability = content.plan.availabilityNote
     ? ` ${content.plan.availabilityNote.trim()}`
     : "";
+
+  if (billing === "one_time") {
+    const zh = locale === "zh";
+    const detail = getShadowrocketPlanCopy(locale, productSlug, platformLabel, {
+      regionCount, lowestCountry, lowestPrice,
+    });
+    if (detail) {
+      return {
+        description: detail.description,
+        faqs: [
+          {
+            q: zh ? "Shadowrocket（小火箭）地区价格表怎么读？" : "How do I read the Shadowrocket regional price table?",
+            a: zh ? "先查所在地区的 Apple App Store 当地标价，再比较统一币种的折算价。按价格排序时，仅比较有有效汇率的地区。"
+              : "Find the local Apple App Store price for your region, then compare converted prices in one currency. Only prices with valid exchange rates enter the ranking.",
+          },
+          {
+            q: zh ? "怎样确认比较的是同一款小火箭客户端？" : "How do I identify the same app across regions?",
+            a: `${content.plan.difference}${availability}`.trim(),
+          },
+          {
+            q: zh ? "汇率换算会改变当地标价吗？" : "How are local prices converted?",
+            a: zh ? "当地标价保留商店原币。折算时先用参考汇率换算为美元，再按所选货币显示。汇率变化会影响折算结果，实际金额以结账页为准。"
+              : "The table keeps the original store currency. It converts prices to US dollars at reference rates, then to your display currency. Rates can move, so check the final amount at checkout.",
+          },
+          shadowrocketMainlandCheck[locale],
+        ],
+      };
+    }
+    const hasPrice = regionCount > 0 && lowestCountry && lowestPrice;
+    const subject = priceScope ? `${displayName} ${priceScope}` : displayName;
+    const lead = zh
+      ? `${subject} 的一次性购买价`
+      : `The one-time price of ${subject}`;
+    const price = zh
+      ? `${lead}在${lowestCountry}最低，约 ${lowestPrice}。`
+      : `${lead} is lowest in ${lowestCountry} at ${lowestPrice}.`;
+    const context = zh
+      ? `对比 ${regionCount} 个 ${platformLabel} 地区的当地标价和汇率折算结果，实际金额以结账页为准。`
+      : `Compare ${regionCount} ${platformLabel} regions.`;
+    const unavailable = zh
+      ? `暂时无法确定哪个地区最便宜。购买前请先核对自己所在地区 ${lead}和实际结算金额。`
+      : `Check the one-time price of ${subject} at checkout. A regional minimum is unavailable.`;
+    return {
+      description: buildIntentDescription({
+        prefix: hasPrice ? price + (zh ? "" : " ") : "",
+        difference: primaryDifference,
+        separator: zh ? "。" : ". ",
+        context: hasPrice ? context : unavailable,
+      }),
+      faqs: [
+        {
+          q: zh ? `${displayName} 适合哪些用户？` : `Who is ${displayName} best for?`,
+          a: content.plan.bestFor,
+        },
+        {
+          q: zh ? `${displayName} 的价格包含什么？` : `What does the price of ${displayName} cover?`,
+          a: `${content.plan.difference}${availability}`.trim(),
+        },
+      ],
+    };
+  }
 
   if (locale === "zh") {
     const priceContext =

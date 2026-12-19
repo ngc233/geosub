@@ -15,6 +15,7 @@ import {
   type PricingListCopy,
 } from "../lib/pricing-list-copy";
 import { getPricingDetailPath, getPricingPlanPath } from "../lib/pricing-routes";
+import { overviewOwnsSearchIntent } from "../lib/software-purchase-scope";
 import {
   normalizeSiteLocale,
   type PreparedSiteLocale,
@@ -106,7 +107,7 @@ export default function DbPricingCard({ product, locale, canvas = false }: DbPri
 
   const planCount = product.totalPlans ?? product.plans.length;
   const hasMultiplePlans = zhCanvas && planCount > 1;
-  const detailHref = hasMultiplePlans
+  const detailHref = hasMultiplePlans || overviewOwnsSearchIntent(product.slug)
     ? getPricingDetailPath(normalizedLocale, product.category, product.slug)
     : getPricingPlanPath(
         normalizedLocale,

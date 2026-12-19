@@ -29,6 +29,7 @@ export const launchedMirroredStaticPaths = new Set([
   ...indexableStaticGuidePaths,
   "/privacy",
   "/streaming-pricing",
+  "/software-pricing",
   "/ip-check",
   "/tools/currency-converter",
   "/terms",
@@ -62,6 +63,15 @@ export function isRetiredPublicPath(pathname: string) {
   return matchesPathList(pathname, retiredPublicPaths);
 }
 
-export function shouldHideFromPublicNavigation(pathname: string) {
-  return isUnreleasedPublicPath(pathname) || isInternalTestPath(pathname) || isRetiredPublicPath(pathname);
+// Navigation and language switches must agree on which locales have a page.
+export function isUnavailableInLocale(pathname: string, locale: string) {
+  if (locale === "zh" || locale === "en") return false;
+  const path = normalizePublicPath(pathname);
+  return path === "/software-pricing" || path.startsWith("/software-pricing/") ||
+    ["/ip-check", "/tools/ai-plan-radar", "/tools/codex-reset", "/tools/antigravity-reset"].includes(path);
+}
+
+export function shouldHideFromPublicNavigation(pathname: string, locale?: string) {
+  return isUnreleasedPublicPath(pathname) || isInternalTestPath(pathname) ||
+    isRetiredPublicPath(pathname) || (locale !== undefined && isUnavailableInLocale(pathname, locale));
 }

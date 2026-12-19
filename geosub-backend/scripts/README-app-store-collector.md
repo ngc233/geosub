@@ -29,6 +29,27 @@ wrong billing-cycle captures, or currency conversion failures.
 
 ## Run manually
 
+### Shadowrocket one-time purchase pilot
+
+Use `node scripts/collect-shadowrocket-prices.mjs --country-codes US,JP` from
+`geosub-backend` for a read-only request to those two Apple storefronts.
+The separate CLI requires explicit storefronts and never reads a database.
+It accepts only the paid app offer for ID 932747118 and developer 687237009,
+checks the final and canonical URLs, and rejects redirects, missing prices and
+currency conflicts. An unavailable listing contributes no price. The reviewed
+storefront list includes HK by explicit request. AR and KE quote USD.
+
+For isolated integration tests, `stageShadowrocketOffer(client, evidence)` takes
+a dedicated local PostgreSQL client connected to `geosub_collector_test_shadowrocket`
+and an object with `countryCode`, `html`, `finalUrl` and ISO `capturedAt`.
+It requires a draft or review software product `shadowrocket`, its review plan
+`shadowrocket-one-time` with billing cycle `one_time`, the active `apple-app-store`
+source and fresh USD conversion rates. It writes only flagged pending observations
+for iOS list prices. Retry a busy lock later. No scheduled job or publication
+is enabled. Run `node --test scripts/shadowrocket-prices.test.mjs` offline.
+
+### Subscription collection
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\collect-app-store-prices.ps1 -ProductSlug chatgpt
 ```

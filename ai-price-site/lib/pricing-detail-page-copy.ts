@@ -1,5 +1,7 @@
 import { formatUsd, type PlanStats } from "./public-pricing-model.ts";
 import { getPlanDisplayName } from "./pricing-labels.ts";
+import { getOneTimePurchaseCopy } from "./one-time-purchase-copy.ts";
+import { getShadowrocketPlanCopy } from "./shadowrocket-metadata.ts";
 import type { PricingFaq } from "./pricing-seo";
 import type { PreparedSiteLocale } from "./site-locale";
 import { getBillingSourceText, getBillingSourceFaqs } from './billing-source-copy.ts';
@@ -501,17 +503,46 @@ function getFaqs(
 export function getPricingDetailPageCopy({
   locale,
   productName,
+  productSlug,
   planName,
   stats,
   billingChannel = 'App Store',
+  oneTimeOnly = false,
 }: {
   locale: PreparedSiteLocale;
   productName: string;
+  productSlug?: string;
   planName: string;
   stats: PlanStats | null;
   billingChannel?: string;
+  oneTimeOnly?: boolean;
 }) {
   const staticCopy = staticDetailCopy[locale];
+  if (oneTimeOnly) {
+    const name = getPlanDisplayName(productName, planName);
+    const purchase = getOneTimePurchaseCopy(locale, name, billingChannel);
+    const detail = getShadowrocketPlanCopy(locale, productSlug, billingChannel);
+    const labels = locale === "zh"
+      ? { back: "返回价格列表", faq: `${name} 购买常见问题` }
+      : locale === "zh-tw"
+        ? { back: "返回價格列表", faq: `${name} 購買常見問題` }
+        : { back: staticCopy.backToPricing, faq: staticCopy.faqTitle(name) };
+    return {
+      ...staticCopy,
+      metadataFallbackTitle: detail?.title ?? purchase.title,
+      pageTitle: detail?.h1 ?? purchase.title,
+      description: detail?.description ?? purchase.description,
+      plans: purchase.heading,
+      backToPricing: labels.back,
+      faqTitle: detail && locale === "zh" ? "Shadowrocket（小火箭）价格常见问题" : labels.faq,
+      empty: {
+        ...staticCopy.empty,
+        title: `${name} · ${staticCopy.empty.eyebrow}`,
+        description: purchase.pending,
+      },
+      faqs: [] as PricingFaq[],
+    };
+  }
 
   return {
     ...staticCopy,

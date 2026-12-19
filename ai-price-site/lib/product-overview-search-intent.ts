@@ -10,6 +10,7 @@ import type { PricingFaq } from "./pricing-seo.ts";
 import type { SubscriptionProduct } from "./public-pricing-model.ts";
 import type { SiteLocale } from "./site-locale.ts";
 import { getBillingSourceFaqs } from './billing-source-copy.ts';
+import { shadowrocketMainlandCheck } from "./shadowrocket-metadata.ts";
 
 function getPlanChoiceSummary(
   locale: SiteLocale,
@@ -39,17 +40,70 @@ function getPlanChoiceSummary(
 export function getProductOverviewSearchFaqs({
   locale,
   product,
+  oneTimeOnly,
 }: {
   locale: SiteLocale;
   product: SubscriptionProduct;
+  oneTimeOnly?: boolean;
 }): PricingFaq[] {
   if (locale !== "zh" && locale !== "en") return [];
 
   const lowest = getProductOverviewPriceFact(product);
-  const planCount = getProductOverviewDecisionPlans(product).length;
+  const plans = getProductOverviewDecisionPlans(product);
+  const planCount = plans.length;
   const regionCount = getProductOverviewRegionCount(product);
-  const planChoiceSummary = getPlanChoiceSummary(locale, product);
   const channel = getProductOverviewChannel(product);
+  const scope = plans.length ? plans : product.plans;
+  const isOneTime = scope.length
+    ? scope.every((plan) => plan.billing === "one_time")
+    : oneTimeOnly;
+  if (isOneTime) {
+    const zh = locale === "zh";
+    const shadowrocket = product.slug === "shadowrocket" && channel === "App Store";
+    const displayName = shadowrocket && zh ? "Shadowrocket（小火箭）" : product.name;
+    const faqs: PricingFaq[] = [{
+      q: zh
+        ? `${displayName} 在哪个地区的一次性购买价最低？`
+        : `Where is the one-time price of ${displayName} lowest?`,
+      a: lowest
+        ? zh
+          ? `在本次比较的 ${regionCount} 个 ${channel} 地区中，${lowest.country}的标价最低，折合约 ${lowest.price}。`
+          : `Of the ${regionCount} ${channel} regions compared, ${lowest.country} has the lowest price at about ${lowest.price}.`
+        : zh ? "目前缺少可比较的地区价格，暂时无法确定最低价。"
+          : "There are no comparable regional prices to establish a minimum yet.",
+    }];
+    const editorial = scope.length === 1 &&
+      getProductEditorialContent(locale, product.slug, scope[0].slug);
+    if (editorial) {
+      faqs.push({
+        q: zh ? `购买 ${displayName} 包含哪些内容？` : `What do I get when I buy ${displayName}?`,
+        a: editorial.plan.difference,
+      });
+    }
+    if (shadowrocket) {
+      const rows = plans.find((plan) => plan.slug === "shadowrocket-one-time")?.regions ?? [];
+      const comparable = ["HK", "US"].every((code) => rows.some((row) =>
+        row.code === code && row.billingPlatform?.toLowerCase() === "ios" && row.priceUsd > 0,
+      ));
+      faqs.push({
+        q: zh ? "Shadowrocket（小火箭）港区和美区价格怎么比？"
+          : "How do I compare Shadowrocket prices in Hong Kong and the US?",
+        a: comparable
+          ? zh ? "在地区价格表中找到中国香港和美国，选择同一种显示货币，再比较两行的折算价。港元和美元标价不能直接相减。"
+            : "Find Hong Kong and the United States in the regional table. Select a single display currency and compare the converted amounts. The original prices use different currencies."
+          : zh ? "比较港区和美区时，先把当地标价换算为同一种货币。本次缺少可直接对照的两区数据，暂时无法判断价差。"
+            : "Compare both local prices in the same currency. The current table lacks a comparable pair, so the price difference is unavailable.",
+      }, shadowrocketMainlandCheck[locale]);
+    }
+    faqs.push({
+      q: zh ? "为什么折算价和实际扣款可能不同？" : "Why might my final charge differ from the converted price?",
+      a: zh
+        ? "折算价使用参考汇率。结账时的税费和付款机构使用的汇率可能不同，请核对当地结账金额和账单。"
+        : "The conversion uses a reference exchange rate. Checkout taxes and your payment provider’s rate may differ. Check the local checkout total and your statement.",
+    });
+    return faqs;
+  }
+  const planChoiceSummary = getPlanChoiceSummary(locale, product);
 
   if (locale === "zh") {
     return getBillingSourceFaqs([

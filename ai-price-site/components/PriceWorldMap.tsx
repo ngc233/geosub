@@ -6,6 +6,7 @@ import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from "d3-geo";
 import { feature } from "topojson-client";
 import worldAtlas from "world-atlas/countries-110m.json";
 import { getCountryCodeForMapFeature } from "../lib/country-map-codes";
+import { getBillingCycleSuffix } from "../lib/billing-cycle-label";
 
 import {
   formatUsd,
@@ -163,6 +164,7 @@ export default function PriceWorldMap({
   const [dragState, setDragState] = useState<DragState | null>(null);
 
   const mapCopy = getDetailMapCopy(locale);
+  const suffix = plan.billing === "monthly" ? mapCopy.perMonth : getBillingCycleSuffix(plan.billing, locale);
   const heatmapCopy = getDetailModuleCopy(locale, "priceHeatmap", {
     planName: plan.name,
   });
@@ -318,7 +320,7 @@ export default function PriceWorldMap({
 
             <div className="mt-0.5 font-black text-zinc-900 dark:text-white">
               {referenceRegion?.country || mapCopy.none}
-              {referencePrice ? ` · ${formatPrice(referencePrice)}${mapCopy.perMonth}` : ""}
+              {referencePrice ? ` · ${formatPrice(referencePrice)}${suffix}` : ""}
             </div>
           </div>
 
@@ -631,7 +633,7 @@ export default function PriceWorldMap({
                 <div className="mt-3 text-2xl font-black text-zinc-900 dark:text-white">
                   {formatPrice(hoverInfo.region.priceUsd)}
                   <span className="ml-1 text-xs font-bold text-zinc-400">
-                    {mapCopy.perMonth}
+                    {suffix}
                   </span>
                 </div>
 

@@ -12,6 +12,7 @@ export type ProductGuideLinkItem = {
   href: string;
   title: string;
   description: string;
+  trackingKey?: "shadowrocket_payment_account" | "shadowrocket_ip_check";
 };
 
 export type ProductInternalLinkCluster = {
@@ -172,11 +173,55 @@ const chatgptInternalLinks: Record<"zh" | "en", ProductInternalLinkCluster> = {
   },
 };
 
+function shadowrocketInternalLinks(locale: "zh" | "en"): ProductInternalLinkCluster {
+  const zh = locale === "zh";
+  return {
+    guides: [
+      {
+        slug: "payment-account",
+        href: `/${locale}/guides/payment-account`,
+        title: zh ? "App Store 账户地区与付款方式" : "App Store region and payment methods",
+        description: zh
+          ? "购买前核对 Apple 账户地区、当地可用的付款方式和结算金额。"
+          : "Check your Apple Account region, accepted payment methods and checkout total before buying.",
+        trackingKey: "shadowrocket_payment_account",
+      },
+      {
+        slug: "ip-check",
+        href: `/${locale}/ip-check`,
+        title: zh ? "检查当前出口 IP" : "Check your public IP",
+        description: zh
+          ? "查看浏览器当前的出口地区和网络运营商。出口地区不决定 App Store 商店地区。"
+          : "See your browser’s network and IP location. Your Apple Account sets the App Store region.",
+        trackingKey: "shadowrocket_ip_check",
+      },
+    ],
+    countryHubsHeading: "",
+    countryHubs: [],
+    peersHeading: zh ? "更多应用的地区价格" : "Regional prices for other apps",
+    peers: [
+      {
+        href: `/${locale}/ai-pricing/chatgpt/plus`,
+        title: zh ? "ChatGPT Plus 各区价格" : "ChatGPT Plus by region",
+        description: zh ? "比较各地区的 Plus 本币标价与美元折算价。" : "Compare local Plus prices and USD equivalents.",
+        badge: "OpenAI",
+      },
+      {
+        href: `/${locale}/ai-pricing/claude/pro`,
+        title: zh ? "Claude Pro 各区价格" : "Claude Pro by region",
+        description: zh ? "查看 Claude Pro 各地区的本币标价。" : "Check local prices for Claude Pro in each region.",
+        badge: "Anthropic",
+      },
+    ],
+  };
+}
+
 const internalLinksByProduct: Record<
   string,
   Record<"zh" | "en", ProductInternalLinkCluster>
 > = {
   chatgpt: chatgptInternalLinks,
+  shadowrocket: { zh: shadowrocketInternalLinks("zh"), en: shadowrocketInternalLinks("en") },
 };
 
 export function getProductInternalLinks(

@@ -1,4 +1,5 @@
-import { indexableStaticGuidePaths, isRetiredPublicPath } from "./public-launch-routes.ts";
+import { getCurrencyPair } from "./currency-pairs.ts";
+import { indexableStaticGuidePaths, isRetiredPublicPath, isUnavailableInLocale } from "./public-launch-routes.ts";
 import { isUnifiedPublicLocale } from "./public-style-rollout.ts";
 import { isSeoIndexableLocale } from "./seo-indexing-policy.ts";
 import {
@@ -48,9 +49,15 @@ export function getLanguageSwitchHref(
     return withSiteLocale("/", nextLocale);
   }
 
-  const bilingualTool = relativePath === "/ip-check" || ["/tools/ai-plan-radar", "/tools/codex-reset", "/tools/antigravity-reset"].includes(relativePath);
-  if (bilingualTool && nextLocale !== "zh" && nextLocale !== "en") {
+  // /software-pricing and every product or plan beneath it follow the same fallback as /ip-check.
+  if (isUnavailableInLocale(relativePath, nextLocale)) {
     return withSiteLocale("/", nextLocale);
+  }
+
+  // The converter exists in every locale, but individual pairs have a narrower scope.
+  const pair = /^\/tools\/currency-converter\/([^/?#]+)/.exec(relativePath);
+  if (pair && !getCurrencyPair(nextLocale, pair[1])) {
+    return withSiteLocale("/tools/currency-converter", nextLocale);
   }
 
   if (relativePath.startsWith("/guides/")) {

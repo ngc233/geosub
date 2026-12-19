@@ -1,3 +1,4 @@
+import { overviewOwnsSearchIntent } from "./software-purchase-scope.ts";
 import { prisma } from "./prisma.ts";
 import {
   parsePlanSitemapPromotionState,
@@ -14,5 +15,8 @@ export async function getPlanSitemapPromotionState() {
 }
 
 export async function getEffectivePlanSitemapProductSlugs() {
-  return (await getPlanSitemapPromotionState()).activeSlugs;
+  // Even a saved promotion predating a single-SKU decision must not emit a noindex detail.
+  return (await getPlanSitemapPromotionState()).activeSlugs.filter(
+    slug => !overviewOwnsSearchIntent(slug),
+  );
 }

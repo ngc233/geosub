@@ -1,6 +1,7 @@
 "use client";
 
 import { getDefaultPlanRegions } from "../lib/public-pricing-model";
+import { getBillingCycleLabel, getBillingCycleSuffix } from "../lib/billing-cycle-label";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -305,21 +306,6 @@ function formatDisplayPrice(
   }).format(value * exchangeRate);
 }
 
-function formatMonthlyPrice(
-  value: number,
-  currency: DisplayCurrency,
-  exchangeRate: number,
-  locale: SiteLocale,
-) {
-  const copy = getPricingPlatformCopy(locale);
-  return `${formatDisplayPrice(
-    value,
-    currency,
-    exchangeRate,
-    locale,
-  )}${copy.monthlySuffix}`;
-}
-
 function EmptyPriceState({
   platformLabel,
   locale,
@@ -542,13 +528,15 @@ function PricingLead({
   });
   const planDisplayName = getPlanDisplayName(productName, plan.name);
   const copy = getPricingPlatformCopy(locale);
+  const suffix = plan.billing === "monthly" ? copy.monthlySuffix : getBillingCycleSuffix(plan.billing, locale);
+  const formatPlanPrice = (usd: number) => formatDisplayPrice(usd, displayCurrency, selectedRate, locale) + suffix;
 
   return (
     <PublicSection>
       <div className="p-5 md:p-6">
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="inline-flex rounded-md bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-            {platformLabel}
+            {platformLabel}{plan.billing === "one_time" && ` · ${getBillingCycleLabel(plan.billing, locale)}`}
           </span>
           <span className="whitespace-nowrap text-xs text-zinc-400">
             {plan.freshness?.pageUpdatedAt
@@ -563,11 +551,11 @@ function PricingLead({
           <p className="mt-2 max-w-4xl text-[15px] leading-7 text-zinc-600 dark:text-zinc-300">
             {copy.conclusionLead(platformLabel, stats.minRegion.country)}{" "}
             <strong className="font-semibold text-[#4f7f2a] dark:text-[#bef264]">
-              {formatMonthlyPrice(stats.minRegion.priceUsd, displayCurrency, selectedRate, locale)}
+              {formatPlanPrice(stats.minRegion.priceUsd)}
             </strong>
             {copy.conclusionMiddle(stats.maxRegion.country)}{" "}
             <strong className="font-semibold text-[#a24b3a] dark:text-[#f0a08f]">
-              {formatMonthlyPrice(stats.maxRegion.priceUsd, displayCurrency, selectedRate, locale)}
+              {formatPlanPrice(stats.maxRegion.priceUsd)}
             </strong>
             {copy.conclusionSpread(stats.spreadPercent)}
           </p>

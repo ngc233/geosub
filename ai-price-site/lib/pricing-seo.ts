@@ -4,6 +4,8 @@ import type {
 } from "./public-pricing-model";
 import { getBillingSourceText } from "./billing-source-copy.ts";
 import { getPricingChannelLabel } from "./pricing-page-facts.ts";
+import { getOneTimePurchaseCopy } from "./one-time-purchase-copy.ts";
+import { shadowrocketApp } from "./shadowrocket-metadata.ts";
 import {
   getSiteLocaleDefinition,
   type SiteLocale,
@@ -13,6 +15,15 @@ export type PricingFaq = {
   q: string;
   a: string;
 };
+
+const shadowrocketIdentity = {
+  "@type": "SoftwareApplication",
+  name: "Shadowrocket",
+  alternateName: "小火箭",
+  applicationCategory: "UtilitiesApplication",
+  identifier: shadowrocketApp.identifier,
+  sameAs: shadowrocketApp.url,
+} as const;
 
 const regionalPricePropertyLabels: Record<SiteLocale, string> =
   {
@@ -54,10 +65,15 @@ export function buildPricingStructuredData({
   const language = getSiteLocaleDefinition(locale).htmlLang;
   const dateModified = plan.freshness?.pageUpdatedAt || product.updatedAt;
   const hasRegionalPrices = plan.regions.length > 0;
+  const channel = getPricingChannelLabel(plan);
+  const appDetails = product.slug === "shadowrocket" && plan.slug === "shadowrocket-one-time" &&
+    plan.billing === "one_time" && (!hasRegionalPrices || channel === "App Store")
+    ? { about: shadowrocketIdentity } : {};
 
   const primaryNode = hasRegionalPrices
     ? {
         "@type": "Dataset",
+        ...appDetails,
         "@id": `${pageUrl}#dataset`,
         name: title,
         description,
@@ -73,7 +89,9 @@ export function buildPricingStructuredData({
         variableMeasured: [
           {
             "@type": "PropertyValue",
-            name: getBillingSourceText(regionalPricePropertyLabels[locale], getPricingChannelLabel(plan)),
+            name: plan.billing === "one_time"
+              ? `${channel} · ${getOneTimePurchaseCopy(locale, product.name, channel).heading}`
+              : getBillingSourceText(regionalPricePropertyLabels[locale], channel),
             unitText: "USD",
           },
         ],
@@ -85,6 +103,7 @@ export function buildPricingStructuredData({
       }
     : {
         "@type": "WebPage",
+        ...appDetails,
         "@id": `${pageUrl}#webpage`,
         name: title,
         description,
@@ -138,6 +157,8 @@ export function buildProductOverviewStructuredData({
   const pageUrl = new URL(path, siteUrl).toString();
   const language = getSiteLocaleDefinition(locale).htmlLang;
   const plans = product.plans.filter((plan) => plan.regions.length > 0);
+  const oneTimeOnly = product.plans.length > 0 &&
+    product.plans.every((plan) => plan.billing === "one_time");
 
   const graph = [
     {
@@ -148,10 +169,15 @@ export function buildProductOverviewStructuredData({
       url: pageUrl,
       inLanguage: language,
       dateModified: product.updatedAt,
+      ...(oneTimeOnly && product.slug === "shadowrocket" && plans.length === 1
+        ? { spatialCoverage: plans[0].regions.map(({ country, code }) => ({
+            "@type": "Place", name: country, identifier: code,
+          })) }
+        : {}),
       isPartOf: {
         "@id": `${siteUrl}/#website`,
       },
-      about: {
+      about: product.slug === "shadowrocket" ? shadowrocketIdentity : {
         "@type": "SoftwareApplication",
         name: product.name,
         applicationCategory:
@@ -163,7 +189,7 @@ export function buildProductOverviewStructuredData({
     {
       "@type": "ItemList",
       "@id": `${pageUrl}#plans`,
-      name: `${product.name} plans`,
+      name: oneTimeOnly ? title : `${product.name} plans`,
       numberOfItems: plans.length,
       itemListElement: plans.map((plan, index) => ({
         "@type": "ListItem",

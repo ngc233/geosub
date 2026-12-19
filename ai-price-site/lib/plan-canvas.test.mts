@@ -1,3 +1,4 @@
+import { planSavingAmount } from "./purchase-comparison.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { usesPlanCanvas, planPriceTone, planDistribution, groupPlanPricePoints, planSaving, filterPlanRegions, planWorkHours, planIncomeSources } from "./plan-canvas.ts";
@@ -22,6 +23,14 @@ test("usesPlanCanvas enables unified primary locales (/zh, /en, /zh-tw, /ja, /ko
     assert(usesPlanCanvas(locale, `/${locale}/ai-pricing/chatgpt/plus`));
     assert(usesPlanCanvas(locale, `/${locale}/streaming-pricing/netflix/standard`));
   }
+});
+test("only monthly savings are annualized and missing baselines cannot produce savings", () => {
+  assert.deepEqual(planSavingAmount("one_time", 2, 3), { label: "oneTimeSaved", usd: 1 });
+  assert.deepEqual(planSavingAmount("monthly", 2, 3), { label: "annualSaved", usd: 12 });
+  assert.deepEqual(planSavingAmount("yearly", 2, 3), { label: "periodSaved", usd: 1 });
+  assert.equal(planSavingAmount("one_time", 2), null);
+  assert.equal(planSavingAmount("one_time", undefined, 3), null);
+  assert.equal(planSavingAmount("one_time", 3, 3), null);
 });
 test("distribution uses exact table values, even median and strict raw US comparison", () => {
   const input = plan([1, 2, 3, 9.999, 10, 12]), before = structuredClone(input), d = planDistribution(input);
@@ -56,6 +65,7 @@ test("D7 accepts only Atlas, uses current table USD and hides sparse/yearly data
   }
   assert.equal(planWorkHours(p, rows.slice(0, 4)).rows.length, 0);
   assert.equal(planWorkHours({ ...p, billing: "yearly" }, rows).rows.length, 0);
+  assert.equal(planWorkHours({ ...p, billing: "one_time" }, rows).rows.length, 0);
 });
 
 test("work hours keep the cheapest and US rows within the five-country limit", () => {

@@ -45,7 +45,7 @@ export function getProductSeoEffectiveCopy({
   slug: string;
   locale: ProductSeoLocale;
 }) {
-  const copy = getPricingProductOverviewCopy(input);
+  const copy = getPricingProductOverviewCopy({ ...input, productSlug: slug });
   return {
     title: copy.metadataTitle,
     description: copy.description,
