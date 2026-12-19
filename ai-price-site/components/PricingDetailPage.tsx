@@ -930,6 +930,7 @@ export async function getPricingDetailMetadata({
   );
   const searchIntentCopy = getPlanSearchIntentCopy({
     locale,
+    canonicalPath,
     displayName: getPlanDisplayName(product.name, activePlan.name),
     productName: product.name,
     regionCount: contentPlan.regions.length,
@@ -1451,6 +1452,7 @@ export default async function PricingDetailPage({
       : pageCopy.description;
   const searchIntentCopy = getPlanSearchIntentCopy({
     locale,
+    canonicalPath: canonicalDetailPath,
     displayName: getPlanDisplayName(product.name, activePlan.name),
     productName: product.name,
     regionCount: contentPlan.regions.length,

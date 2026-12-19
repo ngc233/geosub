@@ -34,7 +34,7 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "e41912c3ca3b79e2c4e514443ca675be608e73d30f8f0efafc53243d84f0a610"
+    "candidate": "d0aa932fa8fd7ceaa51dfb5d409c7b91d19956cf463e348eb06249d86576bea6"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
@@ -62,11 +62,11 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPage.tsx": {
     "retained": null,
-    "candidate": "419872e423eec0b551652c91ad64405471f20bc32b6cd92ac3119619ce278741"
+    "candidate": "7a6aa86bae4aeff83a8fe4b30a007e51f276db54364efcfb82003938e59937be"
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,
-    "candidate": "6f53e0a7864f7904a589135b09c559b2f17a85ab1da227f1f0d51105133d2fc0"
+    "candidate": "2d260cfcf8d36a075d5c08f090f5136038893c4ff306b35c6e4eda0db8d5765c"
   },
   "ai-price-site/lib/plan-canvas.ts": {
     "retained": null,
@@ -161,7 +161,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "9269da21c573483347dcb7fb9e22a4e24fd3aaa46db0ef8440726f39c7f2d32e", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "a332d7a2fc981434a2fd5e3496930d58251cb881da3b1a6141986e6cbeeb4458", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {
