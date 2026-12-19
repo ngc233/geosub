@@ -9,6 +9,10 @@ import {
   getProductOverviewPriceFact,
 } from "./pricing-product-overview-copy.ts";
 import type { SubscriptionProduct } from "./public-pricing-model.ts";
+import { isCompleteProductSeoMeta } from "./product-seo-effective-copy.ts";
+import { getPricingDetailPath } from "./pricing-routes.ts";
+import { shadowrocketMetadata } from "./shadowrocket-metadata.ts";
+import { supportedSiteLocales } from "./site-locale.ts";
 
 const product: SubscriptionProduct = {
   slug: "chatgpt",
@@ -72,6 +76,33 @@ const product: SubscriptionProduct = {
     },
   ],
 };
+
+test("the one-time overview uses app metadata only for the intended product and channel", () => {
+  const input = {
+    productName: "Shadowrocket", productSlug: "shadowrocket", oneTimeOnly: true,
+    planCount: 1, regionCount: 3, billingChannel: "App Store",
+  };
+  for (const locale of supportedSiteLocales) {
+    const page = getPricingProductOverviewCopy({ ...input, locale });
+    assert.doesNotMatch(page.description + page.intro + page.pageTitle, /月费|订阅|购买力|subscription|monthly|purchasing power/i);
+    if (locale === "zh" || locale === "en") {
+      const generated = {
+        title: page.metadataTitle,
+        description: page.description,
+        h1: page.pageTitle,
+        canonicalUrl: getPricingDetailPath(locale, "software", "shadowrocket"),
+      };
+      assert.deepEqual(generated, shadowrocketMetadata[locale]);
+      assert.ok(isCompleteProductSeoMeta(undefined, generated, locale));
+      assert.match(page.description, /一次性购买价|one-time price/);
+    }
+    const other = getPricingProductOverviewCopy({
+      ...input, locale, productName: "Other", productSlug: "other", billingChannel: "Web",
+    });
+    assert.doesNotMatch(other.description, /Shadowrocket|App Store|小火箭/);
+    assert.match(other.description, /Web/);
+  }
+});
 
 test("product overview search facts compare like-for-like monthly plans", () => {
   assert.deepEqual(getProductOverviewPriceFact(product), {

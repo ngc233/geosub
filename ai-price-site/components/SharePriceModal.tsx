@@ -8,7 +8,7 @@ import { siFacebook, siReddit, siTelegram, siX } from 'simple-icons';
 import { formatUsd, type PlanStats, type ProductPlan } from '../lib/public-pricing-model';
 import { getPlanDisplayName } from '../lib/pricing-labels';
 import type { SiteLocale } from '../lib/site-locale';
-import { shareCopy } from './SharePriceCopy';
+import { getSharePriceCopy } from './SharePriceCopy';
 import PublicIcon from "./PublicIcon";
 import ShareMiniMap, { getDiffPercent, getReadableDiffByLocale } from './SharePriceMap';
 
@@ -47,7 +47,7 @@ export default function SharePriceModal({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
-  const text = shareCopy[locale];
+  const text = getSharePriceCopy(locale, plan.billing);
   const [copyText, setCopyText] = useState(text.copyLink);
   const [downloading, setDownloading] = useState(false);
   const planDisplayName = getPlanDisplayName(product.name, plan.name);
@@ -185,8 +185,8 @@ export default function SharePriceModal({
 
   const handleSocialShare = (platform: 'x' | 'facebook' | 'telegram' | 'reddit') => {
     const url = encodeURIComponent(window.location.href);
-    const text = encodeURIComponent(
-      shareCopy[locale].shareText(
+    const shareText = encodeURIComponent(
+      text.shareText(
         planDisplayName,
         formatUsd(stats.minRegion.priceUsd),
         formatUsd(stats.maxRegion.priceUsd),
@@ -195,10 +195,10 @@ export default function SharePriceModal({
     );
 
     const shareUrls = {
-      x: `https://twitter.com/intent/tweet?url=${url}&text=${text}`,
+      x: `https://twitter.com/intent/tweet?url=${url}&text=${shareText}`,
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
-      telegram: `https://t.me/share/url?url=${url}&text=${text}`,
-      reddit: `https://www.reddit.com/submit?url=${url}&title=${text}`,
+      telegram: `https://t.me/share/url?url=${url}&text=${shareText}`,
+      reddit: `https://www.reddit.com/submit?url=${url}&title=${shareText}`,
     };
 
     window.open(shareUrls[platform], '_blank', 'noopener,noreferrer');
@@ -304,7 +304,7 @@ export default function SharePriceModal({
                     <div className="mt-2 text-lg font-semibold leading-none text-zinc-950">
                       {formatUsd(referenceRegion.priceUsd)}
                     </div>
-                    <div className="mt-1 text-[9px] text-zinc-500">{text.monthlySuffix}</div>
+                    <div className="mt-1 text-[9px] text-zinc-500">{text.priceLabel}</div>
                   </div>
 
                   <div className="rounded-lg border border-[#e6c4bc] bg-[#f8eeeb] p-3">
@@ -317,7 +317,7 @@ export default function SharePriceModal({
                     <div className="mt-2 text-lg font-semibold leading-none text-[#a24b3a]">
                       {formatUsd(stats.maxRegion.priceUsd)}
                     </div>
-                    <div className="mt-1 text-[9px] text-zinc-500">{text.monthlySuffix}</div>
+                    <div className="mt-1 text-[9px] text-zinc-500">{text.priceLabel}</div>
                   </div>
                 </div>
 

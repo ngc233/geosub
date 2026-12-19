@@ -9,6 +9,7 @@ import { resolveLegacyPricingPlanSlug } from "./legacy-pricing-plan-routes.ts";
 import { supportedSiteLocales } from "./site-locale.ts";
 
 const priorityPlans = {
+  shadowrocket: ["shadowrocket-one-time"],
   "apple-music": ["individual", "family", "student"],
   chatgpt: ["go", "plus", "pro-5x", "pro"],
   claude: ["pro", "max-5x", "max-20x"],
@@ -81,6 +82,7 @@ const priorityPlans = {
 };
 
 const officialSourceHosts: Record<string, string[]> = {
+  shadowrocket: ["apps.apple.com"],
   "apple-music": ["www.apple.com", "support.apple.com"],
   chatgpt: ["openai.com", "help.openai.com"],
   claude: ["support.anthropic.com"],
@@ -191,6 +193,23 @@ test("priority products have complete Chinese and English plan guidance", () => 
   }
 });
 
+
+test("Shadowrocket covers only the paid client and links to the correct Apple app", () => {
+  const [slug] = priorityPlans.shadowrocket;
+  const coverage = getProductEditorialCoverage("shadowrocket", [slug, "monthly"]);
+  assert.equal(coverage.describedPlanCount, 1);
+  for (const locale of ["zh", "en"] as const) {
+    const copy = getProductEditorialContent(locale, "shadowrocket", slug);
+    assert.ok(copy);
+    assert.match(copy.summary, locale === "zh" ? /小火箭.*一次性购买价/ : /one-time price/);
+    assert.match(copy.plan.difference, locale === "zh" ? /客户端.*不收取月租/ : /client app.*no recurring fee/);
+    assert.match(copy.plan.availabilityNote ?? "", /Shadow Launch Technology Limited/);
+    assert.equal(copy.plan.sourceUrl, "https://apps.apple.com/us/app/shadowrocket/id932747118");
+    assert.doesNotMatch(JSON.stringify(copy), /订阅|月费|月付|节点|服务商|终身|subscription|monthly|lifetime|\$\d/i);
+    assert.equal(getProductEditorialContent(locale, "shadowrocket", "monthly"), null);
+  }
+  assert.equal(getProductEditorialContent("ja", "shadowrocket", slug), null);
+});
 
 test("Apple Music editorial covers published Web monthly renewal plans", () => {
   const plans = priorityPlans["apple-music"];

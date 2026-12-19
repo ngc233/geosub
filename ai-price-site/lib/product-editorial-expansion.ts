@@ -1,5 +1,6 @@
 import type { ProductEditorialContent } from "./product-editorial-content";
 import type { SiteLocale } from "./site-locale";
+import { shadowrocketApp, shadowrocketMetadata } from "./shadowrocket-metadata.ts";
 
 type EditorialExpansion = Record<string, ProductEditorialContent>;
 
@@ -1854,6 +1855,25 @@ const zh: EditorialExpansion = {
       },
     },
   },
+  shadowrocket: {
+    summary: shadowrocketMetadata.zh.description,
+    sectionTitle: "Shadowrocket（小火箭）的价格包含什么",
+    bestForLabel: "适合谁",
+    differenceLabel: "费用包含什么",
+    availabilityLabel: "购买前核对",
+    sourceLabel: "查看美区 App Store 的 Shadowrocket 详情",
+    plans: {
+      "shadowrocket-one-time": {
+        bestFor:
+          "想在 iPhone 或 iPad 上用规则管理网络连接、查看请求记录的人。",
+        difference:
+          "一次性购买仅包含 Shadowrocket 客户端，官方不收取月租。其他产品或服务的费用不计入本表。",
+        availabilityNote:
+          `请在 Apple App Store 核对应用编号 ${shadowrocketApp.identifier}、开发者 Shadow Launch Technology Limited 和结算金额。`,
+        sourceUrl: shadowrocketApp.url,
+      },
+    },
+  },
 };
 
 const en: EditorialExpansion = {
@@ -3704,6 +3724,25 @@ const en: EditorialExpansion = {
           "Pro 4k Yearly is the larger credit tier on an annual term. Use both your credit consumption and the full-year charge to compare it with annual Pro 2k.",
         sourceUrl:
           "https://www.recraft.ai/pricing",
+      },
+    },
+  },
+  shadowrocket: {
+    summary: shadowrocketMetadata.en.description,
+    sectionTitle: "What you get with Shadowrocket",
+    bestForLabel: "Who it suits",
+    differenceLabel: "What the price covers",
+    availabilityLabel: "Before you buy",
+    sourceLabel: "View Shadowrocket on the US App Store",
+    plans: {
+      "shadowrocket-one-time": {
+        bestFor:
+          "People who want to manage connections by domain or inspect network requests on an iPhone or iPad.",
+        difference:
+          "This one-time purchase covers only the Shadowrocket client app. The developer charges no recurring fee for the app.",
+        availabilityNote:
+          `Check the Apple App Store identifier ${shadowrocketApp.identifier}, the developer name Shadow Launch Technology Limited and the checkout total.`,
+        sourceUrl: shadowrocketApp.url,
       },
     },
   },

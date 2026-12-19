@@ -49,6 +49,26 @@ const product: SubscriptionProduct = {
   ],
 };
 
+test("one-time FAQs explain the app price without promising extra services or monthly plans", () => {
+  const app: SubscriptionProduct = {
+    ...product, category: "software", name: "Shadowrocket", slug: "shadowrocket",
+    defaultPlan: "shadowrocket-one-time",
+    plans: [{
+      ...product.plans[0], slug: "shadowrocket-one-time", name: "Shadowrocket", billing: "one_time",
+    }],
+  };
+  for (const locale of ["zh", "en"] as const) {
+    const faqs = getProductOverviewSearchFaqs({ locale, product: app });
+    assert.match(faqs[0].a, /Philippines.*\$16\.27/);
+    assert.match(faqs[1].a, /客户端.*不收取月租|client app.*no recurring fee/);
+    const empty = getProductOverviewSearchFaqs({
+      locale, product: { ...app, plans: [] }, oneTimeOnly: true,
+    });
+    assert.doesNotMatch(JSON.stringify(empty), /\$|Philippines/);
+    assert.doesNotMatch(JSON.stringify([faqs, empty]), /套餐|订阅|月付|monthly|subscription|plans/i);
+  }
+});
+
 test("product overview FAQs answer price, plan choice and region intent", () => {
   const faqs = getProductOverviewSearchFaqs({ locale: "en", product });
 

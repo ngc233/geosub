@@ -55,9 +55,9 @@ const fallbackNavItemsByLocale: Record<PreparedSiteLocale, NavItem[]> =
           description: "比较 Netflix、YouTube Premium、Spotify 等内容订阅价格。",
         },
         {
-          name: "软件订阅",
+          name: "软件价格",
           href: "/software-pricing",
-          description: "比较 Canva、Notion、CapCut 等工具与效率软件订阅价格。",
+          description: "比较工具与效率软件的购买价和订阅价。",
         },
       ],
     },
@@ -100,7 +100,7 @@ const fallbackNavItemsByLocale: Record<PreparedSiteLocale, NavItem[]> =
     {
         name: "數字訂閱",
         href: "/ai-pricing",
-        match: ["/ai-pricing", "/streaming-pricing", "/software-pricing"],
+        match: ["/ai-pricing", "/streaming-pricing"],
         children: [
             {
                 name: "AI 訂閱",
@@ -111,11 +111,6 @@ const fallbackNavItemsByLocale: Record<PreparedSiteLocale, NavItem[]> =
                 name: "流媒體",
                 href: "/streaming-pricing",
                 description: "比較 Netflix、YouTube Premium、Spotify 等內容訂閱價格。",
-            },
-            {
-                name: "軟體訂閱",
-                href: "/software-pricing",
-                description: "比較 Canva、Notion、CapCut 等工具與效率軟體訂閱價格。",
             },
         ],
     },
@@ -488,19 +483,12 @@ const headerCopy: Record<
   },
 };
 
-function shouldHideNavigationHref(href: string) {
-  return shouldHideFromPublicNavigation(stripSiteLocale(normalizePath(href)));
-}
-
-function filterNavigationItems(items: NavItem[]) {
-  return items
-    .filter((item) => !shouldHideNavigationHref(item.href))
-    .map((item) => ({
-      ...item,
-      children: item.children?.filter(
-        (child) => !shouldHideNavigationHref(child.href),
-      ),
-    }));
+function filterNavigationItems(items: NavItem[], locale: SiteLocale) {
+  const visible = (item: NavChild) => !shouldHideFromPublicNavigation(item.href, locale);
+  return items.filter(visible).map((item) => ({
+    ...item,
+    children: item.children?.filter(visible),
+  }));
 }
 
 function normalizePath(pathname: string) {
@@ -585,6 +573,7 @@ export default function Header({
     currentLocaleNavItems.length > 0
       ? currentLocaleNavItems
       : fallbackNavItemsByLocale[currentLocaleCode],
+    currentLocaleCode,
   );
   const unified = usesUnifiedPublicStyle(pathname);
   const unifiedCanvasLocale: CanvasLocale = resolveCanvasLocale(currentLocaleCode);

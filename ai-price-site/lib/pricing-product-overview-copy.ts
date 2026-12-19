@@ -9,6 +9,8 @@ import {
 } from "./public-pricing-model.ts";
 import { getPlanDisplayName } from "./pricing-labels.ts";
 import { getPlanEditorialIndexingStatus } from "./product-editorial-content.ts";
+import { shadowrocketMetadata } from "./shadowrocket-metadata.ts";
+import { getOneTimePurchaseCopy } from "./one-time-purchase-copy.ts";
 import { getBillingSourceText } from './billing-source-copy.ts';
 
 type OverviewCopy = {
@@ -294,6 +296,8 @@ const overviewCopy = {
 export function getPricingProductOverviewCopy({
   locale,
   productName,
+  productSlug,
+  oneTimeOnly = false,
   planCount,
   regionCount,
   lowest = null,
@@ -302,6 +306,8 @@ export function getPricingProductOverviewCopy({
 }: {
   locale: SiteLocale;
   productName: string;
+  productSlug?: string;
+  oneTimeOnly?: boolean;
   planCount: number;
   regionCount: number;
   lowest?: ProductOverviewPriceFact | null;
@@ -309,6 +315,19 @@ export function getPricingProductOverviewCopy({
   billingChannel?: string;
 }) {
   const copy = overviewCopy[locale];
+  if (oneTimeOnly) {
+    const { heading, title, description } = getOneTimePurchaseCopy(locale, productName, billingChannel);
+    const meta = productSlug === "shadowrocket" && billingChannel === "App Store" &&
+      (locale === "zh" || locale === "en") ? shadowrocketMetadata[locale] : null;
+    return {
+      ...copy,
+      heading,
+      metadataTitle: meta?.title ?? title,
+      pageTitle: meta?.h1 ?? title,
+      description: meta?.description ?? description,
+      intro: description,
+    };
+  }
   return {
     ...copy,
     metadataTitle: copy.title(productName, year),

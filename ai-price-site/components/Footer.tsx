@@ -143,10 +143,6 @@ const footerCopy: Record<
   },
 };
 
-function shouldHideHref(href: string) {
-  return shouldHideFromPublicNavigation(stripSiteLocale(href));
-}
-
 function toSiteNavigationItems(locale: SiteLocale): SiteNavigationItem[] {
   return getDefaultNavigationItems({
     locale,
@@ -161,12 +157,13 @@ function toSiteNavigationItems(locale: SiteLocale): SiteNavigationItem[] {
   }));
 }
 
-function filterFooterItems(items: SiteNavigationItem[]) {
+function filterFooterItems(items: SiteNavigationItem[], locale: SiteLocale) {
+  const visible = (item: { href: string }) => !shouldHideFromPublicNavigation(item.href, locale);
   return items
-    .filter((group) => !shouldHideHref(group.href))
+    .filter(visible)
     .map((group) => ({
       ...group,
-      children: group.children?.filter((child) => !shouldHideHref(child.href)),
+      children: group.children?.filter(visible),
     }))
     .filter((group) => group.href || (group.children && group.children.length > 0));
 }
@@ -185,6 +182,7 @@ export default function Footer({
     localeNavItems.length > 0
       ? localeNavItems
       : toSiteNavigationItems(currentLocale),
+    currentLocale,
   );
   const unified = usesUnifiedPublicStyle(pathname);
   const canvasLocale: CanvasLocale = resolveCanvasLocale(currentLocale);

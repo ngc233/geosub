@@ -205,6 +205,8 @@ export async function getProductSeoQualityAudits({
           productName: product.name,
           billingChannel: primaryPlatform === "web" ? "Web" : "App Store",
           planCount: overviewPlans.length,
+          oneTimeOnly: overviewPlans.length > 0 &&
+            overviewPlans.every((plan) => plan.billingCycle === "ONE_TIME"),
           regionCount: overviewCountries.size,
           lowest: lowest && country ? {
             ...lowest,

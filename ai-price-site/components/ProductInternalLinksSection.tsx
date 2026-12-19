@@ -1,15 +1,49 @@
 import Link from "next/link";
-import type { ProductInternalLinkCluster } from "../lib/product-internal-links";
+import type { ReactNode } from "react";
+import { ANALYTICS_EVENTS, ANALYTICS_PLACEMENTS } from "../lib/analytics-events";
+import type { ProductGuideLinkItem, ProductInternalLinkCluster } from "../lib/product-internal-links";
+import TrackedLink from "./analytics/TrackedLink";
 import PublicIcon from "./PublicIcon";
+
+function ProductGuideLink({
+  guide,
+  page,
+  className,
+  children,
+}: {
+  guide: ProductGuideLinkItem;
+  page: "overview" | "plan";
+  className?: string;
+  children: ReactNode;
+}) {
+  if (!guide.trackingKey) {
+    return <Link href={guide.href} className={className}>{children}</Link>;
+  }
+
+  return (
+    <TrackedLink
+      href={guide.href}
+      className={className}
+      eventKey={ANALYTICS_EVENTS.CLICK_INTERNAL_LINK}
+      buttonKey={`${guide.trackingKey}_${page}_guide`}
+      placement={page === "overview" ? ANALYTICS_PLACEMENTS.PRODUCT_OVERVIEW : ANALYTICS_PLACEMENTS.PLAN_DETAIL}
+      source="product_internal_links"
+    >
+      {children}
+    </TrackedLink>
+  );
+}
 
 export default function ProductInternalLinksSection({
   cluster,
   showGuides = false,
   guidesHeading,
+  page = "overview",
 }: {
   cluster: ProductInternalLinkCluster;
   showGuides?: boolean;
   guidesHeading?: string;
+  page?: "overview" | "plan";
 }) {
   return (
     <section className="gs-internal-links" aria-label={cluster.peersHeading}>
@@ -26,7 +60,7 @@ export default function ProductInternalLinksSection({
           </div>
           <div className="gs-internal-links-grid">
             {cluster.guides.map((guide) => (
-              <Link key={guide.href} href={guide.href} className="gs-canvas-pilot-card">
+              <ProductGuideLink key={guide.href} guide={guide} page={page} className="gs-canvas-pilot-card">
                 <span className="gs-canvas-pilot-copy">
                   <strong>{guide.title}</strong>
                   <small>{guide.description}</small>
@@ -34,7 +68,7 @@ export default function ProductInternalLinksSection({
                 <span className="gs-canvas-pilot-action">
                   <PublicIcon name="ArrowRight" size={16} />
                 </span>
-              </Link>
+              </ProductGuideLink>
             ))}
           </div>
         </div>

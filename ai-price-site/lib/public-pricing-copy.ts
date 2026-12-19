@@ -26,13 +26,13 @@ const publicPricingCopy = {
             "比较 Netflix、Disney+、HBO Max 等流媒体订阅在不同国家和地区的公开价格、汇率换算、税费、购买力与更新时间，查看已核验的地区价差。",
         },
         software: {
-          eyebrow: "GeoSub 软件订阅价格数据",
-          title: "软件订阅价格对比",
+          eyebrow: "GeoSub 软件价格数据",
+          title: "软件价格对比",
           description:
-            "比较 Canva、Notion、CapCut、Adobe Lightroom、Goodnotes 等软件在不同国家和地区的 App Store 订阅价格与价差。",
-          metaTitle: "软件订阅价格对比 - Canva、Notion、CapCut 全球价格",
+            "比较各区 App Store 软件标价。一次性购买按客户端标价比较，订阅按相同计费周期比较。",
+          metaTitle: "软件价格对比 - App Store 各区购买价与订阅价",
           metaDescription:
-            "比较 Canva、Notion、CapCut、Adobe Lightroom、Goodnotes 等软件在不同国家和地区的 App Store 订阅价格、汇率换算与更新时间。",
+            "查看各区 App Store 软件的一次性购买价和订阅价，比较当地货币标价、汇率折算和更新时间。",
         },
       },
       categoryAria: "数字服务分类",
@@ -42,9 +42,9 @@ const publicPricingCopy = {
       streamingLabel: "流媒体",
       streamingDescription:
         "比较 Netflix、Disney+ 等已收录流媒体和数字娱乐订阅价格。",
-      softwareLabel: "软件订阅",
+      softwareLabel: "软件价格",
       softwareDescription:
-        "比较 Canva、Notion、CapCut 等工具与效率软件在不同国家和地区的订阅价格。",
+        "比较各区工具与效率软件的购买价和订阅价。",
       productCount: (count: number) => `当前收录 ${count} 个产品`,
       empty: "当前分类暂无已发布价格数据。",
       defaultPlanHint: "每个产品展示一个主流月付套餐",
@@ -389,13 +389,13 @@ const publicPricingCopy = {
         },
         software: {
           eyebrow: "GeoSub Software Pricing Data",
-          title: "Software Subscription Pricing",
+          title: "Software Prices",
           description:
-            "Compare Canva, Notion, CapCut, Adobe Lightroom and Goodnotes subscription prices across countries and regions.",
+            "Compare App Store prices by region. Check one-time purchases separately from subscriptions with matching billing periods.",
           metaTitle:
-            "Software Subscription Pricing - Canva, Notion, CapCut Global Prices",
+            "Software Prices by App Store Region - Purchases and Subscriptions",
           metaDescription:
-            "Compare Canva, Notion, CapCut, Adobe Lightroom and Goodnotes App Store subscription prices across countries and regions.",
+            "Compare one-time purchases and subscriptions by App Store region, with local prices, currency conversions and update dates.",
         },
       },
       categoryAria: "Digital service category",
@@ -407,7 +407,7 @@ const publicPricingCopy = {
         "Compare published Netflix, Disney+ and other digital entertainment subscription prices.",
       softwareLabel: "Software",
       softwareDescription:
-        "Compare published Canva, Notion, CapCut, Adobe Lightroom and Goodnotes subscription prices across countries and regions.",
+        "Compare purchase and subscription prices for software across regions.",
       productCount: (count: number) => `Currently tracking ${count} products`,
       empty: "No published pricing data is available for this category yet.",
       defaultPlanHint: "Popular monthly plan shown by default",

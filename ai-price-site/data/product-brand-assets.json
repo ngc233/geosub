@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T04:36:44.221Z",
+  "generatedAt": "2026-12-19T03:08:32.472Z",
   "usagePurpose": "nominative-product-identification",
   "products": {
     "anghami": {
@@ -1103,6 +1103,27 @@
       "byteLength": 22397,
       "sha256": "8139e5dd38fd37f6572699bfc86bcb823fe366782f6e13c78630aab771ca8dc9",
       "reviewedAt": "2026-12-11",
+      "displayMode": "app-icon"
+    },
+    "shadowrocket": {
+      "path": "/brand-assets/shadowrocket.jpg",
+      "sourceClass": "official-app-store-artwork",
+      "usageBasis": "owner-approved-nominative-identification",
+      "evidenceReference": "https://apps.apple.com/us/app/id932747118",
+      "sourceUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/4f/4c/02/4f4c0272-2fe6-777f-be0e-f4fe43c30ce4/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+      "appStoreId": "932747118",
+      "trackName": "Shadowrocket",
+      "sellerName": "Shadow Launch Technology Limited",
+      "mimeType": "image/jpeg",
+      "width": 512,
+      "height": 512,
+      "byteLength": 21489,
+      "sha256": "d662fee9d71b94ccfe2490b5fa06d4ae210763d9d02ad7e19e4aca2e52eead91",
+      "thumbnailSha256": "1c3fa8a9939aa56e6e8ec883d1127257c7ca44cd936ba84d0907fa6d2e2b0e77",
+      "reviewedAt": "2026-12-19",
+      "reviewedBy": "Codex under GeoSub official App Store artwork policy",
+      "reviewDueAt": "2027-04-18",
+      "processing": "Preserve the full square artwork. Resize to 96 x 96 WebP for local display with the existing 22% rounded mask. No cropping or recoloring.",
       "displayMode": "app-icon"
     }
   }
