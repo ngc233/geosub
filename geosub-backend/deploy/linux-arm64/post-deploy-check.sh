@@ -645,21 +645,50 @@ if command -v curl >/dev/null 2>&1; then
       fi
     done
 
-    # Recompute live, approved plan URLs with the same policy and database as
-    # the candidate. A missing manifest, failed audit or malformed list is fatal.
-    if ! tw_report="$(sudo -u geosub bash -lc "set -a && source '$ENV_FILE' && set +a && export NODE_ENV=production && cd '$FRONTEND_DIR' && npm run check:sitemap -- --emit-taiwan")"; then
-      fail "public sitemap locale check failed (live Taiwan audit)"
-    elif ! python3 - "$FRONTEND_DIR/lib/zh-tw-plan-paths.json" "$CANONICAL_SITE_URL" "${tw_report##*$'\n'}" 3<<< "$sitemap_content" <<'PYTHON'
-import json, os, sys, xml.etree.ElementTree as ET
+    # Only a known pre-2.51.0 target without a manifest lacks the Taiwan audit.
+    # Unknown versions take the strict path. An empty legacy list permits zh/en only.
+    tw_manifest="$FRONTEND_DIR/lib/zh-tw-plan-paths.json"
+    tw_report='TW_PATHS=[]'
+    if [[ ! -e "$tw_manifest" && ! -L "$tw_manifest" ]] && python3 - "$FRONTEND_DIR/package.json" <<'PYTHON'
+import json, re, sys
 try:
     with open(sys.argv[1]) as f:
-        manifest = json.load(f)
-    allowed = manifest["paths"]
+        version = json.load(f)["version"]
+    number = r"(0|[1-9][0-9]*)"
+    identifiers = r"[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*"
+    match = re.fullmatch(rf"{number}\.{number}\.{number}(?:-({identifiers}))?(?:\+{identifiers})?", version)
+    if not match:
+        sys.exit(1)
+    core = tuple(map(int, match.group(1, 2, 3)))
+    pre = match.group(4)
+    if pre and any(re.fullmatch(r"0[0-9]+", part) for part in pre.split(".")):
+        sys.exit(1)
+    sys.exit(0 if core < (2, 51, 0) or (core == (2, 51, 0) and pre) else 1)
+except (OSError, ValueError, TypeError, KeyError):
+    sys.exit(1)
+PYTHON
+    then
+      tw_manifest=''
+    fi
+    if [[ -n "$tw_manifest" ]] && ! tw_report="$(sudo -u geosub bash -lc "set -a && source '$ENV_FILE' && set +a && export NODE_ENV=production && cd '$FRONTEND_DIR' && npm run check:sitemap -- --emit-taiwan")"; then
+      fail "public sitemap locale check failed (live Taiwan audit)"
+    elif ! python3 - "$tw_manifest" "$CANONICAL_SITE_URL" "${tw_report##*$'\n'}" 3<<< "$sitemap_content" <<'PYTHON'
+import json, os, re, sys, xml.etree.ElementTree as ET
+try:
+    allowed = []
+    if sys.argv[1]:
+        with open(sys.argv[1]) as f:
+            manifest = json.load(f)
+        allowed = manifest["paths"]
+        plan = r"/zh-tw/ai-pricing/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*"
+        if (type(manifest["version"]) is not int or manifest["version"] != 1 or
+                not isinstance(allowed, list) or len(allowed) > 6 or len(set(allowed)) != len(allowed) or
+                not all(re.fullmatch(plan, path) for path in allowed)):
+            sys.exit(1)
     report = sys.argv[3]
     live = json.loads(report[len("TW_PATHS="):])
-    if (manifest["version"] != 1 or not isinstance(allowed, list) or
-            not report.startswith("TW_PATHS=") or not isinstance(live, list) or
-            not set(live).issubset(allowed)):
+    if (not report.startswith("TW_PATHS=") or not isinstance(live, list) or
+            len(set(live)) != len(live) or not set(live).issubset(allowed)):
         sys.exit(1)
     root = ET.parse(os.fdopen(3))
     prefix = sys.argv[2] + "/"

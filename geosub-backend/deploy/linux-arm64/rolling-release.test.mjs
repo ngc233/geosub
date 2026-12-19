@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import './release-candidate.test.mjs';
 import './collector-batch-lock.test.mjs';
@@ -39,7 +38,20 @@ function sitemapXml({ count = 189, position = 'middle', padding = 0, missing, ex
   return `<urlset>\n<!--${'x'.repeat(before)}-->\n${urls.map(url => `<url><loc>${url}</loc></url>`).join('\n')}\n<!--${'x'.repeat(padding - before)}-->\n</urlset>`;
 }
 
-function runSitemapGate(t, xml, { matcherExit, producerExit, live = [], brokenManifest = false } = {}) {
+// The installer extracts only the controller. Model the target release inside the fixture.
+const taiwanPaths = [
+  '/zh-tw/ai-pricing/chatgpt/go',
+  '/zh-tw/ai-pricing/chatgpt/plus',
+  '/zh-tw/ai-pricing/claude/pro',
+  '/zh-tw/ai-pricing/gemini/pro',
+  '/zh-tw/ai-pricing/perplexity/pro',
+  '/zh-tw/ai-pricing/perplexity/max',
+];
+
+function runSitemapGate(t, xml, {
+  matcherExit, producerExit, live = [], brokenManifest = false, version = '2.51.1',
+  manifest = { version: 1, paths: taiwanPaths }, report = 'TW_PATHS=' + JSON.stringify(live), auditExit = 0,
+} = {}) {
   const source = readFileSync(new URL('./post-deploy-check.sh', import.meta.url), 'utf8');
   const strict = source.match(/^set -euo pipefail$/m);
   assert.ok(strict, 'The real script must retain errexit, nounset and pipefail');
@@ -54,6 +66,11 @@ function runSitemapGate(t, xml, { matcherExit, producerExit, live = [], brokenMa
   });
   const root = fixture(t), file = join(root, 'sitemap.xml');
   writeFileSync(file, xml);
+  if (version !== null) writeFileSync(join(root, 'package.json'), JSON.stringify({ version }));
+  if (!brokenManifest) {
+    mkdirSync(join(root, 'lib'));
+    writeFileSync(join(root, 'lib/zh-tw-plan-paths.json'), JSON.stringify(manifest));
+  }
   // Fault injection happens after the count check, so producer failure is
   // exercised in all three URL checks, including grep's legitimate exit 1.
   const faults = [
@@ -64,8 +81,12 @@ function runSitemapGate(t, xml, { matcherExit, producerExit, live = [], brokenMa
 ${limits.join('\n')}
 CANONICAL_SITE_URL=https://geosub.org
 ENV_FILE=/dev/null
-FRONTEND_DIR="${brokenManifest ? root : fileURLToPath(new URL('../../../ai-price-site', import.meta.url))}"
-sudo() { builtin printf '%s\\n' 'TW_PATHS=${JSON.stringify(live)}'; }
+FRONTEND_DIR="$2"
+sudo() {
+  [[ "$*" == *"npm run check:sitemap -- --emit-taiwan"* ]] || return 2
+  builtin printf '%s\\n' "$TEST_TW_REPORT"
+  return ${auditExit}
+}
 failures=0
 pass() { builtin printf 'OK %s\\n' "$1"; }
 fail() { failures=$((failures + 1)); builtin printf 'FAIL %s\\n' "$1"; }
@@ -75,10 +96,10 @@ ${faults}
 ${source.slice(split, end)}
 if (( failures > 0 )); then exit 1; fi
 `;
-  const env = { ...process.env };
+  const env = { ...process.env, TEST_TW_REPORT: report };
   delete env.GEOSUB_MIN_SITEMAP_URLS;
   delete env.GEOSUB_MAX_SITEMAP_URLS;
-  const result = spawnSync('/bin/bash', ['-c', program, 'sitemap-gate-test', file], {
+  const result = spawnSync('/bin/bash', ['-c', program, 'sitemap-gate-test', file, root], {
     env, encoding: 'utf8', timeout: 10_000, maxBuffer: 1024 * 1024,
   });
   assert.equal(result.error, undefined, result.error?.message);
@@ -141,6 +162,37 @@ test('Taiwan sitemap paths require both the exact manifest and live eligibility'
   assert.equal(runSitemapGate(t, sitemapXml(), {live: [path]}).status, 1);
   assert.equal(runSitemapGate(t, xml, {live: [path], brokenManifest: true}).status, 1);
   assert.equal(runSitemapGate(t, xml.replace(path, path+'-other'), {live:[path+'-other']}).status, 1);
+});
+
+test('pre-2.51.0 rollback without a manifest skips the audit and rejects every staged locale', t => {
+  const legacy = { version: '2.50.6', brokenManifest: true, auditExit: 1 };
+  assert.equal(runSitemapGate(t, sitemapXml(), legacy).status, 0);
+  for (const path of [taiwanPaths[0], '/zh-tw', '/ja', '/ko', '/es', '/tr', '/ar', '/fr', '/it', '/de', '/pt']) {
+    const result = runSitemapGate(t, sitemapXml({ extra: ['https://geosub.org' + path] }), legacy);
+    assert.equal(result.status, 1, path);
+    assert.match(result.stdout, /FAIL public sitemap contains staged locale URLs/);
+  }
+  for (const version of ['2.50.6+build.7', '2.51.0-rc.1']) {
+    assert.equal(runSitemapGate(t, sitemapXml(), { ...legacy, version }).status, 0, version);
+  }
+});
+
+test('missing manifest fails closed for modern, unknown and invalid versions even without Taiwan URLs', t => {
+  for (const version of ['2.51.0', '2.51.1', '2.51.0+build', '2.100.0', '3.0.0', null, 'bad', '2.050.6', '2.50.6-01']) {
+    const result = runSitemapGate(t, sitemapXml(), { version, brokenManifest: true });
+    assert.equal(result.status, 1, String(version));
+    assert.match(result.stdout, /FAIL public sitemap contains staged locale URLs/);
+  }
+});
+
+test('present manifest always requires valid live output and exact eligible URLs', t => {
+  const xml = sitemapXml({ extra: taiwanPaths.map(path => 'https://geosub.org' + path) });
+  assert.equal(runSitemapGate(t, xml, { live: taiwanPaths }).status, 0);
+  for (const options of [
+    { auditExit: 1 }, { version: '2.50.6', auditExit: 1 }, { version: 'bad', report: '' },
+    { report: 'missing' }, { report: 'TW_PATHS=null' }, { manifest: { version: 1, paths: ['/ja'] } },
+    { manifest: { version: 1, paths: [taiwanPaths[0], taiwanPaths[0]] } },
+  ]) assert.equal(runSitemapGate(t, sitemapXml(), options).status, 1, JSON.stringify(options));
 });
 
 test('sitemap gate rejects query-string URLs even when an early match precedes a large tail', t => {
