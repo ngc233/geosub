@@ -35,7 +35,8 @@ import type { PricingDetailPageProps } from "./PricingDetailPage";
 type Locale = "zh" | "en";
 type Props = PricingDetailPageProps & { locale: Locale };
 const ratesFor = unstable_cache((currencies: string[]) => getLatestUsdExchangeRates(currencies),
-  ["software-purchase-fx"], { revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS, tags: [PUBLIC_EXCHANGE_RATE_CACHE_TAG] });
+  ["software-purchase-fx"], { revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS,
+    tags: [PUBLIC_EXCHANGE_RATE_CACHE_TAG, getPublicPricingProductCacheTag(paidApp.slug)] });
 const quality = unstable_cache(() => getProductSeoQualityAudit(paidApp.slug), ["software-purchase-quality", paidApp.slug],
   { revalidate: PUBLIC_PRICING_REVALIDATE_SECONDS, tags: [PUBLIC_PRICING_CACHE_TAG, getPublicPricingProductCacheTag(paidApp.slug)] });
 const navigation = unstable_cache(async () => {
