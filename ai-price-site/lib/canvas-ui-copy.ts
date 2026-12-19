@@ -1,4 +1,5 @@
 import type { DisplayCurrency } from "./display-currency.ts";
+import { publicBillingLabel } from "./public-price-format.ts";
 import { isUnifiedPublicLocale, unifiedPublicLocales } from "./public-style-rollout.ts";
 import type { SiteLocale } from "./site-locale.ts";
 
@@ -118,6 +119,11 @@ export function canvasSavingsText(
         tone: higher ? "high" : "low",
       };
   }
+}
+
+export function canvasBillingMeta(channel: string, cycle: string, count: number, locale: CanvasLocale) {
+  const billing = publicBillingLabel(cycle, canvasIntlLocale(locale), "metadata");
+  return [channel, billing, canvasUiCopy[locale].product.regionsCount(count)].join(" · ");
 }
 
 export const canvasUiCopy = {
@@ -246,6 +252,9 @@ export const canvasUiCopy = {
       emptyDesc: "当前没有可比较的地区价格。",
       lowestAria: "最低价",
       lowestKicker: "全球最低 · ",
+      purchaseLowest: "所比地区最低 · ",
+      purchaseTax: "以结账页为准",
+      purchaseDetails: "购买说明",
       noUsRef: "美国基准缺失",
       sameAsUs: "与美国相同",
       localPricePrefix: "本地标价 ",
@@ -254,6 +263,9 @@ export const canvasUiCopy = {
       noBaseline: "暂无基准",
       annualSaved: "按 12 个月折算少付",
       periodSaved: "较美国单期少付",
+      oneTimeSaved: "较美国少付",
+      purchaseHeading: "如何核对购买价格",
+      beforePurchaseHeading: "购买前须知",
       maxMultiple: "最高价倍数",
       trustVerified: "已核验",
       trustReviewed: "已审核",
@@ -459,6 +471,9 @@ export const canvasUiCopy = {
       emptyDesc: "No comparable regional prices are currently available.",
       lowestAria: "Lowest price",
       lowestKicker: "Global lowest · ",
+      purchaseLowest: "Lowest compared price · ",
+      purchaseTax: "Check at checkout",
+      purchaseDetails: "Purchase details",
       noUsRef: "No US baseline",
       sameAsUs: "Same as US",
       localPricePrefix: "Local price ",
@@ -467,6 +482,9 @@ export const canvasUiCopy = {
       noBaseline: "No baseline",
       annualSaved: "12-month savings vs US",
       periodSaved: "Savings per cycle vs US",
+      oneTimeSaved: "Savings vs US",
+      purchaseHeading: "How to check the purchase price",
+      beforePurchaseHeading: "Before you buy",
       maxMultiple: "Highest / lowest ratio",
       trustVerified: "Verified",
       trustReviewed: "Reviewed",
@@ -669,6 +687,9 @@ export const canvasUiCopy = {
       emptyDesc: "目前沒有可比較的地區價格。",
       lowestAria: "最低價",
       lowestKicker: "全球最低 · ",
+      purchaseLowest: "所比地區最低 · ",
+      purchaseTax: "以結帳頁為準",
+      purchaseDetails: "購買說明",
       noUsRef: "缺少美國基準",
       sameAsUs: "與美國相同",
       localPricePrefix: "當地標價 ",
@@ -677,6 +698,9 @@ export const canvasUiCopy = {
       noBaseline: "暫無基準",
       annualSaved: "按 12 個月折算少付",
       periodSaved: "較美國單期少付",
+      oneTimeSaved: "較美國少付",
+      purchaseHeading: "如何核對購買價格",
+      beforePurchaseHeading: "購買前須知",
       maxMultiple: "最高價倍數",
       trustVerified: "已核驗",
       trustReviewed: "已審核",
@@ -878,6 +902,9 @@ export const canvasUiCopy = {
       emptyDesc: "現在比較可能な地域別価格はありません。",
       lowestAria: "最安価格",
       lowestKicker: "世界最安 · ",
+      purchaseLowest: "比較対象の最安値 · ",
+      purchaseTax: "決済画面で確認",
+      purchaseDetails: "購入情報",
       noUsRef: "米国基準なし",
       sameAsUs: "米国と同額",
       localPricePrefix: "現地価格 ",
@@ -886,6 +913,9 @@ export const canvasUiCopy = {
       noBaseline: "基準なし",
       annualSaved: "12か月換算の節約額",
       periodSaved: "1回あたりの米国比節約額",
+      oneTimeSaved: "米国との購入価格差",
+      purchaseHeading: "購入価格の確認方法",
+      beforePurchaseHeading: "購入前の注意点",
       maxMultiple: "最高 / 最安倍率",
       trustVerified: "検証済み",
       trustReviewed: "確認済み",
@@ -1087,6 +1117,9 @@ export const canvasUiCopy = {
       emptyDesc: "현재 비교 가능한 국가별 가격이 없습니다.",
       lowestAria: "최저가",
       lowestKicker: "전 세계 최저 · ",
+      purchaseLowest: "비교 지역 최저가 · ",
+      purchaseTax: "결제 시 확인",
+      purchaseDetails: "구매 정보",
       noUsRef: "미국 기준 없음",
       sameAsUs: "미국과 동일",
       localPricePrefix: "현지 정가 ",
@@ -1095,6 +1128,9 @@ export const canvasUiCopy = {
       noBaseline: "기준 없음",
       annualSaved: "12개월 환산 절약액",
       periodSaved: "결제 주기당 미국 대비 절약",
+      oneTimeSaved: "미국 대비 절약액",
+      purchaseHeading: "구매 가격 확인 방법",
+      beforePurchaseHeading: "구매 전 확인 사항",
       maxMultiple: "최고가 / 최저가 배율",
       trustVerified: "검증됨",
       trustReviewed: "검토됨",
@@ -1300,6 +1336,9 @@ export const canvasUiCopy = {
       emptyDesc: "No hay precios regionales comparables en este momento.",
       lowestAria: "Precio más bajo",
       lowestKicker: "Mínimo global · ",
+      purchaseLowest: "Mínimo comparado · ",
+      purchaseTax: "Consultar al pagar",
+      purchaseDetails: "Detalles de compra",
       noUsRef: "Sin base EE. UU.",
       sameAsUs: "Igual que EE. UU.",
       localPricePrefix: "Precio local ",
@@ -1308,6 +1347,9 @@ export const canvasUiCopy = {
       noBaseline: "Sin base",
       annualSaved: "Ahorro en 12 meses vs EE. UU.",
       periodSaved: "Ahorro por ciclo vs EE. UU.",
+      oneTimeSaved: "Ahorro frente a EE. UU.",
+      purchaseHeading: "Cómo consultar el precio de compra",
+      beforePurchaseHeading: "Antes de comprar",
       maxMultiple: "Relación máx. / mín.",
       trustVerified: "Verificado",
       trustReviewed: "Revisado",

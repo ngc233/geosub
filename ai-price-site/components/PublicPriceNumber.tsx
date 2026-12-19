@@ -83,8 +83,8 @@ export default function PublicPriceNumber({ value, changeKey, prefix = "", suffi
     };
   }, [value, effectiveKey, finalText, prefix, suffix, format, valid]);
   if (!valid) return null;
-  const cycleLabel = cycle ? publicBillingLabel(cycle, locale) : null;
-  return <span ref={root} data-gs-number data-gs-price data-size={size} data-gs-price-cycle={cycle ? "true" : undefined}>
+  const cycleLabel = cycle ? publicBillingLabel(cycle, locale, "price") : null;
+  return <span ref={root} data-gs-number data-gs-price data-size={size} data-gs-price-cycle={cycleLabel ? "true" : undefined}>
     <span className="gs-sr-only">{label ? `${label}：` : ""}{finalText}{cycleLabel ? ` / ${cycleLabel}` : ""}</span>
     <span ref={visible} aria-hidden="true">{finalText}</span>
     {cycleLabel && <small data-gs-cycle aria-hidden="true"> / {cycleLabel}</small>}

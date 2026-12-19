@@ -1,4 +1,6 @@
 import type { SiteLocale } from '../lib/site-locale';
+import type { ProductPlan } from '../lib/public-pricing-model';
+import { getBillingCycleLabel, getBillingCycleSuffix } from '../lib/billing-cycle-label.ts';
 
 export type ShareCopy = {
   button: string;
@@ -406,3 +408,25 @@ export const shareCopy = {
     comparisonTrail: '.', monthlySuffix: '/mês',
   },
 } satisfies Record<SiteLocale, ShareCopy>;
+
+export function getSharePriceCopy(locale: SiteLocale, billing: ProductPlan["billing"]): ShareCopy & { priceLabel: string } {
+  const copy = shareCopy[locale];
+  const priceLabel = billing === "monthly" ? copy.monthlySuffix
+    : getBillingCycleSuffix(billing, locale) || getBillingCycleLabel(billing, locale);
+  if (billing !== "one_time") return { ...copy, priceLabel };
+  const maxSpread = {
+    zh: "所比地区最高与最低价差", "zh-tw": "所比地區最高與最低價差", en: "Price spread across compared regions",
+    ja: "比較地域間の価格差", ko: "비교 지역 가격 차이", es: "Diferencia entre regiones",
+    tr: "Bölgeler arası fiyat farkı", ar: "فارق الأسعار بين المناطق", fr: "Écart de prix entre régions",
+    it: "Differenza di prezzo fra regioni", de: "Preisspanne der Regionen", pt: "Diferença entre regiões",
+  }[locale];
+  return {
+    ...copy,
+    priceLabel,
+    global: priceLabel,
+    maxSpread,
+    planBadge: (name, price) => `${name} · ${copy.usBase} ${price}`,
+    shareText: (name, low, high, spread) =>
+      `${copy.cardTitle(name)} · ${priceLabel} · ${low}–${high} · ${maxSpread} ${spread}%`,
+  };
+}

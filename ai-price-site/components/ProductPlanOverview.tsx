@@ -32,6 +32,9 @@ export default function ProductPlanOverview({
   const copy = getPricingProductOverviewCopy({
     locale,
     productName: product.name,
+    productSlug: product.slug,
+    oneTimeOnly: decisionPlans.length > 0 &&
+      decisionPlans.every((plan) => plan.billing === "one_time"),
     planCount: decisionPlans.length,
     regionCount,
     lowest: getProductOverviewPriceFact(product),

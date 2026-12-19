@@ -1,3 +1,5 @@
+import { getBillingCycleLabel } from "./billing-cycle-label.ts";
+
 /** Shared display-price policy for the rebuilt public pages. Currency selection
  * still shows ISO codes; this formatter changes presentation, never conversion. */
 const symbols: Readonly<Record<string, string>> = {
@@ -22,15 +24,18 @@ export function formatPublicPrice(value: number, currency: string, locale = "zh-
   return code in symbols ? `${symbols[code]}${amount}` : `${code} ${amount}`;
 }
 const billingByIntlLocale: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  "zh-CN": { monthly: "月", yearly: "年", weekly: "周" },
-  "zh-TW": { monthly: "月", yearly: "年", weekly: "週" },
-  "en-US": { monthly: "mo", yearly: "yr", weekly: "wk" },
-  "ja-JP": { monthly: "月", yearly: "年", weekly: "週" },
-  "ko-KR": { monthly: "월", yearly: "년", weekly: "주" },
-  "es-ES": { monthly: "mes", yearly: "año", weekly: "sem" },
+  "zh-CN": { monthly: "月", yearly: "年", weekly: "周", one_time: getBillingCycleLabel("one_time", "zh") },
+  "zh-TW": { monthly: "月", yearly: "年", weekly: "週", one_time: getBillingCycleLabel("one_time", "zh-tw") },
+  "en-US": { monthly: "mo", yearly: "yr", weekly: "wk", one_time: getBillingCycleLabel("one_time", "en") },
+  "ja-JP": { monthly: "月", yearly: "年", weekly: "週", one_time: getBillingCycleLabel("one_time", "ja") },
+  "ko-KR": { monthly: "월", yearly: "년", weekly: "주", one_time: getBillingCycleLabel("one_time", "ko") },
+  "es-ES": { monthly: "mes", yearly: "año", weekly: "sem", one_time: getBillingCycleLabel("one_time", "es") },
 };
-export function publicBillingLabel(cycle: string, locale = "zh-CN") {
+// A purchase is identified in the header. It has no recurring price denominator.
+export function publicBillingLabel(cycle: string, locale = "zh-CN", usage: "label" | "price" | "metadata" = "label") {
   const normalized = cycle.toLowerCase();
   const labels = billingByIntlLocale[locale] ?? billingByIntlLocale["zh-CN"];
-  return labels[normalized] ?? cycle;
+  if (normalized === "one_time") return usage === "price" ? "" : labels.one_time;
+  const unit = labels[normalized] ?? cycle;
+  return usage === "metadata" ? (locale.startsWith("zh") ? "每" : "/") + unit : unit;
 }

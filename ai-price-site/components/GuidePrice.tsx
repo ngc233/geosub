@@ -22,7 +22,7 @@ export default function GuidePrice({
     <span className="gs-guide-price flex flex-col gap-0.5 min-w-0 text-right">
       <span data-gs-number>
         {formatPublicPrice(usd * (rates[currency] ?? 1), currency, intlLocale)}{" "}
-        <small>/ {publicBillingLabel(cycle, intlLocale)}</small>
+        <small>{cycle.toLowerCase() !== "one_time" && "/ "}{publicBillingLabel(cycle, intlLocale)}</small>
       </span>
       {currency !== preferred && (
         <small>{getGuideArticleUiCopy(locale).fxFallbackUsd}</small>
