@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "paths": [
+    "/zh-tw/ai-pricing/chatgpt/go",
+    "/zh-tw/ai-pricing/chatgpt/plus",
+    "/zh-tw/ai-pricing/claude/pro",
+    "/zh-tw/ai-pricing/gemini/pro",
+    "/zh-tw/ai-pricing/perplexity/pro",
+    "/zh-tw/ai-pricing/perplexity/max"
+  ]
+}

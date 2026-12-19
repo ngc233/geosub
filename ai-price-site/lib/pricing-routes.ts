@@ -5,6 +5,7 @@ import {
 } from "./site-locale.ts";
 import {
   isSeoIndexableLocale,
+  taiwanPlanPaths,
   seoIndexableLocales,
 } from "./seo-indexing-policy.ts";
 import { resolveLegacyPricingPlanSlug } from "./legacy-pricing-plan-routes.ts";
@@ -75,8 +76,12 @@ export function getPricingLanguageAlternates(
   category: string,
   slug?: string,
   planSlug?: string,
+  eligibleTaiwanPath?: string,
 ): Record<string, string> | undefined {
-  if (!isSeoIndexableLocale(activeLocale)) {
+  const includeTaiwan = slug && planSlug && eligibleTaiwanPath &&
+    taiwanPlanPaths.includes(eligibleTaiwanPath) &&
+    getPricingPlanPath("zh-tw", category, slug, planSlug) === eligibleTaiwanPath;
+  if (!isSeoIndexableLocale(activeLocale) && !(activeLocale === "zh-tw" && includeTaiwan)) {
     return undefined;
   }
 
@@ -93,6 +98,7 @@ export function getPricingLanguageAlternates(
 
   return {
     ...localizedPaths,
+    ...(includeTaiwan ? { "zh-TW": eligibleTaiwanPath! } : {}),
     "x-default": slug && planSlug
       ? getPricingPlanPath("en", category, slug, planSlug)
       : slug

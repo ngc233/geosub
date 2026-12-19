@@ -1,3 +1,4 @@
+import { taiwanPlanPaths, seoSitemapBudgets } from "./seo-indexing-policy.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
@@ -6,7 +7,10 @@ import type { MetadataRoute } from "next";
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
 export const SITEMAP_LKG_SCHEMA_VERSION = "1";
-export const SITEMAP_LKG_POLICY_VERSION = "seo-policy-2026-11-06-gift-guide-takedown";
+const taiwanPathsHash = createHash("sha256")
+  .update(JSON.stringify([...taiwanPlanPaths].sort()))
+  .digest("hex");
+export const SITEMAP_LKG_POLICY_VERSION = `seo-policy-2026-12-18-tw-plans-v2-${taiwanPathsHash}`;
 export const SITEMAP_LKG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const SITEMAP_LKG_DYNAMIC_SENTINELS = [
   "/zh/ai-pricing/chatgpt",
@@ -51,6 +55,7 @@ type SitemapLkgValidationOptions = {
   siteOrigin: string;
   now: Date;
   totalBudget: number;
+  confirmedTaiwan?: ReadonlySet<string>;
   requiredSentinelPaths?: readonly string[];
 };
 
@@ -84,6 +89,7 @@ function normalizeEntries(
   siteOrigin: string,
   totalBudget: number,
   requiredSentinelPaths: readonly string[],
+  confirmedTaiwan: ReadonlySet<string> | undefined,
 ) {
   if (!Array.isArray(entries) || entries.length === 0) {
     fail("entries must be a non-empty array");
@@ -93,6 +99,7 @@ function normalizeEntries(
   }
 
   const urls = new Set<string>();
+  let productPlanPages = 0;
   const normalized = entries.map((value) => {
     const entry = asRecord(value);
     const unsupportedFields = Object.keys(entry).filter(
@@ -106,17 +113,21 @@ function normalizeEntries(
     }
 
     const url = new URL(entry.url);
-    if (url.origin !== siteOrigin || url.search || url.hash) {
+    if (url.origin !== siteOrigin || entry.url !== siteOrigin + url.pathname || url.search || url.hash) {
       fail(`entry URL is outside ${siteOrigin} or contains query/fragment`);
     }
     if (
       url.pathname !== "/zh" &&
       url.pathname !== "/en" &&
       !url.pathname.startsWith("/zh/") &&
-      !url.pathname.startsWith("/en/")
+      !url.pathname.startsWith("/en/") &&
+      !(taiwanPlanPaths.includes(url.pathname) &&
+        (confirmedTaiwan === undefined || confirmedTaiwan.has(url.pathname)))
     ) {
       fail(`entry URL uses a non-indexable locale: ${url.pathname}`);
     }
+    if (/^\/[^/]+\/(?:ai|software|streaming)-pricing\/[^/]+(?:\/[^/]+)?$/.test(url.pathname) &&
+        ++productPlanPages > seoSitemapBudgets.productPlanPages) fail("product plan budget exceeded");
     if (urls.has(url.toString())) {
       fail(`duplicate entry URL ${url.toString()}`);
     }
@@ -200,6 +211,8 @@ export function createSitemapLkgSnapshot(
     siteOrigin,
     options.totalBudget,
     options.requiredSentinelPaths ?? SITEMAP_LKG_DYNAMIC_SENTINELS,
+    // Only a previously verified snapshot can survive an unavailable live check.
+    options.confirmedTaiwan ?? new Set<string>(),
   );
   const payload = {
     schemaVersion: SITEMAP_LKG_SCHEMA_VERSION,
@@ -248,6 +261,7 @@ export function validateSitemapLkgSnapshot(
     siteOrigin,
     options.totalBudget,
     options.requiredSentinelPaths ?? SITEMAP_LKG_DYNAMIC_SENTINELS,
+    options.confirmedTaiwan,
   );
   if (snapshot.urlCount !== entries.length) {
     fail("urlCount does not match entries");

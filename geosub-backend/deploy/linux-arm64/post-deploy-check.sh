@@ -645,8 +645,42 @@ if command -v curl >/dev/null 2>&1; then
       fi
     done
 
-    if printf '%s' "$sitemap_content" |
-      grep -E -- '<loc>https://geosub\.org/(zh-tw|ja|ko|es|tr|ar|fr|it|de|pt)(/|<)' >/dev/null; then
+    # Recompute live, approved plan URLs with the same policy and database as
+    # the candidate. A missing manifest, failed audit or malformed list is fatal.
+    if ! tw_report="$(sudo -u geosub bash -lc "set -a && source '$ENV_FILE' && set +a && export NODE_ENV=production && cd '$FRONTEND_DIR' && npm run check:sitemap -- --emit-taiwan")"; then
+      fail "public sitemap locale check failed (live Taiwan audit)"
+    elif ! python3 - "$FRONTEND_DIR/lib/zh-tw-plan-paths.json" "$CANONICAL_SITE_URL" "${tw_report##*$'\n'}" 3<<< "$sitemap_content" <<'PYTHON'
+import json, os, sys, xml.etree.ElementTree as ET
+try:
+    with open(sys.argv[1]) as f:
+        manifest = json.load(f)
+    allowed = manifest["paths"]
+    report = sys.argv[3]
+    live = json.loads(report[len("TW_PATHS="):])
+    if (manifest["version"] != 1 or not isinstance(allowed, list) or
+            not report.startswith("TW_PATHS=") or not isinstance(live, list) or
+            not set(live).issubset(allowed)):
+        sys.exit(1)
+    root = ET.parse(os.fdopen(3))
+    prefix = sys.argv[2] + "/"
+    others = []
+    for node in root.iter():
+        if node.tag.split("}")[-1] != "loc":
+            continue
+        url = node.text or ""
+        if not url.startswith(prefix):
+            sys.exit(1)
+        path = url[len(prefix)-1:]
+        if path.split("/")[1] not in ("zh", "en"):
+            others.append(path)
+    sys.exit(0 if sorted(others) == sorted(live) else 1)
+except (OSError, ValueError, TypeError, KeyError, ET.ParseError):
+    sys.exit(1)
+PYTHON
+    then
+      fail "public sitemap contains staged locale URLs or mismatched Taiwan eligibility"
+    elif printf '%s' "$sitemap_content" |
+      grep -E -- '<loc>https://geosub\.org/(ja|ko|es|tr|ar|fr|it|de|pt)(/|<)' >/dev/null; then
       fail "public sitemap contains staged locale URLs"
     else
       sitemap_check_status=("${PIPESTATUS[@]}")

@@ -17,7 +17,7 @@ import {
   SEO_BING_OBSERVATION_SETTING_KEY,
   SEO_OBSERVATION_SETTING_KEY,
 } from "../../../lib/seo-observation-snapshots";
-import { getCachedProductSeoQualityAudits } from "../../../lib/product-seo-quality-data";
+import { getProductSeoQualityAudits } from "../../../lib/product-seo-quality-data";
 import { getPipelineGrowthSignals } from "../../../lib/admin-pipeline-growth";
 import { getSeoTrafficConversionOverview } from "../../../lib/admin-seo-conversion";
 import {
@@ -51,7 +51,7 @@ function cleanPromotionValue(value: FormDataEntryValue | null, maxLength: number
 
 async function getPlanPromotionDecisionContext() {
   const [audits, demandSignals, trafficConversion, settings] = await Promise.all([
-    getCachedProductSeoQualityAudits(),
+    getProductSeoQualityAudits(),
     getPipelineGrowthSignals(),
     getSeoTrafficConversionOverview(),
     adminPrisma.siteSetting.findMany({
@@ -86,6 +86,7 @@ async function getPlanPromotionDecisionContext() {
       qualityStatus: audit.status,
       gateMode,
       currentPlanCount: audit.currentPlanCount,
+      taiwanPaths: audit.taiwanPaths,
       promotedProductSlugs: state.activeSlugs,
     }),
   );
@@ -116,17 +117,18 @@ function parseSearchEngine(value: FormDataEntryValue | null): SeoSearchEngine {
 }
 
 function getActiveProductPlanPageCount(
-  audits: Awaited<ReturnType<typeof getCachedProductSeoQualityAudits>>,
+  audits: Awaited<ReturnType<typeof getProductSeoQualityAudits>>,
   activeSlugs: string[],
 ) {
-  const activeSet = new Set(activeSlugs);
-  return audits.reduce(
-    (total, audit) =>
-      total +
-      (audit.status === "indexable" ? 2 : 0) +
-      (activeSet.has(audit.slug) ? audit.currentPlanCount * 2 : 0),
-    0,
-  );
+  const gateMode = getProductSeoGateMode();
+  return audits.reduce((total, audit) => {
+    const promotion = getProductPlanSitemapPromotion({
+      productSlug: audit.slug, qualityStatus: audit.status, gateMode,
+      currentPlanCount: audit.currentPlanCount, taiwanPaths: audit.taiwanPaths,
+      promotedProductSlugs: activeSlugs,
+    });
+    return total + promotion.productOverviewPages + promotion.includedPlanPages;
+  }, 0);
 }
 
 export async function importSeoSearchPageObservationsAction(formData: FormData) {

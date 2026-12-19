@@ -26,7 +26,7 @@ test("queue and spawn reach the real collector POST and invalidate only authenti
       if (specifier === "server-only" || specifier === "next/cache" || specifier.endsWith("/lib/prisma")) {
         return { url: fixture, shortCircuit: true };
       }
-      return next(specifier.startsWith(".") && !specifier.endsWith(".ts") ? specifier + ".ts" : specifier, context);
+      return next(specifier.startsWith(".") && !specifier.endsWith(".ts") && !specifier.endsWith(".json") ? specifier + ".ts" : specifier, context);
     },
   });
   t.after(() => {

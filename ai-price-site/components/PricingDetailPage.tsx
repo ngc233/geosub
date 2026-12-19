@@ -1,3 +1,7 @@
+import { taiwanPlanPaths } from "../lib/seo-indexing-policy";
+import { taiwanPlanCopy } from "../lib/taiwan-plan-copy";
+import { getEffectivePlanSitemapProductSlugs } from "../lib/seo-plan-promotion-data";
+import { getPlanFreshness } from "../lib/public-pricing-model";
 import { getPricingPagePlan, getPricingChannelLabel, getPricePositionPlan } from "../lib/pricing-page-facts";
 import { getPurchaseEligibility } from "../lib/purchase-eligibility";
 import PurchaseEligibilityNote from "./PurchaseEligibilityNote";
@@ -234,12 +238,31 @@ const getCachedPublicExchangeRates = unstable_cache(
   },
 );
 
+const getLivePlanAudit = cache(getProductSeoQualityAudit);
+const getPlanPromotions = cache(getEffectivePlanSitemapProductSlugs);
+
 // getProduct pins the plans to a single request. Reuse the same batch and
 // evaluation time for metadata, FAQ/JSON-LD, the table and the plan switcher.
 const getPlanSnapshot = cache(async (
   plans: ProductPlan[], activePlan: ProductPlan, locale: SiteLocale, path: string,
 ) => {
-  const contentPlan = getPricingPagePlan(activePlan, path);
+  let contentPlan = getPricingPagePlan(activePlan, path);
+  const twPath = path.replace(/^\/(zh|en)\//, "/zh-tw/");
+  const candidate = taiwanPlanPaths.includes(twPath);
+  const slug = twPath.split("/")[3];
+  const [audit, promotions] = candidate
+    ? await Promise.all([getLivePlanAudit(slug), getPlanPromotions()])
+    : [null, [] as string[]];
+  const offer = audit?.taiwanOffers?.find(item => item.path === twPath);
+  const local = contentPlan.regions.find(region => region.code === "TW");
+  const amount = local?.billingPlatform === "ios" && local.currencyCode === "TWD" &&
+    local.localPriceValue === offer?.amount ? offer?.amount : undefined;
+  const eligibleTaiwanPath = amount && audit?.taiwanPaths?.includes(twPath) &&
+    promotions.includes(slug) ? twPath : undefined;
+  if (candidate && locale === "zh-tw" && !amount && local) {
+    const regions = contentPlan.regions.filter(region => region.code !== "TW");
+    contentPlan = { ...contentPlan, regions, freshness: getPlanFreshness(regions) };
+  }
   const canvas = usesPlanCanvas(locale, path);
   const rates = await getCachedPublicExchangeRates(
     canvas ? getPlanExchangeCurrencies(plans) : supportedDisplayCurrencies,
@@ -248,7 +271,9 @@ const getPlanSnapshot = cache(async (
   const stats = canvas
     ? getPlanFxStats(contentPlan, rates, fxNow)
     : contentPlan.regions.length ? getPlanStats(contentPlan) : null;
-  return { contentPlan, rates, fxNow, stats };
+  const taiwan = locale === "zh-tw"
+    ? taiwanPlanCopy(path, amount, contentPlan.regions.length, stats?.minRegion.country) : null;
+  return { contentPlan, rates, fxNow, stats, taiwan, eligibleTaiwanPath };
 });
 
 // Metadata and the page share one request-scoped projection. Keep the
@@ -809,7 +834,9 @@ export async function getPricingDetailMetadata({
     getProduct(slug, locale),
     getProductSeoMeta(slug, locale),
     productSeoGateMode === "enforce"
-      ? getCachedProductSeoQualityAudit(slug)
+      ? routePlanSlug && taiwanPlanPaths.includes(getPricingPlanPath("zh-tw", "ai", slug, routePlanSlug))
+        ? getLivePlanAudit(slug)
+        : getCachedProductSeoQualityAudit(slug)
       : Promise.resolve(null),
   ]);
 
@@ -906,7 +933,7 @@ export async function getPricingDetailMetadata({
   const activePlan =
     routePlan || getProductPlan(product, resolvedSearchParams.plan);
   const canonicalPath = getPricingPlanPath(locale, product.category, product.slug, activePlan.slug);
-  const { contentPlan, stats } = await getPlanSnapshot(product.plans, activePlan, locale, canonicalPath);
+  const { contentPlan, stats, taiwan, eligibleTaiwanPath } = await getPlanSnapshot(product.plans, activePlan, locale, canonicalPath);
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
   const pageCopy = getPricingDetailPageCopy({
     locale,
@@ -923,7 +950,7 @@ export async function getPricingDetailMetadata({
     regionCount: contentPlan.regions.length,
     billingChannel: getPricingChannelLabel(contentPlan),
   });
-  const editorialContent = getProductEditorialContent(
+  const editorialContent = taiwan?.editorial ?? getProductEditorialContent(
     locale,
     product.slug,
     activePlan.slug,
@@ -958,11 +985,13 @@ export async function getPricingDetailMetadata({
     !editorialContent;
 
   const title =
+    taiwan?.title ||
     metadataExperiment?.title ||
     (locale === "zh" && configuredTitle && allowProductSeoFallback
       ? configuredTitle
       : seoCopy.title);
   const description =
+    taiwan?.description ||
     metadataExperiment?.description ||
     (locale === "zh" &&
     hasChineseText(seoMeta?.description) &&
@@ -993,6 +1022,7 @@ export async function getPricingDetailMetadata({
     productSeoGateMode,
     planEditorialStatus,
     product.slug,
+    eligibleTaiwanPath,
   );
   const robots = planAvailability.preserveIndexEligibility
     ? baseRobots
@@ -1011,6 +1041,7 @@ export async function getPricingDetailMetadata({
               product.category,
               product.slug,
               activePlan.slug,
+              eligibleTaiwanPath,
             ),
           }
         : {}),
@@ -1399,7 +1430,7 @@ export default async function PricingDetailPage({
   const defaultCurrency =
     getSiteLocaleDefinition(locale).defaultCurrency;
   const canvas = usesPlanCanvas(locale, canonicalDetailPath);
-  const [result, { contentPlan, rates, fxNow, stats }] = await Promise.all([
+  const [result, { contentPlan, rates, fxNow, stats, taiwan }] = await Promise.all([
     activePlan.billing === "monthly"
       ? optionalAffordability(() => getCachedPlanAffordability(product.slug, activePlan.slug, canvas))
       : null,
@@ -1416,7 +1447,7 @@ export default async function PricingDetailPage({
     stats,
     billingChannel: getPricingChannelLabel(contentPlan),
   });
-  const editorialContent = getProductEditorialContent(
+  const editorialContent = taiwan?.editorial ?? getProductEditorialContent(
     locale,
     product.slug,
     activePlan.slug,
@@ -1472,6 +1503,7 @@ export default async function PricingDetailPage({
     regionCount: contentPlan.regions.length,
   });
   const heroDescription =
+    taiwan?.description ||
     metadataExperiment?.heroDescription ||
     searchIntentCopy?.description ||
     pageDescription;
@@ -1480,7 +1512,7 @@ export default async function PricingDetailPage({
     productSlug: product.slug,
     plan: contentPlan,
   });
-  const effectiveFaqs = [
+  const effectiveFaqs = taiwan?.faqs ?? [
     ...(searchIntentCopy?.faqs ?? []),
     ...(billingContent?.faqs ?? []),
     ...pageCopy.faqs,
@@ -1514,7 +1546,7 @@ export default async function PricingDetailPage({
         <TrackedLink href={`/reports/${locale}/${product.slug}-global-pricing.pdf`} eventKey="download_price_report" eventName="Download global pricing report" buttonKey={product.slug} placement="product_hero" download={`${product.slug}-${locale}-global-pricing.pdf`}>{reportDownloadLabel[locale]}</TrackedLink></>}
       editorial={editorialContent ? { content: editorialContent, billing: billingContent } : null}
       pilots={<CountryAnalysisLinks locale={locale} productSlug={product.slug} category={product.category} canvas/>}
-      faq={effectiveFaqs.length > 0 ? <FaqSection title={pageCopy.faqTitle} faqs={effectiveFaqs} canvas defaultOpenIndex={editorialContent ? (searchIntentCopy?.faqs.length ?? 0) : 0}/> : null}
+      faq={effectiveFaqs.length > 0 ? <FaqSection title={pageCopy.faqTitle} faqs={effectiveFaqs} canvas defaultOpenIndex={editorialContent && !taiwan ? Math.min(searchIntentCopy?.faqs.length ?? 0, effectiveFaqs.length - 1) : 0}/> : null}
       navigation={<><ProductSidebar products={sidebarProducts} currentSlug={product.slug} basePath={detailBasePath} locale={locale}/><MobileProductSwitcher products={sidebarProducts} currentSlug={product.slug} basePath={detailBasePath} locale={locale}/></>}
     />;
   }

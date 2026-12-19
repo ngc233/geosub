@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import './release-candidate.test.mjs';
 import './collector-batch-lock.test.mjs';
@@ -38,7 +39,7 @@ function sitemapXml({ count = 189, position = 'middle', padding = 0, missing, ex
   return `<urlset>\n<!--${'x'.repeat(before)}-->\n${urls.map(url => `<url><loc>${url}</loc></url>`).join('\n')}\n<!--${'x'.repeat(padding - before)}-->\n</urlset>`;
 }
 
-function runSitemapGate(t, xml, { matcherExit, producerExit } = {}) {
+function runSitemapGate(t, xml, { matcherExit, producerExit, live = [], brokenManifest = false } = {}) {
   const source = readFileSync(new URL('./post-deploy-check.sh', import.meta.url), 'utf8');
   const strict = source.match(/^set -euo pipefail$/m);
   assert.ok(strict, 'The real script must retain errexit, nounset and pipefail');
@@ -62,6 +63,9 @@ function runSitemapGate(t, xml, { matcherExit, producerExit } = {}) {
   const program = `${strict[0]}
 ${limits.join('\n')}
 CANONICAL_SITE_URL=https://geosub.org
+ENV_FILE=/dev/null
+FRONTEND_DIR="${brokenManifest ? root : fileURLToPath(new URL('../../../ai-price-site', import.meta.url))}"
+sudo() { builtin printf '%s\\n' 'TW_PATHS=${JSON.stringify(live)}'; }
 failures=0
 pass() { builtin printf 'OK %s\\n' "$1"; }
 fail() { failures=$((failures + 1)); builtin printf 'FAIL %s\\n' "$1"; }
@@ -127,6 +131,16 @@ test('sitemap gate rejects every staged locale even when an early match precedes
       assert.doesNotMatch(result.stdout, /OK public sitemap excludes staged locale URLs/);
     }
   }
+});
+
+test('Taiwan sitemap paths require both the exact manifest and live eligibility', t => {
+  const path = '/zh-tw/ai-pricing/chatgpt/plus';
+  const xml = sitemapXml({ extra: ['https://geosub.org' + path] });
+  assert.equal(runSitemapGate(t, xml, {live: [path]}).status, 0);
+  assert.equal(runSitemapGate(t, xml).status, 1);
+  assert.equal(runSitemapGate(t, sitemapXml(), {live: [path]}).status, 1);
+  assert.equal(runSitemapGate(t, xml, {live: [path], brokenManifest: true}).status, 1);
+  assert.equal(runSitemapGate(t, xml.replace(path, path+'-other'), {live:[path+'-other']}).status, 1);
 });
 
 test('sitemap gate rejects query-string URLs even when an early match precedes a large tail', t => {
