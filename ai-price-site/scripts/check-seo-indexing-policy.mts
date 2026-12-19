@@ -1,9 +1,11 @@
+import { getTaiwanReview } from "../lib/taiwan-plan-copy.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   getLocaleRobotsPolicy,
+  taiwanPlanPaths,
   seoIndexableLocaleBudget,
   seoIndexableLocales,
   seoLocalePromotionRequirements,
@@ -20,6 +22,16 @@ import {
 } from "../lib/site-locale.ts";
 import { getPricingLanguageAlternates } from "../lib/pricing-routes.ts";
 import { getProductSeoGateMode } from "../lib/product-seo-indexing-policy.ts";
+
+for (const path of taiwanPlanPaths) {
+  assert.ok(getTaiwanReview(path), `Missing reviewed Taiwan copy for ${path}`);
+  const [, , , product, plan] = path.split("/");
+  for (const locale of ["zh", "en", "zh-tw"] as const) {
+    const links = getPricingLanguageAlternates(locale, "ai", product, plan, path);
+    assert.equal(links?.["zh-TW"], path);
+    assert.equal(links?.["x-default"], links?.["en-US"]);
+  }
+}
 
 const siteDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const appDir = resolve(siteDir, "app");

@@ -1,3 +1,5 @@
+import { taiwanPlanPaths } from "../lib/seo-indexing-policy.ts";
+import { getTaiwanReview, taiwanPlanCopy } from "../lib/taiwan-plan-copy.ts";
 import {
   calculateIntentSimilarity,
   getPlanIntentSimilarityText,
@@ -11,14 +13,19 @@ import {
 const MAX_SIMILARITY = 0.72;
 const failures: string[] = [];
 const report: Array<{
-  locale: "zh" | "en";
+  locale: "zh" | "en" | "zh-tw";
   currentPlans: number;
   maximumSimilarity: number;
   closestPair: string;
 }> = [];
 
-for (const locale of ["zh", "en"] as const) {
-  const entries = getProductEditorialCatalog(locale).filter(
+for (const locale of ["zh", "en", "zh-tw"] as const) {
+  const entries = locale === "zh-tw" ? taiwanPlanPaths.map(path => {
+    const review = getTaiwanReview(path);
+    if (!review) throw new Error(`Missing Taiwan review for ${path}`);
+    const [, , , productSlug, planSlug] = path.split("/");
+    return { productSlug, planSlug, content: review.editorial };
+  }) : getProductEditorialCatalog(locale).filter(
     ({ productSlug, planSlug }) =>
       getPlanEditorialIndexingStatus(productSlug, planSlug) === "current",
   );
@@ -28,7 +35,9 @@ for (const locale of ["zh", "en"] as const) {
 
   for (const entry of entries) {
     const key = `${entry.productSlug}/${entry.planSlug}`;
-    const copy = getPlanSearchIntentCopy({
+    const copy = locale === "zh-tw"
+      ? taiwanPlanCopy(`/zh-tw/ai-pricing/${key}`, 600, 24, "日本")
+      : getPlanSearchIntentCopy({
       locale,
       displayName: `${entry.productSlug} ${entry.planSlug}`,
       productName: entry.productSlug,

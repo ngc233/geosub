@@ -21,7 +21,7 @@ const report = audits.map((audit) => {
     sitemapPlanPages:
       decision.included
       && isPlanSitemapPromotedProduct(audit.slug, promotedProductSlugs)
-        ? audit.currentPlanCount * seoIndexableLocales.length
+        ? audit.currentPlanCount * seoIndexableLocales.length + (audit.taiwanPaths?.length ?? 0)
         : 0,
     plans: audit.planCount,
     currentPlans: audit.currentPlanCount,

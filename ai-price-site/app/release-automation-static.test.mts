@@ -210,7 +210,7 @@ test("post-deploy gate verifies the public canonical host and sitemap budget", (
   assert.match(postDeployCheck, /GEOSUB_MAX_SITEMAP_URLS:-500/);
   assert.match(
     postDeployCheck,
-    /zh-tw\|ja\|ko\|es\|tr\|ar\|fr\|it\|de\|pt/,
+    /zh-tw-plan-paths\.json[\s\S]*ja\|ko\|es\|tr\|ar\|fr\|it\|de\|pt/,
   );
 });
 

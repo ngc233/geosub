@@ -26,6 +26,7 @@ import {
 } from "../lib/seo-indexing-policy";
 import {
   getPlanSitemapDecision,
+  getPlanIndexLocales,
   getProductSeoGateMode,
   getProductSitemapDecision,
   isProductIndexReleaseHeld,
@@ -97,10 +98,10 @@ function getSitemapFallbackReason(error: unknown) {
   return error instanceof Error ? error.message : "unknown error";
 }
 
-async function getProductRoutes(): Promise<MetadataRoute.Sitemap> {
+async function getProductRoutes(confirmedTaiwan: Set<string>): Promise<MetadataRoute.Sitemap> {
   const gateMode = getProductSeoGateMode();
   const [qualityAudits, promotedProductSlugs] = await Promise.all([
-    gateMode === "enforce" ? getProductSeoQualityAudits() : Promise.resolve([]),
+    getProductSeoQualityAudits(),
     getEffectivePlanSitemapProductSlugs(),
   ]);
   const sitemapEligibleProducts = new Set(
@@ -111,6 +112,7 @@ async function getProductRoutes(): Promise<MetadataRoute.Sitemap> {
       )
       .map((audit) => audit.id),
   );
+  const taiwanByProduct = new Map(qualityAudits.map(audit => [audit.id, audit.taiwanPaths]));
   const products = await prisma.product.findMany({
     where: {
       status: PublishStatus.PUBLISHED,
@@ -247,7 +249,10 @@ async function getProductRoutes(): Promise<MetadataRoute.Sitemap> {
         );
         const planPath = `${product.slug}/${plan.slug}`;
 
-        return seoIndexableLocales.map((locale, index) =>
+        const twPath = `/zh-tw/${section}/${planPath}`;
+        const locales = getPlanIndexLocales(twPath, taiwanByProduct.get(product.id));
+        if (locales.length > seoIndexableLocales.length) confirmedTaiwan.add(twPath);
+        return locales.map((locale, index) =>
           route(
             `/${siteLocaleDefinitions[locale].path}/${section}/${planPath}`,
             "daily",
@@ -450,9 +455,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     route("/en/terms", "yearly", 0.2),
   ];
 
+  const confirmedTaiwan = new Set<string>();
   const generateCompleteSitemap = async () => {
     const [productRoutes, articleRoutes, countryPageRoutes, countryHubPaths] = await Promise.all([
-      getProductRoutes(),
+      getProductRoutes(confirmedTaiwan),
       getArticleRoutes(),
       getCountryPageRoutes(),
       getIndexableCountryHubPaths(loadCountryHub),
@@ -476,6 +482,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         siteOrigin: new URL(siteUrl).origin,
         now,
         totalBudget: seoSitemapBudgets.total,
+        confirmedTaiwan,
         requiredSentinelPaths: SITEMAP_LKG_DYNAMIC_SENTINELS,
         onSnapshotWriteError: (error) => {
           console.error(

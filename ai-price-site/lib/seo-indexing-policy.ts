@@ -1,3 +1,4 @@
+import taiwanManifest from "./zh-tw-plan-paths.json" with { type: "json" };
 import type { SiteLocale } from "./site-locale.ts";
 
 // A locale can remain available to users without being promoted for indexing.
@@ -66,3 +67,15 @@ export function getLocaleRobotsPolicy(locale: SiteLocale) {
     follow: true,
   };
 }
+
+export function readTaiwanPlanPaths(manifest: { version: number; paths: string[] }) {
+  if (manifest?.version !== 1 || !Array.isArray(manifest.paths) ||
+      manifest.paths.length > 6 || new Set(manifest.paths).size !== manifest.paths.length ||
+      manifest.paths.some(path => typeof path !== "string" ||
+        !/^\/zh-tw\/ai-pricing\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path))) {
+    throw new Error("Invalid Taiwan plan allowlist");
+  }
+  return Object.freeze([...manifest.paths]);
+}
+
+export const taiwanPlanPaths = readTaiwanPlanPaths(taiwanManifest);

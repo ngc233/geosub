@@ -1,3 +1,5 @@
+import { taiwanPlanPaths } from "../../../lib/seo-indexing-policy.ts";
+
 const publicPricingSections = ["ai-pricing", "streaming-pricing", "software-pricing"] as const;
 const publicPricingLocales = ["zh", "en"] as const;
 
@@ -16,6 +18,13 @@ export function getCollectionRevalidationPaths(
     ),
   ];
   const slug = String(productSlug ?? "").trim();
+
+  // Product quality can also change when a sibling plan is refreshed.
+  for (const path of taiwanPlanPaths) {
+    if (!slug || path.split("/")[3] === slug) {
+      paths.push(path, ...publicPricingLocales.map(locale => path.replace("/zh-tw/", `/${locale}/`)));
+    }
+  }
 
   if (slug) {
     paths.push(

@@ -11,6 +11,7 @@ import { getIpCheckAndGuideRoutes } from "../lib/ip-guides-content.ts";
 import { getPlanEditorialIndexingStatus } from "../lib/product-editorial-content.ts";
 import {
   getPlanSitemapDecision,
+  getPlanIndexLocales,
   getProductSeoGateMode,
   getProductSitemapDecision,
   isProductIndexReleaseHeld,
@@ -22,6 +23,7 @@ import { getPricingSection } from "../lib/pricing-routes.ts";
 import {
   isPlanSitemapPromotedProduct,
   seoIndexableLocales,
+  taiwanPlanPaths,
   seoSitemapBudgets,
 } from "../lib/seo-indexing-policy.ts";
 import { siteLocaleDefinitions } from "../lib/site-locale.ts";
@@ -37,7 +39,7 @@ const literalPaths = [
   ...sitemapSource.matchAll(/route\("(\/[^"]+)"/g),
 ].map((match) => match[1]);
 
-function localePath(locale: (typeof seoIndexableLocales)[number]) {
+function localePath(locale: (typeof seoIndexableLocales)[number] | "zh-tw") {
   return siteLocaleDefinitions[locale].path;
 }
 
@@ -60,7 +62,7 @@ function publishedArticleWhere(locale: Locale, now: Date) {
 async function getProductPaths() {
   const gateMode = getProductSeoGateMode();
   const [qualityAudits, promotedProductSlugs] = await Promise.all([
-    gateMode === "enforce" ? getProductSeoQualityAudits() : Promise.resolve([]),
+    getProductSeoQualityAudits(),
     getEffectivePlanSitemapProductSlugs(),
   ]);
   const eligibleProducts = new Set(
@@ -68,6 +70,7 @@ async function getProductPaths() {
       .filter((audit) => getProductSitemapDecision(audit.status, gateMode, audit.slug).included)
       .map((audit) => audit.id),
   );
+  const taiwanByProduct = new Map(qualityAudits.map(audit => [audit.id, audit.taiwanPaths]));
   const products = await prisma.product.findMany({
     where: {
       status: PublishStatus.PUBLISHED,
@@ -126,7 +129,8 @@ async function getProductPaths() {
         );
         if (!decision.included) return [];
 
-        return seoIndexableLocales.map(
+        const twPath = `/zh-tw/${section}/${product.slug}/${plan.slug}`;
+        return getPlanIndexLocales(twPath, taiwanByProduct.get(product.id)).map(
           (locale) =>
             `/${localePath(locale)}/${section}/${product.slug}/${plan.slug}`,
         );
@@ -224,7 +228,7 @@ const promotedLocalePaths: Set<string> = new Set(
 );
 const stagedLocalePaths = paths.filter((path) => {
   const locale = path.split("/")[1];
-  return locale && !promotedLocalePaths.has(locale);
+  return locale && !promotedLocalePaths.has(locale) && !(taiwanPlanPaths.includes(path) && productPlanPages.includes(path));
 });
 const guideDetailPages = paths.filter((path) =>
   /^\/[^/]+\/guides\/.+/.test(path),
@@ -245,6 +249,7 @@ const budgetSummary = {
   currencyPairPages: `${currencyPairPages.length}/${seoSitemapBudgets.currencyPairPages}`,
   duplicateUrls: 0,
   mergedDuplicateUrls,
+  taiwanPlanUrls: productPlanPages.filter(path => taiwanPlanPaths.includes(path)),
   stagedLocaleUrls: stagedLocalePaths.length,
 };
 
@@ -289,6 +294,9 @@ assert.ok(
 );
 
 console.log("Sitemap budget check passed.");
+if (process.argv.includes("--emit-taiwan")) {
+  console.log("TW_PATHS=" + JSON.stringify(budgetSummary.taiwanPlanUrls));
+}
 } finally {
   await prisma.$disconnect();
 }
