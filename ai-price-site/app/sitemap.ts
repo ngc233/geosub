@@ -455,10 +455,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     route("/en/terms", "yearly", 0.2),
   ];
 
-  const confirmedTaiwan = new Set<string>();
+  // A completed empty set revokes all Taiwan paths. A failed query leaves eligibility unknown.
+  let liveConfirmedTaiwan: ReadonlySet<string> | undefined;
   const generateCompleteSitemap = async () => {
+    const confirmedTaiwan = new Set<string>();
     const [productRoutes, articleRoutes, countryPageRoutes, countryHubPaths] = await Promise.all([
-      getProductRoutes(confirmedTaiwan),
+      getProductRoutes(confirmedTaiwan).then((routes) => {
+        liveConfirmedTaiwan = confirmedTaiwan;
+        return routes;
+      }),
       getArticleRoutes(),
       getCountryPageRoutes(),
       getIndexableCountryHubPaths(loadCountryHub),
@@ -482,7 +487,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         siteOrigin: new URL(siteUrl).origin,
         now,
         totalBudget: seoSitemapBudgets.total,
-        confirmedTaiwan,
+        get confirmedTaiwan() {
+          return liveConfirmedTaiwan;
+        },
         requiredSentinelPaths: SITEMAP_LKG_DYNAMIC_SENTINELS,
         onSnapshotWriteError: (error) => {
           console.error(

@@ -7,7 +7,10 @@ import type { MetadataRoute } from "next";
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
 export const SITEMAP_LKG_SCHEMA_VERSION = "1";
-export const SITEMAP_LKG_POLICY_VERSION = "seo-policy-2026-12-18-tw-plans-v1";
+const taiwanPathsHash = createHash("sha256")
+  .update(JSON.stringify([...taiwanPlanPaths].sort()))
+  .digest("hex");
+export const SITEMAP_LKG_POLICY_VERSION = `seo-policy-2026-12-18-tw-plans-v2-${taiwanPathsHash}`;
 export const SITEMAP_LKG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const SITEMAP_LKG_DYNAMIC_SENTINELS = [
   "/zh/ai-pricing/chatgpt",
@@ -86,7 +89,7 @@ function normalizeEntries(
   siteOrigin: string,
   totalBudget: number,
   requiredSentinelPaths: readonly string[],
-  confirmedTaiwan?: ReadonlySet<string>,
+  confirmedTaiwan: ReadonlySet<string> | undefined,
 ) {
   if (!Array.isArray(entries) || entries.length === 0) {
     fail("entries must be a non-empty array");
@@ -118,7 +121,8 @@ function normalizeEntries(
       url.pathname !== "/en" &&
       !url.pathname.startsWith("/zh/") &&
       !url.pathname.startsWith("/en/") &&
-      !(taiwanPlanPaths.includes(url.pathname) && confirmedTaiwan?.has(url.pathname))
+      !(taiwanPlanPaths.includes(url.pathname) &&
+        (confirmedTaiwan === undefined || confirmedTaiwan.has(url.pathname)))
     ) {
       fail(`entry URL uses a non-indexable locale: ${url.pathname}`);
     }
@@ -207,7 +211,8 @@ export function createSitemapLkgSnapshot(
     siteOrigin,
     options.totalBudget,
     options.requiredSentinelPaths ?? SITEMAP_LKG_DYNAMIC_SENTINELS,
-    options.confirmedTaiwan,
+    // Only a previously verified snapshot can survive an unavailable live check.
+    options.confirmedTaiwan ?? new Set<string>(),
   );
   const payload = {
     schemaVersion: SITEMAP_LKG_SCHEMA_VERSION,

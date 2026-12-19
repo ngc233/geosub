@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { readTaiwanPlanPaths, taiwanPlanPaths } from "./seo-indexing-policy.ts";
 import { getPlanIndexLocales, getProductPlanSitemapPromotion, getProductRobotsPolicy, getTaiwanPlanOffer } from "./product-seo-indexing-policy.ts";
 import { getPricingLanguageAlternates } from "./pricing-routes.ts";
 import { getTaiwanReview, taiwanPlanCopy } from "./taiwan-plan-copy.ts";
 import { getCollectionRevalidationPaths } from "../app/admin/review/collection-revalidation.ts";
-import { createSitemapLkgSnapshot, validateSitemapLkgSnapshot } from "./sitemap-lkg.ts";
+import {
+  createSitemapLkgSnapshot,
+  resolveSitemapWithLastKnownGood,
+  SITEMAP_LKG_DYNAMIC_SENTINELS,
+  validateSitemapLkgSnapshot,
+} from "./sitemap-lkg.ts";
 
 const now = new Date("2026-12-19T00:00:00Z");
 const path = "/zh-tw/ai-pricing/chatgpt/go";
@@ -105,13 +114,64 @@ test("LKG rejects withdrawn, unconfirmed and spoofed URLs and enforces the produ
   const options = { siteOrigin, now, totalBudget: 500, requiredSentinelPaths: [], confirmedTaiwan: new Set([path]) };
   const snapshot = createSitemapLkgSnapshot([{ url: siteOrigin + path }], options);
   assert.deepEqual(validateSitemapLkgSnapshot(snapshot, options), snapshot);
-  assert.throws(() => validateSitemapLkgSnapshot(snapshot, { ...options, confirmedTaiwan: undefined }));
+  const unknown = { ...options, confirmedTaiwan: undefined };
+  assert.throws(() => createSitemapLkgSnapshot(snapshot.entries, unknown), /non-indexable locale/);
+  assert.throws(() => createSitemapLkgSnapshot(snapshot.entries, { ...options, confirmedTaiwan: new Set() }), /non-indexable locale/);
+  assert.deepEqual(validateSitemapLkgSnapshot(snapshot, unknown), snapshot);
   assert.throws(() => validateSitemapLkgSnapshot(snapshot, { ...options, confirmedTaiwan: new Set() }));
   for (const invalid of [path + "/extra", "/ja/ai-pricing/chatgpt/go", path + "?", path + "/../go"]) {
-    assert.throws(() => createSitemapLkgSnapshot([{ url: siteOrigin + invalid }], { ...options, confirmedTaiwan: new Set([invalid]) }));
+    const entries = [{ url: siteOrigin + invalid }];
+    assert.throws(() => createSitemapLkgSnapshot(entries, { ...options, confirmedTaiwan: new Set([invalid]) }));
+    assert.throws(() => validateSitemapLkgSnapshot({ ...snapshot, entries }, unknown), /entry URL/);
   }
   const urls = Array.from({ length: 299 }, (_, i) => ({ url: siteOrigin + "/en/ai-pricing/test/" + i }));
   urls.push({ url: siteOrigin + path });
   assert.equal(createSitemapLkgSnapshot(urls, options).urlCount, 300);
   assert.throws(() => createSitemapLkgSnapshot([...urls, { url: siteOrigin + "/zh/ai-pricing/test" }], options));
+});
+
+test("LKG preserves Taiwan on early DB failure but rejects live withdrawals and changed allowlists", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "geosub-taiwan-lkg-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const snapshotPath = join(directory, "sitemap.json");
+  const siteOrigin = "https://geosub.org";
+  const options = { siteOrigin, now, totalBudget: 500, snapshotPath };
+  const entries = [...SITEMAP_LKG_DYNAMIC_SENTINELS, path].map(p => ({ url: siteOrigin + p }));
+  const fresh = await resolveSitemapWithLastKnownGood({
+    ...options,
+    confirmedTaiwan: new Set([path]),
+    generate: async () => entries,
+  });
+  assert.equal(fresh.source, "fresh");
+
+  const outage = new Error("ECONNREFUSED: database unavailable");
+  const retry = () => resolveSitemapWithLastKnownGood({
+    ...options,
+    generate: async () => { throw outage; },
+  });
+  const recovered = await retry();
+  assert.equal(recovered.source, "last_known_good");
+  assert.deepEqual(recovered.entries, entries);
+  assert.equal(recovered.snapshot.contentHash, fresh.snapshot.contentHash);
+
+  let liveConfirmedTaiwan: ReadonlySet<string> | undefined;
+  const laterFailure = new Error("article query failed");
+  await assert.rejects(resolveSitemapWithLastKnownGood({
+    ...options,
+    get confirmedTaiwan() { return liveConfirmedTaiwan; },
+    generate: async () => {
+      liveConfirmedTaiwan = new Set();
+      throw laterFailure;
+    },
+  }), (error) => error instanceof AggregateError && error.errors[0] === laterFailure &&
+    /non-indexable locale/.test(error.errors[1].message));
+
+  const digest = (paths: readonly string[]) =>
+    createHash("sha256").update(JSON.stringify([...paths].sort())).digest("hex");
+  const version = fresh.snapshot.policyVersion;
+  assert.ok(version.endsWith(digest(taiwanPlanPaths)));
+  const policyVersion = version.replace(digest(taiwanPlanPaths), digest(taiwanPlanPaths.filter(p => p !== path)));
+  await writeFile(snapshotPath, JSON.stringify({ ...fresh.snapshot, policyVersion }));
+  await assert.rejects(retry(), (error) => error instanceof AggregateError && error.errors[0] === outage &&
+    /policyVersion is incompatible/.test(error.errors[1].message));
 });
