@@ -51,7 +51,7 @@ export function ProductSidebarView({
   const categoryLabels: Record<ProductNavCategory, string> = {
     ai: copy.ai,
     streaming: copy.streaming,
-    software: locale === "zh" || locale === "zh-tw" ? "软件订阅" : "Software",
+    software: locale === "zh" ? "软件价格" : locale === "zh-tw" ? "軟體價格" : "Software",
   };
   const groupedProducts = products.reduce<Record<ProductNavCategory, ProductNavItem[]>>(
     (acc, product) => {
