@@ -1119,6 +1119,16 @@
       ]
     },
     {
+      "path": "ai-price-site/scripts/preview-shadowrocket.mjs",
+      "classification": "controlled_script",
+      "tables": [
+        "plans",
+        "price_sources",
+        "products",
+        "seo_meta"
+      ]
+    },
+    {
       "path": "ai-price-site/scripts/refresh-local-affordability-preview.cjs",
       "classification": "controlled_script",
       "tables": [
@@ -1199,6 +1209,13 @@
       "tables": [
         "price_observations",
         "price_sources"
+      ]
+    },
+    {
+      "path": "geosub-backend/scripts/collect-shadowrocket-prices.mjs",
+      "classification": "controlled_script",
+      "tables": [
+        "price_observations"
       ]
     },
     {
