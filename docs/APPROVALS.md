@@ -164,3 +164,18 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - 按 [PRODUCT.md](PRODUCT.md) 与 [SEO_POLICY.md 第 1 节](SEO_POLICY.md#1-原则) 的单一事实来源原则，取消该路径在事实层跳过默认计费平台过滤的特判。每个套餐先用 `getDefaultPlanRegions` 选取单一默认计费平台的地区数据，首屏统计、套餐切换键帽、地区价格表、价格分布图、购买力工时及 `Dataset`、`FAQPage` 结构化数据均使用该套餐的同一份数据。 [REQ]
 - 不得将 V8 登记为任一版本统计显著胜出或实验验收成功。保留原 URL、自引用 canonical、hreflang 和 robots `index, follow`，不改变 sitemap 预算、套餐推广名单或其他产品的模板边界。 [BND]
 - `UI-04A` 仅登记政策，不改前台实现。代码切换、统计恢复、回退指纹配对及实验文档归档由后续独立 PR `UI-04B` 执行。生产生效时间以实际发布回执为准。本次不授权生产数据库写入、自动合并 PR、生产部署或提交 IndexNow。 [BND]
+
+### 2026-12-18 繁体中文（台湾向）首批六款 AI 套餐按路径白名单开放索引
+
+- 2026-12-18 会话中，产品负责人对 Gemini 独立审核方案的原话为“批准”。 [REQ]
+- 全站默认主动索引语言仍为 `zh` 与 `en`，不整体开放 `/zh-tw/`。统一策略层按规范路径精确匹配 `zh-tw` 静态白名单，不新增数据库表或后台管理开关。 [REQ]
+- 批准范围仅限以下六个套餐页。各页满足 [SEO 政策规定的运行时条件](SEO_POLICY.md#2026-12-18-繁体中文台湾向首批六款-ai-套餐按路径白名单开放索引)时，才允许 `index, follow`、纳入 `sitemap.xml`，并与等价且可索引的 `zh-CN`、`en-US` 页面建立双向对称的 `hreflang`。 [REQ]
+  1. `/zh-tw/ai-pricing/chatgpt/go`
+  2. `/zh-tw/ai-pricing/chatgpt/plus`
+  3. `/zh-tw/ai-pricing/claude/pro`
+  4. `/zh-tw/ai-pricing/gemini/pro`
+  5. `/zh-tw/ai-pricing/perplexity/pro`
+  6. `/zh-tw/ai-pricing/perplexity/max`
+- 其余任何 `/zh-tw/` 页面均不在本次范围内，包括首页、分类列表、5 个产品概览、其余 12 个套餐、地区页、国家目录、指南和工具等。 [BND]
+- Sitemap 预算维持全站 `500` 条、产品概览与套餐合计 `300` 条。不修改数据库套餐名称或生产数据，不重构后台 SEO 面板 UI。 [BND]
+- 本次政策登记不自动授权推送 GitHub、合并 PR、生产部署或提交 IndexNow。 [BND]
