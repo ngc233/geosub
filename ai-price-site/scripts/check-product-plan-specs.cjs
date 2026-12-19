@@ -145,7 +145,7 @@ function validateSpecs(specs) {
   return failures;
 }
 
-async function validateDatabase(specs) {
+async function validateDatabase(specs, paidSlug) {
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is missing.");
   }
@@ -256,6 +256,14 @@ async function validateDatabase(specs) {
       }
     }
 
+    if (configuredProducts.length === 0 || configuredProducts.includes(paidSlug)) {
+      const { checkPaidAppCatalog, assertPaidAppPrices } = await import("./shadowrocket-quality.mts");
+      const app = await checkPaidAppCatalog(client, configuredProducts.includes(paidSlug));
+      if (app) {
+        if (app.status === "published") await assertPaidAppPrices(client, 8);
+        console.log(`Paid download: ${paidSlug}/${app.plan_slug} (${app.status}, no scheduled collector).`);
+      }
+    }
     return failures;
   } finally {
     await client.end();
@@ -263,8 +271,11 @@ async function validateDatabase(specs) {
 }
 
 async function main() {
+  const { paidApp } = await import("../lib/software-purchase-scope.ts");
   const allSpecs = loadAllSpecs();
-  const missingConfiguredProducts = configuredProducts.filter(
+  if (allSpecs[paidApp.slug]) throw new Error("A paid download must not be mapped to an IAP spec.");
+  const selectedIap = configuredProducts.filter((slug) => slug !== paidApp.slug);
+  const missingConfiguredProducts = selectedIap.filter(
     (productSlug) => !allSpecs[productSlug],
   );
   if (missingConfiguredProducts.length > 0) {
@@ -276,13 +287,13 @@ async function main() {
   const specs =
     configuredProducts.length > 0
       ? Object.fromEntries(
-          configuredProducts.map((productSlug) => [
+          selectedIap.map((productSlug) => [
             productSlug,
             allSpecs[productSlug],
           ]),
         )
       : allSpecs;
-  const failures = [...validateSpecs(specs), ...(await validateDatabase(specs))];
+  const failures = [...validateSpecs(specs), ...(await validateDatabase(specs, paidApp.slug))];
 
   console.log(`Canonical plan products: ${Object.keys(specs).join(", ")}`);
   if (failures.length > 0) {

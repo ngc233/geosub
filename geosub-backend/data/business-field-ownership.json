@@ -1087,6 +1087,17 @@
       ]
     },
     {
+      "path": "ai-price-site/lib/shadowrocket-review.mts",
+      "classification": "runtime_service",
+      "tables": [
+        "audit_logs",
+        "plans",
+        "products",
+        "region_prices",
+        "seo_meta"
+      ]
+    },
+    {
       "path": "ai-price-site/scripts/check-admin-reliability-isolated.cjs",
       "classification": "controlled_script",
       "tables": [
@@ -1169,6 +1180,18 @@
         "price_sources",
         "products",
         "region_prices"
+      ]
+    },
+    {
+      "path": "ai-price-site/scripts/shadowrocket-intake.mjs",
+      "classification": "controlled_script",
+      "tables": [
+        "audit_logs",
+        "plans",
+        "price_observations",
+        "products",
+        "region_prices",
+        "seo_meta"
       ]
     },
     {
