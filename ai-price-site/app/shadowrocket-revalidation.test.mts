@@ -18,7 +18,7 @@ test("Shadowrocket publication and withdrawal invalidate only the fixed bilingua
       if (specifier === "server-only" || specifier === "next/cache") {
         return { url: cacheFixture, shortCircuit: true };
       }
-      return next(specifier.startsWith(".") && !specifier.endsWith(".ts") ? specifier + ".ts" : specifier, context);
+      return next(specifier.startsWith(".") && !specifier.endsWith(".ts") && !specifier.endsWith(".json") ? specifier + ".ts" : specifier, context);
     },
   });
   t.after(() => {
