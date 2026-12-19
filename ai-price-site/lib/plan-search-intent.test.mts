@@ -8,6 +8,7 @@ import {
 import {
   getPlanEditorialIndexingStatus,
   getProductEditorialCatalog,
+  getProductEditorialContent,
 } from "./product-editorial-content.ts";
 
 test("current Chinese and English plans publish distinct search-intent copy", () => {
@@ -95,6 +96,35 @@ test("SEO-01 keeps the original English description on exact protected routes", 
   assert.equal(describe(path), existing);
   assert.equal(describe(path + "/?currency=EUR"), existing);
   assert.doesNotMatch(describe(path + "-other"), /…/);
+});
+
+test("one-time purchases describe the price scope without monthly or affordability claims", () => {
+  for (const locale of ["zh", "en"] as const) {
+    const input = {
+      locale,
+      displayName: "Shadowrocket",
+      productName: "Shadowrocket",
+      content: getProductEditorialContent(locale, "shadowrocket", "shadowrocket-one-time"),
+      billing: "one_time" as const,
+    };
+    const priced = getPlanSearchIntentCopy({
+      ...input,
+      regionCount: 3,
+      lowestCountry: locale === "zh" ? "日本" : "Japan",
+      lowestPrice: "$5.00",
+    });
+    const unpriced = getPlanSearchIntentCopy({ ...input, regionCount: 0 });
+    assert.ok(priced && unpriced);
+    assert.match(priced.description, /\$5\.00/);
+    assert.match(priced.description, /日本|Japan/);
+    assert.doesNotMatch(unpriced.description, /\$|undefined|0 个|0 reviewed/);
+    for (const copy of [priced, unpriced]) {
+      assert.ok(copy.description.length <= 160);
+      assert.match(copy.description, /一次性购买|one-time/i);
+      assert.match(copy.faqs[1].a, /客户端|app/);
+      assert.doesNotMatch(JSON.stringify(copy), /购买力|按月|月费|其他套餐|other .*plans|per month|subscription/i);
+    }
+  }
 });
 
 test("no two current plans reuse near-identical decision content", () => {

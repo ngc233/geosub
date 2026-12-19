@@ -1,5 +1,7 @@
 import { formatUsd, type PlanStats } from "./public-pricing-model.ts";
 import { getPlanDisplayName } from "./pricing-labels.ts";
+import { getOneTimePurchaseCopy } from "./one-time-purchase-copy.ts";
+import { getShadowrocketPlanCopy } from "./shadowrocket-metadata.ts";
 import type { SiteLocale } from "./site-locale";
 import { getBillingSourceText } from './billing-source-copy.ts';
 
@@ -102,21 +104,41 @@ const seoTemplates = {
 export function getPricingDetailSeoCopy({
   locale,
   productName,
+  productSlug,
   planName,
   stats,
   regionCount,
   year = new Date().getFullYear(),
   billingChannel = 'App Store',
+  oneTimeOnly = false,
 }: {
   locale: SiteLocale;
   productName: string;
+  productSlug?: string;
   planName: string;
   stats: PlanStats | null;
   regionCount: number;
   year?: number;
   billingChannel?: string;
+  oneTimeOnly?: boolean;
 }) {
   const name = getPlanDisplayName(productName, planName);
+  if (oneTimeOnly) {
+    const detail = getShadowrocketPlanCopy(locale, productSlug, billingChannel, {
+      regionCount,
+      lowestCountry: stats?.minRegion.country,
+      lowestPrice: stats ? formatUsd(stats.minRegion.priceUsd) : null,
+    });
+    if (detail) return { title: detail.title, description: detail.description };
+    const { title, description } = getOneTimePurchaseCopy(locale, name, billingChannel);
+    if (!stats || regionCount < 1) return { title, description };
+    const country = stats.minRegion.country;
+    const price = formatUsd(stats.minRegion.priceUsd);
+    const minimum = locale === "zh"
+      ? `本次比较的 ${regionCount} 个地区中，${country}的价格最低，约 ${price}。`
+      : locale === "en" ? ` The lowest of ${regionCount} regional prices is about ${price} in ${country}.` : "";
+    return { title, description: description + minimum };
+  }
   const template = seoTemplates[locale];
 
   return {
