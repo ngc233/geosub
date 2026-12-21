@@ -52,8 +52,8 @@ export async function approvePriceObservation(
       verified_id: string | null;
       region_price_id: string | null;
     }>>`
-      SELECT prior.id::text AS verified_id,
-             approve_price_observation(observation.id)::text AS region_price_id
+      SELECT approve_price_observation(observation.id)::text AS region_price_id,
+             prior.id::text AS verified_id
       FROM price_observations observation
       JOIN products product ON product.id = observation.product_id
       LEFT JOIN region_prices prior
