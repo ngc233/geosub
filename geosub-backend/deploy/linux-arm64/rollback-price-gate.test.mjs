@@ -29,6 +29,7 @@ function setup(t) {
     stop: () => { events.push('stop'); assert.ok(fs.existsSync(path.join(cache,'fetch-cache'))); },
     start: () => { events.push('start'); assert.ok(!fs.existsSync(path.join(cache,'fetch-cache'))); },
     verify: () => { events.push('content'); },
+    afterSwitch: async () => { events.push('drain'); },
     switchTraffic: async (_, verifyLease, confirmTarget) => {
       await verifyLease();
       events.push('reload');
@@ -60,10 +61,28 @@ test('inactive slot restarts cold and both languages pass before switching under
   const {invoke,cache,events} = setup(t);
   const receipt = await invoke();
   assert.deepEqual(receipt, {plans:1,pages:2,prices:2,isolated:true,revision:'9'});
-  assert.deepEqual(events, ['stop','start','content','zh','en','lock','lease','reload','release']);
+  assert.deepEqual(events, ['stop','start','content','zh','en','lock','lease','reload','release','drain','lock','release']);
   const retired = fs.readdirSync(cache).find(name => name.startsWith('retired-fetch-'));
   for (const [folder, value] of [[retired,'fetch-cache'],['images','images'],['../static','../static']]) {
     assert.equal(fs.readFileSync(path.join(cache,folder,'keep'),'utf8'), value);
+  }
+});
+
+test('draining is mandatory, outside the lease, and followed by a fresh lock on the original price and FX', async t => {
+  const a = setup(t);
+  delete a.options.afterSwitch;
+  await assert.rejects(a.invoke(), /Proxy drain required/);
+  assert.deepEqual(a.events, []);
+  for (const fault of ['fx', 'price', 'port', 'timeout']) {
+    const {options, state, events, invoke} = setup(t);
+    options.afterSwitch = async () => {
+      assert.equal(events.at(-1), 'release');
+      if (fault === 'port') state.port = 3002;
+      else if (fault === 'timeout') throw Error('drain timeout');
+      else state.revision = fault === 'fx' ? '9:changed-fx' : '10:initial';
+    };
+    await assert.rejects(invoke(), /Proxy changed after drain|revision changed|drain timeout/);
+    assert.equal(events.filter(e => e === 'lock').length, fault === 'timeout' ? 1 : 2);
   }
 });
 

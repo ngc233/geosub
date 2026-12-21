@@ -17,7 +17,7 @@ const baseline = "d4f80b96f59b443e297a15f956e6bde776b7e9eb";
 const controllerChanges = {
   "geosub-backend/deploy/linux-arm64/rolling-release.mjs": {
     retained: "50d61a4296d677a88da3ddc568acbefd62dd5c61627fac42f0818c0f467468f7",
-    candidate: "138fc02629a6dafc8b2cc4c83958e7c253cb190aa7277c9547fb5481372d78d0",
+    candidate: "7152d5a311f537fc9ac07ec9528b5901dd1f4fef4314631edaafcc5fa93bf807",
   },
   "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs": {
     retained: "f26003d4a85c44b5052e9d3d7f3b76655fd4c0c5f16dad225ffce78fd328bab0",
@@ -161,7 +161,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "d1e9d5b7de73d785622091917463dd44549e9b0a74f0f7d906fd5505b8a62afa", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "a10f4bb68310a9378311beae14ef1c0f2bdad4b1d99273b4ec6f1fcb21f23973", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {

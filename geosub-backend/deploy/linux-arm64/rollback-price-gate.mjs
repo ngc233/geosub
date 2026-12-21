@@ -80,8 +80,9 @@ async function verifyTarget(origin, to) {
 // All traffic switches use this sequence. A retained process can have both
 // memory and disk entries predating the last approval in the serving slot.
 export async function guardPriceSwitch({
-  from, to, retained, checkRoute, checkIdle = assertIdlePort, stop, start, verify, switchTraffic
+  from, to, retained, checkRoute, checkIdle = assertIdlePort, stop, start, verify, switchTraffic, afterSwitch
 }, db = { priceMarker, readPriceSample, withPriceLock }) {
+  if (typeof afterSwitch !== 'function') throw Error('Proxy drain required');
   if (![from, to].every(slot => [3000,3001,3002].includes(slot.port)) ||
       from.port === to.port || from.unit === to.unit || from.app === to.app ||
       to.app !== path.join(to.dir, 'ai-price-site') || typeof retained !== 'boolean' ||
@@ -103,7 +104,7 @@ export async function guardPriceSwitch({
   const receipt = { ...counts, isolated, revision: revision.split(':')[0] };
   await db.withPriceLock(revision, async verifyLease => {
     // nginx reload is asynchronous. Require a fresh proxy connection to the
-    // selected port before admitting writers, with a short bounded wait.
+    // selected port. This first hit does not prove the old workers exited.
     let confirmed = false;
     await switchTraffic(receipt, verifyLease, async () => {
       const deadline = performance.now() + 1800;
@@ -114,6 +115,13 @@ export async function guardPriceSwitch({
       confirmed = true;
     });
     if (!confirmed) throw Error('Missing proxy confirmation');
+  });
+  // The external write pause remains in effect. Do not hold six table
+  // locks while long-lived readers finish. Reuse the ORIGINAL marker,
+  // including FX, under a fresh NOWAIT lease after the proxy has drained.
+  await afterSwitch();
+  await db.withPriceLock(revision, async () => {
+    if (await checkRoute() !== to.port) throw Error('Proxy changed after drain');
   });
   return receipt;
 }
