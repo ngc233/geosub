@@ -1,9 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { staleCollectorRunSql } from "../../../lib/collector-run-stage-sql";
-import { latestObservationIdsSql } from "../../../lib/admin-current-observations";
 import { DEFAULT_APP_STORE_COUNTRY_CODES } from "../../../lib/app-store-country-policy";
 import { adminPrisma as prisma } from "../../../lib/prisma";
 import type { ProductQualityRow, RepairCycleRow } from "./model";
+
 export async function getProductQualityRows() {
   return prisma.$queryRaw<ProductQualityRow[]>`
     WITH target_country AS (
@@ -30,7 +30,7 @@ export async function getProductQualityRows() {
     published_pair AS (
       SELECT DISTINCT price.plan_id, price.country_id
       FROM region_prices price
-      WHERE price.status::text = 'published'
+      WHERE price.status = 'published'
         AND price.billing_platform::text = 'ios'
     ),
     plan_state AS (
@@ -78,39 +78,28 @@ export async function getProductQualityRows() {
     price_state AS (
       SELECT
         price.product_id,
-        COUNT(*) FILTER (WHERE price.status::text='published' AND price.billing_platform::text='web'
-          AND price.data_quality::text='verified')::int AS published_web_price_count,
-        COUNT(DISTINCT price.country_id) FILTER (WHERE price.status::text='published' AND price.billing_platform::text='web'
-          AND price.data_quality::text='verified')::int AS published_web_country_count,
-        COUNT(*) FILTER (WHERE price.status::text='published' AND price.billing_platform::text='web'
-          AND (price.last_checked_at IS NULL OR price.last_checked_at<NOW()-INTERVAL '14 days'))::int AS stale_web_price_count,
-        MAX(price.last_checked_at) FILTER (WHERE price.status::text='published' AND price.billing_platform::text='web'
-          AND price.data_quality::text='verified') AS latest_web_price_checked_at,
         COUNT(*) FILTER (
-          WHERE price.status::text = 'published'
-            AND price.billing_platform::text = 'ios'
-        )::int AS published_price_count,
+          WHERE price.billing_platform = 'web' AND price.data_quality = 'verified'
+        )::int AS published_web_price_count,
         COUNT(DISTINCT price.country_id) FILTER (
-          WHERE price.status::text = 'published'
-            AND price.billing_platform::text = 'ios'
-        )::int AS published_country_count,
+          WHERE price.billing_platform = 'web' AND price.data_quality = 'verified'
+        )::int AS published_web_country_count,
         COUNT(*) FILTER (
-          WHERE price.status::text = 'published'
-            AND price.billing_platform::text = 'ios'
-        )::int AS app_store_price_count,
-        COUNT(*) FILTER (
-          WHERE price.status::text = 'published'
-            AND price.billing_platform::text = 'ios'
-            AND (
-              price.last_checked_at IS NULL
-              OR price.last_checked_at < NOW() - INTERVAL '14 days'
-            )
-        )::int AS stale_published_count,
+          WHERE price.billing_platform = 'web'
+            AND (price.last_checked_at IS NULL OR price.last_checked_at < NOW() - INTERVAL '14 days')
+        )::int AS stale_web_price_count,
         MAX(price.last_checked_at) FILTER (
-          WHERE price.status::text = 'published'
-            AND price.billing_platform::text = 'ios'
-        ) AS latest_price_checked_at
+          WHERE price.billing_platform = 'web' AND price.data_quality = 'verified'
+        ) AS latest_web_price_checked_at,
+        COUNT(*) FILTER (WHERE price.billing_platform = 'ios')::int AS published_price_count,
+        COUNT(DISTINCT price.country_id) FILTER (WHERE price.billing_platform = 'ios')::int AS published_country_count,
+        COUNT(*) FILTER (
+          WHERE price.billing_platform = 'ios'
+            AND (price.last_checked_at IS NULL OR price.last_checked_at < NOW() - INTERVAL '14 days')
+        )::int AS stale_published_count,
+        MAX(price.last_checked_at) FILTER (WHERE price.billing_platform = 'ios') AS latest_price_checked_at
       FROM region_prices price
+      WHERE price.status = 'published' AND price.billing_platform IN ('ios', 'web')
       GROUP BY price.product_id
     ),
     published_plan_stats AS MATERIALIZED (
@@ -120,8 +109,8 @@ export async function getProductQualityRows() {
         percentile_cont(0.5) WITHIN GROUP (ORDER BY price.price_usd)::numeric AS median_usd,
         COUNT(*)::int AS region_count
       FROM region_prices price
-      WHERE price.status::text = 'published'
-        AND price.billing_platform::text = 'ios'
+      WHERE price.status = 'published'
+        AND price.billing_platform = 'ios'
         AND price.price_usd IS NOT NULL
         AND price.price_usd >= 1
       GROUP BY price.product_id, price.plan_id
@@ -143,8 +132,8 @@ export async function getProductQualityRows() {
       LEFT JOIN published_plan_stats stats
         ON stats.product_id = price.product_id
        AND stats.plan_id = price.plan_id
-      WHERE price.status::text = 'published'
-        AND price.billing_platform::text = 'ios'
+      WHERE price.status = 'published'
+        AND price.billing_platform = 'ios'
         AND price.price_usd IS NOT NULL
       GROUP BY price.product_id
     ),
@@ -169,12 +158,37 @@ export async function getProductQualityRows() {
       LEFT JOIN country_tax_profiles tax
         ON tax.country_id = price.country_id
        AND tax.status = 'active'
-      WHERE price.status::text = 'published'
-        AND price.billing_platform::text = 'ios'
+      WHERE price.status = 'published'
+        AND price.billing_platform = 'ios'
       GROUP BY price.product_id
     ),
-    observation_current AS MATERIALIZED (
-      ${latestObservationIdsSql()}
+    -- Match latestObservationIdsSql in the detail page. Check complete keys
+    -- by equality; group incomplete keys once instead of comparing every pair
+    -- within a product. Newer evidence of any status supersedes a pending row.
+    current_pending AS MATERIALIZED (
+      SELECT candidate.id FROM price_observations candidate
+      WHERE candidate.status = 'pending'
+        AND candidate.plan_id IS NOT NULL AND candidate.country_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM price_observations newer
+          WHERE newer.product_id = candidate.product_id
+            AND newer.plan_id = candidate.plan_id
+            AND newer.country_id = candidate.country_id
+            AND newer.billing_platform = candidate.billing_platform
+            AND newer.price_type = candidate.price_type
+            AND (newer.observed_at, newer.created_at, newer.id)
+              > (candidate.observed_at, candidate.created_at, candidate.id)
+        )
+      UNION ALL
+      SELECT latest.id FROM (
+        SELECT DISTINCT ON (product_id, plan_id, country_id, billing_platform, price_type)
+          id, status
+        FROM price_observations
+        WHERE plan_id IS NULL OR country_id IS NULL
+        ORDER BY product_id, plan_id, country_id, billing_platform, price_type,
+          observed_at DESC, created_at DESC, id DESC
+      ) latest
+      WHERE latest.status = 'pending'
     ),
     observation_input AS MATERIALIZED (
       SELECT
@@ -185,19 +199,11 @@ export async function getProductQualityRows() {
         observation.anomaly_flag,
         observation.anomaly_reason,
         observation.updated_at,
-        observation.observed_at,
-        CASE
-          WHEN observation.status::text = 'pending'
-            OR (
-              observation.status::text = 'ignored'
-              AND observation.billing_platform::text = 'ios'
-              AND observation.updated_at > NOW() - INTERVAL '30 days'
-            )
-          THEN observation.raw_payload ->> 'auto_review_reason_code'
-        END AS auto_review_reason_code
+        observation.raw_payload ->> 'auto_review_reason_code' AS auto_review_reason_code
       FROM price_observations observation
-      WHERE (observation.status = 'pending'
-          AND observation.id IN (SELECT id FROM observation_current))
+      -- Recent ignored samples count even when superseded.
+      LEFT JOIN current_pending latest ON latest.id = observation.id
+      WHERE (observation.status = 'pending' AND latest.id IS NOT NULL)
         OR (
           observation.status = 'ignored'
           AND observation.billing_platform = 'ios'
@@ -209,7 +215,7 @@ export async function getProductQualityRows() {
         observation.product_id,
         MAX(observation.observed_at) AS latest_observed_at,
         MAX(observation.observed_at) FILTER (
-          WHERE observation.billing_platform::text = 'web'
+          WHERE observation.billing_platform = 'web'
         ) AS latest_web_observed_at
       FROM price_observations observation
       GROUP BY observation.product_id
@@ -489,10 +495,26 @@ export async function getProductQualityRows() {
     running_state AS (
       SELECT
         COALESCE(run.product_id, job.product_id) AS product_id,
-        COUNT(*) FILTER (
-          WHERE run.status = 'running'
-            AND NOT (${staleCollectorRunSql})
-        )::int AS running_run_count
+        COUNT(*)::int AS running_run_count
+      FROM collector_job_runs run
+      LEFT JOIN collector_jobs job ON job.id = run.job_id
+      LEFT JOIN price_sources source ON source.id = COALESCE(run.source_id, job.source_id)
+      WHERE run.status = 'running'
+        AND NOT (${staleCollectorRunSql})
+        AND COALESCE(run.product_id, job.product_id) IS NOT NULL
+        AND COALESCE(
+          job.job_config ->> 'collector_kind',
+          run.collector_kind,
+          source.type::text,
+          'unknown'
+        ) = 'app_store'
+      GROUP BY COALESCE(run.product_id, job.product_id)
+    ),
+    -- Sort the narrow keys before reading JSON and error text for each winner.
+    latest_run_ids AS MATERIALIZED (
+      SELECT DISTINCT ON (COALESCE(run.product_id, job.product_id))
+        COALESCE(run.product_id, job.product_id) AS product_id,
+        run.id
       FROM collector_job_runs run
       LEFT JOIN collector_jobs job ON job.id = run.job_id
       LEFT JOIN price_sources source ON source.id = COALESCE(run.source_id, job.source_id)
@@ -503,11 +525,11 @@ export async function getProductQualityRows() {
           source.type::text,
           'unknown'
         ) = 'app_store'
-      GROUP BY COALESCE(run.product_id, job.product_id)
+      ORDER BY COALESCE(run.product_id, job.product_id), run.started_at DESC, run.created_at DESC, run.id DESC
     ),
     latest_run AS (
-      SELECT DISTINCT ON (COALESCE(run.product_id, job.product_id))
-        COALESCE(run.product_id, job.product_id) AS product_id,
+      SELECT
+        latest.product_id,
         run.status AS latest_run_status,
         run.started_at AS latest_run_started_at,
         run.finished_at AS latest_run_finished_at,
@@ -517,17 +539,8 @@ export async function getProductQualityRows() {
           WHEN run.started_at IS NULL THEN NULL
           ELSE GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(run.finished_at, NOW()) - run.started_at)))::int
         END AS latest_run_age_seconds
-      FROM collector_job_runs run
-      LEFT JOIN collector_jobs job ON job.id = run.job_id
-      LEFT JOIN price_sources source ON source.id = COALESCE(run.source_id, job.source_id)
-      WHERE COALESCE(run.product_id, job.product_id) IS NOT NULL
-        AND COALESCE(
-          job.job_config ->> 'collector_kind',
-          run.collector_kind,
-          source.type::text,
-          'unknown'
-        ) = 'app_store'
-      ORDER BY COALESCE(run.product_id, job.product_id), run.started_at DESC
+      FROM latest_run_ids latest
+      JOIN collector_job_runs run ON run.id = latest.id
     )
     SELECT
       product.id::text,
@@ -579,7 +592,7 @@ export async function getProductQualityRows() {
       COALESCE(price_state.published_web_country_count, 0)::int AS published_web_country_count,
       COALESCE(price_state.stale_web_price_count, 0)::int AS stale_web_price_count,
       COALESCE(price_state.published_country_count, 0)::int AS published_country_count,
-      COALESCE(price_state.app_store_price_count, 0)::int AS app_store_price_count,
+      COALESCE(price_state.published_price_count, 0)::int AS app_store_price_count,
       COALESCE(price_state.stale_published_count, 0)::int AS stale_published_count,
       COALESCE(outlier_state.published_outlier_count, 0)::int AS published_outlier_count,
       COALESCE(duplicate_plan_state.duplicate_plan_group_count, 0)::int AS duplicate_plan_group_count,

@@ -131,16 +131,10 @@ export default async function ReviewPage({
     selectedProductName,
     selectedProductSlug,
     selectedAppStoreJobCount,
-    evidenceHealth,
-    topPendingReason,
-    diagnosisProductCount,
-    diagnosisPlanCount,
-    pendingDiagnosisRows,
-    evidenceSummaryRows,
     historyRows,
-    autoReviewReasonRows,
     pendingProductGroups,
   } = await getReviewPageData({
+    activeTab,
     exactProduct,
     productQuery,
     discoveryProduct,
@@ -199,13 +193,6 @@ export default async function ReviewPage({
         collectionRun={collectionRun}
         collectionScope={collectionScope}
         latestAutoReview={latestAutoReview}
-        autoReviewReasonRows={autoReviewReasonRows}
-        diagnosisProductCount={diagnosisProductCount}
-        diagnosisPlanCount={diagnosisPlanCount}
-        topPendingReason={topPendingReason}
-        pendingDiagnosisRows={pendingDiagnosisRows}
-        evidenceHealth={evidenceHealth}
-        evidenceSummaryRows={evidenceSummaryRows}
       />
 
       <AdminTabs items={reviewTabs} activeId={activeTab} ariaLabel="异常审核视图" />

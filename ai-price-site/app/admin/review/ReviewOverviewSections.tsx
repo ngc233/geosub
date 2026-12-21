@@ -11,11 +11,7 @@ import {
   getCollectionStatusTone,
 } from "./collection-status";
 import type {
-  AutoReviewReasonRow,
   AutoReviewRunRow,
-  EvidenceHealthRow,
-  EvidenceSummaryRow,
-  PendingDiagnosisRow,
   SelectedProductCollectorRow,
 } from "./types";
 
@@ -34,13 +30,6 @@ type ReviewOverviewSectionsProps = {
   collectionRun: string | null;
   collectionScope: string | null;
   latestAutoReview: AutoReviewRunRow | null;
-  autoReviewReasonRows: AutoReviewReasonRow[];
-  diagnosisProductCount: number;
-  diagnosisPlanCount: number;
-  topPendingReason: PendingDiagnosisRow | null;
-  pendingDiagnosisRows: PendingDiagnosisRow[];
-  evidenceHealth: EvidenceHealthRow;
-  evidenceSummaryRows: EvidenceSummaryRow[];
   productContext?: ReactNode;
   returnTo?: string;
 };

@@ -15,7 +15,10 @@ type AuditRecord = {
   note?: string;
 };
 
-function loadReviewModule({ failSql = false, productSlug = "chatgpt" } = {}) {
+function loadReviewModule({
+  failSql = false, productSlug = "chatgpt", commitErrors = [] as unknown[],
+  statementConflict = false, refreshConflict = false,
+} = {}) {
   const code = ts.transpileModule(
     readFileSync(new URL("./admin-price-review.ts", import.meta.url), "utf8"),
     {
@@ -34,7 +37,11 @@ function loadReviewModule({ failSql = false, productSlug = "chatgpt" } = {}) {
     const sql = parts.join("?");
     queries.push({ sql, inTx });
     if (failSql) throw new Error("sql review failed");
+    if (refreshConflict && sql.includes("refresh_plan_affordability_metrics")) throw { code: "P2034" };
     if (sql.includes("approve_price_observation")) {
+      if (statementConflict) {
+        throw { code: "P2010", meta: { driverAdapterError: { cause: { originalCode: "40001" } } } };
+      }
       if (sql.includes("product.slug <> ?") && values[1] === productSlug) return [];
       return [{ region_price_id: "22222222-2222-4222-8222-222222222222" }];
     }
@@ -68,7 +75,8 @@ function loadReviewModule({ failSql = false, productSlug = "chatgpt" } = {}) {
       }) => Promise<T>,
     ) => {
       txCount += 1;
-      return callback({
+      const before = audits.length;
+      const result = await callback({
         $queryRaw: (parts: TemplateStringsArray, ...values: unknown[]) => runRaw(parts, true, values),
         auditLog: {
           create: async ({ data }: { data: AuditRecord }) => {
@@ -76,6 +84,11 @@ function loadReviewModule({ failSql = false, productSlug = "chatgpt" } = {}) {
           },
         },
       });
+      if (commitErrors.length) {
+        audits.length = before;
+        throw commitErrors.shift();
+      }
+      return result;
     },
   };
 
@@ -143,6 +156,36 @@ test("approvePriceObservation records actorId and promoted price id atomically b
     ),
     true,
   );
+});
+
+test("manual approval retries one definite commit rollback but not row conflicts or uncertain outcomes", async () => {
+  const conflict = { cause: { originalCode: "40001" } };
+  const approve = (ctx: ReturnType<typeof loadReviewModule>) => ctx.mod.approvePriceObservation(
+    "11111111-1111-4111-8111-111111111111", { actorId: "actor" },
+  );
+  const retry = loadReviewModule({ commitErrors: [conflict] });
+  await approve(retry);
+  assert.equal(retry.getTxCount(), 2);
+  assert.equal(retry.audits.length, 1);
+  assert.equal(retry.queries.filter(q => !q.inTx).length, 1);
+
+  const busy = loadReviewModule({ commitErrors: [conflict, conflict] });
+  await assert.rejects(approve(busy), /刷新后核对/);
+  assert.equal(busy.getTxCount(), 2);
+  const changed = loadReviewModule({ statementConflict: true });
+  await assert.rejects(approve(changed), /刷新后核对/);
+  assert.equal(changed.getTxCount(), 1);
+  const unknown = loadReviewModule({ commitErrors: [new Error("lost connection")] });
+  await assert.rejects(approve(unknown), /lost connection/);
+  assert.equal(unknown.getTxCount(), 1);
+  for (const ctx of [busy, changed, unknown]) {
+    assert.equal(ctx.audits.length, 0);
+    assert.ok(ctx.queries.every(q => q.inTx));
+  }
+  const refresh = loadReviewModule({ refreshConflict: true });
+  await assert.rejects(approve(refresh), { code: "P2034" });
+  assert.equal(refresh.getTxCount(), 1);
+  assert.equal(refresh.audits.length, 1);
 });
 
 test("individual approval cannot bypass the controlled paid-download batch", async () => {

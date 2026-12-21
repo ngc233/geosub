@@ -177,9 +177,7 @@ export async function getCollectorRunHistoryRows(productQuery: string, limit = 1
         }
       : {}),
     },
-    orderBy: {
-      startedAt: "desc",
-    },
+    orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     take: limit,
     include: {
       product: {

@@ -1,6 +1,8 @@
 import "server-only";
 
+import type { Prisma } from "@prisma/client";
 import { adminPrisma as prisma } from "./prisma";
+import { AdminSaveConflict } from "./admin-save.ts";
 import { paidApp } from "./software-purchase-scope.ts";
 
 type ReviewRefreshOptions = {
@@ -26,21 +28,63 @@ export async function refreshPricingReviewDerivatives({
   }
 }
 
+// PrismaPg reports a deferred trigger failure directly at COMMIT, but wraps
+// failures from $queryRaw. Only definite transaction rollbacks are retryable.
+function isWriteConflict(error: unknown) {
+  if (!error || typeof error !== "object") return false;
+  const { code, cause, meta } = error as {
+    code?: string;
+    cause?: { originalCode?: string };
+    meta?: { code?: string; driverAdapterError?: { cause?: { originalCode?: string } } };
+  };
+  return code === "P2034" || cause?.originalCode === "40001" ||
+    meta?.code === "40001" || meta?.driverAdapterError?.cause?.originalCode === "40001";
+}
+
 export async function approvePriceObservation(
   observationId: string,
   options: ApproveReviewOptions,
 ) {
-  await prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<Array<{ region_price_id: string | null }>>`
-      SELECT approve_price_observation(observation.id)::text AS region_price_id
+  const writeApproval = async (tx: Prisma.TransactionClient) => {
+    // Read the prior matching price in the statement snapshot. Let the database
+    // determine the new quality so manual review never duplicates its thresholds.
+    const [result] = await tx.$queryRaw<Array<{
+      verified_id: string | null;
+      region_price_id: string | null;
+    }>>`
+      SELECT approve_price_observation(observation.id)::text AS region_price_id,
+             prior.id::text AS verified_id
       FROM price_observations observation
       JOIN products product ON product.id = observation.product_id
+      LEFT JOIN region_prices prior
+        ON prior.product_id = observation.product_id
+        AND prior.plan_id = observation.plan_id
+        AND prior.country_id = observation.country_id
+        AND prior.billing_platform = observation.billing_platform
+        AND prior.price_type = observation.price_type
+        AND prior.status = 'published'
+        AND prior.data_quality = 'verified'
       WHERE observation.id = CAST(${observationId} AS uuid)
         AND product.slug <> ${paidApp.slug}
     `;
-    const promotedRegionPriceId = rows[0]?.region_price_id;
+    const promotedRegionPriceId = result?.region_price_id;
     if (!promotedRegionPriceId) {
       throw new Error("找不到可单独批准的观测。Shadowrocket 需使用受控批次审核。");
+    }
+
+    if (result.verified_id) {
+      // A separate statement sees the function's writes. Roll back the entire
+      // decision, including changes to other countries' US reference prices.
+      const [verified] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM region_prices
+        WHERE id = CAST(${result.verified_id} AS uuid)
+          AND status = 'published' AND data_quality = 'verified'
+      `;
+      if (!verified || verified.id !== promotedRegionPriceId) {
+        throw new AdminSaveConflict(
+          "新价格未达到核验要求。已保留原有已验证价格，这条记录仍待审核。请补采或核实来源后再试。",
+        );
+      }
     }
 
     await tx.auditLog.create({
@@ -59,8 +103,26 @@ export async function approvePriceObservation(
           "Approved price observation into formal region prices from admin UI.",
       },
     });
-  });
+  };
 
+  // The deferred version trigger serializes even unrelated price changes.
+  // Retry a rolled-back commit once. Never replay a conflicting row write
+  // or a post-commit refresh, or retry when the commit outcome is unknown.
+  for (let attempt = 0; ; attempt++) {
+    let committing = false;
+    try {
+      await prisma.$transaction(async (tx) => {
+        await writeApproval(tx);
+        committing = true;
+      }, { isolationLevel: "RepeatableRead" });
+      break;
+    } catch (error) {
+      if (!isWriteConflict(error)) throw error;
+      if (!committing || attempt > 0) {
+        throw new AdminSaveConflict("有其他价格更新同时提交，本次审核已撤销。请刷新后核对价格再试。");
+      }
+    }
+  }
   await refreshPricingReviewDerivatives({ taxProfiles: options.taxProfiles });
 }
 

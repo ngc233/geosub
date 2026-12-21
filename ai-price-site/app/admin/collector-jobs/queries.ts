@@ -30,7 +30,7 @@ export async function getCollectorJobsPageData(
 
   return measureAdminWorkload("collector-jobs.page-data", () =>
     Promise.all([
-      adminPrisma.$queryRaw<JobRow[]>`
+      measureAdminWorkload("collector-jobs.products", () => adminPrisma.$queryRaw<JobRow[]>`
       WITH filtered_jobs AS (
         SELECT
           job.id,
@@ -171,6 +171,13 @@ export async function getCollectorJobsPageData(
             '$.markets[*].auto_review ? (@.type() == "object")'), FALSE) AS has_automatic_review,
         jsonb_path_query_first(latest_runs.raw_payload, '$.markets[*].issues[*]') #>> '{}' AS failure_reason,
         job.discovery_candidate_name,
+        -- Choose across this page's jobs before JS dates lose sub-millisecond precision.
+        (COALESCE(latest_runs.started_at, job.last_run_at) IS NOT NULL AND ROW_NUMBER() OVER (
+          PARTITION BY job.product_id
+          ORDER BY COALESCE(latest_runs.started_at, job.last_run_at) DESC NULLS LAST,
+            latest_runs.created_at DESC NULLS LAST,
+            latest_runs.id DESC NULLS LAST
+        ) = 1) AS is_latest_for_product,
         latest_runs.status AS latest_run_status,
         latest_runs.raw_payload ->> 'failure_phase' AS failure_phase,
         latest_runs.raw_payload ->> 'failure_stage' AS failure_stage,
@@ -223,6 +230,8 @@ export async function getCollectorJobsPageData(
       FROM job_scope job
       LEFT JOIN LATERAL (
         SELECT
+          run.id,
+          run.created_at,
           run.status,
           run.started_at,
           run.finished_at,
@@ -231,7 +240,7 @@ export async function getCollectorJobsPageData(
           run.raw_payload
         FROM collector_job_runs run
         WHERE run.job_id = job.id
-        ORDER BY run.started_at DESC
+        ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
         LIMIT 1
       ) latest_runs ON TRUE
       LEFT JOIN published_price_state ON published_price_state.product_id = job.product_id
@@ -246,8 +255,27 @@ export async function getCollectorJobsPageData(
         job.priority DESC,
         job.next_run_at NULLS FIRST,
         job.created_at DESC
-    `,
-      adminPrisma.$queryRaw<RunRow[]>`
+    `),
+      // Count the full filtered history, but fetch payloads and compute the
+      // two per-run outcome summaries only for the requested page.
+      measureAdminWorkload("collector-jobs.runs", () => adminPrisma.$queryRaw<RunRow[]>`
+      WITH paged_runs AS MATERIALIZED (
+        SELECT run.id, run.started_at, run.created_at, COUNT(*) OVER()::int AS total_run_count
+        FROM collector_job_runs run
+        LEFT JOIN products product ON product.id = run.product_id
+        LEFT JOIN price_sources source ON source.id = run.source_id
+        WHERE (${productSlug} = '' OR product.slug = ${productSlug})
+          AND (${q} = '' OR product.slug ILIKE ${pattern} OR product.name ILIKE ${pattern})
+          AND (${platform} = ''
+            OR (${platform} = 'ios' AND COALESCE(run.collector_kind,source.type::text) = 'app_store')
+            OR (${platform} = 'web'
+              AND (COALESCE(run.collector_kind,source.type::text)
+                IN ('official_page','official_site','pricing_page')
+                OR source.type::text = 'official_page')))
+        ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
+        LIMIT ${COLLECTOR_RUN_PAGE_SIZE}
+        OFFSET ${runOffset}
+      )
       SELECT
         run.id::text,
         run.job_id::text,
@@ -315,8 +343,9 @@ export async function getCollectorJobsPageData(
           published_outcome.published_price_count,
           0
         )::int AS published_price_count,
-        COUNT(*) OVER()::int AS total_run_count
-      FROM collector_job_runs run
+        paged.total_run_count
+      FROM paged_runs paged
+      JOIN collector_job_runs run ON run.id = paged.id
       LEFT JOIN products product ON product.id = run.product_id
       LEFT JOIN price_sources source ON source.id = run.source_id
       LEFT JOIN LATERAL (
@@ -369,19 +398,9 @@ export async function getCollectorJobsPageData(
             run.started_at + INTERVAL '2 hours'
           )
       ) published_outcome ON TRUE
-      WHERE TRUE AND (${productSlug} = '' OR product.slug = ${productSlug})
-        AND (${q} = '' OR product.slug ILIKE ${pattern} OR product.name ILIKE ${pattern})
-        AND (${platform} = ''
-          OR (${platform} = 'ios' AND COALESCE(run.collector_kind,source.type::text) = 'app_store')
-          OR (${platform} = 'web'
-            AND (COALESCE(run.collector_kind,source.type::text)
-              IN ('official_page','official_site','pricing_page')
-              OR source.type::text = 'official_page')))
-      ORDER BY run.started_at DESC
-      LIMIT ${COLLECTOR_RUN_PAGE_SIZE}
-      OFFSET ${runOffset}
-    `,
-      adminPrisma.$queryRaw<AvailabilityRow[]>`
+      ORDER BY paged.started_at DESC, paged.created_at DESC, paged.id DESC
+    `),
+      measureAdminWorkload("collector-jobs.availability", () => adminPrisma.$queryRaw<AvailabilityRow[]>`
       SELECT
         availability.id::text,
         availability.product_name,
@@ -403,7 +422,7 @@ export async function getCollectorJobsPageData(
       ORDER BY availability.checked_at DESC, availability.product_name, availability.country_code
       LIMIT ${COLLECTOR_CHECK_PAGE_SIZE}
       OFFSET ${checkOffset}
-    `,
+    `),
     ]),
   );
 }

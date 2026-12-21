@@ -195,8 +195,8 @@ function buildCanonicalProductStatusCte({
         latest_run.raw_payload ->> 'failure_stage' AS failure_stage,
         latest_run.raw_payload ->> 'collector_status' AS collector_status,
         latest_run.raw_payload ->> 'auto_review_status' AS auto_review_status,
-        latest_success.latest_success_at,
-        COALESCE(latest_success.has_fresh_success, FALSE) AS has_fresh_success,
+        activity.latest_success_at AS latest_success_at,
+        COALESCE(activity.latest_success_at > NOW() - INTERVAL '12 hours', FALSE) AS has_fresh_success,
         COALESCE(observation_stats.pending_observation_count, 0)::int AS pending_observation_count,
         COALESCE(observation_stats.blocked_observation_count, 0)::int AS blocked_observation_count,
         COALESCE(observation_stats.waiting_observation_count, 0)::int AS waiting_observation_count,
@@ -252,31 +252,21 @@ function buildCanonicalProductStatusCte({
           AND job.status <> 'archived'
       ) job_stats ON TRUE
       ${webPilotScope}
+      -- Use the same eligible runs for both the last attempt and the last
+      -- success. Compute the latter before limiting to the latest attempt.
       LEFT JOIN LATERAL (
-        SELECT run.status, run.started_at, run.error_message, run.raw_payload
+        SELECT run.id,
+          MAX(run.started_at) FILTER (WHERE run.status = 'succeeded') OVER () AS latest_success_at
         FROM collector_jobs scoped_job
         JOIN collector_job_runs run ON run.job_id = scoped_job.id
         LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
         WHERE scoped_job.product_id = product.id
           AND ${pricingJobSql("product", "scoped_job")}
           AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
-        ORDER BY run.started_at DESC
+        ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
         LIMIT 1
-      ) latest_run ON TRUE
-      LEFT JOIN LATERAL (
-        SELECT
-          MAX(run.started_at) FILTER (WHERE run.status = 'succeeded') AS latest_success_at,
-          COALESCE(BOOL_OR(
-            run.status = 'succeeded'
-            AND run.started_at > NOW() - INTERVAL '12 hours'
-          ), FALSE) AS has_fresh_success
-        FROM collector_jobs scoped_job
-        JOIN collector_job_runs run ON run.job_id = scoped_job.id
-        LEFT JOIN price_sources scoped_source ON scoped_source.id = scoped_job.source_id
-        WHERE scoped_job.product_id = product.id
-          AND ${pricingJobSql("product", "scoped_job")}
-          AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
-      ) latest_success ON TRUE
+      ) activity ON TRUE
+      LEFT JOIN collector_job_runs latest_run ON latest_run.id = activity.id
       LEFT JOIN LATERAL (
         SELECT
           COUNT(*)::int AS pending_observation_count,
@@ -287,7 +277,7 @@ function buildCanonicalProductStatusCte({
         FROM price_observations observation
         WHERE observation.product_id = product.id
           AND observation.status = 'pending'::observation_status
-          AND observation.billing_platform::text = pricing_scope.billing_platform
+          AND observation.billing_platform = pricing_scope.billing_platform::billing_platform
       ) observation_stats ON TRUE
       LEFT JOIN LATERAL (
         SELECT
@@ -301,7 +291,7 @@ function buildCanonicalProductStatusCte({
         FROM region_prices price
         WHERE price.product_id = product.id
           AND price.status = 'published'::publish_status
-          AND price.billing_platform::text = pricing_scope.billing_platform
+          AND price.billing_platform = pricing_scope.billing_platform::billing_platform
           AND price.price_usd IS NOT NULL
       ) published_stats ON TRUE
       LEFT JOIN LATERAL (
@@ -339,18 +329,42 @@ export function resolveCatalogOrderSql(
   const dir = direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
   switch (sort) {
     case "plans":
-      return Prisma.sql`ORDER BY plan_count ${dir}, product_name ASC`;
+      return Prisma.sql`ORDER BY plan_count ${dir}, product_name ASC, product_slug ASC`;
     case "countries":
-      return Prisma.sql`ORDER BY country_count ${dir}, product_name ASC`;
+      return Prisma.sql`ORDER BY country_count ${dir}, product_name ASC, product_slug ASC`;
     case "prices":
-      return Prisma.sql`ORDER BY price_count ${dir}, product_name ASC`;
+      return Prisma.sql`ORDER BY price_count ${dir}, product_name ASC, product_slug ASC`;
     case "checked":
-      return Prisma.sql`ORDER BY last_checked_at ${dir} NULLS LAST, product_name ASC`;
+      return Prisma.sql`ORDER BY last_checked_at ${dir} NULLS LAST, product_name ASC, product_slug ASC`;
     case "name":
       return Prisma.sql`ORDER BY product_name ${dir}, product_slug ASC`;
     default:
-      return Prisma.sql`ORDER BY sort_order ASC NULLS LAST, created_at ASC, product_name ASC`;
+      return Prisma.sql`ORDER BY sort_order ASC NULLS LAST, created_at ASC, product_name ASC, product_slug ASC`;
   }
+}
+
+// Counts and rows must come from the same classification, including when a
+// filter has no hits. Clamp an excessive page to the last page inside SQL.
+function pageOfMatches(
+  page: string | string[] | number | undefined,
+  pageSize: number,
+  order: Prisma.Sql,
+) {
+  const requested = normalizeSqlPagination(page, Number.MAX_SAFE_INTEGER, pageSize);
+  const size = requested.pageSize;
+  const pagination = {
+    pageSize: size,
+    offset: requested.offset === 0 ? Prisma.sql`0` : Prisma.sql`LEAST(
+      ${requested.offset}::bigint,
+      (SELECT GREATEST(COUNT(*) - 1, 0) / ${size}::bigint * ${size} FROM matches)
+    )`,
+  };
+  return Prisma.sql`
+    SELECT * FROM matches
+    ${order}
+    LIMIT ${pagination.pageSize}
+    OFFSET ${pagination.offset}
+  `;
 }
 
 export async function queryCanonicalProductsPage({
@@ -372,29 +386,52 @@ export async function queryCanonicalProductsPage({
   page?: string | string[] | number;
   pageSize?: number;
 }) {
-  const cteAllCategories = buildCanonicalProductStatusCte({ product, q });
   const normalizedCategory = String(category || "all").trim().toLowerCase();
-  const normalizedState =
-    state && state !== "all" ? state : null;
+  const normalizedState = state && state !== "all" ? state : null;
+  const categoryFilter = normalizedCategory && normalizedCategory !== "all"
+    ? Prisma.sql`AND product_category = ${normalizedCategory}`
+    : Prisma.empty;
+  const stateFilter = normalizedState
+    ? Prisma.sql`AND operational_status = ${normalizedState}`
+    : Prisma.empty;
+  const order = resolveCatalogOrderSql(sort, direction);
+  type CatalogResult = CanonicalProductStatusRow & {
+    summary: CanonicalCatalogSummaryRow[] | null;
+    archived_count: number;
+  };
 
-  const [summaryRows, archivedRows] = await Promise.all([
-    prisma.$queryRaw<CanonicalCatalogSummaryRow[]>`
-      ${cteAllCategories}
-      SELECT
-        product_category AS category,
-        operational_status,
+  // Only the small count summary is JSON. Keep prices and timestamps in
+  // their native types and return a metadata row even for an empty page.
+  const result = await prisma.$queryRaw<CatalogResult[]>`
+    ${buildCanonicalProductStatusCte({ product, q })},
+    counts AS (
+      SELECT product_category AS category, operational_status,
         COUNT(*)::int AS product_count,
         COALESCE(SUM(plan_count), 0)::int AS plan_count,
         COALESCE(SUM(price_count), 0)::int AS price_count
       FROM classified_products
       GROUP BY product_category, operational_status
-    `,
-    prisma.$queryRaw<Array<{ archived_count: unknown }>>`
-      SELECT COUNT(*)::int AS archived_count
-      FROM products
-      WHERE status = 'archived'::publish_status
-    `,
-  ]);
+    ),
+    matches AS (
+      SELECT * FROM classified_products WHERE TRUE ${categoryFilter} ${stateFilter}
+    ),
+    selected AS (${pageOfMatches(page, pageSize, order)})
+    SELECT selected.*, metadata.summary,
+      (SELECT COUNT(*)::int FROM products WHERE status = 'archived'::publish_status) AS archived_count
+    FROM (SELECT jsonb_agg(counts) AS summary FROM counts) metadata
+    LEFT JOIN selected ON TRUE
+    ${order}
+  `;
+  const rows: CanonicalProductStatusRow[] = [];
+  let summaryRows: CanonicalCatalogSummaryRow[] = [];
+  let archivedCount = 0;
+  for (const { summary, archived_count, ...row } of result) {
+    if (!summaryRows.length) {
+      summaryRows = summary ?? [];
+      archivedCount = toSafeInt(archived_count);
+    }
+    if (row.product_id) rows.push(row);
+  }
 
   const operationalCounts: CanonicalOperationalCounts = {
     not_started: 0,
@@ -421,36 +458,12 @@ export async function queryCanonicalProductsPage({
     }
   }
 
-  const pagination = normalizeSqlPagination(page, matchedCount, pageSize);
-  const cteScoped = buildCanonicalProductStatusCte({
-    product,
-    q,
-    category: normalizedCategory,
-  });
-  const stateFilter = normalizedState
-    ? Prisma.sql`WHERE operational_status = ${normalizedState}`
-    : Prisma.empty;
-  const orderSql = resolveCatalogOrderSql(sort, direction);
-
-  const rows =
-    matchedCount > 0
-      ? await prisma.$queryRaw<CanonicalProductStatusRow[]>`
-          ${cteScoped}
-          SELECT *
-          FROM classified_products
-          ${stateFilter}
-          ${orderSql}
-          LIMIT ${pagination.pageSize}
-          OFFSET ${pagination.offset}
-        `
-      : [];
-
   return {
     rows,
-    pagination,
+    pagination: normalizeSqlPagination(page, matchedCount, pageSize),
     summaryRows,
     operationalCounts,
-    archivedCount: toSafeInt(archivedRows[0]?.archived_count),
+    archivedCount,
     totalPlans,
     totalPrices,
   };
@@ -474,28 +487,67 @@ export async function queryCanonicalPipelinePage({
   const cte = buildCanonicalProductStatusCte({ product, q, category });
   const normalizedStage = stage && stage !== "all" ? stage : null;
 
-  const [stageCountRows, closestRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ operational_status: AdminOperationalStatus; count: unknown }>>`
-      ${cte}
-      SELECT operational_status, COUNT(*)::int AS count
-      FROM classified_products
-      GROUP BY operational_status
-    `,
-    prisma.$queryRaw<CanonicalProductStatusRow[]>`
-      ${cte}
-      SELECT *
-      FROM classified_products
-      WHERE operational_status <> 'published'
-      ORDER BY
+  const stageFilter = normalizedStage
+    ? Prisma.sql`WHERE operational_status = ${normalizedStage}`
+    : Prisma.empty;
+  const order = Prisma.sql`
+    ORDER BY
+      CASE operational_status
+        WHEN 'exception' THEN 0
+        WHEN 'pending' THEN 1
+        WHEN 'not_started' THEN 2
+        ELSE 3
+      END ASC,
+      readiness DESC, product_name ASC, product_slug ASC
+  `;
+  type PipelineResult = CanonicalProductStatusRow & {
+    summary: Array<{ operational_status: AdminOperationalStatus; count: number }> | null;
+    readiness: number | null;
+    is_closest: boolean;
+  };
+  // The recommendation is independent of both the stage and the selected
+  // page. Keep it separate even if the product also appears on this page.
+  const result = await prisma.$queryRaw<PipelineResult[]>`
+    ${cte},
+    ranked AS (
+      SELECT *,
         (CASE WHEN plan_count > 0 THEN 1 ELSE 0 END
           + CASE WHEN (app_store_job_count + official_web_job_count) > 0 THEN 1 ELSE 0 END
           + CASE WHEN latest_success_at IS NOT NULL THEN 1 ELSE 0 END
           + CASE WHEN published_price_count > 0 THEN 1 ELSE 0 END
-          + CASE WHEN blocked_observation_count = 0 AND published_stale_price_count = 0 THEN 1 ELSE 0 END) DESC,
-        product_name ASC
+          + CASE WHEN blocked_observation_count = 0 AND published_stale_price_count = 0 THEN 1 ELSE 0 END) AS readiness
+      FROM classified_products
+    ),
+    counts AS (
+      SELECT operational_status, COUNT(*)::int AS count
+      FROM ranked GROUP BY operational_status
+    ),
+    matches AS (SELECT * FROM ranked ${stageFilter}),
+    selected AS (${pageOfMatches(page, pageSize, order)}),
+    closest AS (
+      SELECT * FROM ranked
+      WHERE operational_status <> 'published'
+      ORDER BY readiness DESC, product_name ASC, product_slug ASC
       LIMIT 1
-    `,
-  ]);
+    )
+    SELECT products.*, metadata.summary
+    FROM (SELECT jsonb_agg(counts) AS summary FROM counts) metadata
+    LEFT JOIN (
+      SELECT *, FALSE AS is_closest FROM selected
+      UNION ALL
+      SELECT *, TRUE AS is_closest FROM closest
+    ) products ON TRUE
+    ${order}
+  `;
+  let stageCountRows: NonNullable<PipelineResult["summary"]> = [];
+  const rows: CanonicalProductStatusRow[] = [];
+  let closestToPublish: CanonicalProductStatusRow | null = null;
+  for (const { summary, readiness, is_closest, ...row } of result) {
+    if (!stageCountRows.length) stageCountRows = summary ?? [];
+    if (readiness === null) continue;
+    if (is_closest) closestToPublish = row;
+    else rows.push(row);
+  }
 
   const stageCounts: CanonicalOperationalCounts = {
     not_started: 0,
@@ -511,41 +563,11 @@ export async function queryCanonicalPipelinePage({
   }
 
   const matchedCount = normalizedStage ? stageCounts[normalizedStage] : allCount;
-  const pagination = normalizeSqlPagination(page, matchedCount, pageSize);
-  const stageFilter = normalizedStage
-    ? Prisma.sql`WHERE operational_status = ${normalizedStage}`
-    : Prisma.empty;
-
-  const rows =
-    matchedCount > 0
-      ? await prisma.$queryRaw<CanonicalProductStatusRow[]>`
-          ${cte}
-          SELECT *
-          FROM classified_products
-          ${stageFilter}
-          ORDER BY
-            CASE operational_status
-              WHEN 'exception' THEN 0
-              WHEN 'pending' THEN 1
-              WHEN 'not_started' THEN 2
-              ELSE 3
-            END ASC,
-            (CASE WHEN plan_count > 0 THEN 1 ELSE 0 END
-              + CASE WHEN (app_store_job_count + official_web_job_count) > 0 THEN 1 ELSE 0 END
-              + CASE WHEN latest_success_at IS NOT NULL THEN 1 ELSE 0 END
-              + CASE WHEN published_price_count > 0 THEN 1 ELSE 0 END
-              + CASE WHEN blocked_observation_count = 0 AND published_stale_price_count = 0 THEN 1 ELSE 0 END) DESC,
-            product_name ASC
-          LIMIT ${pagination.pageSize}
-          OFFSET ${pagination.offset}
-        `
-      : [];
-
   return {
     rows,
     allCount,
     stageCounts,
-    closestToPublish: closestRows[0] ?? null,
-    pagination,
+    closestToPublish,
+    pagination: normalizeSqlPagination(page, matchedCount, pageSize),
   };
 }
