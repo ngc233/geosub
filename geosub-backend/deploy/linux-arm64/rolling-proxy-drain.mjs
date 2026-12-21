@@ -31,7 +31,9 @@ const inspect = `
       exit 75
     fi
     case "$title" in
-      *': master process '*) role=master; leader=$pid ;;
+      *': master process '*)
+        role=master
+        if [ -z "$leader" ]; then leader=$pid; else leader=ambiguous; fi ;;
       *': worker process is shutting down'*) role=retiring ;;
       *': worker process'*) role=worker ;;
       *': cache manager process'*|*': cache loader process'*|*': privileged agent process'*) role=helper ;;
@@ -40,6 +42,9 @@ const inspect = `
     printf '%s %s %s %s\\n' "$role" "$pid" "$parent" "$start"
   done
   [ -n "$leader" ]
+  # A forked worker can still have the master's title. Never use the
+  # last matching PID for the children list in an ambiguous snapshot.
+  if [ "$leader" = ambiguous ]; then echo children; exit 0; fi
   children=$(cat "/proc/$leader/task/$leader/children")
   printf 'children %s\\n' "$children"
 `;
@@ -52,7 +57,6 @@ export function parseProxyWorkers(output) {
   // Cross-check direct children independently. A partial /proc listing must
   // never turn an unobserved worker into a successful drain.
   const children = rows.pop();
-  if (!/^children [1-9]\d*( [1-9]\d*)*$/.test(children)) throw Error('Unknown proxy children');
   const ids = new Set();
   const processes = rows.map(row => {
     const match = /^(master|worker|retiring|helper) ([1-9]\d*) (\d+) (\d+)$/.exec(row);
@@ -62,6 +66,16 @@ export function parseProxyWorkers(output) {
     return { role, pid, parent, key: pid + '/' + start };
   });
   const masters = processes.filter(p => p.role === 'master');
+  if (masters.length > 1) {
+    // Between fork and setproctitle, one or more direct children may
+    // look like their parent. Discard the whole scan, never choose a
+    // master. Independent masters cannot be explained by this race.
+    if (masters.some(root => masters.every(p => p === root || p.parent === root.pid))) {
+      throw new ChangingChildren('Proxy master title transition');
+    }
+    throw Error('Expected one proxy master');
+  }
+  if (!/^children [1-9]\d*( [1-9]\d*)*$/.test(children)) throw Error('Unknown proxy children');
   const workers = processes.filter(p => p.role === 'worker' || p.role === 'retiring');
   const direct = processes.filter(p => p.role !== 'master');
   const listed = children.split(' ').slice(1);

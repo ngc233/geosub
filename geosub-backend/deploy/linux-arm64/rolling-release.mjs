@@ -136,19 +136,22 @@ async function proxyHealth(release) {
         redirect: 'error',
         signal: AbortSignal.timeout(3000),
         headers: {
+          Connection: 'close',
           'Cache-Control': 'no-cache'
         }
       });
       if (r.status === 200 && r.headers.get('x-geosub-release') === String(release.port)) {
         const html = await (await fetch(`${config.origin}/admin-login`, {
           redirect: 'error',
-        signal: AbortSignal.timeout(3000)
+          headers: { Connection: 'close' },
+          signal: AbortSignal.timeout(3000)
         })).text();
         if (html.includes(release.buildId)) return; // pages embed buildId only on some Next versions; fall back to an exact candidate asset.
         const asset = release.assets.find(a => a.file.endsWith('.js'));
         const a = await fetch(`${config.origin}/_next/static/${asset.file}`, {
           redirect: 'error',
-        signal: AbortSignal.timeout(3000)
+          headers: { Connection: 'close' },
+          signal: AbortSignal.timeout(3000)
         });
         if (a.status === 200 && Buffer.from(await a.arrayBuffer()).equals(fs.readFileSync(path.join(assets, asset.file)))) return;
       }

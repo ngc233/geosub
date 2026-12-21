@@ -93,7 +93,10 @@ function scanFixture(status) {
   const read = () => {
     state.reads++;
     if (state.reads === 1 || state.reads === 2) return master + '\nworker 8 1 33\nchildren 8';
-    if (state.reads <= 6 || state.forever) throw Object.assign(Error('untrusted command output'), {status});
+    if (state.reads <= 6 || state.forever) {
+      if (typeof status === 'string') return status;
+      throw Object.assign(Error('untrusted command output'), {status});
+    }
     return master + '\nworker 9 1 34\nchildren 9';
   };
   const drain = createProxyDrain({
@@ -109,6 +112,31 @@ test('discard transient scans, then require a complete new run of three probes',
   await drain.confirm(3002);
   assert.equal(state.probes, 5);
   assert.equal(state.reads, 10);
+});
+
+test('a newly forked child can inherit the master title, never accept that snapshot', async () => {
+  for (const sample of [
+    master + '\nmaster 42 1 200\nchildren ',
+    master + '\nmaster 42 1 200\nworker 8 1 150\nchildren 8 42',
+    'pid:[100]\nmaster 42 1 200\nmaster 43 1 201\nmaster 1 0 100\nchildren'
+  ]) {
+    assert.throws(() => parseProxyWorkers(sample), /transition/);
+    const {drain,state} = scanFixture(sample);
+    await drain.confirm(3002);
+    assert.equal(state.probes, 5);
+    assert.equal(state.reads, 10);
+  }
+});
+
+test('a persistent parent-child master pair times out, independent masters fail immediately', async () => {
+  for (const parent of [1, 0]) {
+    const {drain,state} = scanFixture(master + '\nmaster 42 '+parent+' 200\nworker 8 1 150\nchildren 8');
+    state.forever = true;
+    await assert.rejects(drain.confirm(3002), parent ? /timed out/ : /Expected one proxy master/);
+    assert.equal(state.probes, 2);
+    assert.equal(state.elapsed, parent ? 1200 : 300);
+    assert.ok(drain.blocked);
+  }
 });
 
 test('persistent transition times out, stopped workers and inspection failures are not retried', async () => {
