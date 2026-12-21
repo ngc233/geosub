@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createConnection } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { priceMarker, readPriceSample, withPriceLock } from './rollback-price-db.mjs';
@@ -44,6 +45,27 @@ export async function proxyPort(origin) {
   return Number(port);
 }
 
+// A failed reload may leave an unrecorded, same-commit service alive. A
+// version/commit health response alone cannot distinguish that warm instance.
+export function assertIdlePort(port) {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection({ host: '127.0.0.1', port });
+    socket.setTimeout(1200);
+    socket.once('connect', () => {
+      socket.destroy();
+      reject(Error('Target port is still in use'));
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      reject(Error('Target port check timed out'));
+    });
+    socket.once('error', error => {
+      if (error.code === 'ECONNREFUSED') resolve();
+      else reject(error);
+    });
+  });
+}
+
 async function verifyTarget(origin, to) {
   const response = await fetch(origin + '/api/health', {
     redirect: 'error', signal: AbortSignal.timeout(3000)
@@ -58,7 +80,7 @@ async function verifyTarget(origin, to) {
 // All traffic switches use this sequence. A retained process can have both
 // memory and disk entries predating the last approval in the serving slot.
 export async function guardPriceSwitch({
-  from, to, retained, checkRoute, stop, start, verify, switchTraffic
+  from, to, retained, checkRoute, checkIdle = assertIdlePort, stop, start, verify, switchTraffic
 }, db = { priceMarker, readPriceSample, withPriceLock }) {
   if (![from, to].every(slot => [3000,3001,3002].includes(slot.port)) ||
       from.port === to.port || from.unit === to.unit || from.app === to.app ||
@@ -71,6 +93,7 @@ export async function guardPriceSwitch({
   const revision = db.priceMarker();
   await confirmSource();
   if (retained) await stop();
+  await checkIdle(to.port);
   const isolated = isolateFetchCache(to.app, to.dist);
   await start();
   await verify();

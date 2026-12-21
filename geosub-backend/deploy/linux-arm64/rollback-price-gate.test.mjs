@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guardPriceSwitch, isolateFetchCache, proxyPort } from './rollback-price-gate.mjs';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { assertIdlePort, guardPriceSwitch, isolateFetchCache, proxyPort } from './rollback-price-gate.mjs';
 import { page } from './rollback-price-fixture.mjs';
 
 const row = { product: 'sample', plan: 'basic', category: 'ai', cycle: 'monthly',
@@ -23,6 +25,7 @@ function setup(t) {
   const state = { port: from.port, revision: '9:initial', commit: to.commit, amount: row.amount };
   const options = {
     from, to, retained: true, checkRoute: async () => state.port,
+    checkIdle: async port => assert.equal(port, to.port),
     stop: () => { events.push('stop'); assert.ok(fs.existsSync(path.join(cache,'fetch-cache'))); },
     start: () => { events.push('start'); assert.ok(!fs.existsSync(path.join(cache,'fetch-cache'))); },
     verify: () => { events.push('content'); },
@@ -79,6 +82,28 @@ test('new build drops build-time data without stopping the live service', async 
   await invoke();
   assert.ok(!events.includes('stop'));
   assert.ok(events.includes('reload'));
+});
+
+test('a same-commit retry cannot mistake a surviving listener for the new instance', async t => {
+  // Use a private ephemeral listener, never the host release ports.
+  const server = createServer(socket => socket.end());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { if (server.listening) server.close(); });
+  const {port} = server.address();
+  for (const retained of [false,true]) {
+    const {options,invoke,events,cache} = setup(t);
+    options.retained = retained;
+    options.checkIdle = target => {
+      assert.equal(target, options.to.port);
+      return assertIdlePort(port);
+    };
+    await assert.rejects(invoke(), /port is still in use/);
+    assert.deepEqual(events,retained ? ['stop'] : []);
+    assert.ok(fs.existsSync(path.join(cache,'fetch-cache/keep')));
+  }
+  await new Promise(resolve => server.close(resolve));
+  await assertIdlePort(port);
 });
 
 test('unknown traffic, slot alias or failed stop cannot rotate a live cache', async t => {
