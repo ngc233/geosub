@@ -62,6 +62,32 @@ try {
     await assert.rejects(withPriceLock(initial, switchOnce), /transaction failed|unavailable/);
   } finally { await db.query('ROLLBACK'); }
   assert.equal(switches, 0);
+  // A regular writer, unlike a NOWAIT probe, will wait until the switch
+  // transaction ends. Reject it as a cutover condition, never cancel its work.
+  const writer = new Client({ database: GEOSUB_DB_NAME, user: GEOSUB_DB_USER, host: PGHOST });
+  await writer.connect();
+  try {
+    for (const phase of ['before-reload', 'during-reload']) {
+      let queued;
+      let reload = false;
+      await writer.query("BEGIN; SET LOCAL lock_timeout='6s'");
+      try {
+        await assert.rejects(withPriceLock(initial, async verify => {
+          if (phase === 'during-reload') { await verify(); reload = true; }
+          queued = writer.query('LOCK TABLE region_prices IN ROW EXCLUSIVE MODE').catch(e => e);
+          const deadline = performance.now() + 3000;
+          while (!(await db.query('SELECT cardinality(pg_blocking_pids($1)) > 0 AS waiting',
+              [writer.processID])).rows[0].waiting) {
+            assert(performance.now() < deadline, 'Writer never queued');
+            await new Promise(resolve => setTimeout(resolve, 15));
+          }
+          if (phase === 'before-reload') { await verify(); reload = true; }
+        }), /Price writer queued/);
+        assert.equal(reload, phase === 'during-reload');
+        assert.equal((await queued).command, 'LOCK');
+      } finally { await writer.query('ROLLBACK'); }
+    }
+  } finally { await writer.end(); }
   await withPriceLock(initial, async () => {
     await db.query("BEGIN; SET LOCAL lock_timeout='250ms'");
     try {
@@ -74,7 +100,7 @@ try {
   await assert.rejects(withPriceLock(initial, () => { throw Error('reload refused'); }), /reload refused/);
   await db.query('BEGIN; LOCK TABLE region_prices IN ROW EXCLUSIVE MODE NOWAIT; ROLLBACK');
   assert.equal(priceMarker(), initial);
-  console.log('Price switch PG: real sample, stale HTML, public FX drift, busy writer, lock, and failure cleanup passed');
+  console.log('Price switch PG: real sample, stale HTML, public FX drift, busy and queued writers, lock, and failure cleanup passed');
 } finally {
   globalThis.fetch = originalFetch;
   await db.end();

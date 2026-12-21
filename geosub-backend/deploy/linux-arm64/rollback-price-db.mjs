@@ -49,7 +49,10 @@ export function readPriceSample(sql) {
 }
 
 // Do not lock prices during startup, content verification or public renders.
-// NOWAIT refuses a concurrent writer. Readers continue throughout the reload.
+// NOWAIT refuses existing writers. A later approval may instead wait behind
+// us and invalidate only the outgoing process after we release the lock.
+// Check for actual waiters on each heartbeat, including just before reload.
+// Requests still outside SQL require the operator's write drain (runbook).
 // The session performs no DML and always rolls back, even on controller EOF.
 export async function withPriceLock(expected, switchTraffic) {
   const db = spawn('bash', args, { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -62,8 +65,13 @@ export async function withPriceLock(expected, switchTraffic) {
   const timeout = setTimeout(() => { failed = true; db.stdin.destroy(); db.kill(); }, 18000);
   const verifyLease = async () => {
     if (failed || db.stdin.destroyed) throw Error('Price switch lock unavailable');
-    db.stdin.write(marker + ';\n');
+    db.stdin.write(`SELECT CASE WHEN EXISTS (
+      SELECT 1 FROM pg_catalog.pg_locks
+      WHERE NOT granted AND locktype = 'relation'
+        AND pg_backend_pid() = ANY(pg_catalog.pg_blocking_pids(pid))
+    ) THEN 'queued' ELSE (${marker}) END;\n`);
     const { done, value } = await lines.next();
+    if (value === 'queued') throw Error('Price writer queued during switch');
     if (failed || done || value !== expected) throw Error('Price inputs changed or switch lock unavailable');
   };
   try {
