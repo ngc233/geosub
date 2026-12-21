@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import './release-candidate.test.mjs';
 import './collector-batch-lock.test.mjs';
 import './rollback-price-gate.test.mjs';
+import './rolling-proxy-drain.test.mjs';
 import './rollback-price-probe.test.mjs';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
