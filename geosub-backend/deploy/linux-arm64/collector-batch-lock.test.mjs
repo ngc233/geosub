@@ -8,6 +8,8 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
+import { verifyProxyRoute } from './rolling-proxy-route.mjs';
+import { createProxyDrain } from './rolling-proxy-drain.mjs';
 import { executeMigrationPlan } from './component-release-lib.mjs';
 import { atomic, route } from './rolling-release-lib.mjs';
 import { finalizeExistingCandidate } from './rolling-finalize-lib.mjs';
@@ -185,6 +187,7 @@ test('controller SIGKILL releases admission without an orphan lock-holder proces
 // nginx and the HTTP/DB price guard are doubles. No production commands run.
 async function releaseFlow(t, {
   failAt, recoveryFails = false, independent = true, migration = false,
+  stuckAt, lostMasterAt, previousPort, failAfterSignal, cleanupDrift,
   operation = 'upgrade', stalePort, replaceLockOnPort, expireLeaseOnPort, ignoreReloadOnPort,
 } = {}) {
   const { dir, file } = fixture(t), events = [];
@@ -193,6 +196,7 @@ async function releaseFlow(t, {
   const prior = { id: '20261110T110000Z-001', operation: 'upgrade', status: 'succeeded', target, previous, migration: { required: false } };
   if (operation === 'finalize') Object.assign(prior, { status: 'failed', detail: 'post-deploy-check.sh; recovery=incomplete' });
   const current = operation === 'rollback' ? { active: target, previous } : { active: previous };
+  if (previousPort) current.previous = { id: 'prior', unit: 'prior.service', port: previousPort };
   const serving = operation === 'finalize' ? target : current.active;
   const runtime = { port: serving.port, live: serving.dir, tasks: serving.port, recorded: current.active.port };
   const switches = [], disabled = [];
@@ -206,7 +210,24 @@ async function releaseFlow(t, {
     if (needsAdmission && independent) assert.equal(available(file), false, `${name} must hold batch admission`);
     if ((name === failAt && name !== 'gate') || (recoveryFails && name === 'recovery')) throw Error(`fixture failure: ${name}`);
   };
+  let elapsed = 0;
   const context = {
+    drain: undefined,
+    verifyProxyRoute: async (cfg, text) => {
+      if (failAt === 'route-hidden') throw Error('Proxy route visibility timed out');
+      await verifyProxyRoute(cfg, text);
+    },
+    readProxyWorkers: () => {
+      const n = switches.length;
+      return {
+        master: lostMasterAt === n ? 'changed' : 'master',
+        workers: stuckAt === n ? ['w' + (n - 1), 'w' + n] : ['w' + n],
+        retiring: stuckAt === n ? ['w' + (n - 1)] : []
+      };
+    },
+    createProxyDrain: options => createProxyDrain({
+      ...options, now: () => elapsed, sleep: async ms => { elapsed += ms; }, timeoutMs: 1200
+    }),
     operation, args: operation === 'upgrade' ? ['--commit', target.commit] : ['--attempt', prior.id, '--confirm', prior.id, ...(operation === 'finalize' ? ['--commit', target.commit] : [])],
     root: dir, repo: '/test/repo', here: '/test/controller', stateFile: 'state', live: '/live', config: { routeFile, origin: 'http://127.0.0.1' },
     assets, env: {}, envFile: '/env', path, process: { exitCode: 0 }, console: { log() {}, error(message) { events.push(`error:${message}`); } },
@@ -249,7 +270,7 @@ async function releaseFlow(t, {
     restoreTimers: () => { context.paused = false; boundary('restore-timers'); },
     installWeb: () => boundary('candidate-start', true),
     proxyPort: async () => runtime.port,
-    guardPriceSwitch: async ({ from, to, retained, checkRoute, stop, start, verify, switchTraffic }) => {
+    guardPriceSwitch: async ({ from, to, retained, checkRoute, stop, start, verify, switchTraffic, afterSwitch }) => {
       if (await checkRoute() !== from.port) throw Error('Cannot confirm current traffic slot');
       assert.notEqual(from.port, to.port);
       assert.equal(retained, operation === 'rollback' || switches.length > 0);
@@ -270,6 +291,8 @@ async function releaseFlow(t, {
       };
       await switchTraffic({ slot: to.port }, verifyLease, confirmTarget);
       if (!confirmed) throw Error('Missing proxy confirmation');
+      await afterSwitch();
+      boundary('drained:' + to.port, true);
     },
     proxy: args => {
       const action = args.join(' ');
@@ -298,6 +321,7 @@ async function releaseFlow(t, {
       switches.push(port);
       runtime.port = port;
       events.push(`route:${port}`);
+      if (failAfterSignal === switches.length) throw Error('signal result lost');
     },
     proxyHealth: async () => {},
     point: dir => { runtime.live = dir; },
@@ -306,6 +330,7 @@ async function releaseFlow(t, {
     record: release => {
       boundary(release === previous && operation !== 'rollback' ? 'record-old' : 'record', true);
       runtime.recorded = release.port;
+      if (cleanupDrift && switches.length === 2) runtime.port = 3002;
     },
     evidence: (step, status = 'running', detail = '') => {
       events.push(step);
@@ -547,6 +572,61 @@ test('candidate startup and recovery failures still release admission without pr
   }
 });
 
+test('a draining or replaced proxy cannot publish success or retire a potentially serving slot', async t => {
+  for (const operation of ['upgrade', 'rollback']) {
+    for (const n of [1, 2]) {
+      for (const fault of ['stuckAt', 'lostMasterAt']) {
+        const x = await releaseFlow(t, { operation, [fault]: n, failAt: n === 2 ? 'gate' : undefined });
+        const after = x.events.slice(x.events.lastIndexOf('-s reload') + 1);
+        assert.equal(x.exitCode, 1);
+        assert.equal(x.switches.length, n);
+        assert.deepEqual(x.disabled, []);
+        assert.ok(!after.some(s => s.startsWith('stop ') || s.startsWith('record')));
+        assert.match(x.attempt.detail, /recovery=incomplete$/);
+      }
+    }
+  }
+});
+
+test('guard the reusable slot, the third slot, recovery cleanup and finalize', async t => {
+  for (const previousPort of [3002, 3000]) {
+    const x = await releaseFlow(t, { previousPort });
+    assert.equal(x.exitCode, 0, x.events.join('/'));
+    assert.deepEqual(x.disabled, ['prior.service']);
+    assert.equal((previousPort === 3002 ? x.attempt.beforeBuildStop : x.attempt.beforeCleanup).probes, 3);
+  }
+  for (const options of [{ previousPort: 3002 }, { operation: 'rollback' }, { operation: 'finalize' }]) {
+    const x = await releaseFlow(t, { ...options, stuckAt: 0 });
+    assert.equal(x.exitCode, 1);
+    assert.deepEqual(x.disabled, []);
+    assert.ok(!x.events.some(s => s.startsWith('stop ') || s.startsWith('record')));
+  }
+  const changed = await releaseFlow(t, {failAt: 'gate', cleanupDrift: true});
+  assert.match(changed.attempt.detail, /recovery=incomplete$/);
+  assert.deepEqual(changed.disabled, []);
+});
+
+test('lost reload result never stops a slot against an inconsistent route file', async t => {
+  for (const operation of ['upgrade','rollback']) {
+    const x = await releaseFlow(t, {operation, failAfterSignal: 1});
+    assert.equal(x.exitCode, 1);
+    assert.deepEqual(x.disabled, []);
+    assert.ok(!x.events.slice(x.events.indexOf('-s reload')).some(e => e.startsWith('stop ')));
+    assert.match(x.attempt.detail, /recovery=incomplete$/);
+  }
+});
+
+test('successful reverse switch waits for workers before restoring state or disabling a service', async t => {
+  for (const operation of ['upgrade','rollback']) {
+    const x = await releaseFlow(t, {operation, failAt: 'gate'});
+    assert.match(x.attempt.detail, /recovery=verified$/);
+    assert.equal(x.attempt.switchDrain.previousWorkers, 1);
+    assert.equal(x.attempt.recoveryDrain.previousWorkers, 1);
+    assert.equal(x.attempt.beforeRecoveryStop.probes, 3);
+    if (operation === 'upgrade') assert.equal(x.attempt.beforeCandidateStop.probes, 3);
+  }
+});
+
 test('real queued collector shell cannot start its batch until release admission is relinquished', async t => {
   const { dir, file } = fixture(t);
   const bin = path.join(dir, 'bin'); fs.mkdirSync(bin);
@@ -598,4 +678,12 @@ test('worker lock contention returns temporary failure before the collector can 
   const args = fs.readFileSync(marker, 'utf8');
   assert.match(args, /-JobId\ntest-job\n-RunId\ntest-run/);
   assert.doesNotMatch(args, /try-queue-lock/);
+});
+
+test('unconfirmed mount restoration never signals reload or cleans up the candidate', async t => {
+  const {events,exitCode,attempt,disabled} = await releaseFlow(t, { operation: 'upgrade', failAt: 'route-hidden' });
+  assert.equal(exitCode,1);
+  assert.match(attempt.detail,/recovery=incomplete/);
+  assert.ok(!events.includes('-s reload') && !events.includes('-t'));
+  assert.deepEqual(disabled,[]);
 });

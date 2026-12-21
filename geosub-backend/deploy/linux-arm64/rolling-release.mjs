@@ -9,6 +9,8 @@ import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTa
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
 import { finalizeExistingCandidate } from './rolling-finalize-lib.mjs';
+import { verifyProxyRoute } from './rolling-proxy-route.mjs';
+import { createProxyDrain, readProxyWorkers } from './rolling-proxy-drain.mjs';
 import { guardPriceSwitch, proxyPort } from './rollback-price-gate.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const run = (bin, args = [], options = {}) => execFileSync(bin, args, {
@@ -35,7 +37,7 @@ const stateFile = path.join(root, 'rolling-state.json'),
   assets = safePath(env.GEOSUB_ASSET_DIR || path.join(root, 'assets')),
   live = path.join(root, 'live');
 const [operation, ...args] = process.argv.slice(2);
-let config,
+let drain, config,
   state,
   beforeState,
   attempt,
@@ -135,19 +137,22 @@ async function proxyHealth(release) {
         redirect: 'error',
         signal: AbortSignal.timeout(3000),
         headers: {
+          Connection: 'close',
           'Cache-Control': 'no-cache'
         }
       });
       if (r.status === 200 && r.headers.get('x-geosub-release') === String(release.port)) {
         const html = await (await fetch(`${config.origin}/admin-login`, {
           redirect: 'error',
-        signal: AbortSignal.timeout(3000)
+          headers: { Connection: 'close' },
+          signal: AbortSignal.timeout(3000)
         })).text();
         if (html.includes(release.buildId)) return; // pages embed buildId only on some Next versions; fall back to an exact candidate asset.
         const asset = release.assets.find(a => a.file.endsWith('.js'));
         const a = await fetch(`${config.origin}/_next/static/${asset.file}`, {
           redirect: 'error',
-        signal: AbortSignal.timeout(3000)
+          headers: { Connection: 'close' },
+          signal: AbortSignal.timeout(3000)
         });
         if (a.status === 200 && Buffer.from(await a.arrayBuffer()).equals(fs.readFileSync(path.join(assets, asset.file)))) return;
       }
@@ -161,17 +166,37 @@ async function proxySwitch(release, verifyLease, confirmTarget, beforeReload) {
   const nextRoute = route(release.port, config.proxyAssets || assets);
   atomic(config.routeFile, nextRoute, 0o644);
   try {
+    await verifyProxyRoute(config, nextRoute);
     proxy(['-t']);
     if (!proxy(['-T'], true).includes(nextRoute.trim())) throw Error('Proxy mounted configuration is stale or differs from candidate route');
+    const arm = drain.prepare();
+    await verifyProxyRoute(config, nextRoute);
     await verifyLease();
     beforeReload();
+    arm();
     proxy(['-s', 'reload']);
     await confirmTarget();
   } catch (error) {
     // A later unrelated nginx reload must not publish a rejected configuration.
-    atomic(config.routeFile, previousRoute, 0o644);
+    try {
+      atomic(config.routeFile, previousRoute, 0o644);
+      await verifyProxyRoute(config, previousRoute);
+    } catch {
+      drain.block();
+      throw Error('Previous proxy route could not be confirmed after: ' + error.message);
+    }
     throw error;
   }
+}
+async function confirmOffTraffic(serving, retiring) {
+  if (serving.unit === retiring.unit || serving.port === retiring.port) throw Error('Cannot retire active slot');
+  const proof = await drain.confirm(serving.port);
+  if (fs.readFileSync(config.routeFile, 'utf8') !== route(serving.port, config.proxyAssets || assets)) {
+    throw Error('Cannot retire while disk and live routes differ');
+  }
+  await verifyProxyRoute(config, route(serving.port, config.proxyAssets || assets));
+  collectorAdmission?.assertHeld();
+  return proof;
 }
 async function switchWithPrices(from, to, recovery, switchTraffic) {
   const retained = recovery || operation === 'rollback';
@@ -181,7 +206,8 @@ async function switchWithPrices(from, to, recovery, switchTraffic) {
   return guardPriceSwitch({
     from, to, retained,
     checkRoute: () => proxyPort(config.origin),
-    stop: () => {
+    stop: async () => {
+      attempt[recovery ? 'beforeRecoveryStop' : 'beforeRollbackStop'] = await confirmOffTraffic(from, to);
       run('systemctl', ['stop', to.unit]);
       if (read('systemctl', ['show', to.unit, '--property=ActiveState', '--value']) !== 'inactive') {
         throw Error('Retained instance did not stop');
@@ -197,7 +223,12 @@ async function switchWithPrices(from, to, recovery, switchTraffic) {
       contentGate(to, ['verify-closed', '--production']);
       contentGate(to, ['verify-origin', `http://127.0.0.1:${to.port}`, '--production']);
     },
-    switchTraffic
+    switchTraffic,
+    afterSwitch: async () => {
+      attempt[recovery ? 'recoveryDrain' : 'switchDrain'] = await drain.confirm(to.port);
+      await verifyProxyRoute(config, route(to.port, config.proxyAssets || assets));
+      collectorAdmission?.assertHeld();
+    }
   });
 }
 const activeTimers = () => managedTimers(systemdDir);
@@ -388,6 +419,10 @@ function checkedConfig() {
 try {
   const expectedUpgradeCommit = operation === 'upgrade' ? parseUpgradeCommit(args) : null;
   checkedConfig();
+  drain = createProxyDrain({
+    snapshot: () => readProxyWorkers(config),
+    readPort: () => proxyPort(config.origin)
+  });
   if (operation === 'finalize') {
     const opt = Object.fromEntries(Array.from({ length: args.length / 2 }, (_, i) => [args[i * 2], args[i * 2 + 1]]));
     const ref = opt['--attempt'];
@@ -414,6 +449,8 @@ try {
         run('bash', [path.join(here, 'post-deploy-check.sh')], { env: { ...envFor(release), PGOPTIONS: '-c default_transaction_read_only=on' } });
         // Recheck pointers after the potentially long verification. No switch,
         // service start/stop, task install, migration or content write is allowed.
+        await drain.confirm(release.port);
+        await verifyProxyRoute(config, route(release.port, config.proxyAssets || assets));
         if (JSON.stringify(json(stateFile)) !== JSON.stringify(currentState) || fs.realpathSync(live) !== release.dir || fs.readFileSync(config.routeFile, 'utf8') !== route(release.port, config.proxyAssets || assets)) throw Error('Runtime changed during finalization');
       },
       record: next => {
@@ -453,14 +490,23 @@ try {
     // Validate that this exact file participates in the running proxy configuration.
     const before = fs.existsSync(config.routeFile) ? fs.readFileSync(config.routeFile) : null;
     try {
-      atomic(config.routeFile, route(3000, config.proxyAssets || assets), 0o644);
+      const initial = route(3000, config.proxyAssets || assets);
+      atomic(config.routeFile, initial, 0o644);
+      await verifyProxyRoute(config, initial);
       const dump = proxy(['-T'], true);
       if (!dump.includes(`# configuration file ${config.proxyRouteFile || config.routeFile}:`)) throw Error('Proxy does not include managed route file');
       proxy(['-t']);
+      const arm = drain.prepare();
+      await verifyProxyRoute(config, initial);
+      arm();
       proxy(['-s', 'reload']);
+      await drain.confirm(release.port);
       await proxyHealth(release);
     } catch (error) {
-      if (before) atomic(config.routeFile, before, 0o644);else fs.rmSync(config.routeFile, {
+      if (before) {
+        atomic(config.routeFile, before, 0o644);
+        await verifyProxyRoute(config, before);
+      } else fs.rmSync(config.routeFile, {
         force: true
       });
       throw error;
@@ -545,9 +591,7 @@ try {
       attempt.target = release;
       evidence('build');
       if (state.previous?.port === release.port) {
-        if (state.previous.unit === old.unit || await proxyPort(config.origin) !== old.port) {
-          throw Error('Cannot confirm inactive build slot');
-        }
+        attempt.beforeBuildStop = await confirmOffTraffic(old, state.previous);
         run('systemctl', ['disable', '--now', state.previous.unit]);
       }
       // Build is deliberately before the content fence, task pause and migration.
@@ -636,17 +680,24 @@ try {
       previous: old
     };
     collectorAdmission?.assertHeld();
+    // A previously occupied build slot was already disabled before build.
+    // Only the original third (adopted) slot can still require cleanup.
+    const previous = beforeState.previous;
+    if (previous && ![old.id, attempt.target.id].includes(previous.id) && previous.port !== attempt.target.port) {
+      if (previous.unit === old.unit || previous.port === old.port) throw Error('Cannot retire retained slot');
+      attempt.beforeCleanup = await confirmOffTraffic(attempt.target, previous);
+      run('systemctl', ['disable', '--now', previous.unit]);
+    }
     record(attempt.target);
     evidence('complete', 'succeeded');
-    if (beforeState.previous && ![old.id, attempt.target.id].includes(beforeState.previous.id)) ok('systemctl', ['disable', '--now', beforeState.previous.unit]);
     console.log(`Release ${attempt.target.version} ${operation} verified; previous build retained.`);
   }
 } catch (error) {
   console.error(error.message);
   if (attempt) {
-    let recovered = true;
+    let recovered = !drain.blocked;
     try {
-      if (switched) {
+      if (switched && recovered) {
         rollbackFence(attempt.target, old);
         await switchWithPrices(attempt.target, old, true, (receipt, verifyLease, confirmTarget) => {
           collectorAdmission?.assertHeld();
@@ -668,7 +719,7 @@ try {
     try {
       if (paused || switched) restoreTimers();
       if (recovered && attempt.target && attempt.target.id !== old.id && operation === 'upgrade' && fs.existsSync('/etc/systemd/system/' + attempt.target.unit)) {
-        if (await proxyPort(config.origin) !== old.port) throw Error('Cannot confirm candidate is off traffic');
+        attempt.beforeCandidateStop = await confirmOffTraffic(old, attempt.target);
         run('systemctl', ['disable', '--now', attempt.target.unit]);
       }
     } catch (cleanup) {
