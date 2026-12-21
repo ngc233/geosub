@@ -185098,6 +185098,565 @@
       ],
       "reason": "Only VERSION changed among the 35 content contract inputs from 2.51.1 to 2.52.0. Managed content readers, storage and validation are unchanged.",
       "evidence": "Recomputed the exact retained Git fingerprint at 902fdf5c188c. Preserves the 2.51.1 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "1f167ab792d3ab811ad97cddf2a28aeb6cb1cc964df22fd4664bb2fe333b5189",
+      "retainedCommit": "55d614a5c1b9c12af92ca6ea82111796e10b7d7a",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 55d614a5c1b9. Plain English ChatGPT overview only, without facts. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "4f8444cd07b9715d7f331264ebb48038be4c70f9aaefab68ca65fa997b85db20",
+      "retainedCommit": "f265956a8f33d4a8bd8b8cad77a068da7b5447b8",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at f265956a8f33. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "19a5bb6e41cdc7ac60faaa44f36bd19e4ad2a07bfb48aba32e7690b471284ecf",
+      "retainedCommit": "39ec7c9b19182af96cdbea2ea79e3d34727c96d7",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 39ec7c9b1918. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "70b6bf1edd51bb9935649956d8105fbe8d80d5b03f0be4502cc4e402c8ee26d6",
+      "retainedCommit": "546fe28db22aa46aaad5341a156ff9ea965a3ab1",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 546fe28db22a. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "9269da21c573483347dcb7fb9e22a4e24fd3aaa46db0ef8440726f39c7f2d32e",
+      "retainedCommit": "48f237b05d85d79eeee2e5498a843f8eaf4f1632",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 48f237b05d85. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "965d72381224741798501ab4f1a726e2860ac31fc148e30d19d5c8c3be4627c0",
+      "retainedCommit": "7c9180fdb1c0c30fcfa0a36208a35517d73c692c",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 7c9180fdb1c0. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "01a4fdbd9241d47bb7953bc43fe228b408784c51ca902f991b828a560f54d700",
+      "retainedCommit": "6db3c324defad0e475c20de9f3a64cc074760bc7",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 6db3c324defa. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "1a9e0680fda17ed9990538ad0c8e4fbeff0a985a6ddc0e1c4431560c7d116648",
+      "retainedCommit": "4579a123546ae76888f29ad6520e38610cbf8b6f",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 4579a123546a. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "b7e4b9c2b8e4362b8bb34a0da1b329949df7f359021f580e91f328c9d57376c7",
+      "retainedCommit": "a5fcf1d6db764087c729e4f9756392df3f8c2560",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at a5fcf1d6db76. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "d9a9bafa583721aa6bfaa32c62674222e2de20cfba2ac88e77fffd2e2421cd3e",
+      "retainedCommit": "2d02db1e3f0e8a14164f908d8bfc6aeb3847fa31",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 2d02db1e3f0e. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "c3e33a0e733ced3aa304f29084cb40c389a00249140892f88e95c851ec2a6cef",
+      "retainedCommit": "0f861be2b169f749ad602cb49ae97adc0e3713c5",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 0f861be2b169. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "ff0a9db7d0f22643b87147baf631a9ae4332b43c4598f649cded02482297348c",
+      "retainedCommit": "bf513541a0195aa47580dcb5680e2e7ffe9a3853",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at bf513541a019. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "12278af5d14eb7128aa950d7282deafa368f4c9666550a6c6aa0b5a87e6007a0",
+      "retainedCommit": "24e038e46507e9ccb997326244cc3df836ee2f33",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 24e038e46507. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "a95399b8d522037f6604c7f2b3f0a4896195b0eebb3485815101c251e2444d68",
+      "retainedCommit": "71f85495f5cb858e4acd7843ab84c4ab96444368",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 71f85495f5cb. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "062d6600f4af51ed3c538ab203deba284f243edd4fc5b242d17345f16ce98333",
+      "retainedCommit": "70659ca1a65bd4599bb171cb95e0464916df62e9",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 70659ca1a65b. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "3efac2cbc44d9c4b05439a4c11e8f0624349c7234846d2f63a57b4da76768cd8",
+      "retainedCommit": "d629ebbfeda1e4896e8a33e6779c3e2605172ecb",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at d629ebbfeda1. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "805c7c5aa9836b5c2fb430f0c28b082841118e9d3211a295e5f926e296a864cc",
+      "retainedCommit": "07369ed7ed7dd923bf80e2fbb2bf097ecfca608a",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 07369ed7ed7d. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "7af1b23081bac63ac0f64bbd5d16a6b44f0e74fefefb53517fb14f12af2de624",
+      "retainedCommit": "d31bcb12422a030b8e87f13d7f944655c0592461",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at d31bcb12422a. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "6d20bc0f29dad38b4a07687a255615130797d6accb9220ae6d6700916354b3f4",
+      "retainedCommit": "a8f54b25de1c9f249ad2e24f089362818262a97f",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at a8f54b25de1c. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "1e4d8e96f9a4ef800ecee8f6fe96508840b69328e16a1d140204b984769cc465",
+      "retainedCommit": "53954161bb60aa3848ac81d71724bbf090c680e1",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 53954161bb60. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "520d60c216f452aa66e169ec832497d87f60256cca2267a7b69e1e6bbad77127",
+      "retainedCommit": "ead5051bb786a6cc16d0791ad463667e9fe1b0b4",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ],
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Verified the pinned fixture and each file digest for ead5051bb786. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "a8b3f27a57f495aadf779a2b1fbbb37b9a062a423e272370d5c6267f2eff1b71",
+      "retainedCommit": "bfd0e1ae8120d27468711317c16cdb218e90ac4d",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql",
+        "ai-price-site/components/ProductCanvasOverview.tsx",
+        "ai-price-site/components/ProductCanvasPricing.tsx",
+        "ai-price-site/lib/product-canvas.ts",
+        "ai-price-site/lib/product-canvas-order.ts",
+        "ai-price-site/components/PlanCanvasPage.tsx",
+        "ai-price-site/components/PlanCanvasPricing.tsx",
+        "ai-price-site/lib/plan-canvas.ts"
+      ],
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        },
+        {
+          "id": "overview:zh:claude",
+          "facts": true
+        },
+        {
+          "id": "overview:en:claude",
+          "facts": true
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at bfd0e1ae8120. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "356052cd10f04487509a07484d5afac754b578b4a40124213d5ea82d7ae2ad20",
+      "retainedCommit": "a3e1cf78ffe4f163384dfd578846feb4ba36a50f",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs"
+      ],
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at a3e1cf78ffe4. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "2f1e0ffdc9d0cd88b9e0dd8f0e35a414f1cd318d2a99d12f4ab419609d84f1c2",
+      "retainedCommit": "d4f80b96f59b443e297a15f956e6bde776b7e9eb",
+      "toFiles": [
+        "VERSION",
+        "ai-price-site/lib/managed-content.ts",
+        "ai-price-site/lib/managed-content-store.ts",
+        "ai-price-site/lib/content-readback.ts",
+        "ai-price-site/lib/content-distribution.ts",
+        "ai-price-site/components/PricingDetailPage.tsx",
+        "ai-price-site/components/OverviewEditorialSections.tsx",
+        "ai-price-site/prisma/schema.prisma",
+        "ai-price-site/scripts/content-deploy-fence.cjs",
+        "ai-price-site/lib/content-target-registry.ts",
+        "ai-price-site/lib/content-effects.ts",
+        "ai-price-site/lib/content-effects-store.ts",
+        "ai-price-site/lib/content-recovery.ts",
+        "ai-price-site/lib/content-recovery-auth.ts",
+        "ai-price-site/app/api/internal/content/recover/route.ts",
+        "ai-price-site/scripts/recover-content-local.cjs",
+        "ai-price-site/lib/content-fact-tokens.ts",
+        "ai-price-site/lib/managed-content-facts.ts",
+        "ai-price-site/lib/managed-content-fact-view.ts",
+        "ai-price-site/lib/pricing-product-store.ts",
+        "ai-price-site/lib/public-pricing-model.ts",
+        "ai-price-site/lib/pricing-detail-adapter.ts",
+        "geosub-backend/deploy/linux-arm64/content-release-contract.cjs",
+        "geosub-backend/deploy/linux-arm64/content-release-fence.cjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release.mjs",
+        "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs",
+        "geosub-backend/sql/schema/059_audit_actor_compatibility.sql",
+        "ai-price-site/prisma/migrations/20261026090000_audit_actor_compatibility/migration.sql"
+      ],
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at d4f80b96f59b. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "3356170dfe5f1cece4682a7219652bea40f0847984ed7a1da8d88d417f6e2bce",
+      "retainedCommit": "84df0bfccadca727f31f52e9acba27c70f692cd8",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 84df0bfccadc. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "534b85cbf7bbe44f1438c05628db64a839ee9525a23b2ae2669e4fcdb193de24",
+      "retainedCommit": "86d841cdfb618b5524a429d9aa92a4bba6cdaa7c",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 86d841cdfb61. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "f9cb88127f1b6fd5bfce1753437fa863f6401a0f310b9d459d15b998e76ee48e",
+      "retainedCommit": "5bcf5061a5b1a56aa92e31ea09ca727b99bc880a",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 5bcf5061a5b1. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
+    },
+    {
+      "format": 2,
+      "from": "760be68065eda5c2f519e01ca9c75402e8cb9b5ca4ceebb4fd43eb4af837c008",
+      "to": "a332d7a2fc981434a2fd5e3496930d58251cb881da3b1a6141986e6cbeeb4458",
+      "retainedCommit": "902fdf5c188c21ddedf4d66f9550e92998fe2715",
+      "targets": [
+        {
+          "id": "overview:en:chatgpt",
+          "facts": false
+        }
+      ],
+      "reason": "2.52.1 changes VERSION and rolling-release.mjs to guard price consistency before traffic switches. Managed content readers, storage, validation and admission restrictions are unchanged.",
+      "evidence": "Recomputed the retained Git fingerprint at 902fdf5c188c. Preserves the 2.52.0 target, fact and file restrictions. Reverse rollback requires code defaults."
     }
   ]
 }

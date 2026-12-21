@@ -31,6 +31,18 @@ async function main() {
     assert.deepEqual((await db.query("SELECT * FROM region_prices ORDER BY id")).rows, before);
     const latest = async () => (await db.query("SELECT * FROM price_dataset_versions ORDER BY revision DESC LIMIT 1")).rows[0];
     const initial = await latest();
+    // Run the installed controller's SQL against the isolated fixture before
+    // the version suite changes its platform or amounts. No production defaults.
+    const drill = spawnSync(process.execPath, ["scripts/test-price-switch.mjs"], {
+      cwd: app, stdio: "inherit", timeout: 45000,
+      env: {
+        PATH: process.env.PATH, PGHOST: url.hostname, PGPORT: url.port || "5432",
+        PGPASSWORD: decodeURIComponent(url.password), GEOSUB_DB_TRANSPORT: "native",
+        GEOSUB_DB_USER: decodeURIComponent(url.username), GEOSUB_DB_NAME: url.pathname.slice(1),
+      },
+    });
+    assert.equal(drill.status, 0, "Price switch PostgreSQL regression failed");
+    assert.deepEqual(await latest(), initial);
     const version = number => (BigInt(initial.revision) + BigInt(number) - 1n).toString();
     assert(BigInt(initial.revision) >= 1n); checks++;
     await db.query(candidate);
@@ -132,7 +144,7 @@ async function main() {
     await db.query("SELECT record_formal_price_version()");
     assert.deepEqual(await latest(), final); checks++;
     console.log(JSON.stringify({ passed: true, checks, source: "actual PG transactions",
-      baselinePreservesRows: true, concurrentVersions: true, noopDoesNotAdvance: true,
+      priceSwitchDrill: true, baselinePreservesRows: true, concurrentVersions: true, noopDoesNotAdvance: true,
       historicalBackfill: false, productionTouched: false }));
   } finally { await db.end(); }
 }
