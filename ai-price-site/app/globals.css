@@ -561,6 +561,18 @@ body {
   margin-top: 1.1rem;
 }
 
+.article-body, .gs-guide-prose { min-width: 0; overflow-wrap: anywhere; }
+.article-body table { display: block; max-width: 100%; overflow-x: auto; }
+.article-body :is(th,td) { border: 1px solid var(--admin-border); text-align: left; padding: .65rem .85rem; }
+.article-body th { background: var(--admin-surface-subtle); }
+:is(.article-body, .gs-guide-prose) :is(th,td) { min-width: 7rem; vertical-align: top; }
+:is(.article-body, .gs-guide-prose) img { max-width: 100%; height: auto; }
+:is(.article-body, .gs-guide-prose) figure { margin: 1.5rem 0; }
+:is(.article-body, .gs-guide-prose) figure img { display: block; margin-inline: auto; }
+:is(.article-body, .gs-guide-prose) figcaption { text-align: center; font-size: .875rem; margin-top: .5rem; }
+.article-body figcaption { color: var(--admin-text-muted); }
+.gs-guide-prose figcaption { color: var(--gs-text-muted); }
+
 .article-body h2,
 .article-body h3,
 .article-body h4 {

@@ -44,6 +44,9 @@ if (process.env.NODE_ENV === "production") {
 }
 
 const nextConfig: NextConfig = {
+  // Article media is already resized. Never let the optimizer cache a copy
+  // beyond the lifetime of the article or its authenticated preview.
+  images: { localPatterns: [{ pathname: "/_next/static/media/**" }] },
   // Next substitutes these two explicit references at build time. Do not
   // spread process.env or accept runtime overrides for the built identity.
   env: {

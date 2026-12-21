@@ -163,74 +163,7 @@ export function estimateReadingTime(markdown: string | null | undefined) {
   return Math.max(1, Math.ceil(units / 220));
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function renderInlineMarkdown(value: string) {
-  return escapeHtml(value)
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" rel="nofollow noopener" target="_blank">$1</a>')
-    .replace(/\[([^\]]+)\]\((\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
-}
-
-export function renderArticleMarkdown(markdown: string | null | undefined) {
-  const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
-  const html: string[] = [];
-  let paragraph: string[] = [];
-  let listItems: string[] = [];
-
-  function flushParagraph() {
-    if (paragraph.length === 0) return;
-    html.push(`<p>${renderInlineMarkdown(paragraph.join(" "))}</p>`);
-    paragraph = [];
-  }
-
-  function flushList() {
-    if (listItems.length === 0) return;
-    html.push(`<ul>${listItems.map((item) => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</ul>`);
-    listItems = [];
-  }
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-
-    if (!line) {
-      flushParagraph();
-      flushList();
-      continue;
-    }
-
-    const heading = line.match(/^(#{2,4})\s+(.+)$/);
-    if (heading) {
-      flushParagraph();
-      flushList();
-      const level = heading[1].length;
-      html.push(`<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`);
-      continue;
-    }
-
-    const list = line.match(/^[-*]\s+(.+)$/);
-    if (list) {
-      flushParagraph();
-      listItems.push(list[1]);
-      continue;
-    }
-
-    flushList();
-    paragraph.push(line);
-  }
-
-  flushParagraph();
-  flushList();
-
-  return html.join("\n");
-}
+export { renderArticleMarkdown } from "./article-markdown";
 
 export async function getPublishedArticles(locale: Locale = "ZH") {
   const now = new Date();
@@ -270,7 +203,7 @@ export async function getPublishedArticles(locale: Locale = "ZH") {
   });
 }
 
-function publicArticleWhere(locale: Locale = "ZH") {
+export function publicArticleWhere(locale: Locale = "ZH") {
   const now = new Date();
 
   return {
