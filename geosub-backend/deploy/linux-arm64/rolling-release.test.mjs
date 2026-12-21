@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import './release-candidate.test.mjs';
 import './collector-batch-lock.test.mjs';
+import './rollback-price-gate.test.mjs';
+import './rollback-price-probe.test.mjs';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
@@ -442,7 +444,11 @@ test('controller gates precede every switch and finalization uses all-target rea
   const code=readFileSync(new URL('./rolling-release.mjs',import.meta.url),'utf8');
   assert.ok(code.includes("contentGate(old, ['upgrade'])"));
   assert.ok(code.includes("contentGate(old, ['verify-closed', '--production'])"));
-  assert.ok(code.includes("contentGate(attempt.target, ['verify-origin', `http://127.0.0.1:${attempt.target.port}`, '--production']);\n    collectorAdmission?.assertHeld();\n    evidence('switch')"));
+  const guard = code.slice(code.indexOf('async function switchWithPrices('), code.indexOf('const activeTimers ='));
+  assert.ok(guard.includes("contentGate(to, ['verify-closed', '--production']);"));
+  assert.ok(guard.includes("contentGate(to, ['verify-origin', `http://127.0.0.1:${to.port}`, '--production']);"));
+  assert.match(code, /await switchWithPrices\(old, attempt\.target, false, [^\n]+\{\s*collectorAdmission\?\.assertHeld\(\);/);
+  assert.match(code, /await switchWithPrices\(attempt\.target, old, true, [^\n]+\{\s*collectorAdmission\?\.assertHeld\(\);/);
   assert.ok(code.includes("contentGate(release, ['verify-closed', '--production'])"));
   assert.ok(code.includes("path.join(here, 'content-release-fence.cjs')"));
   assert.ok(!code.includes("['scripts/content-deploy-fence.cjs', compatible"));
@@ -662,14 +668,11 @@ test('drop-in handoff keeps 20-live-slot.conf while 10-bash-launch.conf would re
     controllerCode.indexOf('function verifyOptionalLiveUnits('),
   );
   assert.ok(validateSection.includes('planTemporaryLiveDropIn('), 'validateTaskUnits must preflight drop-in conflicts before switch');
-  assert.ok(
-    controllerCode.indexOf('validateTaskUnits(release);') < controllerCode.indexOf('proxySwitch(attempt.target);'),
-    'upgrade preflight must precede traffic switch',
-  );
-  assert.ok(
-    controllerCode.indexOf('validateTaskUnits(attempt.target);') < controllerCode.indexOf('proxySwitch(attempt.target);'),
-    'rollback preflight must precede traffic switch',
-  );
+  const switchAt = controllerCode.indexOf('proxySwitch(attempt.target,');
+  for (const step of ['validateTaskUnits(release);', 'validateTaskUnits(attempt.target);']) {
+    const at = controllerCode.indexOf(step);
+    assert.ok(at >= 0 && at < switchAt, `${step} must precede traffic switch`);
+  }
 
   // Case 4: Exact template command match — a drop-in under liveDir with altered task name/args/WorkingDirectory
   //         MUST NOT be treated as matching the shipped service template!

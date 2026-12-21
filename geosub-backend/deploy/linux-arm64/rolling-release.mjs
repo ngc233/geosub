@@ -9,6 +9,7 @@ import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTa
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
 import { finalizeExistingCandidate } from './rolling-finalize-lib.mjs';
+import { guardPriceSwitch, proxyPort } from './rollback-price-gate.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const run = (bin, args = [], options = {}) => execFileSync(bin, args, {
   stdio: 'inherit',
@@ -52,7 +53,10 @@ const enabled = name => {
 function proxy(args, capture = false) {
   const bin = config.proxyContainer ? 'docker' : config.proxyBin;
   const argv = config.proxyContainer ? ['exec', config.proxyContainer, config.proxyBin, ...args, ...config.proxyArgs] : [...args, ...config.proxyArgs];
-  return capture ? read(bin, argv) : run(bin, argv);
+  return run(bin, argv, {
+    timeout: 2500,
+    ...(capture ? { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' } : {})
+  });
 }
 function serviceActive(name) {
   return ok('systemctl', ['is-active', '--quiet', name]);
@@ -152,12 +156,49 @@ async function proxyHealth(release) {
   }
   throw Error('Proxy health/static readback failed');
 }
-function proxySwitch(release) {
-  atomic(config.routeFile, route(release.port, config.proxyAssets || assets), 0o644);
-  proxy(['-t']);
-  const dump = proxy(['-T'], true);
-  if (!dump.includes(route(release.port, config.proxyAssets || assets).trim())) throw Error('Proxy mounted configuration is stale or differs from candidate route');
-  proxy(['-s', 'reload']);
+async function proxySwitch(release, verifyLease, confirmTarget, beforeReload) {
+  const previousRoute = fs.readFileSync(config.routeFile);
+  const nextRoute = route(release.port, config.proxyAssets || assets);
+  atomic(config.routeFile, nextRoute, 0o644);
+  try {
+    proxy(['-t']);
+    if (!proxy(['-T'], true).includes(nextRoute.trim())) throw Error('Proxy mounted configuration is stale or differs from candidate route');
+    await verifyLease();
+    beforeReload();
+    proxy(['-s', 'reload']);
+    await confirmTarget();
+  } catch (error) {
+    // A later unrelated nginx reload must not publish a rejected configuration.
+    atomic(config.routeFile, previousRoute, 0o644);
+    throw error;
+  }
+}
+async function switchWithPrices(from, to, recovery, switchTraffic) {
+  const retained = recovery || operation === 'rollback';
+  identity(to);
+  collectorAdmission?.assertHeld();
+  evidence(recovery ? 'recovery_prices' : 'switch_prices');
+  return guardPriceSwitch({
+    from, to, retained,
+    checkRoute: () => proxyPort(config.origin),
+    stop: () => {
+      run('systemctl', ['stop', to.unit]);
+      if (read('systemctl', ['show', to.unit, '--property=ActiveState', '--value']) !== 'inactive') {
+        throw Error('Retained instance did not stop');
+      }
+    },
+    start: async () => {
+      if (retained) run('systemctl', ['start', to.unit]);
+      else installWeb(to);
+      await health(to);
+      identity(to);
+    },
+    verify: () => {
+      contentGate(to, ['verify-closed', '--production']);
+      contentGate(to, ['verify-origin', `http://127.0.0.1:${to.port}`, '--production']);
+    },
+    switchTraffic
+  });
 }
 const activeTimers = () => managedTimers(systemdDir);
 async function pauseTimers(selected = activeTimers()) {
@@ -504,6 +545,9 @@ try {
       attempt.target = release;
       evidence('build');
       if (state.previous?.port === release.port) {
+        if (state.previous.unit === old.unit || await proxyPort(config.origin) !== old.port) {
+          throw Error('Cannot confirm inactive build slot');
+        }
         run('systemctl', ['disable', '--now', state.previous.unit]);
       }
       // Build is deliberately before the content fence, task pause and migration.
@@ -549,9 +593,6 @@ try {
       script(release, 'db-smoke-check.sh');
       user(release, 'npm', ['run', 'sync:logos']);
       evidence('candidate_start');
-      installWeb(release);
-      await health(release);
-      identity(release);
     } else {
       const opt = Object.fromEntries(Array.from({
         length: args.length / 2
@@ -571,15 +612,16 @@ try {
       waitForCollectorBatch();
       evidence('content_fence');
       rollbackFence(old, attempt.target);
-      run('systemctl', ['start', attempt.target.unit]);
-      await health(attempt.target);
     }
-    contentGate(attempt.target, ['verify-closed', '--production']);
-    contentGate(attempt.target, ['verify-origin', `http://127.0.0.1:${attempt.target.port}`, '--production']);
-    collectorAdmission?.assertHeld();
-    evidence('switch');
-    switched = true;
-    proxySwitch(attempt.target);
+    await switchWithPrices(old, attempt.target, false, (receipt, verifyLease, confirmTarget) => {
+      collectorAdmission?.assertHeld();
+      attempt.priceCheck = receipt;
+      evidence('switch');
+      return proxySwitch(attempt.target, verifyLease, confirmTarget, () => {
+        collectorAdmission?.assertHeld();
+        switched = true;
+      });
+    });
     await proxyHealth(attempt.target);
     point(attempt.target.dir);
     taskUnits(attempt.target);
@@ -606,19 +648,32 @@ try {
     try {
       if (switched) {
         rollbackFence(attempt.target, old);
-        contentGate(old, ['verify-origin', `http://127.0.0.1:${old.port}`, '--production']);
-        proxySwitch(old);
+        await switchWithPrices(attempt.target, old, true, (receipt, verifyLease, confirmTarget) => {
+          collectorAdmission?.assertHeld();
+          attempt.recoveryPriceCheck = receipt;
+          evidence('recovery_switch');
+          return proxySwitch(old, verifyLease, confirmTarget, () => collectorAdmission?.assertHeld());
+        });
         await proxyHealth(old);
         point(old.dir);
         taskUnits(old);
         state = beforeState;
         record(old);
       }
-      if (paused || switched) restoreTimers();
-      if (attempt.target && attempt.target.id !== old.id && operation === 'upgrade' && fs.existsSync('/etc/systemd/system/' + attempt.target.unit)) run('systemctl', ['disable', '--now', attempt.target.unit]);
     } catch (recovery) {
       recovered = false;
       console.error(`Recovery requires attention: ${recovery.message}`);
+      attempt.recoveryFailure = attempt.step;
+    }
+    try {
+      if (paused || switched) restoreTimers();
+      if (recovered && attempt.target && attempt.target.id !== old.id && operation === 'upgrade' && fs.existsSync('/etc/systemd/system/' + attempt.target.unit)) {
+        if (await proxyPort(config.origin) !== old.port) throw Error('Cannot confirm candidate is off traffic');
+        run('systemctl', ['disable', '--now', attempt.target.unit]);
+      }
+    } catch (cleanup) {
+      recovered = false;
+      console.error(`Recovery cleanup requires attention: ${cleanup.message}`);
     }
     evidence(attempt.step, 'failed', `${error.message}; recovery=${recovered ? 'verified' : 'incomplete'}`);
   }
