@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AdminLinkButton } from "@/components/admin/AdminButton";
@@ -49,7 +50,7 @@ export default async function ArticlePreviewPage({
     ).length,
   });
   const html = sanitizeArticleHtml(
-    article.bodyHtml || renderArticleMarkdown(article.bodyMarkdown),
+    article.bodyHtml || renderArticleMarkdown(article.bodyMarkdown), true,
   );
 
   return (
@@ -115,6 +116,10 @@ export default async function ArticlePreviewPage({
             </p>
           ) : null}
         </header>
+        {article.coverImageUrl?.startsWith("/media/articles/") && (
+          <Image alt={article.title} width={1200} height={675} unoptimized className="mt-6 h-auto w-full"
+            src={article.coverImageUrl.replace("/media/articles/", "/admin/articles/images/")} />
+        )}
 
         <div
           className="article-body dark:[&_p]:text-admin-text-body! dark:[&_ul]:text-admin-text-body!

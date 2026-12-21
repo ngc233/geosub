@@ -1,4 +1,7 @@
 "use server";
+import { requireAdmin } from "@/lib/admin-auth";
+import { sanitizeArticleHtml } from "@/lib/content-safety";
+import { renderArticleMarkdown } from "@/lib/article-markdown";
 import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 
 import { type Prisma, type PrismaClient, ArticleStatus, ArticleType, Locale, StructuredDataType } from "@prisma/client";
@@ -11,6 +14,12 @@ import { getArticleSeoDraft } from "../../../lib/article-seo-draft";
 import { estimateReadingTime, normalizeArticleSlug } from "../../../lib/articles";
 
 import { assertAdminVersion, adminRecordVersion, AdminSaveConflict } from "../../../lib/admin-save";
+
+export async function previewArticleBody(markdown: string) {
+  await requireAdmin("manage");
+  if (typeof markdown !== "string" || markdown.length > 250000) throw new Error("正文过长");
+  return sanitizeArticleHtml(renderArticleMarkdown(markdown), true);
+}
 
 type ArticleDbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -323,6 +332,7 @@ export async function updateArticleAction(formData: FormData) {
         relatedArticleIds: parseIds(fd, "relatedArticleIds").filter(
           (relatedId) => relatedId !== id,
         ),
+        replaceLegacyHtml: fd.get("replaceLegacyHtml") === "on",
         recordVersion: fd.get("recordVersion"),
       };
     },
@@ -356,9 +366,17 @@ export async function updateArticleAction(formData: FormData) {
         throw new AdminSaveConflict("此语言下的网址标识已存在，请更换后保存。");
       }
 
+      const bodyChanged = (current.bodyMarkdown || "").replace(/\r\n/g, "\n").trim() !==
+        (input.data.bodyMarkdown || "").replace(/\r\n/g, "\n").trim();
+      if (current.bodyHtml && bodyChanged && !input.replaceLegacyHtml) {
+        throw new AdminCommandInputError("请先确认是否用 Markdown 替换旧版 HTML 正文。");
+      }
+      if (current.bodyHtml && input.replaceLegacyHtml && !input.data.bodyMarkdown) {
+        throw new AdminCommandInputError("请先填写完整的 Markdown 正文，再替换旧版 HTML。");
+      }
       const updated = await tx.article.update({
         where: { id: input.id },
-        data: input.data,
+        data: current.bodyHtml && input.replaceLegacyHtml ? { ...input.data, bodyHtml: null } : input.data,
       });
 
       await syncArticleTags(tx, updated.id, input.tagIds);

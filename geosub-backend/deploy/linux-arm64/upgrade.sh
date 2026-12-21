@@ -269,7 +269,12 @@ trap 'deployment_failed "$?" "$LINENO"' ERR
 
 CURRENT_STEP="persistent_storage"
 write_attempt_state "running"
-log "Preparing persistent product logo storage"
+log "Preparing persistent article image and product logo storage"
+ARTICLE_IMAGE_DIR="${GEOSUB_ARTICLE_IMAGE_DIR:-/var/lib/geosub/article-images}"
+if [[ ! -d "$ARTICLE_IMAGE_DIR" ]]; then
+  install -d -m 0750 -o geosub -g geosub "$ARTICLE_IMAGE_DIR"
+fi
+
 install -d -m 0755 -o geosub -g geosub "$LOGO_STORAGE_DIR"
 log "Preparing rate-limited App Store response cache"
 install -d -m 0750 -o geosub -g geosub "$APP_STORE_CACHE_DIR"
