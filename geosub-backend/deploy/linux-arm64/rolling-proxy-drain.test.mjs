@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProxyDrain, parseProxyWorkers } from './rolling-proxy-drain.mjs';
+import { createProxyDrain, parseProxyWorkers, readProxyWorkers } from './rolling-proxy-drain.mjs';
 
 const master = 'pid:[100]\nmaster 1 0 100';
 test('require one proxy master, unique child identities and a readable namespace', () => {
@@ -86,4 +86,51 @@ test('a rejected lease leaves no pending reload and each signal can only be arme
   state.workers = ['6/1'];
   await drain.confirm(3002);
   assert.throws(arm);
+});
+
+function scanFixture(status) {
+  const state = { reads: 0, probes: 0, elapsed: 0 };
+  const read = () => {
+    state.reads++;
+    if (state.reads === 1 || state.reads === 2) return master + '\nworker 8 1 33\nchildren 8';
+    if (state.reads <= 6 || state.forever) throw Object.assign(Error('untrusted command output'), {status});
+    return master + '\nworker 9 1 34\nchildren 9';
+  };
+  const drain = createProxyDrain({
+    snapshot: () => readProxyWorkers({}, read),
+    readPort: async () => { state.probes++; return 3002; },
+    now: () => state.elapsed, sleep: async ms => { state.elapsed += ms; }, timeoutMs: 1200
+  });
+  return {drain,state};
+}
+
+test('discard transient scans, then require a complete new run of three probes', async () => {
+  const {drain,state} = scanFixture(75);
+  await drain.confirm(3002);
+  assert.equal(state.probes, 5);
+  assert.equal(state.reads, 10);
+});
+
+test('persistent transition times out, stopped workers and inspection failures are not retried', async () => {
+  for (const status of [75, 1, 126, null]) {
+    const {drain,state} = scanFixture(status);
+    state.forever = true;
+    await assert.rejects(drain.confirm(3002), status === 75 ? /timed out/ : /Cannot inspect proxy workers/);
+    assert.equal(state.probes, 2);
+    if (status !== 75) assert.equal(state.reads, 3);
+    assert.ok(drain.blocked);
+  }
+});
+
+test('an incomplete final scan cannot authorize retirement', async () => {
+  let reads = 0, clock = 0;
+  const drain = createProxyDrain({
+    snapshot: () => readProxyWorkers({}, () => {
+      if (++reads > 3) throw Object.assign(Error(), {status:75});
+      return master + '\nworker 8 1 33\nchildren 8';
+    }),
+    readPort: async () => 3002, now: () => clock, sleep: async ms => { clock += ms; }, timeoutMs: 900
+  });
+  await assert.rejects(drain.confirm(3002), /timed out/);
+  assert.ok(drain.blocked);
 });

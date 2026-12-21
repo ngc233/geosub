@@ -17,7 +17,9 @@ const inspect = `
       exit 1
     fi
     case "$comm" in '(nginx)'|'(nginx-debug)'|'(openresty)') ;; *) continue ;; esac
-    case "$state" in R|S) ;; Z) continue ;; *) exit 1 ;; esac
+    # D (I/O) and X (exiting) are not proof of retirement. Do not
+    # silently drop them. T/t (stopped or traced) is a hard failure.
+    case "$state" in R|S) ;; Z) continue ;; D|X) exit 75 ;; *) exit 1 ;; esac
     set -- $rest
     start=\${18}
     if ! title=$(tr '\\000' ' ' < "/proc/$pid/cmdline") || [ -z "$title" ]; then
@@ -26,7 +28,7 @@ const inspect = `
       if read -r check_pid check_comm check_state rest < "$file" && [ "$check_state" = Z ]; then
         continue
       fi
-      exit 1
+      exit 75
     fi
     case "$title" in
       *': master process '*) role=master; leader=$pid ;;
@@ -77,16 +79,20 @@ export function parseProxyWorkers(output) {
   };
 }
 
-export function readProxyWorkers(config) {
+export function readProxyWorkers(config, execute = execFileSync) {
   const container = config.proxyContainer;
   const shell = ['sh', '-ec', inspect];
   const command = container ? ['docker', 'exec', container, ...shell] : shell;
+  const deadline = performance.now() + 2500;
   const read = () => {
+    const timeout = Math.floor(deadline - performance.now());
+    if (timeout < 1) throw Error('Proxy inspection timed out');
     try {
-      return execFileSync(command[0], command.slice(1), {
-        timeout: 2500, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+      return execute(command[0], command.slice(1), {
+        timeout, killSignal: 'SIGKILL', encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
       });
-    } catch {
+    } catch (error) {
+      if (error.status === 75) throw new ChangingChildren('Proxy process transition');
       throw Error('Cannot inspect proxy workers');
     }
   };
@@ -110,6 +116,15 @@ export function createProxyDrain({ snapshot, readPort, timeoutMs = 30000, now = 
     master ??= view.master;
     if (!master || view.master !== master || !view.workers.length) throw Error('Proxy identity changed');
     return view;
+  }
+  // Outside the price lock, allow transient process exits to settle.
+  // Never combine a partial snapshot with earlier successful probes.
+  function poll() {
+    try { return observe(); }
+    catch (error) {
+      if (!(error instanceof ChangingChildren)) throw error;
+      return null;
+    }
   }
   return {
     get blocked() { return blocked; },
@@ -136,7 +151,12 @@ export function createProxyDrain({ snapshot, readPort, timeoutMs = 30000, now = 
       try {
         let stable = 0, last;
         while (now() < deadline) {
-          const view = observe();
+          const view = poll();
+          if (!view) {
+            stable = 0;
+            await sleep(150);
+            continue;
+          }
           const remaining = view.retiring.length || view.workers.some(id => pending?.has(id));
           const current = view.workers.join(',');
           if (remaining) {
@@ -145,8 +165,8 @@ export function createProxyDrain({ snapshot, readPort, timeoutMs = 30000, now = 
             if (await readPort() !== port) throw Error('Unexpected proxy port during drain');
             stable = last === current ? stable + 1 : 1;
             if (stable >= 3) {
-              const final = observe();
-              if (!final.retiring.length && final.workers.join(',') === current && now() < deadline) {
+              const final = poll();
+              if (final && !final.retiring.length && final.workers.join(',') === current && now() < deadline) {
                 const receipt = { previousWorkers: pending?.size ?? 0, workers: view.workers.length, probes: stable };
                 pending = undefined;
                 return receipt;
