@@ -1,3 +1,4 @@
+import ArticleBodyEditor from "./ArticleBodyEditor";
 import { safeAdminReturnTo } from "@/lib/admin-workflow-context";
 import { adminControlClassName } from "@/components/admin/admin-control";
 import { adminRecordVersion } from "../../../lib/admin-save";
@@ -150,14 +151,7 @@ export default function ArticleForm({
             />
           </Field>
 
-          <Field label="正文 Markdown">
-            <textarea
-              className={`${inputClass} min-h-[460px] resize-y font-mono leading-6`}
-              name="bodyMarkdown"
-              defaultValue={article?.bodyMarkdown || ""}
-              placeholder={"## 小标题\n\n正文段落...\n\n- 要点一\n- 要点二"}
-            />
-          </Field>
+          <ArticleBodyEditor initial={article?.bodyMarkdown || ""} legacy={!!article?.bodyHtml} />
         </div>
       </section>
 

@@ -51,6 +51,7 @@ test("public article readers exclude retired CMS records; admin history remains 
   runInNewContext(js, {
     exports,
     require: (id: string) => {
+      if (id === "./article-markdown") return { renderArticleMarkdown: () => "" };
       if (id === "server-only") return {};
       if (id === "./public-launch-routes") return { retiredGuideSlugs };
       if (id === "./prisma") return { prisma: { article: model("article"), articleCategory: model("category"), articleTag: model("tag") } };

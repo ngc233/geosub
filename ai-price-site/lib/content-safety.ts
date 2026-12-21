@@ -1,3 +1,4 @@
+import { safeArticleImageUrl } from "./article-markdown.ts";
 import sanitizeHtml from "sanitize-html";
 
 const articleTags = [
@@ -9,9 +10,15 @@ const articleTags = [
   "section",
 ];
 
-export function sanitizeArticleHtml(value: string | null | undefined) {
+export function sanitizeArticleHtml(value: string | null | undefined, adminPreview = false, imageSources?: Set<string>) {
   return sanitizeHtml(String(value || ""), {
     allowedTags: articleTags,
+    exclusiveFilter: frame => {
+      if (frame.tag !== "img") return false;
+      if (!safeArticleImageUrl(frame.attribs.src)) return true;
+      imageSources?.add(frame.attribs.src);
+      return false;
+    },
     allowedAttributes: {
       a: ["href", "name", "target", "rel", "aria-label"],
       blockquote: ["cite"],
@@ -46,6 +53,9 @@ export function sanitizeArticleHtml(value: string | null | undefined) {
         tagName,
         attribs: {
           ...attributes,
+          src: adminPreview && attributes.src?.startsWith("/media/articles/")
+            ? attributes.src.replace("/media/articles/", "/admin/articles/images/")
+            : attributes.src || "",
           loading: attributes.loading === "eager" ? "eager" : "lazy",
           decoding: "async",
         },
