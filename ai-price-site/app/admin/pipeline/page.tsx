@@ -350,7 +350,7 @@ async function getPipelineStats(): Promise<PipelineStats> {
         WHERE scoped_job.product_id = product.id
           AND ${pricingJobSql("product", "scoped_job")}
           AND COALESCE(scoped_job.job_config ->> 'collector_kind', run.collector_kind, scoped_source.type::text, 'unknown') = CASE WHEN pricing_scope.billing_platform='web' THEN 'pricing_page' ELSE 'app_store' END
-        ORDER BY run.started_at DESC
+        ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
         LIMIT 1
       ) latest_run ON TRUE
       LEFT JOIN LATERAL (

@@ -305,7 +305,7 @@ async function getCollectorSection(issues: string[]): Promise<HealthSection> {
           error_message,
           output_excerpt
         FROM collector_job_runs
-        ORDER BY started_at DESC
+        ORDER BY started_at DESC, created_at DESC, id DESC
         LIMIT 1
       `,
     [] as CollectorRunRow[],

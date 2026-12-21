@@ -205,10 +205,10 @@ export async function loadProductWorkspaceView(
       FROM collector_jobs job
       LEFT JOIN price_sources source ON source.id = job.source_id
       LEFT JOIN LATERAL (
-        SELECT status, started_at
-        FROM collector_job_runs
-        WHERE job_id = job.id
-        ORDER BY started_at DESC
+        SELECT run.status, run.started_at
+        FROM collector_job_runs run
+        WHERE run.job_id = job.id
+        ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
         LIMIT 1
       ) latest ON TRUE
       WHERE job.product_id = ${product.id}::uuid

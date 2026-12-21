@@ -3,8 +3,8 @@ import {
   hasActiveCollectorRun,
   isManuallyQueuedAppStoreJob,
   isRunningAppStoreJob,
-} from "./job-state";
-import { collectorStartupPhase, type CollectorExecutionFields } from "./execution-status";
+} from "./job-state.ts";
+import { collectorStartupPhase, type CollectorExecutionFields } from "./execution-status.ts";
 export type JobRow = CollectorExecutionFields & {
   id: string;
   product_id: string | null;
@@ -25,6 +25,7 @@ export type JobRow = CollectorExecutionFields & {
   collector_kind: string | null;
   review_mode?: ClaudeReviewMode;
   discovery_candidate_name: string | null;
+  is_latest_for_product: boolean;
   latest_run_status: string | null;
   latest_run_started_at: Date | string | null;
   latest_run_error: string | null;
@@ -320,7 +321,6 @@ export function groupCollectorJobs(jobs: JobRow[]) {
   for (const job of jobs) {
     const key = job.product_id || job.product_slug || job.id;
     const existing = groups.get(key);
-    const hasLatestRun = Boolean(job.latest_run_started_at || job.last_run_at);
 
     if (!existing) {
       groups.set(key, {
@@ -329,7 +329,7 @@ export function groupCollectorJobs(jobs: JobRow[]) {
         productSlug: job.product_slug,
         productStatus: job.product_status,
         jobs: [job],
-        latestJob: hasLatestRun ? job : null,
+        latestJob: job.is_latest_for_product ? job : null,
         hasQueuedJob: isManuallyQueued(job),
         hasRunningJob: hasActiveCollectorRun(job),
         hasAppStoreRunningJob: isAppStoreRunning(job),
@@ -387,11 +387,7 @@ export function groupCollectorJobs(jobs: JobRow[]) {
       existing.nextRunAt = job.next_run_at;
     }
 
-    const latestCurrent = dateValue(
-      existing.latestJob?.latest_run_started_at || existing.latestJob?.last_run_at || null
-    );
-    const latestCandidate = dateValue(job.latest_run_started_at || job.last_run_at);
-    if (latestCandidate > latestCurrent) {
+    if (job.is_latest_for_product) {
       existing.latestJob = job;
     }
   }

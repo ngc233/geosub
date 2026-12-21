@@ -194,7 +194,7 @@ async function getCollectorProductStates() {
         SELECT run.status, run.started_at, run.raw_payload
         FROM collector_job_runs run
         WHERE run.job_id = job.id
-        ORDER BY run.started_at DESC
+        ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
         LIMIT 1
       ) latest ON TRUE
       WHERE ${appStoreJobSql()}
@@ -228,7 +228,7 @@ async function getCollectorProductStates() {
         run.status
       FROM app_store_jobs job
       JOIN collector_job_runs run ON run.job_id = job.id
-      ORDER BY job.product_id, run.started_at DESC
+      ORDER BY job.product_id, run.started_at DESC, run.created_at DESC, run.id DESC
     )
     SELECT
       state.product_id::text,

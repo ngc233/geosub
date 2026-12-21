@@ -111,7 +111,7 @@ export async function getProductSummary(slug: string) {
           source.type::text,
           'unknown'
         ) = 'app_store'
-      ORDER BY run.started_at DESC
+      ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
       LIMIT 1
     ) latest_run ON TRUE
     LEFT JOIN LATERAL (

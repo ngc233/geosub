@@ -54,7 +54,8 @@ export async function readWorkspaceProducts() {
    LEFT JOIN price_sources source ON source.id=jobs.source_id
    LEFT JOIN LATERAL(
     SELECT run.status,run.raw_payload,run.error_message,${queuedCollectorRunSql} AS waiting_for_worker
-    FROM collector_job_runs run WHERE run.job_id=jobs.id ORDER BY run.started_at DESC LIMIT 1
+    FROM collector_job_runs run WHERE run.job_id=jobs.id
+    ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC LIMIT 1
    ) latest ON true
    WHERE jobs.product_id=p.id AND jobs.status='active'
     AND CASE WHEN scope.billing_platform='web'

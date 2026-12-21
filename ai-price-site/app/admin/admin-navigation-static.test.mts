@@ -389,7 +389,8 @@ test("heavy admin query waves leave database capacity for navigation", () => {
   assert.match(review, /"review\.pending-data"[\s\S]*?Promise\.all\(\[/);
   assert.match(review, /"review\.history-data"[\s\S]*?Promise\.all\(\[/);
   assert.match(review, /const getHistoryStatsRows = \(\) =>/);
-  assert.match(review, /const getAutoReviewReasonRows = \(\) =>/);
+  assert.match(review, /const getLatestAutoReviewRows = \(\) =>/);
+  assert.doesNotMatch(review, /getAutoReviewReasonRows|price_auto_review_decisions|getCollectorRunHistoryRows/);
   assert.match(searchDemand, /const summaryPromise = measureAdminWorkload/);
   assert.match(searchDemand, /const workflowRecordsPromise = getSearchOpportunityRecords\(\)/);
   assert.match(searchDemand, /const aliasRecordsPromise = getSearchAliasRecords\(\)/);

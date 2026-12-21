@@ -3,23 +3,19 @@ import { appStoreJobSql, pricingJobSql } from "../../../lib/admin-product-scope"
 import { adminPrisma as prisma } from "../../../lib/prisma";
 import { measureAdminWorkload } from "../../../lib/admin-performance";
 import type {
-  AutoReviewReasonRow,
   AutoReviewRunRow,
   CollectorStatusRow,
-  EvidenceHealthRow,
-  EvidenceSummaryRow,
   HistoryStatsRow,
   HistoryRow,
-  PendingDiagnosisRow,
   PendingProductGroup,
   PendingProductSummaryRow,
   PendingRow,
   ProductCollectorFreshnessRow,
   SelectedProductCollectorRow,
 } from "./types";
-import { getCollectorRunHistoryRows } from "./collector-run-history-query";
 
 export type ReviewPageQueryInput = {
+  activeTab?: "pending" | "history";
   productQuery: string;
   exactProduct?:string;
   detailProduct?: string;
@@ -31,6 +27,7 @@ export type ReviewPageQueryInput = {
 };
 
 async function getReviewPageDataUnmeasured({
+  activeTab = "pending",
   productQuery,
   exactProduct = "",
   discoveryProduct,
@@ -49,20 +46,9 @@ async function getReviewPageDataUnmeasured({
   const detailOffset = (detailPage - 1) * detailRowsPerProduct;
   const detailProductSlugs = detailProduct ? [detailProduct] : [];
 
-  const pendingProductSummaryPromise = prisma.$queryRaw<PendingProductSummaryRow[]>`
-    WITH scoped_pending AS (
-      SELECT
-        pending.*,
-        observation.product_id,
-        COALESCE(
-          observation.raw_payload ->> 'auto_review_reason_code',
-          CASE
-            WHEN pending.review_note ILIKE 'Converted App Store price is above%' THEN 'app_store_observation_anomaly'
-            WHEN pending.review_note ILIKE 'Only % App Store observations are available%' THEN 'waiting_for_more_app_store_samples'
-            WHEN pending.review_note IS NULL THEN 'not_reviewed_yet'
-            ELSE 'other'
-          END
-        ) AS review_reason_code
+  // Both tabs show the same pending badge. Only the pending tab needs per-product
+  // history, reason codes and the rows used by the expandable evidence panel.
+  const pendingScope = Prisma.sql`
       FROM pending_price_observations_view pending
       JOIN price_observations observation ON observation.id = pending.id
       LEFT JOIN region_prices published
@@ -82,7 +68,9 @@ async function getReviewPageDataUnmeasured({
         AND NOT (
           published.id IS NOT NULL
           AND (
-            published.last_checked_at >= observation.observed_at
+            -- Match the evidence view's CASE. An unknown check time cannot
+            -- supersede a conflict, but an equivalent price still can.
+            (published.last_checked_at >= observation.observed_at) IS TRUE
             OR (
               published.currency IS NOT DISTINCT FROM observation.currency
               AND published.local_price IS NOT DISTINCT FROM observation.raw_price
@@ -105,10 +93,28 @@ async function getReviewPageDataUnmeasured({
           OR (
             published.price_usd IS NOT NULL
             AND observation.converted_usd IS NOT NULL
-            AND published.price_usd > 0
+            -- The evidence view treats only zero as a missing USD baseline.
+            AND published.price_usd <> 0
             AND ABS((observation.converted_usd - published.price_usd) / published.price_usd) > 0.02
           )
         )
+  `;
+
+  const getPendingProductSummary = () => prisma.$queryRaw<PendingProductSummaryRow[]>`
+    WITH scoped_pending AS (
+      SELECT
+        pending.*,
+        observation.product_id,
+        COALESCE(
+          observation.raw_payload ->> 'auto_review_reason_code',
+          CASE
+            WHEN pending.review_note ILIKE 'Converted App Store price is above%' THEN 'app_store_observation_anomaly'
+            WHEN pending.review_note ILIKE 'Only % App Store observations are available%' THEN 'waiting_for_more_app_store_samples'
+            WHEN pending.review_note IS NULL THEN 'not_reviewed_yet'
+            ELSE 'other'
+          END
+        ) AS review_reason_code
+      ${pendingScope}
     ),
     product_summary AS (
       SELECT
@@ -172,12 +178,26 @@ async function getReviewPageDataUnmeasured({
     ORDER BY page.latest_observed_at DESC, page.pending_count DESC, page.product_slug
   `;
 
-  const pendingProductSummaryRows = await measureAdminWorkload(
+  const { rows: pendingProductSummaryRows, counts } = await measureAdminWorkload(
     "review.pending-summary",
-    () => pendingProductSummaryPromise,
+    async () => {
+      if (activeTab === "history") {
+        type PendingCounts = Pick<PendingProductSummaryRow, "total_product_count" | "total_observation_count">;
+        // Match the original page-scoped totals when the requested pending page is empty.
+        const [counts] = await prisma.$queryRaw<PendingCounts[]>`
+          SELECT COUNT(DISTINCT observation.product_id)::int AS total_product_count,
+                 COUNT(*)::int AS total_observation_count
+          ${pendingScope}
+          HAVING COUNT(DISTINCT observation.product_id) > ${pendingOffset}
+        `;
+        return { rows: [], counts };
+      }
+      const rows = await getPendingProductSummary();
+      return { rows, counts: rows[0] };
+    },
   );
-  const pendingProductTotal = Number(pendingProductSummaryRows[0]?.total_product_count ?? 0);
-  const pendingTotal = Number(pendingProductSummaryRows[0]?.total_observation_count ?? 0);
+  const pendingProductTotal = Number(counts?.total_product_count ?? 0);
+  const pendingTotal = Number(counts?.total_observation_count ?? 0);
   const pendingTotalPages = Math.max(1, Math.ceil(pendingProductTotal / pendingPageSize));
 
   const pendingProductSlugs = pendingProductSummaryRows.map((row) => row.product_slug);
@@ -311,7 +331,7 @@ async function getReviewPageDataUnmeasured({
               'unknown'
             ) = 'app_store'
             AND ${pricingJobSql("product", "scoped_job")}
-          ORDER BY run.started_at DESC
+          ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
           LIMIT 1
         ) latest_run ON TRUE
         LEFT JOIN LATERAL (
@@ -328,7 +348,7 @@ async function getReviewPageDataUnmeasured({
             ) = 'app_store'
             AND ${pricingJobSql("product", "scoped_job")}
             AND run.status = 'succeeded'
-          ORDER BY run.started_at DESC
+          ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
           LIMIT 1
         ) latest_success ON TRUE
         LEFT JOIN LATERAL (
@@ -355,100 +375,6 @@ async function getReviewPageDataUnmeasured({
         LIMIT 1
       `
     : Promise.resolve([] as SelectedProductCollectorRow[]);
-
-  const pendingDiagnosisPromise = prisma.$queryRaw<PendingDiagnosisRow[]>`
-    SELECT
-      pending.product_slug,
-      pending.product_name,
-      pending.plan_slug,
-      pending.plan_name,
-      COALESCE(
-        observation.raw_payload ->> 'auto_review_reason_code',
-        CASE
-          WHEN pending.review_note ILIKE 'Converted App Store price is above%' THEN 'app_store_observation_anomaly'
-          WHEN pending.review_note ILIKE 'Only % App Store observations are available%' THEN 'waiting_for_more_app_store_samples'
-          WHEN pending.review_note IS NULL THEN 'not_reviewed_yet'
-          ELSE 'other'
-        END
-      ) AS reason_code,
-      COUNT(*)::int AS row_count,
-      COUNT(DISTINCT pending.country_code)::int AS country_count,
-      MIN(pending.observed_price_usd) AS min_usd,
-      MAX(pending.observed_price_usd) AS max_usd
-    FROM pending_price_observations_view pending
-    JOIN price_observations observation ON observation.id = pending.id
-    LEFT JOIN region_prices published
-      ON published.product_id = observation.product_id
-      AND published.plan_id = observation.plan_id
-      AND published.country_id = observation.country_id
-      AND published.billing_platform = observation.billing_platform
-      AND published.price_type = observation.price_type
-      AND published.status = 'published'::publish_status
-    WHERE pending.platform = 'ios'
-      AND NOT (
-        published.id IS NOT NULL
-        AND (
-          published.last_checked_at >= observation.observed_at
-          OR (
-            published.currency IS NOT DISTINCT FROM observation.currency
-            AND published.local_price IS NOT DISTINCT FROM observation.raw_price
-            AND (
-              published.price_usd IS NULL
-              OR observation.converted_usd IS NULL
-              OR published.price_usd = 0
-              OR ABS((observation.converted_usd - published.price_usd) / published.price_usd) <= 0.02
-            )
-          )
-        )
-      )
-      AND (
-        COALESCE(observation.anomaly_flag, FALSE)
-        OR published.id IS NULL
-        OR pending.review_note IS NOT NULL
-          AND pending.review_note NOT ILIKE 'Only % App Store observations are available%'
-        OR published.currency IS DISTINCT FROM observation.currency
-        OR published.local_price IS DISTINCT FROM observation.raw_price
-        OR (
-          published.price_usd IS NOT NULL
-          AND observation.converted_usd IS NOT NULL
-          AND published.price_usd > 0
-          AND ABS((observation.converted_usd - published.price_usd) / published.price_usd) > 0.02
-        )
-      )
-    GROUP BY
-      pending.product_slug,
-      pending.product_name,
-      pending.plan_slug,
-      pending.plan_name,
-      reason_code
-    ORDER BY row_count DESC
-    LIMIT 8
-  `;
-
-  const evidenceSummaryPromise = prisma.$queryRaw<EvidenceSummaryRow[]>`
-    SELECT
-      evidence_status,
-      evidence_tier,
-      COUNT(*)::int AS observation_count,
-      COUNT(DISTINCT country_code)::int AS country_count,
-      ROUND(AVG(evidence_score), 1) AS average_score,
-      MAX(observed_at) AS latest_observed_at
-    FROM price_observation_evidence_view
-    WHERE observed_at >= NOW() - INTERVAL '14 days'
-    GROUP BY evidence_status, evidence_tier
-    ORDER BY observation_count DESC, average_score DESC NULLS LAST
-    LIMIT 8
-  `;
-
-  const evidenceHealthPromise = prisma.$queryRaw<EvidenceHealthRow[]>`
-    SELECT
-      COUNT(*) FILTER (WHERE has_modal_consensus)::int AS modal_consensus_count,
-      COUNT(*) FILTER (WHERE evidence_status = 'blocked_anomaly')::int AS blocked_anomaly_count,
-      COUNT(*) FILTER (WHERE evidence_status = 'old_sample')::int AS old_sample_count,
-      COUNT(*) FILTER (WHERE fx_rate_age_days IS NOT NULL AND fx_rate_age_days > 2)::int AS stale_fx_count
-    FROM price_observation_evidence_view
-    WHERE observed_at >= NOW() - INTERVAL '14 days'
-  `;
 
   const getHistoryStatsRows = () => prisma.$queryRaw<HistoryStatsRow[]>`
     SELECT
@@ -526,10 +452,10 @@ async function getReviewPageDataUnmeasured({
     LEFT JOIN products product ON product.id = job.product_id
     LEFT JOIN price_sources source ON source.id = job.source_id
     LEFT JOIN LATERAL (
-      SELECT status, started_at, output_excerpt, error_message
-      FROM collector_job_runs
-      WHERE job_id = job.id
-      ORDER BY started_at DESC
+      SELECT run.status, run.started_at, run.output_excerpt, run.error_message
+      FROM collector_job_runs run
+      WHERE run.job_id = job.id
+      ORDER BY run.started_at DESC, run.created_at DESC, run.id DESC
       LIMIT 1
     ) latest ON TRUE
     WHERE ${appStoreJobSql()}
@@ -537,8 +463,6 @@ async function getReviewPageDataUnmeasured({
     ORDER BY job.updated_at DESC
     LIMIT 1
   `;
-
-  const getCollectorRunRows = () => getCollectorRunHistoryRows(productQuery,12,{product:exactProduct});
 
   const getLatestAutoReviewRows = () => prisma.$queryRaw<AutoReviewRunRow[]>`
     SELECT
@@ -556,44 +480,16 @@ async function getReviewPageDataUnmeasured({
     LIMIT 1
   `;
 
-  const getAutoReviewReasonRows = () => prisma.$queryRaw<AutoReviewReasonRow[]>`
-    WITH latest AS (
-      SELECT id
-      FROM price_auto_review_runs
-      ORDER BY started_at DESC
-      LIMIT 1
-    )
-    SELECT
-      review_decision.decision,
-      review_decision.reason_code,
-      MAX(review_decision.reason) AS reason,
-      COUNT(*)::int AS group_count,
-      COALESCE(SUM(CARDINALITY(review_decision.observation_ids)), 0)::int AS observation_count
-    FROM price_auto_review_decisions review_decision
-    JOIN latest ON latest.id = review_decision.run_id
-    GROUP BY review_decision.decision, review_decision.reason_code
-    ORDER BY
-      CASE WHEN review_decision.decision = 'auto_approve' THEN 0 ELSE 1 END,
-      observation_count DESC,
-      group_count DESC
-    LIMIT 6
-  `;
-
+  // Keep the two waves sequential. Each tab needs at most three reads per wave.
   const [
     pendingRows,
     productFreshnessRows,
     selectedProductCollectorRows,
-    pendingDiagnosisRows,
-    evidenceSummaryRows,
-    evidenceHealthRows,
   ] = await measureAdminWorkload("review.pending-data", () =>
     Promise.all([
       measureAdminWorkload("review.pending-rows", () => pendingRowsPromise),
       measureAdminWorkload("review.product-freshness", () => productFreshnessPromise),
       measureAdminWorkload("review.selected-product", () => selectedProductCollectorPromise),
-      measureAdminWorkload("review.pending-diagnosis", () => pendingDiagnosisPromise),
-      measureAdminWorkload("review.evidence-summary", () => evidenceSummaryPromise),
-      measureAdminWorkload("review.evidence-health", () => evidenceHealthPromise),
     ]),
   );
 
@@ -601,17 +497,13 @@ async function getReviewPageDataUnmeasured({
     historyStatsRows,
     historyRows,
     collectorStatusRows,
-    collectorRunHistoryRows,
     latestAutoReviewRows,
-    autoReviewReasonRows,
   ] = await measureAdminWorkload("review.history-data", () =>
     Promise.all([
       getHistoryStatsRows(),
-      getHistoryRows(),
-      getCollectorStatusRows(),
-      getCollectorRunRows(),
+      activeTab === "history" ? getHistoryRows() : [],
+      activeTab === "pending" ? getCollectorStatusRows() : [],
       getLatestAutoReviewRows(),
-      getAutoReviewReasonRows(),
     ]),
   );
 
@@ -636,17 +528,6 @@ async function getReviewPageDataUnmeasured({
   const productFreshnessBySlug = new Map(
     productFreshnessRows.map((row) => [row.product_slug, row]),
   );
-  const evidenceHealth = evidenceHealthRows[0] ?? {
-    modal_consensus_count: 0,
-    blocked_anomaly_count: 0,
-    old_sample_count: 0,
-    stale_fx_count: 0,
-  };
-  const topPendingReason = pendingDiagnosisRows[0] ?? null;
-  const diagnosisProductCount = new Set(pendingDiagnosisRows.map((row) => row.product_slug)).size;
-  const diagnosisPlanCount = new Set(
-    pendingDiagnosisRows.map((row) => `${row.product_slug}:${row.plan_slug}`),
-  ).size;
   const productSummaryBySlug = new Map(
     pendingProductSummaryRows.map((row) => [row.product_slug, row]),
   );
@@ -730,20 +611,12 @@ async function getReviewPageDataUnmeasured({
     ignoredCount,
     rejectedCount,
     collectorStatus,
-    collectorRunHistoryRows,
     latestAutoReview,
     selectedProductCollector,
     selectedProductName,
     selectedProductSlug,
     selectedAppStoreJobCount,
-    evidenceHealth,
-    topPendingReason,
-    diagnosisProductCount,
-    diagnosisPlanCount,
-    pendingDiagnosisRows,
-    evidenceSummaryRows,
     historyRows,
-    autoReviewReasonRows,
     pendingProductGroups,
   };
 }

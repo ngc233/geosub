@@ -36,6 +36,23 @@ test("collector product/source predicates bind values before each SQL pagination
  for(const q of queries){assert.ok(q.values.includes("spotify"));assert.ok(q.values.includes("web"));assert.ok(q.values.includes("%a\\%b%"));assert.ok(q.sql.indexOf("WHERE")<q.sql.indexOf("LIMIT"));assert.ok(!q.sql.includes("spotify"));}
  assert.match(queries[2].sql,/AND \? <> 'web'/);
 });
+test("live and quality histories request deterministic run order before limiting", async () => {
+  const calls: unknown[] = [];
+  const loaded = load("app/admin/review/collector-run-history-query.ts", {
+    "server-only": {},
+    "../../../lib/prisma": { adminPrisma: { collectorJobRun: {
+      findMany: async ({ orderBy, take }: { orderBy: unknown; take: number }) => {
+        calls.push({ orderBy, take });
+        return [];
+      },
+    } } },
+  });
+  await (loaded.getCollectorRunHistoryRows as (query: string, limit: number) => Promise<unknown>)("example", 8);
+  assert.deepEqual(calls, [{
+    orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    take: 8,
+  }]);
+});
 function loadRouteGuard(role:string|null){
  const policy=load("lib/admin-proxy-policy.ts",{});
  const perms=load("lib/admin-permissions.ts",{});
