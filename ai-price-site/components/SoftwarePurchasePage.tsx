@@ -11,6 +11,7 @@ import { getProductSeoQualityAudit } from "../lib/product-seo-quality-data";
 import { getPricingDetailPath, getPricingPlanPath, getPricingListPath, getPricingLanguageAlternates } from "../lib/pricing-routes";
 import { getPricingPagePlan } from "../lib/pricing-page-facts";
 import { getPlanExchangeCurrencies } from "../lib/pricing-detail-fx";
+import { resolvePurchaseRates } from "../lib/software-purchase-fx";
 import { getLatestUsdExchangeRates } from "../lib/exchange-rates";
 import { getSoftwarePurchaseCopy } from "../lib/software-purchase-copy";
 import { paidApp, purchaseSource, purchaseStorefronts } from "../lib/software-purchase-scope";
@@ -34,8 +35,9 @@ import type { PricingDetailPageProps } from "./PricingDetailPage";
 
 type Locale = "zh" | "en";
 type Props = PricingDetailPageProps & { locale: Locale };
-const ratesFor = unstable_cache((currencies: string[]) => getLatestUsdExchangeRates(currencies),
-  ["software-purchase-fx"], { revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS,
+const readRates = (currencies: string[]) => getLatestUsdExchangeRates(currencies, "fresh");
+const ratesFor = unstable_cache(readRates,
+  ["software-purchase-fx-fresh-v1"], { revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS,
     tags: [PUBLIC_EXCHANGE_RATE_CACHE_TAG, getPublicPricingProductCacheTag(paidApp.slug)] });
 const quality = unstable_cache(() => getProductSeoQualityAudit(paidApp.slug), ["software-purchase-quality", paidApp.slug],
   { revalidate: PUBLIC_PRICING_REVALIDATE_SECONDS, tags: [PUBLIC_PRICING_CACHE_TAG, getPublicPricingProductCacheTag(paidApp.slug)] });
@@ -68,8 +70,8 @@ const snapshot = cache(async (locale: Locale, slug: string, selected?: string) =
   const regions = scope.regions.filter(row => allowed.has(row.code) && row.billingPlatform === "ios" &&
     row.priceType === "list_price" && row.dataQuality === "verified" && row.sourceUrl === purchaseSource(row.code));
   const plan = { ...scope, regions };
-  const rates = await ratesFor(getPlanExchangeCurrencies([plan]));
-  const now = new Date();
+  const cached = await ratesFor(getPlanExchangeCurrencies([plan]));
+  const { rates, now } = await resolvePurchaseRates(regions, cached, readRates);
   const { comparable, pending } = planFxRows(plan, rates, now);
   const incomplete = pending.length > 0 || !comparable.regions.length;
   const copy = getSoftwarePurchaseCopy({ locale, detail, plan: comparable, product, incomplete });
