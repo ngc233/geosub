@@ -36,6 +36,7 @@ import type { PricingDetailPageProps } from "./PricingDetailPage";
 type Locale = "zh" | "en";
 type Props = PricingDetailPageProps & { locale: Locale };
 const readRates = (currencies: string[]) => getLatestUsdExchangeRates(currencies, "fresh");
+const recoverRates = (currencies: string[]) => getLatestUsdExchangeRates(currencies, "recovery");
 const ratesFor = unstable_cache(readRates,
   ["software-purchase-fx-fresh-v1"], { revalidate: PUBLIC_EXCHANGE_RATE_REVALIDATE_SECONDS,
     tags: [PUBLIC_EXCHANGE_RATE_CACHE_TAG, getPublicPricingProductCacheTag(paidApp.slug)] });
@@ -71,7 +72,7 @@ const snapshot = cache(async (locale: Locale, slug: string, selected?: string) =
     row.priceType === "list_price" && row.dataQuality === "verified" && row.sourceUrl === purchaseSource(row.code));
   const plan = { ...scope, regions };
   const cached = await ratesFor(getPlanExchangeCurrencies([plan]));
-  const { rates, now } = await resolvePurchaseRates(regions, cached, readRates);
+  const { rates, now } = await resolvePurchaseRates(regions, cached, recoverRates);
   const { comparable, pending } = planFxRows(plan, rates, now);
   const incomplete = pending.length > 0 || !comparable.regions.length;
   const copy = getSoftwarePurchaseCopy({ locale, detail, plan: comparable, product, incomplete });

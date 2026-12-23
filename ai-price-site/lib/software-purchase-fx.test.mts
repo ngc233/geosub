@@ -41,7 +41,7 @@ test("missing, fallback, future and stale quotes fail closed on empty or partial
     { ...rate(1), isStale: true }, { ...rate(1), source: null }, { ...rate(1), rate: 0 }]) {
     let calls = 0;
     const result = await resolvePurchaseRates(regions, { HKD: rate(2), EUR: invalid }, async codes => {
-      assert.deepEqual(codes, ["EUR"]);
+      assert.deepEqual(codes, ["EUR", "HKD"]);
       calls++;
       return {};
     }, clock);
@@ -57,4 +57,31 @@ test("a rate crossing the boundary during a DB read is never counted", async () 
   const result = await resolvePurchaseRates(regions, { HKD: rate(18) }, async () => ({ EUR: rate(1) }),
     () => new Date(+clock() + tick++));
   assert.deepEqual(planFxRows(plan, result.rates, result.now).pending.map(r => r.code), ["HK"]);
+});
+
+test("one recovery read also covers a cached storefront expiring in flight", async () => {
+  const cached = { HKD: { ...rate(18), fetchedAt: new Date(+clock() - 18 * 3_600_000 + 5).toISOString() },
+    EUR: rate(20), CNY: rate(4) };
+  const available: Record<string, HubRate> = { HKD: rate(1), EUR: rate(1) };
+  const calls: string[][] = [];
+  let tick = 0;
+  const result = await resolvePurchaseRates(regions, cached, async codes => {
+    calls.push(codes);
+    return Object.fromEntries(codes.map(code => [code, available[code]]));
+  }, () => new Date(+clock() + tick++ * 10));
+  assert.deepEqual(planFxRows(plan, result.rates, result.now).pending, []);
+  assert.deepEqual(calls, [["EUR", "HKD"]]);
+  assert.equal(result.rates.HKD, available.HKD);
+  assert.equal(result.rates.CNY, cached.CNY);
+  assert.notEqual(cached.HKD, available.HKD);
+});
+
+test("recovery retains valid cache entries and rejects expired replacements", async () => {
+  const cached = { HKD: rate(1), CNY: rate(1) };
+  let tick = 0;
+  const result = await resolvePurchaseRates(regions, cached, async () => ({
+    HKD: { ...rate(3), rate: 100 }, EUR: rate(18),
+  }), () => new Date(+clock() + tick++));
+  assert.equal(result.rates.HKD, cached.HKD);
+  assert.deepEqual(planFxRows(plan, result.rates, result.now).pending.map(row => row.code), ["DE", "IT"]);
 });
