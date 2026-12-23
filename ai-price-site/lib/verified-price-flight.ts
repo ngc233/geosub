@@ -33,3 +33,16 @@ export async function readPriceFlight(key: string, load: () => Promise<Packed>, 
     }
   }
 }
+
+// An FX query may already have read the old rows when the sync commits.
+export async function readCurrentPriceGeneration<T>(load: () => Promise<T>): Promise<T> {
+  for (;;) {
+    const generation = server.__geoSubPriceFlights ??= new Map();
+    try {
+      const value = await load();
+      if (generation === server.__geoSubPriceFlights) return value;
+    } catch (error) {
+      if (generation === server.__geoSubPriceFlights) throw error;
+    }
+  }
+}

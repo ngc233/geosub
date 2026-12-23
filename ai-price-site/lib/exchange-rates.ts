@@ -1,3 +1,4 @@
+import { readCurrentPriceGeneration } from "./verified-price-flight.ts";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
@@ -165,6 +166,12 @@ export async function getLatestUsdExchangeRates(
   );
 
   if (quotes.length === 0) return {};
+  return readCurrentPriceGeneration(() => loadQuotes(quotes, selection));
+}
+
+async function loadQuotes(
+  quotes: string[], selection: "latest" | "fresh" | "recovery",
+): Promise<Record<string, ExchangeRateSnapshot>> {
 
   try {
     // A newer reference date at one provider can hide a more recently fetched
