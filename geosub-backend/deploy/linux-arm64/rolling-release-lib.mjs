@@ -375,8 +375,11 @@ export function scheduleWindow({ list, show, enabled, control, load, save, allow
       const delay = triggerDelay(info) - maxDelay;
       if (info.ActiveState !== 'active' || info.SubState !== 'waiting' ||
           !Number.isFinite(delay) || delay <= (writer ? margin : 0)) {
-        throw Error('No safe future timer trigger: ' + t +
+        const error = Error('No safe future timer trigger: ' + t +
           (writer ? ' RandomizedDelayUSec=' + info.RandomizedDelayUSec + ' earliestSeconds=' + Math.floor(delay) : ''));
+        if (writer && info.ActiveState === 'active' && info.SubState === 'waiting' &&
+            Number.isFinite(delay) && delay + maxDelay > 0) error.code = 'WINDOW_SHORT';
+        throw error;
       }
       if (writer) deadline = Math.min(deadline, sampledAt + delay * 1000);
     }
@@ -384,7 +387,7 @@ export function scheduleWindow({ list, show, enabled, control, load, save, allow
     // Account for the time spent reading the other units. Never extend the
     // original deadline if systemd redraws a later NEXT after restoration.
     if (!stopped && deadline - performance.now() <= margin * 1000) {
-      throw Error('Writer deadline too near after schedule verification');
+      throw Object.assign(Error('Writer deadline too near after schedule verification'), { code: 'WINDOW_SHORT' });
     }
   }
   function verify(stopped) {
@@ -415,7 +418,7 @@ export function scheduleWindow({ list, show, enabled, control, load, save, allow
     if (!(left > 0)) throw Error('No quiet window left for post-deploy checks');
     return Math.min(left, 2_147_483_647);
   }
-  return { previous, baseline, drift, pause, stop, restore, verify, gateBudget };
+  return { previous, baseline, drift, precheck: () => check(false, 180), pause, stop, restore, verify, gateBudget };
 }
 
 export const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
