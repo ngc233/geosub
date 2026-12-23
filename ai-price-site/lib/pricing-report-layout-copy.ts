@@ -43,3 +43,23 @@ export const layoutCopy = {
     "نقارن الأسعار دون العروض بسعر الصرف الموضح مع الخطة الأمريكية نفسها. تحقق من قيود المنطقة والضرائب عند الدفع.",
     "الأيقونات الرسمية التي نشرها المورّدون في Apple App Store للتعريف بالمنتجات فقط ولا تعني شراكة أو تأييدًا."),
 } satisfies Record<SiteLocale, ReturnType<typeof labels>>;
+
+function metadata(us: string, noUs: string, unknownFx: string, icon: string, rule: string,
+  code: string, method: string, collection: string) {
+  return { us, noUs, unknownFx, icon, rule, code, method, collection };
+}
+
+export const reportMetadata = {
+  zh: metadata("美国基准","无美国同套餐基准","汇率来源未记录","产品图标","链接规则","国家代码","采集方式","按地区采集平台公开标价，经复核后发布。点击套餐表中的地区名可查看原始来源。"),
+  "zh-tw": metadata("美國基準","無美國同方案基準","匯率來源未記錄","產品圖示","連結規則","國家代碼","收集方式","依地區收集平台公開標價，經審核後發布。點選方案表中的地區名稱可查看來源。"),
+  en: metadata("US baseline","No US price for this plan","FX source not recorded","Product icon","Link pattern","country code","Collection","Public regional list prices are reviewed before publication. Select a region in the plan table to view its source."),
+  ja: metadata("米国基準","米国に同一プランの基準なし","為替の出典未記録","製品アイコン","リンク形式","国コード","収集方法","地域別の公開価格を収集し、確認後に掲載します。プラン表の地域名から出典を確認できます。"),
+  ko: metadata("미국 기준","미국 동일 요금제 기준 없음","환율 출처 미기록","제품 아이콘","링크 형식","국가 코드","수집 방법","지역별 공개 가격을 수집하고 검토한 후 게시합니다. 요금제 표에서 지역을 선택하면 출처가 열립니다."),
+  es: metadata("Base de EE. UU.","Sin precio en EE. UU. para este plan","Fuente de cambio sin registrar","Icono del producto","Formato del enlace","código de país","Recopilación","Se revisan los precios públicos regionales antes de publicarlos. Selecciona la región del plan para ver la fuente."),
+  de: metadata("US-Referenz","Kein US-Preis für diesen Tarif","Kursquelle nicht erfasst","Produktsymbol","Linkmuster","Ländercode","Erhebung","Öffentliche regionale Listenpreise werden vor Veröffentlichung geprüft. Der Regionsname in der Tariftabelle führt zur Quelle."),
+  fr: metadata("Référence américaine","Pas de prix américain pour cette offre","Source du taux non renseignée","Icône du produit","Format du lien","code pays","Collecte","Les tarifs publics régionaux sont vérifiés avant publication. Sélectionnez la région de l’offre pour consulter la source."),
+  it: metadata("Riferimento USA","Nessun prezzo USA per questo piano","Fonte del cambio non registrata","Icona del prodotto","Schema del link","codice paese","Raccolta","I listini regionali pubblici vengono verificati prima della pubblicazione. Seleziona la regione nel piano per la fonte."),
+  pt: metadata("Referência dos EUA","Sem preço nos EUA para este plano","Fonte de câmbio não registada","Ícone do produto","Formato do link","código do país","Recolha","Os preços públicos regionais são verificados antes da publicação. Selecione a região do plano para ver a fonte."),
+  tr: metadata("ABD referansı","Bu planın ABD fiyatı yok","Kur kaynağı kaydedilmemiş","Ürün simgesi","Bağlantı biçimi","ülke kodu","Veri toplama","Bölgesel liste fiyatları yayımlanmadan önce incelenir. Kaynak için plan tablosundaki bölgeyi seçin."),
+  ar: metadata("المرجع الأمريكي","لا يوجد سعر أمريكي للخطة نفسها","مصدر الصرف غير مسجل","أيقونة المنتج","نمط الرابط","رمز البلد","طريقة الجمع","نجمع الأسعار العامة حسب المنطقة ونراجعها قبل النشر. اختر المنطقة في جدول الخطة لعرض المصدر."),
+} satisfies Record<SiteLocale, ReturnType<typeof metadata>>;

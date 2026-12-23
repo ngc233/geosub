@@ -4,7 +4,7 @@ import { getTaxTreatment } from "./pricing-detail-tax.ts";
 import { getBillingCycleLabel } from "./billing-cycle-label.ts";
 import type { ProductPlan, RegionPrice } from "./public-pricing-model";
 import { readFileSync } from "node:fs";
-import { layoutCopy } from "./pricing-report-layout-copy.ts";
+import { layoutCopy, reportMetadata } from "./pricing-report-layout-copy.ts";
 import { getApprovedLocalBrandAsset } from "./product-brand-assets.ts";
 import path from "node:path";
 import { getPricingReportFontFiles } from "./pricing-report-fonts.ts";
@@ -206,7 +206,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   function text(s: string, x: number, y: number, w: number, size = 8.3, bold = false, color = ink, end = false) {
     if (!s) return;
     const chunks = rtl && !/[\p{Script=Han}\p{Script=Hangul}]/u.test(s) && /\p{Script=Arabic}/u.test(s)
-      ? s.split(/((?:[A-Za-z0-9$()+~%./,:_-]+)(?: [A-Za-z0-9$()+~%./,:_-]+)*)/).reverse() : [s];
+      ? s.split(/(https?:\/\/[^ ]+|[A-Za-z0-9$()+~%./,:_–-]+(?: [A-Za-z0-9$()+~%./,:_–-]+)*)/).reverse() : [s];
     const runs = chunks.flatMap(part => (bold ? strong : names).lineFor(part,size).runs);
     const width = runs.reduce((sum,r) => sum+r.width,0);
     const scale = Math.min(1,w/(width || 1));
@@ -256,20 +256,24 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   const tone = (r: Row) => (r.differenceVsUsPercent??0)<0 ? green : (r.differenceVsUsPercent??0)>0 ? orange : ink;
   const tag = (r: Row) => r.taxTreatment==="included_likely" ? t.likely
     : r.taxTreatment==="varies_by_region" ? t.varies : formatTaxTreatment(r.taxTreatment,locale);
+  const meta = reportMetadata[locale];
   const rep = plans.find(p=>p.first.planSlug===dataset.defaultPlan) ?? plans[0];
   const best = plans.filter(p=>p.lo && p.platform===rep.platform && p.first.billingCycle===rep.first.billingCycle)
     .sort((a,b)=>a.lo.usdEquivalent!-b.lo.usdEquivalent!)[0];
+  const second = best === rep ? plans[plans.indexOf(rep)+1] : rep;
   const range = f.earliest ? f.earliest+" – "+f.latest : copy.unavailable;
   const rates = f.rates.map(r=>[r.name,r.date+" · "+r.count]);
+  for (const r of f.unrecorded) rates.push([meta.unknownFx,r.date+" · "+r.count]);
   if (f.usd) rates.push([dates.usd,String(f.usd)]);
   if (f.noRate) rates.push([copy.fxPending,String(f.noRate)]);
   const ratioLabel = t.high+" / "+t.low;
   const platform = [...new Set(plans.map(p=>p.platform))].join(" / ");
   const regions = new Map(rows.map(r=>[r.regionCode,r]));
   const title = dataset.reportTitle;
+  const inset = artwork ? 48 : 0;
   icon(0,69,39);
-  text(title,48,71,W-48,21,true);
-  text([dataset.brand,"geosub.org"].filter(Boolean).join(" · "),48,99,W-48,9,false,sub);
+  text(title,inset,71,W-inset,21,true);
+  text([dataset.brand,"geosub.org"].filter(Boolean).join(" · "),inset,99,W-inset,9,false,sub);
   const summary = locale==="zh"
     ? [platform,plans.length+" 个套餐",regions.size+" 个地区",rows.length+" 条价格记录","美元折算对比美国同套餐"].join(" · ")
     : [platform,copy.plans+" "+plans.length,copy.region+" "+regions.size,copy.rows+" "+rows.length].join(" · ");
@@ -283,12 +287,18 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   }
   if (rep) {
     const low = best?.lo;
-    card(0,202,[t.low,best?.cycle??rep.cycle,rep.platform].join(" · "),usd(low)+(best?.unit??""),
+    const comparison = (r: Row, us?: Row) => us?.usdEquivalent
+      ? copy.versusUs+" "+diff(r)+" ("+usd(us)+")" : meta.noUs;
+    card(0,second ? 202 : 358,[t.low,best?.cycle??rep.cycle,rep.platform].join(" · "),usd(low)+(best?.unit??""),
       low ? [low.region,best.name,formatLocal(low,locale)].join(" · ") : copy.fxPending,
-      low ? copy.versusUs+" "+diff(low)+"   (US "+usd(best.us)+")" : "",true);
-    card(208,150,rep.name+" · "+t.low,rep.lo?.region??"—",usd(rep.lo)+" · "+(rep.lo?formatLocal(rep.lo,locale):"—"),
-      rep.lo ? copy.versusUs+" "+diff(rep.lo) : copy.fxPending);
-    card(364,W-364,t.fresh,dates.price+" "+(f.latest??"—"),copy.exchangeRates+" · "+new Set(f.rates.map(r=>r.name)).size,copy.generated+" "+dataset.generatedAt.slice(0,10));
+      low ? comparison(low,best.us) : "",true);
+    if (second) card(208,150,second.name+" · "+t.low,second.lo?.region??"—",
+      second.lo ? usd(second.lo)+" · "+formatLocal(second.lo,locale) : copy.fxPending,
+      second.lo ? comparison(second.lo,second.us) : "");
+    const shortRange = f.earliest && f.latest && f.earliest.slice(0,4)===f.latest.slice(0,4)
+      ? f.earliest.slice(5)+" – "+f.latest.slice(5) : range;
+    card(364,W-364,dates.range,shortRange,copy.exchangeRates+" · "+new Set(f.rates.map(r=>r.name)).size,
+      f.stale ? dates.stale(f.maxDays)+" · "+f.stale : copy.generated+" "+dataset.generatedAt.slice(0,10));
   }
   function grid(y:number,widths:number[],labels:string[]) {
     box(0,y,W,18,gray);
@@ -306,7 +316,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     let y = offset ? 70 : 229;
     section(t.overview,y);
     y+=18;
-    grid(y,[92,44,125,125,77,52],[locale==="zh"?"套餐":copy.plans,"US",t.low,t.high,ratioLabel,copy.region]);
+    grid(y,[92,44,125,125,77,52],[locale==="zh"?"套餐":copy.plans,meta.us,t.low,t.high,ratioLabel,copy.region]);
     y+=18;
     for (const p of batch) {
       text(p.name,4,y+4,84,9,true);
@@ -322,7 +332,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       rule(y+=29);
     }
     y+=9;
-    const details = [dates.range+" "+range,dates.stale(f.maxDays)+" · "+f.stale+"   "+dates.missing+" · "+f.missing,
+    const details = [dates.range+" "+range,dates.stale(f.maxDays)+" · "+f.stale,dates.missing+" · "+f.missing,
       ...rates.map(a=>a.join(" · "))];
     const guide = t.guide.split(/(?<=[。.!?])\s*/u).filter(Boolean)
       .flatMap(sentence=>wrap("• "+sentence,226));
@@ -333,7 +343,10 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     text(t.fresh,269,y+9,235,9,true);
     guide.forEach((l,i)=>text(l,9,y+25+i*13,235));
     const lines = details.length>8 ? [...details.slice(0,7),copy.exchangeRates+" → "+copy.provenance] : details;
-    lines.forEach((l,i)=>text(l,269,y+25+i*11,235,8.3,i===1,i===1?orange:ink));
+    lines.forEach((l,i)=>{
+      const warning = (i===1 && f.stale>0) || (i===2 && f.missing>0);
+      text(l,269,y+25+i*11,235,8.3,warning,warning?orange:ink);
+    });
     y+=h+9;
     const tags = [...new Map(rows.map(r=>[tag(r),r])).values()];
     text(t.tax,0,y+3,54,8,true);
@@ -376,11 +389,11 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     function tableStart(continued:boolean) {
       doc.addPage();
       icon(0,67,22.5);
-      text(p.first.planName,29,70,190,17,true);
+      text(p.first.planName,artwork?29:0,70,artwork?190:219,17,true);
       text([p.platform,copy.billing(p.cycle,p.list.length),continued?copy.continued:t.order].join(" · "),223,75,W-223,9,false,sub);
       y=96;
       if (!continued) {
-        const stats=[[copy.baseline+" · US",usd(p.us)],[t.low,usd(p.lo)],[t.high,usd(p.hi)],[ratioLabel,p.ratio]];
+        const stats=[[meta.us,usd(p.us)],[t.low,usd(p.lo)],[t.high,usd(p.hi)],[ratioLabel,p.ratio]];
         const step=(W+5)/4;
         stats.forEach(([label,value],i)=>{
           const region=[undefined,p.lo,p.hi][i]?.region;
@@ -410,6 +423,8 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       const top=y+(h-8)/2;
       text(String(i+1),3,top,15,8,false,sub);
       country.forEach((l,n)=>text(l,22,top+(n-(country.length-1)/2)*10,94,8,us));
+      const target = reportLink(r.sourceUrl);
+      if (target) doc.link(left(22,94),y+1,94,h-2,target);
       text(formatLocal(r,locale),122,top,65,8,us,ink,true);
       if(r.usdEquivalent && p.hi?.usdEquivalent) {
         const bar=31*r.usdEquivalent/p.hi.usdEquivalent;
@@ -424,7 +439,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       text(r.lastVerified??copy.unavailable,464,top,48,8,false,sub);
       rule(y+=h);
     });
-    [t.low,"US · "+copy.baseline,t.high].forEach((label,i)=>{
+    [t.low,meta.us,t.high].forEach((label,i)=>{
       box(i*112,y+6,8,8,[lime,gray,peach][i]);
       text(label,i*112+12,y+6,98,7.5,false,sub);
     });
@@ -467,7 +482,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   heading(copy.pricingSources);
   // Compress only exact regional URL patterns. Every code retains its original
   // link annotation. Unrecognised paths stay visible and wrap across pages.
-  const sources = new Map<string,Array<{code:string;url:string}>>();
+  const sources = new Map<string,Set<string>>();
   for(const source of dataset.pricingSources) {
     const url=reportLink(source.url);
     const label=source.name+" · "+copy.sourceStatus[source.status];
@@ -481,26 +496,21 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       detail(label,url??copy.urlNotLinked,url);
       continue;
     }
-    const pattern=url.replace("/"+part+"/","/{"+copy.region+"}/");
+    const apple = new URL(url).hostname==="apps.apple.com";
+    const token = apple ? meta.code : (locale==="zh" ? "地区路径" : meta.code);
+    const template=url.replace("/"+part+"/","/{"+token+"}/");
+    const pattern = apple ? template.replace(/\?uo=4$/,"") : template;
     const k=JSON.stringify([label,pattern]);
-    if(!sources.has(k)) sources.set(k,[]);
-    sources.get(k)!.push({code:part,url});
+    if(!sources.has(k)) sources.set(k,new Set());
+    sources.get(k)!.add(code);
   }
-  for(const [k,links] of sources) {
+  for(const [k,codes] of sources) {
     const [label,pattern]=JSON.parse(k);
-    detail(label,pattern);
-    const perLine=links.some(link=>link.code.length>2) ? 16 : 30;
-    const step=W/perLine;
-    for(let i=0;i<links.length;i+=perLine) {
-      ensure(14);
-      links.slice(i,i+perLine).forEach(({code,url},j)=>{
-        const x=j*step;
-        text(code,x+2,y+2,step-3,8,false,sub);
-        doc.link(left(x,step),y,step,12,url);
-      });
-      y+=13;
-    }
+    detail(copy.source,label);
+    const count=locale==="zh" ? "（共 "+codes.size+" 个地区）" : " ("+copy.region+" · "+codes.size+")";
+    detail(meta.rule,pattern+count);
   }
+  if (dataset.pricingSources.length) detail(meta.method,meta.collection);
   y+=8;
   heading(copy.exchangeRates);
   for(const [provider,count] of rates) detail(provider,count+" · "+copy.rows);
@@ -558,7 +568,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   detail(copy.citation,dataset.citation,reportLink(dataset.canonicalReportUrl));
   detail(copy.snapshotId,dataset.snapshotId);
   detail(copy.datasetVersion+" · "+copy.generated,dataset.datasetVersion+" · "+copy.schema+" "+dataset.schemaVersion+" · "+dataset.generatedAt);
-  if(asset?.sourceClass==="official-app-store-artwork") detail(dataset.productName,t.rights);
+  if(asset?.sourceClass==="official-app-store-artwork") detail(meta.icon,t.rights);
   detail(copy.productPage,dataset.canonicalPageUrl,reportLink(dataset.canonicalPageUrl));
   detail(copy.reportUrl,dataset.canonicalReportUrl,reportLink(dataset.canonicalReportUrl));
   const {count}=doc.bufferedPageRange();
@@ -572,9 +582,10 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       doc.restore();
     });
     doc.restore();
-    const width=Math.min(315,doc.font(regularFont).fontSize(8).widthOfString(title)+16);
+    const gap=artwork?14:0;
+    const width=Math.min(315,doc.font(regularFont).fontSize(8).widthOfString(title)+gap+2);
     icon((W-width)/2,43,10.5);
-    text(title,(W-width)/2+14,44,width-14,8,false,sub);
+    text(title,(W-width)/2+gap,44,width-gap,8,false,sub);
     rule(59);
     text("GeoSub · "+title,0,815,W-105,7.5,false,sub);
     text(copy.page.replace("{page}",(i+1)+" / "+count),W-100,815,100,7.5,false,sub,true);
