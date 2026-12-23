@@ -12,6 +12,7 @@ import { getLegacyPricingPlanRedirectPath } from "./lib/pricing-routes";
 import {
   PUBLIC_PRICING_SHARED_CACHE_CONTROL,
   shouldCachePublicPricingResponse,
+  isRootDocumentNavigation,
 } from "./lib/public-response-cache";
 import { getSiteLocaleFromPath } from "./lib/site-locale";
 
@@ -72,6 +73,16 @@ export function proxy(request: NextRequest) {
     redirectUrl.pathname = legacyPlanRedirectPath;
     redirectUrl.searchParams.delete("plan");
     return NextResponse.redirect(redirectUrl, 308);
+  }
+
+  if (!hostDecision.isDedicatedAdminHost && isRootDocumentNavigation(request)) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/zh";
+    const redirect = NextResponse.redirect(destination, 308);
+    redirect.headers.set("Cache-Control", "private, no-store, max-age=0");
+    redirect.headers.set("CDN-Cache-Control", "no-store");
+    redirect.headers.set("Vary", "Accept, Sec-Fetch-Mode, Sec-Fetch-Dest, Purpose, Sec-Purpose");
+    return redirect;
   }
 
   const requestHeaders = new Headers(request.headers);

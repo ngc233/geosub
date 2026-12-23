@@ -10,6 +10,7 @@ export const priorityCountries = [
   { slug: "japan", code: "JP", zh: "日本", en: "Japan" },
 ] as const;
 export type HubLocale = CanvasLocale;
+export const PRICE_MAX_AGE_MS = 14 * 86_400_000;
 export function getPriorityCountry(slug: string) { return priorityCountries.find(country => country.slug === slug); }
 export type CountryHubPrice = {
   productSlug: string; productName: string; category: "ai" | "streaming";
@@ -22,7 +23,7 @@ export function getVerifiedPriceRows(prices: CountryHubPrice[], rates: Record<st
     && price.priceType === "list_price" && price.quality === "verified" && price.confidence >= 80
     && Number.isFinite(price.amount) && price.amount > 0 && /^[A-Z]{3}$/.test(price.currency)
     && Boolean(price.checkedAt) && now.getTime() - Date.parse(price.checkedAt!) >= 0
-    && now.getTime() - Date.parse(price.checkedAt!) <= 14 * 86_400_000
+    && now.getTime() - Date.parse(price.checkedAt!) <= PRICE_MAX_AGE_MS
     && Boolean(getAppStoreSourceUrl(price.sourceUrl, price.countryCode)));
   const convert = (price: CountryHubPrice) => convertLocalToUsd(price.amount, price.currency, rates, now);
   // JSON tuple keys avoid delimiter collisions. Keep the first valid US row,

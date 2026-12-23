@@ -17,9 +17,16 @@ export function getHomepageRepresentatives(
 ) {
   const representatives: { productSlug: string; planSlug: string; usPrice: number; regionCount: number; prices: ComparableRows }[] = [];
   const issues: RepresentativeIssue[] = [];
-  for (const [productSlug, planSlug] of Object.entries(configuration)) {
-    const prices = rows.filter(row => row.productSlug === productSlug && row.planSlug === planSlug
-      && Number.isFinite(row.usd) && row.usd > 0);
+  const configured = new Map(Object.entries(configuration));
+  const groups = new Map<string, ComparableRows>();
+  for (const row of rows) {
+    if (configured.get(row.productSlug) !== row.planSlug || !Number.isFinite(row.usd) || row.usd <= 0) continue;
+    const group = groups.get(row.productSlug);
+    if (group) group.push(row);
+    else groups.set(row.productSlug, [row]);
+  }
+  for (const [productSlug, planSlug] of configured) {
+    const prices = groups.get(productSlug) ?? [];
     const regionCount = new Set(prices.map(row => row.countryCode)).size;
     const us = prices.find(row => row.countryCode === "US");
     const reason = !prices.length ? "missing-plan" : !us ? "missing-us-price" : regionCount < 10 ? "insufficient-regions" : null;
