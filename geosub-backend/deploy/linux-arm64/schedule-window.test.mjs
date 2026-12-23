@@ -196,3 +196,16 @@ test('a later redraw cannot extend the original conservative gate budget', () =>
   w.restore();
   assert.ok(w.gateBudget() <= 155000);
 });
+
+test('prepared activation refuses the observed short window and rechecks before pause without side effects', () => {
+  for (const redraw of [false,true]) {
+    const h = host(), w = h.open();
+    const t = h.show['geosub-collector-jobs.timer'];
+    t.RandomizedDelayUSec = '5min';
+    if (redraw) w.precheck();
+    t.NextElapseUSecMonotonic = (Number(process.hrtime.bigint()) / 1e9 + 217.5).toFixed(3) + 's';
+    assert.throws(()=>redraw ? w.pause(h.hold) : w.precheck(),
+      e=>e.code==='WINDOW_SHORT' && e.message.includes('earliestSeconds=-83'));
+    assert.deepEqual(h.trace,[]);
+  }
+});
