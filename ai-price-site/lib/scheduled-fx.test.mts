@@ -42,7 +42,7 @@ test("only retry the loopback refresh, reject redirects and propagate refresh fa
   assert.ok(address && typeof address === "object");
   const health = "http://127.0.0.1:" + address.port + "/api/health";
   const run = (url: string) => promisify(execFile)(process.execPath, [script], {
-    env: { GEOSUB_FRONTEND_DIR: dir, GEOSUB_WEB_HEALTH_URL: url }, timeout: 15_000,
+    env: { NODE_ENV: "test", GEOSUB_FRONTEND_DIR: dir, GEOSUB_WEB_HEALTH_URL: url }, timeout: 15_000,
   });
   await run(health);
   assert.deepEqual(calls, [true, true]);
@@ -72,7 +72,7 @@ esac
       const status = write || refresh;
       const outcome = await promisify(execFile)("/bin/bash", [runner], {
         env: {
-          PATH: dir, GEOSUB_ENV_FILE: "/dev/null", GEOSUB_BACKEND_DIR: dir,
+          NODE_ENV: "test", PATH: dir, GEOSUB_ENV_FILE: "/dev/null", GEOSUB_BACKEND_DIR: dir,
           GEOSUB_EXCHANGE_RATE_RUNTIME: mode, GATE_STATUS: "0",
           WRITE_STATUS: String(write), REFRESH_STATUS: String(refresh),
         },
