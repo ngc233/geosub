@@ -14,13 +14,14 @@ test("scheduled FX proof is time-, purpose- and build-bound", () => {
   const now = Date.now();
   const sign = (prefix: string) => now + "." + createHmac("sha256", key).update(prefix + now).digest("hex");
   const proof = sign("scheduled-fx-v1:");
-  assert.ok(validScheduledFxProof(proof, key, now));
-  for (const time of [now - 30_001, now + 30_001]) assert.equal(validScheduledFxProof(proof, key, time), false);
+  assert.ok(validScheduledFxProof(proof, () => key, now));
+  for (const time of [now - 30_001, now + 30_001]) assert.equal(validScheduledFxProof(proof, () => assert.fail("expired proof read the key"), time), false);
+  assert.equal(validScheduledFxProof("bad", () => assert.fail("invalid proof read the key")), false);
   for (const bad of [null, "", proof + ".extra", sign("collector-publication-v1:")]) {
-    assert.equal(validScheduledFxProof(bad, key, now), false);
+    assert.equal(validScheduledFxProof(bad, () => key, now), false);
   }
-  assert.equal(validScheduledFxProof(proof, "0".repeat(64), now), false);
-  assert.equal(validScheduledFxProof(proof, undefined, now), false);
+  assert.equal(validScheduledFxProof(proof, () => "0".repeat(64), now), false);
+  assert.equal(validScheduledFxProof(proof, () => undefined, now), false);
 });
 
 test("only retry the loopback refresh, reject redirects and propagate refresh failure", async (t) => {
@@ -28,12 +29,12 @@ test("only retry the loopback refresh, reject redirects and propagate refresh fa
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(path.join(dir, ".next"));
   await writeFile(path.join(dir, ".next/prerender-manifest.json"), JSON.stringify({preview:{previewModeSigningKey:key}}));
-  const script = path.resolve("../geosub-backend/scripts/refresh-scheduled-fx.mjs");
+  const script = path.resolve(import.meta.dirname, "../../geosub-backend/scripts/refresh-scheduled-fx.mjs");
   const calls: boolean[] = [];
   let redirect = false;
   const server = createServer((req, res) => {
     calls.push(req.method === "POST" && req.url === "/api/internal/revalidate/exchange-rates" &&
-      validScheduledFxProof(String(req.headers["x-geosub-fx-proof"]), key));
+      validScheduledFxProof(String(req.headers["x-geosub-fx-proof"]), () => key));
     res.writeHead(redirect ? 307 : calls.length === 1 ? 503 : 204, { Location: "/unexpected" }).end();
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -57,7 +58,7 @@ test("both scheduled writers refresh after partial failure and preserve sync exi
 }, async t => {
   const dir = await mkdtemp(path.join(tmpdir(), "fx-task-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const runner = path.resolve("../geosub-backend/deploy/linux-arm64/run-exchange-rate-sync.sh");
+  const runner = path.resolve(import.meta.dirname, "../../geosub-backend/deploy/linux-arm64/run-exchange-rate-sync.sh");
   await writeFile(path.join(dir, "pwsh"), '#!/bin/bash\necho legacy\nexit "$WRITE_STATUS"\n', { mode: 0o700 });
   await writeFile(path.join(dir, "node"), `#!/bin/bash
 case "$1" in
