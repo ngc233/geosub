@@ -44,6 +44,7 @@ if (process.env.NODE_ENV === "production") {
 }
 
 const nextConfig: NextConfig = {
+  cacheHandler: require.resolve("./scripts/fx-cache-handler.cjs"),
   // Article media is already resized. Never let the optimizer cache a copy
   // beyond the lifetime of the article or its authenticated preview.
   images: { localPatterns: [{ pathname: "/_next/static/media/**" }] },
