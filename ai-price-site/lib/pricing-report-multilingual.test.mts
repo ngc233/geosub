@@ -34,6 +34,17 @@ for(const locale of ['zh','zh-tw','en','ja','ko','es','tr','ar','fr','it','de','
  Object.assign(product.plans[0].regions[5],{priceUsd:19.991,localPriceValue:19.991});
  const exchangeRates={HKD:{baseCurrency:'USD',quoteCurrency:'HKD',source:'Fixture',rate:8,rateDate:'2026-10-24',fetchedAt:'2026-10-24T23:00:00Z',isFallback:false}};
  const dataset=buildPricingReportDataset({product,exchangeRates,locale,generatedAt:new Date('2026-10-25T00:00:00Z')});const before=JSON.stringify(dataset);const bytes=await renderPricingReportPdf(dataset);const text=state.text.join('').replace(/\\s/gu,'');
+ if(locale==="zh"){
+  if(state.text.filter(value=>value==="2026-10-25").length!==6 || !text.includes("价格日期范围") || !text.includes("美元标价")) throw Error("Missing price dates or USD count");
+  const undated=structuredClone(product);
+  for(const r of undated.plans[0].regions) delete r.lastCheckedAt;
+  const count=state.text.length;
+  const comparisons=state.comparisons;
+  state.comparisons=[];
+  await renderPricingReportPdf(buildPricingReportDataset({product:undated,exchangeRates,locale,generatedAt:new Date('2026-10-25T00:00:00Z')}));
+  if(state.text.splice(count).filter(value=>value==="暂无").length!==7)throw Error("Undated cover and all six rows need localized placeholders");
+  state.comparisons=comparisons;
+ }
  const expected=dataset.rows.filter(row=>row.differenceVsUsPercent===0).map(row=>labels[locale][row.regionCode==='US'?0:1]);
  if(!state.text.includes('~0%') || expected.length!==3 || JSON.stringify(state.comparisons)!==JSON.stringify(expected)) throw Error(locale+' incorrect US/equal labels '+JSON.stringify(state.comparisons));
  if(!state.text.includes('FX 2026-10-24') || !state.text.includes('—')) throw Error(locale+' missing FX date or unavailable comparison');
