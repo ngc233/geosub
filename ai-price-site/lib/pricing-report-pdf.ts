@@ -382,66 +382,130 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       rule(y+=16);
     }
   }
-  for (const p of plans) {
-    const widths=[19,100,71,78,52,87,54,54];
-    const headings=["#",copy.region,copy.localPrice,copy.usd+p.unit,copy.versusUs,t.tax,copy.rateDate,dates.price];
-    let y=0;
+  // Measure with the same column widths, fonts and wrapping used for drawing.
+  // A long plan gets its own sequence of pages; only intact neighbours share.
+  const tableTop = 67, tableBottom = 796, gapBetweenPlans = 48;
+  const pageSpace = tableBottom - tableTop;
+  const gridHeight = 18, statsHeight = 40, legendHeight = 15;
+  const tables = plans.map(p => {
+    const hasUs = (p.us?.usdEquivalent ?? 0) > 0;
+    const regionWidth = hasUs ? 100 : 124;
+    const localWidth = hasUs ? 71 : 83;
+    const dollarWidth = hasUs ? 78 : 94;
+    const titleHeight = hasUs ? 29 : 45;
+    const lines = p.list.map(r => {
+      const name = r.region+" ("+r.regionCode+")";
+      const country = names.layout(name,regionWidth+2,8).lines.length === 1
+        ? [name] : wrap(name,regionWidth-8,8);
+      return { r, country, height: Math.max(15.2,country.length*10+4) };
+    });
+    const height = titleHeight + statsHeight + gridHeight + legendHeight
+      + lines.reduce((sum,line)=>sum+line.height,0);
+    return { p, hasUs, regionWidth, localWidth, dollarWidth, titleHeight, lines, height };
+  });
+  const sheets: {tables: typeof tables; used: number}[] = [];
+  for (const table of tables) {
+    const last = sheets.at(-1);
+    if (last && last.used + gapBetweenPlans + table.height <= pageSpace) {
+      last.tables.push(table);
+      last.used += gapBetweenPlans + table.height;
+    } else {
+      sheets.push({tables:[table],used:table.height});
+    }
+  }
+  function drawPlan(table: typeof tables[number], start: number, padding: number) {
+    const { p, hasUs, regionWidth, localWidth, dollarWidth, titleHeight, lines } = table;
+    const widths=[19,regionWidth,localWidth,dollarWidth,...(hasUs?[52]:[]),87,54,54];
+    const headings=["#",copy.region,copy.localPrice,copy.usd+p.unit,...(hasUs?[copy.versusUs]:[]),t.tax,copy.rateDate,dates.price];
+    const localX=19+regionWidth, dollarX=localX+localWidth;
+    const barWidth=dollarWidth-47;
+    const size=padding>=10 ? 9.3 : 8;
+    const lowStat={label:t.low,value:usd(p.lo),region:p.lo?.region,color:green,fill:lime};
+    const highStat={label:t.high,value:usd(p.hi),region:p.hi?.region,color:orange,fill:"#FFFFFF"};
+    const stats=[
+      ...(hasUs?[{label:meta.us,value:usd(p.us),region:undefined,color:ink,fill:"#FFFFFF"}]:[]),
+      lowStat,highStat,{label:ratioLabel,value:p.ratio,region:undefined,color:ink,fill:"#FFFFFF"},
+    ];
+    let y=start;
     function tableStart(continued:boolean) {
-      doc.addPage();
-      icon(0,67,22.5);
-      text(p.first.planName,artwork?29:0,70,artwork?190:219,17,true);
-      text([p.platform,copy.billing(p.cycle,p.list.length),continued?copy.continued:t.order].join(" · "),223,75,W-223,9,false,sub);
-      y=96;
+      if (continued) {
+        doc.addPage();
+        y=tableTop;
+      }
+      icon(0,y,22.5);
+      const inset=artwork?29:0;
+      const description=[p.platform,copy.billing(p.cycle,p.list.length),continued?copy.continued:t.order];
+      text(p.first.planName,inset,y+3,(hasUs?219:W)-inset,17,true);
+      if (hasUs) {
+        text(description.join(" · "),223,y+8,W-223,9,false,sub);
+      } else {
+        description.push(locale==="zh"?"暂无美国同套餐价格":meta.noUs);
+        text(description.join(" · "),0,y+28,W,9,false,sub);
+      }
+      y+=titleHeight;
       if (!continued) {
-        const stats=[[meta.us,usd(p.us)],[t.low,usd(p.lo)],[t.high,usd(p.hi)],[ratioLabel,p.ratio]];
-        const step=(W+5)/4;
-        stats.forEach(([label,value],i)=>{
-          const region=[undefined,p.lo,p.hi][i]?.region;
-          box(step*i,y,step-5,34,i===1?lime:"#FFFFFF",6);
+        const step=(W+5)/stats.length;
+        stats.forEach(({label,value,region,color,fill},i)=>{
+          box(step*i,y,step-5,34,fill,6);
           text(label+(region?" · "+region:""),step*i+7,y+5,step-19,8,true,sub);
-          text(value,step*i+7,y+16,step-19,12,true,i===1?green:i===2?orange:ink);
+          text(value,step*i+7,y+16,step-19,12,true,color);
         });
-        y+=40;
+        y+=statsHeight;
       }
       grid(y,widths,headings);
-      y+=18;
+      y+=gridHeight;
     }
-    // Balance long plans so that a handful of rows do not occupy a whole last page.
-    const pageRows = Math.ceil(p.list.length / Math.ceil(p.list.length / 41));
+    // Keep a short tail off a separate page when uniform rows can be balanced.
+    const pageRows = Math.ceil(lines.length / Math.ceil(lines.length / 41));
     let pageStart = 0;
     tableStart(false);
-    p.list.forEach((r,i)=>{
-      const fullName = r.region+" ("+r.regionCode+")";
-      const country = names.layout(fullName,102,8).lines.length === 1 ? [fullName] : wrap(fullName,92,8);
-      const h=Math.max(15.2,country.length*10+4);
-      if(y+h>781 || i-pageStart>=pageRows) {
+    lines.forEach(({r,country,height},i)=>{
+      const h=height+padding;
+      if(y+h>tableBottom-legendHeight+.001 || i-pageStart>=pageRows) {
         tableStart(true);
         pageStart=i;
       }
-      const us=r===p.us, low=r===p.lo, high=r===p.hi;
+      const us=hasUs && r===p.us, low=r===p.lo, high=r===p.hi;
       if(us||low||high) box(0,y,W,h,us?gray:low?lime:peach);
-      const top=y+(h-8)/2;
-      text(String(i+1),3,top,15,8,false,sub);
-      country.forEach((l,n)=>text(l,22,top+(n-(country.length-1)/2)*10,94,8,us));
+      const top=y+(h-size)/2;
+      text(String(i+1),3,top,15,size,false,sub);
+      country.forEach((l,n)=>text(l,22,top+(n-(country.length-1)/2)*10,regionWidth-6,size,us));
       const target = reportLink(r.sourceUrl);
-      if (target) doc.link(left(22,94),y+1,94,h-2,target);
-      text(formatLocal(r,locale),122,top,65,8,us,ink,true);
+      if (target) doc.link(left(22,regionWidth-6),y+1,regionWidth-6,h-2,target);
+      text(formatLocal(r,locale),localX+3,top,localWidth-6,size,us,ink,true);
       if(r.usdEquivalent && p.hi?.usdEquivalent) {
-        const bar=31*r.usdEquivalent/p.hi.usdEquivalent;
-        box(194,top+2.3,bar,3.5,us?sub:high?orange:"#84CC16",Math.min(bar/2,1.75));
+        const bar=barWidth*r.usdEquivalent/p.hi.usdEquivalent;
+        box(dollarX+4,top+2.3,bar,3.5,us?sub:high?orange:"#84CC16",Math.min(bar/2,1.75));
       }
-      text(usd(r),228,top,37,8,true);
-      text(diff(r),270,top,46,8,us,tone(r),true);
+      text(usd(r),dollarX+barWidth+7,top,37,size,true);
+      if (hasUs) text(diff(r),270,top,46,size,us,tone(r),true);
       const label=tag(r), pill=Math.min(83,doc.font(regularFont).fontSize(8).widthOfString(label)+9);
       box(322,top-2,pill,12,r.taxTreatment==="varies_by_region"?peach:gray,5);
       text(label,326,top,pill-8,8,false,r.taxTreatment==="varies_by_region"?orange:sub);
-      text(r.localCurrency==="USD"?"USD":r.exchangeRateDate??"—",410,top,48,8,false,sub);
-      text(r.lastVerified??copy.unavailable,464,top,48,8,false,sub);
+      text(r.localCurrency==="USD"?"USD":r.exchangeRateDate??"—",410,top,48,size,false,sub);
+      text(r.lastVerified??copy.unavailable,464,top,48,size,false,sub);
       rule(y+=h);
     });
-    [t.low,meta.us,t.high].forEach((label,i)=>{
-      box(i*112,y+6,8,8,[lime,gray,peach][i]);
+    const legend: [string,string][] = [[t.low,lime]];
+    if (hasUs) legend.push([meta.us,gray]);
+    legend.push([t.high,peach]);
+    legend.forEach(([label,fill],i)=>{
+      box(i*112,y+6,8,8,fill);
       text(label,i*112+12,y+6,98,7.5,false,sub);
+    });
+    return y+legendHeight;
+  }
+  for (const sheet of sheets) {
+    doc.addPage();
+    let position=tableTop;
+    const count=sheet.tables.reduce((n,table)=>n+table.lines.length,0);
+    const padding=count<30 ? Math.max(0,Math.min(16,(pageSpace-sheet.used)/count)) : 0;
+    sheet.tables.forEach((table,i)=>{
+      if (i) {
+        rule(position+gapBetweenPlans/2);
+        position+=gapBetweenPlans;
+      }
+      position=drawPlan(table,position,padding);
     });
   }
   doc.addPage();
