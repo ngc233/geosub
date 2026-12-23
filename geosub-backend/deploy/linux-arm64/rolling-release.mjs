@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { scheduleWindow, writeTimers, atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
 import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTaskTimers } from './component-release-lib.mjs';
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
@@ -45,7 +45,7 @@ let drain, config,
   switched = false,
   paused = false,
   lock = false,
-  collectorAdmission;
+  schedule, collectorAdmission;
 const controlEnv = process.env;
 const enabled = name => {
   const value = spawnSync('systemctl', ['is-enabled', name], {encoding:'utf8'}).stdout.trim();
@@ -232,6 +232,53 @@ async function switchWithPrices(from, to, recovery, switchTraffic) {
   });
 }
 const activeTimers = () => managedTimers(systemdDir);
+const holdFile = path.join(root, 'schedule-hold.json');
+
+function verifyWriterFiles() {
+  for (const name of ['task.env', 'collector.env', 'web-runtime.json', 'web-runtime.env']) {
+    const file = path.join(root, name);
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.uid !== 0 || (st.mode & 0o7777) !== 0o640 ||
+        !ok('sudo', ['-u', 'geosub', 'test', '-r', file])) throw Error('Unsafe writer configuration: ' + name);
+  }
+  const collector = fs.readFileSync(path.join(root, 'collector.env'), 'utf8');
+  const lockSettings = collector.split('\n').filter(line => line.includes('GEOSUB_COLLECTOR_LOCK_'));
+  if (lockSettings.length !== 2 || lockSettings[0] !== "export GEOSUB_COLLECTOR_LOCK_DIR='/run/geosub'" ||
+      lockSettings[1] !== "export GEOSUB_COLLECTOR_LOCK_FILE='/run/geosub/collector-jobs.lock'") {
+    throw Error('Unexpected independent collector lock');
+  }
+}
+
+function pauseWriters() {
+  verifyWriterFiles();
+  const file = path.join(root, 'timers.json');
+  const window = scheduleWindow({
+    list: activeTimers, enabled, load: () => json(file), save: data => save(file, data),
+    show: (unit, fields) => read('env', ['LC_ALL=C', 'TZ=UTC', 'systemctl', 'show', unit, '--all', '--property=' + fields]),
+    control: (action, units) => run('systemctl', [action, ...units]),
+    allowLegacy: operation === 'upgrade' && old.version === '2.53.1' && attempt.target.version === '2.53.2'
+  });
+  attempt.schedule = { previous: window.previous, normal: window.baseline, drift: window.drift };
+  evidence('timer_baseline');
+  window.pause(() => {
+    // Never take over an interrupted window. Preserve the original evidence
+    // before changing either the shared snapshot or a running timer.
+    fs.writeFileSync(holdFile, JSON.stringify({id: attempt.id, ...attempt.schedule}) + '\n', {
+      flag: 'wx', mode: 0o600
+    });
+    schedule = window;
+    attempt.timers = Object.fromEntries(writeTimers.map(t => [t, window.baseline[t]]));
+    evidence('pause_writers');
+  });
+}
+
+function verifyWriters(stopped) {
+  if (!schedule) return;
+  if (json(holdFile).id !== attempt.id) throw Error('Schedule ownership changed');
+  verifyWriterFiles();
+  schedule.verify(stopped);
+}
+
 async function pauseTimers(selected = activeTimers()) {
   const snapshot = {};
   for (const timer of selected) {
@@ -357,7 +404,7 @@ function taskUnits(release) {
     }
   }
   const taskEnvFile = path.join(root, 'task.env');
-  atomic(taskEnvFile, `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\nexport GEOSUB_ENV_FILE='${taskEnvFile}'\n`, 0o640);
+  atomic(taskEnvFile, `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\nexport GEOSUB_ENV_FILE='${taskEnvFile}'\nexport GEOSUB_COLLECTOR_LOCK_DIR='/run/geosub'\nexport GEOSUB_COLLECTOR_LOCK_FILE='/run/geosub/collector-jobs.lock'\n`, 0o640);
   run('chown', ['root:geosub', taskEnvFile]);
   run('systemctl', ['daemon-reload']);
   if (typeof verifyOptionalLiveUnits === 'function' && expectedOptionalUnits.length) verifyOptionalLiveUnits(expectedOptionalUnits);
@@ -419,6 +466,7 @@ function checkedConfig() {
 try {
   const expectedUpgradeCommit = operation === 'upgrade' ? parseUpgradeCommit(args) : null;
   checkedConfig();
+  if (fs.existsSync(holdFile)) throw Error('Unresolved schedule hold; manual review required');
   drain = createProxyDrain({
     snapshot: () => readProxyWorkers(config),
     readPort: () => proxyPort(config.origin)
@@ -567,7 +615,15 @@ try {
       migration: databasePlan || { required: false, reason: 'application-rollback-no-database-restore', files: [] }
     };
     evidence('preflight');
-    save(path.join(root, 'timers.json'), Object.fromEntries((typeof activeTimers === 'function' ? activeTimers() : timers).map(timer => [timer, {active: serviceActive(timer), enabled: enabled(timer)}])));
+    const controlled = !databasePlan?.required && fs.existsSync(path.join(root, 'collector-state.json'));
+    if (!controlled) {
+      if (!databasePlan?.required && fs.existsSync(path.join(root, 'collector.env'))) {
+        throw Error('Missing independent collector state');
+      }
+      const names = activeTimers();
+      save(path.join(root, 'timers.json'), Object.fromEntries(names.map(timer =>
+        [timer, { active: serviceActive(timer), enabled: enabled(timer) }])));
+    }
     if (operation === 'upgrade') {
       const commit = pinned;
       const dir = path.join(root, 'builds', `${commit.slice(0, 12)}-${id}`);
@@ -610,6 +666,7 @@ try {
       // Reject a missing exact rollback contract before closing content or pausing tasks.
       evidence('content_rollback_preflight');
       contentGate(old, ['check-rollback', '--from-root', release.dir, '--to-root', old.dir, '--policy', path.join(here, 'rolling-content-compatibility.json')]);
+      if (controlled) pauseWriters();
       evidence('content_fence');
       contentGate(old, ['upgrade']);
       contentGate(old, ['verify-closed', '--production']);
@@ -653,12 +710,15 @@ try {
       attempt.backup = prior.backup;
       identity(attempt.target);
       validateTaskUnits(attempt.target);
+      if (controlled) pauseWriters();
       waitForCollectorBatch();
       evidence('content_fence');
       rollbackFence(old, attempt.target);
     }
+    verifyWriters(true);
     await switchWithPrices(old, attempt.target, false, (receipt, verifyLease, confirmTarget) => {
       collectorAdmission?.assertHeld();
+      verifyWriters(true);
       attempt.priceCheck = receipt;
       evidence('switch');
       return proxySwitch(attempt.target, verifyLease, confirmTarget, () => {
@@ -669,11 +729,14 @@ try {
     await proxyHealth(attempt.target);
     point(attempt.target.dir);
     taskUnits(attempt.target);
-    restoreTimers();
+    verifyWriters(true);
+    if (schedule) schedule.restore();
+    else restoreTimers();
     collectorAdmission?.assertHeld();
     evidence('post_deploy');
     run('bash', [path.join(here, 'post-deploy-check.sh')], {
-      env: envFor(attempt.target)
+      env: envFor(attempt.target),
+      ...(schedule ? { timeout: schedule.gateBudget() } : {})
     });
     state = {
       active: attempt.target,
@@ -688,8 +751,12 @@ try {
       attempt.beforeCleanup = await confirmOffTraffic(attempt.target, previous);
       run('systemctl', ['disable', '--now', previous.unit]);
     }
+    verifyWriters(false);
+    collectorAdmission?.assertHeld();
     record(attempt.target);
+    verifyWriters(false);
     evidence('complete', 'succeeded');
+    if (schedule) fs.unlinkSync(holdFile);
     console.log(`Release ${attempt.target.version} ${operation} verified; previous build retained.`);
   }
 } catch (error) {
@@ -697,10 +764,19 @@ try {
   if (attempt) {
     let recovered = !drain.blocked;
     try {
+      // Re-close even partially restored timers before any automatic
+      // reverse switch. An uncertain queue or clock forbids that switch.
+      if (schedule) {
+        attempt.manualHold = true;
+        schedule.stop();
+        verifyWriters(true);
+        collectorAdmission?.assertHeld();
+      }
       if (switched && recovered) {
         rollbackFence(attempt.target, old);
         await switchWithPrices(attempt.target, old, true, (receipt, verifyLease, confirmTarget) => {
           collectorAdmission?.assertHeld();
+          verifyWriters(true);
           attempt.recoveryPriceCheck = receipt;
           evidence('recovery_switch');
           return proxySwitch(old, verifyLease, confirmTarget, () => collectorAdmission?.assertHeld());
@@ -708,6 +784,7 @@ try {
         await proxyHealth(old);
         point(old.dir);
         taskUnits(old);
+        verifyWriters(true);
         state = beforeState;
         record(old);
       }
@@ -717,7 +794,7 @@ try {
       attempt.recoveryFailure = attempt.step;
     }
     try {
-      if (paused || switched) restoreTimers();
+      if (!schedule && (paused || switched)) restoreTimers();
       if (recovered && attempt.target && attempt.target.id !== old.id && operation === 'upgrade' && fs.existsSync('/etc/systemd/system/' + attempt.target.unit)) {
         attempt.beforeCandidateStop = await confirmOffTraffic(old, attempt.target);
         run('systemctl', ['disable', '--now', attempt.target.unit]);
@@ -725,6 +802,11 @@ try {
     } catch (cleanup) {
       recovered = false;
       console.error(`Recovery cleanup requires attention: ${cleanup.message}`);
+    }
+    if (schedule) {
+      attempt.routeRecovery = !switched ? 'not-switched' : recovered ? 'verified' : 'incomplete';
+      recovered = false; // scheduling stays closed, even when the old route was restored
+      console.error('Scheduled writes require manual review; keep external writers blocked');
     }
     evidence(attempt.step, 'failed', `${error.message}; recovery=${recovered ? 'verified' : 'incomplete'}`);
   }

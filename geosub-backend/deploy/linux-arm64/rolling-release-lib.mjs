@@ -1,7 +1,7 @@
 import contentContract from './content-release-contract.cjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, lstatSync, statSync, readlinkSync, realpathSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
+import { chmodSync, readFileSync, readdirSync, lstatSync, statSync, readlinkSync, realpathSync, existsSync, mkdirSync, copyFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename, resolve } from 'node:path';
 export const timers = ['exchange-rate-sync', 'price-pipeline', 'collector-jobs', 'discovery-scan', 'analytics-aggregation', 'operations-brief', 'db-backup', 'event-retention'].map(x => `geosub-${x}.timer`);
@@ -263,6 +263,161 @@ export function managedTimers(
 ) {
   return [...timers, ...installedOptionalTimers(systemdDir, runtimeSystemdDir, searchDirs)];
 }
+// Only these five timers dispatch price/FX, discovery and analytics writes.
+export const writeTimers = [
+  'exchange-rate-sync', 'price-pipeline', 'collector-jobs', 'discovery-scan', 'analytics-aggregation'
+].map(name => `geosub-${name}.timer`);
+const bootWriters = new Set([
+  'geosub-exchange-rate-sync.timer', 'geosub-collector-jobs.timer', 'geosub-analytics-aggregation.timer'
+]);
+const serviceOf = name => name.replace(/\.timer$/, '.service');
+
+// systemctl show formats NextElapseUSecMonotonic as an absolute timespan
+// since boot, not a delay from this query. A disabled clock can show 0,
+// an empty value or infinity. Reject malformed values and missed deadlines.
+function triggerDelay({ NextElapseUSecMonotonic: mono, NextElapseUSecRealtime: real }) {
+  if (/^[A-Z][a-z]{2} \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/.test(real)) {
+    const delay = (Date.parse(real.slice(4, 23).replace(' ', 'T') + 'Z') - Date.now()) / 1000;
+    if (['', '0', 'infinity'].includes(mono)) return delay;
+    // A second, earlier deadline must not be hidden by the calendar field.
+    return Math.min(delay, triggerDelay({NextElapseUSecMonotonic:mono}));
+  }
+  return spanSeconds(mono) - Number(process.hrtime.bigint()) / 1e9;
+}
+
+function spanSeconds(text) {
+  if (text === '0') return 0;
+  const seconds = { y: 31557600, month: 2629800, w: 604800, d: 86400, h: 3600, min: 60, s: 1, ms: 1e-3, us: 1e-6, 'µs': 1e-6 };
+  let next = 0;
+  for (const part of text.split(' ')) {
+    const match = /^(\d+(?:\.\d+)?)(y|month|w|d|h|min|s|ms|us|µs)$/.exec(part);
+    if (!match) return NaN;
+    next += Number(match[1]) * seconds[match[2]];
+  }
+  return next;
+}
+
+// A temporary pause is never a new release baseline. The one historical
+// exception is the exact five inactive flags in an otherwise enabled 10/10.
+export function validateSchedule(previous, actual, allowLegacy) {
+  const names = [...timers, ...optionalGrowthTimers];
+  for (const snapshot of [previous, actual]) {
+    if (!snapshot || Object.keys(snapshot).length !== names.length || names.some(t =>
+      snapshot[t]?.enabled !== 'enabled' || typeof snapshot[t].active !== 'boolean' ||
+      Object.keys(snapshot[t]).length !== 2)) throw Error('Unexpected timer inventory or enablement');
+  }
+  if (names.some(t => !actual[t].active)) throw Error('Refusing a pre-paused timer');
+  const drift = names.filter(t => !previous[t].active);
+  if (drift.length && !(allowLegacy && drift.length === writeTimers.length &&
+    drift.every(t => writeTimers.includes(t)))) throw Error('Unexpected timer snapshot drift');
+  return drift;
+}
+
+// Operate only inside the runbook's independent operator/queue write freeze.
+// No polling past an ambiguous Job, no killing work, no automatic takeover.
+export function scheduleWindow({ list, show, enabled, control, load, save, allowLegacy }) {
+  const previous = load();
+  const baseline = Object.fromEntries(list().map(t => [t, {
+    active: props(t, 'SubState').ActiveState === 'active', enabled: enabled(t)
+  }]));
+  const drift = validateSchedule(previous, baseline, allowLegacy);
+  const entries = Object.keys(baseline);
+  const starts = new Map();
+  const bounds = new Map();
+  let deadline = Infinity;
+  function props(unit, fields) {
+    const names = 'LoadState,ActiveState,Job,' + fields;
+    const values = Object.create(null);
+    for (const line of show(unit, names).split('\n')) {
+      const i = line.indexOf('='), key = line.slice(0, i);
+      if (i < 1 || key in values) throw Error('Ambiguous unit status: ' + unit);
+      values[key] = line.slice(i + 1);
+    }
+    if (names.split(',').some(k => !(k in values)) || values.LoadState !== 'loaded' || values.Job) {
+      throw Error('Pending Job or unknown systemd state: ' + unit);
+    }
+    return values;
+  }
+  function idle() {
+    for (const t of writeTimers) {
+      const task = props(serviceOf(t), 'ExecMainStartTimestampMonotonic,Result');
+      const start = task.ExecMainStartTimestampMonotonic;
+      if (task.ActiveState !== 'inactive' || task.Result !== 'success' ||
+        !/^(0|[1-9]\d*)$/.test(start) || (bootWriters.has(t) && start === '0') ||
+        (starts.has(t) && starts.get(t) !== start)) throw Error('Writer not safely idle: ' + t);
+      starts.set(t, start);
+    }
+  }
+  function check(stopped, margin = 0) {
+    idle();
+    const names = list();
+    if (names.length !== entries.length || entries.some(t => !names.includes(t))) throw Error('Timer inventory changed');
+    for (const t of entries) {
+      const writer = writeTimers.includes(t);
+      const fields = 'SubState,NextElapseUSecMonotonic,NextElapseUSecRealtime';
+      const info = props(t, writer ? fields + ',RandomizedDelayUSec' : fields);
+      // NEXT includes the current random draw. Restarting can draw zero.
+      // Bound each writer independently using the loaded unit, including
+      // while stopped, when NEXT itself is unavailable.
+      const maxDelay = writer ? spanSeconds(info.RandomizedDelayUSec) : 0;
+      if (writer) {
+        if (!Number.isFinite(maxDelay) || (bounds.has(t) && bounds.get(t) !== maxDelay)) {
+          throw Error('Invalid or changed RandomizedDelayUSec: ' + t);
+        }
+        bounds.set(t, maxDelay);
+      }
+      if (enabled(t) !== baseline[t].enabled) throw Error('Timer enablement changed: ' + t);
+      if (stopped && writer) {
+        if (info.ActiveState !== 'inactive') throw Error('Timer still running: ' + t);
+        continue;
+      }
+      const sampledAt = performance.now();
+      const delay = triggerDelay(info) - maxDelay;
+      if (info.ActiveState !== 'active' || info.SubState !== 'waiting' ||
+          !Number.isFinite(delay) || delay <= (writer ? margin : 0)) {
+        throw Error('No safe future timer trigger: ' + t +
+          (writer ? ' RandomizedDelayUSec=' + info.RandomizedDelayUSec + ' earliestSeconds=' + Math.floor(delay) : ''));
+      }
+      if (writer) deadline = Math.min(deadline, sampledAt + delay * 1000);
+    }
+    idle();
+    // Account for the time spent reading the other units. Never extend the
+    // original deadline if systemd redraws a later NEXT after restoration.
+    if (!stopped && deadline - performance.now() <= margin * 1000) {
+      throw Error('Writer deadline too near after schedule verification');
+    }
+  }
+  function verify(stopped) {
+    validateSchedule(load(), baseline, false);
+    check(stopped, stopped ? 0 : 15);
+  }
+  function stop() {
+    control('stop', writeTimers);
+    verify(true);
+  }
+  function pause(beforeStop) {
+    check(false, 180);
+    if (JSON.stringify(load()) !== JSON.stringify(previous)) throw Error('Timer snapshot changed');
+    beforeStop();
+    if (drift.length) save(baseline);
+    stop();
+  }
+  function restore() {
+    verify(true);
+    if (deadline - performance.now() <= 60000) throw Error('Writer deadline too near to restore');
+    control('start', writeTimers);
+    check(false, 60);
+  }
+  // Do not let slow public probes consume the next scheduled run.
+  // Expiry fails the unchanged shell gate and re-closes the timers.
+  function gateBudget() {
+    const left = Math.floor(deadline - performance.now() - 45000);
+    if (!(left > 0)) throw Error('No quiet window left for post-deploy checks');
+    return Math.min(left, 2_147_483_647);
+  }
+  return { previous, baseline, drift, pause, stop, restore, verify, gateBudget };
+}
+
 export const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 export function parseUpgradeCommit(args) {
   if (args.length !== 2 || args[0] !== '--commit' || typeof args[1] !== 'string' || args[1].length !== 40 || !/^[a-f0-9]{40}$/.test(args[1])) {
@@ -280,9 +435,9 @@ export function atomic(file, text, mode = 0o600) {
     recursive: true
   });
   const temp = `${file}.pending-${process.pid}`;
-  writeFileSync(temp, text, {
-    mode
-  });
+  writeFileSync(temp, text, { mode, flag: 'wx' });
+  // A restrictive controller umask must not make service artifacts unreadable.
+  if (mode === 0o640 || mode === 0o644) chmodSync(temp, mode);
   renameSync(temp, file);
 }
 export function safePath(p) {

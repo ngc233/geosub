@@ -17,11 +17,11 @@ const baseline = "d4f80b96f59b443e297a15f956e6bde776b7e9eb";
 const controllerChanges = {
   "geosub-backend/deploy/linux-arm64/rolling-release.mjs": {
     retained: "50d61a4296d677a88da3ddc568acbefd62dd5c61627fac42f0818c0f467468f7",
-    candidate: "7152d5a311f537fc9ac07ec9528b5901dd1f4fef4314631edaafcc5fa93bf807",
+    candidate: "8f7780f3ab3d3abb9d4c866d70be260ead0121688a50080ce238e0b236524f40",
   },
   "geosub-backend/deploy/linux-arm64/rolling-release-lib.mjs": {
     retained: "f26003d4a85c44b5052e9d3d7f3b76655fd4c0c5f16dad225ffce78fd328bab0",
-    candidate: "23a2f617678a1fbbf89183ada78b53e907f2876777102284849544e8f77eb445",
+    candidate: "cf746e786383c5a4fb3c65b4902ff00e54cf3233e4cd8d05d4ab9e46a9fd4a3f",
   },
   "geosub-backend/deploy/linux-arm64/content-release-fence.cjs": {
     retained: "fc5ac7a283490ea7ec7b2427dfd244c2b81175c49ca4165f748a60ec1d79a8d6",
@@ -161,7 +161,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "35992123826e4f5d169f0ab909245a3b3f5bbb9fdfa0fbf5daab6eedee289222", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "02c2c1aa1a2d839f57973b1e187622efda6c4a6c8ee8f6b96dde858881bf7317", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {
