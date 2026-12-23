@@ -173,7 +173,7 @@ test("price publishing actions invalidate public pricing caches", () => {
   assert.match(reviewActions, /invalidatePublicPricing\(\)/);
   assert.match(collectionRunner, /invalidatePublicPricingFromRoute\(productSlug \|\| null\)/);
   assert.match(productActions, /invalidatePublicPricing\((?:data\.)?product\.slug\)/);
-  assert.match(exchangeRoute, /revalidateTag\(PUBLIC_EXCHANGE_RATE_CACHE_TAG, "max"\)/);
+  assert.match(exchangeRoute, /revalidateTag\(PUBLIC_EXCHANGE_RATE_CACHE_TAG, \{ expire: 0 \}\)/);
 });
 
 test("database-only streaming products keep their real category on detail pages", () => {

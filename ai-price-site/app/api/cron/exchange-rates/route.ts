@@ -1,3 +1,4 @@
+import { invalidatePriceFlights } from "../../../../lib/verified-price-flight";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
@@ -170,7 +171,7 @@ async function getRates(base: string, quotes: string[]): Promise<FetchedRatesRes
   };
 }
 
-async function upsertRate({
+function upsertRate({
   base,
   quote,
   rate,
@@ -185,7 +186,7 @@ async function upsertRate({
   source: string;
   providerPayload: Record<string, unknown>;
 }) {
-  await prisma.$executeRaw`
+  return prisma.$executeRaw`
     SELECT upsert_exchange_rate(
       ${base},
       ${quote},
@@ -226,6 +227,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const writes: ReturnType<typeof upsertRate>[] = [];
   const synced: Array<{ quote: string; rate: number }> = [];
 
   for (const quote of quotes) {
@@ -240,7 +242,7 @@ export async function POST(request: NextRequest) {
     const rowRateDate = quoteMeta?.rateDate || result.rateDate;
     const rowRequestedUrl = quoteMeta?.requestedUrl || result.requestedUrl;
 
-    await upsertRate({
+    writes.push(upsertRate({
       base,
       quote,
       rate,
@@ -253,13 +255,17 @@ export async function POST(request: NextRequest) {
         quote,
         rate,
       },
-    });
+    }));
 
     synced.push({ quote, rate });
   }
 
   if (synced.length > 0) {
-    revalidateTag(PUBLIC_EXCHANGE_RATE_CACHE_TAG, "max");
+    // Commit the fetched currencies together. A failed batch must not leave
+    // a partially refreshed database behind an unchanged snapshot.
+    await prisma.$transaction(writes);
+    invalidatePriceFlights();
+    revalidateTag(PUBLIC_EXCHANGE_RATE_CACHE_TAG, { expire: 0 });
   }
 
   return NextResponse.json({

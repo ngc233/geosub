@@ -27,3 +27,14 @@ export function shouldCachePublicPricingResponse(request: NextRequest) {
       (request.headers.has("rsc") || request.headers.has("next-router-state-tree") || request.headers.has("next-router-prefetch"))) return false;
   return publicPricingPathPattern.test(request.nextUrl.pathname);
 }
+
+// Next strips Flight headers and _rsc before Proxy. Opt in only a browser
+// document navigation. Fetch, prefetch and ambiguous clients use app/page.tsx.
+export function isRootDocumentNavigation(request: NextRequest) {
+  return request.nextUrl.pathname === "/" && !request.nextUrl.search
+    && request.method === "GET"
+    && request.headers.get("sec-fetch-mode") === "navigate"
+    && request.headers.get("sec-fetch-dest") === "document"
+    && request.headers.get("accept")?.includes("text/html") === true
+    && !request.headers.has("purpose") && !request.headers.has("sec-purpose");
+}
