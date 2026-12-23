@@ -41,3 +41,43 @@ test("unrelated fetches retain Next file cache and the 2 MiB limit", async () =>
   await handler.set("large", value("a".repeat(2097152)), { ...write, tags: [nav] });
   assert.equal(files.size, 1);
 });
+
+test("mixed FX entries respect implicit path expiry supplied only on reads", async () => {
+  const handler = new Handler({});
+  await handler.set("shared", value("payload"), { ...write, tags: [fx, nav] });
+  const path = "_N_T_/zh/test";
+  await new Promise(resolve => setTimeout(resolve, 10));
+  await handler.revalidateTag(path, { expire: 0 });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  const ctx = { ...read, tags: [fx, nav] };
+  assert.equal(await handler.get("shared", { ...ctx, softTags: [path] }), null);
+  assert.ok(await handler.get("shared", ctx));
+});
+
+test("128-entry LRU keeps the hot quote and rejects an old fill after eviction", async () => {
+  const handler = new Handler({});
+  for (let i = 0; i < 128; i++) await handler.set(String(i), value("x"), write);
+  assert.ok(await handler.get("0", read));
+  await handler.set("128", value("x"), write);
+  assert.equal(await handler.get("1", read), null);
+  assert.ok(await handler.get("0", read));
+  await handler.revalidateTag(fx);
+  await handler.set("1", value("late"), write);
+  assert.equal(await handler.get("1", read), null);
+});
+
+test("UTF-8 budget, replacements, deletion and oversized entries", async () => {
+  const handler = new Handler({});
+  const large = value("中".repeat(1_000_000));
+  await handler.set("a", large, write);
+  for (let i = 0; i < 4; i++) await handler.set("b", large, write);
+  assert.ok(await handler.get("a", read));
+  await handler.set("c", large, write);
+  assert.equal(await handler.get("b", read), null);
+  assert.ok(await handler.get("a", read));
+  await handler.set("a", undefined, write);
+  assert.equal(await handler.get("a", read), null);
+  await handler.set("d", value("中".repeat(3_000_000)), { ...write, isImplicitBuildTimeCache: true });
+  assert.equal(await handler.get("d", read), null);
+  assert.ok(await handler.get("c", read));
+});
