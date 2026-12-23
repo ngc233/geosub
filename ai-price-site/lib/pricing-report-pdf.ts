@@ -160,14 +160,8 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   const resolveFont = (fontPath: string) => fontPath.startsWith("assets/")
     ? path.join(/* turbopackIgnore: true */ process.cwd(), ...fontPath.split("/"))
     : path.join(/* turbopackIgnore: true */ process.cwd(), "node_modules", ...fontPath.split("/"));
-  const regularFont = dataset.locale === "ko"
-    ? path.join(/* turbopackIgnore: true */ process.cwd(), "assets", "fonts", "NotoSansKR-VF.ttf")
-    : dataset.locale === "zh" || dataset.locale === "zh-tw" || dataset.locale === "ja"
-      ? path.join(/* turbopackIgnore: true */ process.cwd(), "assets", "fonts", "NotoSansSC-VF.ttf")
-      : resolveFont(files.regular);
-  const boldFont = ["zh", "zh-tw", "ja", "ko", "ar"].includes(dataset.locale)
-    ? regularFont
-    : resolveFont(files.bold);
+  const regularFont = resolveFont(files.regular);
+  const boldFont = resolveFont(files.bold);
   const doc = new PDFKitDocument({ size: "A4", margins: { top: 65, bottom: 64, left: MARGIN, right: MARGIN }, bufferPages: true, font: regularFont, info: {
     Title: dataset.reportTitle,
     Author: "GeoSub",
@@ -176,9 +170,9 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     Creator: "GeoSub Global Pricing Report Export",
   } });
   const names = createReportText(doc, [regularFont, ...[
-    "assets/fonts/NotoSansSC-VF.ttf",
-    "assets/fonts/NotoSansKR-VF.ttf",
-    "assets/fonts/NotoSansArabic-VF.ttf",
+    "assets/fonts/GeoSubReportSC-Regular.ttf",
+    "assets/fonts/GeoSubReportKR-Regular.ttf",
+    "assets/fonts/GeoSubReportArabic-Regular.ttf",
   ].map(resolveFont)]);
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
