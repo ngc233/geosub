@@ -11,7 +11,7 @@ function host() {
   const base = Object.fromEntries(units.map(t => [t, { enabled: 'enabled', active: true }]));
   const show = Object.fromEntries(units.flatMap(t => [
     [t, { LoadState: 'loaded', ActiveState: 'active', Job: '', SubState: 'waiting',
-      NextElapseUSecMonotonic: '3000000000s', NextElapseUSecRealtime: '' }],
+      RandomizedDelayUSec: '0', NextElapseUSecMonotonic: '3000000000s', NextElapseUSecRealtime: '' }],
     [t.replace('.timer', '.service'), { LoadState: 'loaded', ActiveState: 'inactive', Job: '',
       ExecMainStartTimestampMonotonic: '12', Result: 'success' }]
   ]));
@@ -19,7 +19,7 @@ function host() {
     base, show, saved: structuredClone(base), trace: [],
     open: (allowLegacy = true) => scheduleWindow({
       list: () => units, enabled: t => base[t].enabled,
-      show: u => Object.entries(show[u]).map(([k,v]) => k + '=' + v).join('\n'),
+      show: (u, fields) => Object.entries(show[u]).filter(([key]) => fields.split(',').includes(key)).map(([k,v]) => k + '=' + v).join('\n'),
       load: () => structuredClone(h.saved),
       save: v => { h.trace.push('snapshot'); h.saved = structuredClone(v); },
       control(action, names) {
@@ -117,4 +117,82 @@ test('service artifacts remain readable under umask 077, private state stays 060
       assert.equal(fs.statSync(f).mode & 0o777, mode);
     }
   } finally { process.umask(old); }
+});
+
+const collector = 'geosub-collector-jobs.timer';
+const nextIn = seconds => (Number(process.hrtime.bigint() / 1000000000n) + seconds) + 's';
+
+test('a 230s earlier draw can consume a reported 210s window: reject before snapshot and stop', () => {
+  const h = host();
+  const timer = h.show[collector];
+  timer.RandomizedDelayUSec = '5min';
+  for (const left of [210, 230, 480]) {
+    timer.NextElapseUSecMonotonic = nextIn(left);
+    assert.throws(() => h.open().pause(h.hold), /trigger/);
+    assert.deepEqual(h.trace, []);
+  }
+});
+
+test('elapsed time consumes the conservative deadline before any start command', t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const h = host(), timer = h.show[collector];
+  timer.RandomizedDelayUSec = '5min';
+  timer.NextElapseUSecMonotonic = nextIn(500);
+  const w = h.open();
+  w.pause(h.hold);
+  now = 140000; // 500 - 300 - 140 <= 60, while the old NEXT still has 360s
+  assert.throws(() => w.restore(), /deadline/);
+  assert.deepEqual(h.trace, ['hold', 'snapshot', 'stop']);
+});
+
+test('the new NEXT after a 230s advance shortens the gate budget exactly once', () => {
+  const h = host(), timer = h.show[collector];
+  timer.RandomizedDelayUSec = '5min';
+  timer.NextElapseUSecMonotonic = nextIn(766);
+  const w = h.open();
+  w.pause(h.hold);
+  timer.NextElapseUSecMonotonic = nextIn(536);
+  w.restore();
+  w.verify(false);
+  const left = w.gateBudget();
+  assert.ok(left > 187000 && left <= 191000, String(left)); // 536 - 300 - 45
+});
+
+test('calendar writers and unreadable systemd delay bounds fail closed', () => {
+  const calendar = 'geosub-price-pipeline.timer';
+  for (const max of ['20min', '19min 59s 999ms', 'infinity', '', '-1s', 'bad', undefined]) {
+    const h = host(), timer = h.show[calendar];
+    timer.NextElapseUSecMonotonic = '0';
+    timer.NextElapseUSecRealtime = new Date(Date.now() + 1300000).toISOString()
+      .replace('T', ' ').replace(/\.\d+Z$/, ' UTC').replace(/^/, 'Mon ');
+    if (max === undefined) delete timer.RandomizedDelayUSec;
+    else timer.RandomizedDelayUSec = max;
+    assert.throws(() => h.open().pause(h.hold));
+    assert.deepEqual(h.trace, []);
+  }
+});
+
+test('a changed maximum or a missing bound while paused prevents start', () => {
+  for (const max of ['0', '10min', undefined]) {
+    const h = host(), timer = h.show[collector];
+    timer.RandomizedDelayUSec = '5min';
+    const w = h.open();
+    w.pause(h.hold);
+    if (max === undefined) delete timer.RandomizedDelayUSec;
+    else timer.RandomizedDelayUSec = max;
+    assert.throws(() => w.restore(), max === undefined ? /unknown systemd state/ : /changed RandomizedDelayUSec/);
+    assert.deepEqual(h.trace, ['hold', 'snapshot', 'stop']);
+  }
+});
+
+test('a later redraw cannot extend the original conservative gate budget', () => {
+  const h = host(), timer = h.show[collector];
+  timer.RandomizedDelayUSec = '5min';
+  timer.NextElapseUSecMonotonic = nextIn(500);
+  const w = h.open();
+  w.pause(h.hold);
+  timer.NextElapseUSecMonotonic = nextIn(730);
+  w.restore();
+  assert.ok(w.gateBudget() <= 155000);
 });

@@ -282,14 +282,19 @@ function triggerDelay({ NextElapseUSecMonotonic: mono, NextElapseUSecRealtime: r
     // A second, earlier deadline must not be hidden by the calendar field.
     return Math.min(delay, triggerDelay({NextElapseUSecMonotonic:mono}));
   }
+  return spanSeconds(mono) - Number(process.hrtime.bigint()) / 1e9;
+}
+
+function spanSeconds(text) {
+  if (text === '0') return 0;
   const seconds = { y: 31557600, month: 2629800, w: 604800, d: 86400, h: 3600, min: 60, s: 1, ms: 1e-3, us: 1e-6, 'µs': 1e-6 };
   let next = 0;
-  for (const part of mono.split(' ')) {
+  for (const part of text.split(' ')) {
     const match = /^(\d+(?:\.\d+)?)(y|month|w|d|h|min|s|ms|us|µs)$/.exec(part);
     if (!match) return NaN;
     next += Number(match[1]) * seconds[match[2]];
   }
-  return next - Number(process.hrtime.bigint()) / 1e9;
+  return next;
 }
 
 // A temporary pause is never a new release baseline. The one historical
@@ -318,6 +323,7 @@ export function scheduleWindow({ list, show, enabled, control, load, save, allow
   const drift = validateSchedule(previous, baseline, allowLegacy);
   const entries = Object.keys(baseline);
   const starts = new Map();
+  const bounds = new Map();
   let deadline = Infinity;
   function props(unit, fields) {
     const names = 'LoadState,ActiveState,Job,' + fields;
@@ -347,21 +353,39 @@ export function scheduleWindow({ list, show, enabled, control, load, save, allow
     const names = list();
     if (names.length !== entries.length || entries.some(t => !names.includes(t))) throw Error('Timer inventory changed');
     for (const t of entries) {
-      const info = props(t, 'SubState,NextElapseUSecMonotonic,NextElapseUSecRealtime');
       const writer = writeTimers.includes(t);
+      const fields = 'SubState,NextElapseUSecMonotonic,NextElapseUSecRealtime';
+      const info = props(t, writer ? fields + ',RandomizedDelayUSec' : fields);
+      // NEXT includes the current random draw. Restarting can draw zero.
+      // Bound each writer independently using the loaded unit, including
+      // while stopped, when NEXT itself is unavailable.
+      const maxDelay = writer ? spanSeconds(info.RandomizedDelayUSec) : 0;
+      if (writer) {
+        if (!Number.isFinite(maxDelay) || (bounds.has(t) && bounds.get(t) !== maxDelay)) {
+          throw Error('Invalid or changed RandomizedDelayUSec: ' + t);
+        }
+        bounds.set(t, maxDelay);
+      }
       if (enabled(t) !== baseline[t].enabled) throw Error('Timer enablement changed: ' + t);
       if (stopped && writer) {
         if (info.ActiveState !== 'inactive') throw Error('Timer still running: ' + t);
         continue;
       }
-      const delay = triggerDelay(info);
+      const sampledAt = performance.now();
+      const delay = triggerDelay(info) - maxDelay;
       if (info.ActiveState !== 'active' || info.SubState !== 'waiting' ||
           !Number.isFinite(delay) || delay <= (writer ? margin : 0)) {
-        throw Error('No safe future timer trigger: ' + t);
+        throw Error('No safe future timer trigger: ' + t +
+          (writer ? ' RandomizedDelayUSec=' + info.RandomizedDelayUSec + ' earliestSeconds=' + Math.floor(delay) : ''));
       }
-      if (writer) deadline = Math.min(deadline, performance.now() + delay * 1000);
+      if (writer) deadline = Math.min(deadline, sampledAt + delay * 1000);
     }
     idle();
+    // Account for the time spent reading the other units. Never extend the
+    // original deadline if systemd redraws a later NEXT after restoration.
+    if (!stopped && deadline - performance.now() <= margin * 1000) {
+      throw Error('Writer deadline too near after schedule verification');
+    }
   }
   function verify(stopped) {
     validateSchedule(load(), baseline, false);
