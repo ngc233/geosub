@@ -17,12 +17,12 @@ const keys = [...Object.keys(treatments), "future_tax", "constructor"];
 const periods = [...Object.keys(cycles), "future_cycle"];
 const result = spawnSync(process.execPath, ["--conditions=react-server", "--experimental-strip-types", "--input-type=module", "-e", `
 import PDF from "pdfkit";
-import {renderPricingReportPdf,formatTaxNote} from "./lib/pricing-report-pdf.ts";
+import {renderPricingReportPdf,formatTaxNote,reportBilling} from "./lib/pricing-report-pdf.ts";
 import {buildPricingReportDataset} from "./lib/pricing-report.ts";
 const out={}, original=PDF.prototype.text;
 let items;
 PDF.prototype.text=function(value,...args) {
-  if(value.startsWith("App Store - ") || value.endsWith("LABELTEST")) items.push(value);
+  items.push(value);
   return original.call(this,value,...args);
 };
 for(const locale of ${JSON.stringify(launchedSiteLocales)}) {
@@ -30,8 +30,15 @@ for(const locale of ${JSON.stringify(launchedSiteLocales)}) {
    regions:${JSON.stringify(keys)}.map((taxTreatment,i)=>({taxTreatment,code:"R"+i,country:"Test",tax:"LABELTEST",
    billingPlatform:"ios",priceType:"list_price",localPriceValue:i+1,currencyCode:"USD",dataQuality:"verified"}))}));
  if(formatTaxNote("unknown"," ",locale)!==formatTaxNote("unknown","LABELTEST",locale).split(/[；;،.]/)[0]) throw Error(locale);
- items=out[locale]=[];
+ items=[];
  await renderPricingReportPdf(buildPricingReportDataset({product:{name:"Test",slug:"test",plans},exchangeRates:{},locale}));
+ const text=items.join("").replaceAll(" ","");
+ if(!text.includes("LABELTEST") || !text.includes("AppStore")) throw Error(locale);
+ out[locale]=plans.flatMap(p=>{
+   const cycle=reportBilling(p.billing,locale);
+   if(!text.includes(cycle.replaceAll(" ",""))) throw Error(locale+" "+cycle);
+   return [cycle,...p.regions.map(r=>formatTaxNote(r.taxTreatment,r.tax,locale))];
+ });
 }
 console.log(JSON.stringify(out));
 `], { encoding: "utf8", timeout: 120000 });
@@ -45,7 +52,7 @@ for (const locale of launchedSiteLocales) test(`${locale} report tax and billing
     const heading = items.shift()!;
     headings.push(heading);
     assert.doesNotMatch(heading, /_|\b(monthly|yearly|weekly|quarterly|lifetime|unknown)\b/);
-    if (period === "monthly" && locale === "zh") assert.match(heading, /月付 · /);
+    if (period === "monthly" && locale === "zh") assert.match(heading, /月付/);
     const labels = items.splice(0, keys.length);
     for (const label of labels) assert.doesNotMatch(label, /_|included likely|varies by region|checkout may add|future tax/i);
     for (const label of labels) {

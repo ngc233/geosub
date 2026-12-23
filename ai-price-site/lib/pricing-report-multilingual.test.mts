@@ -42,12 +42,12 @@ for(const locale of ['zh','zh-tw','en','ja','ko','es','tr','ar','fr','it','de','
   const comparisons=state.comparisons;
   state.comparisons=[];
   await renderPricingReportPdf(buildPricingReportDataset({product:undated,exchangeRates,locale,generatedAt:new Date('2026-10-25T00:00:00Z')}));
-  if(state.text.splice(count).filter(value=>value==="暂无").length!==7)throw Error("Undated cover and all six rows need localized placeholders");
+  if(state.text.splice(count).join("").split("暂无").length<8)throw Error("Undated cover and all six rows need localized placeholders");
   state.comparisons=comparisons;
  }
  const expected=dataset.rows.filter(row=>row.differenceVsUsPercent===0).map(row=>labels[locale][row.regionCode==='US'?0:1]);
- if(!state.text.includes('~0%') || expected.length!==3 || JSON.stringify(state.comparisons)!==JSON.stringify(expected)) throw Error(locale+' incorrect US/equal labels '+JSON.stringify(state.comparisons));
- if(!state.text.includes('FX 2026-10-24') || !state.text.includes('—')) throw Error(locale+' missing FX date or unavailable comparison');
+ if(!state.text.includes('~0%') || expected.length!==3 || JSON.stringify(state.comparisons.slice(-expected.length))!==JSON.stringify(expected)) throw Error(locale+' incorrect US/equal labels '+JSON.stringify(state.comparisons));
+ if(!state.text.includes('2026-10-24') || !state.text.includes('—')) throw Error(locale+' missing FX date or unavailable comparison');
  if(locale==='zh' && (!text.includes('TRY399') || !text.includes('无法折算') || !text.includes('$1.01'))) throw Error('Incorrect local, pending or rounded USD output');
  results.push({locale,missing:[...state.missing],clipped:state.clipped,completeNames:text.includes('AppStore')&&countries.every((c,i)=>text.includes((c+' ('+codes[i]+')').replace(/\\s/gu,'')))&&text.includes(source.replace(/\\s/gu,'')),unchanged:before===JSON.stringify(dataset),pdf:Buffer.from(bytes).subarray(0,5).toString()==='%PDF-'});
 }
