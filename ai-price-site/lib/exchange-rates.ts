@@ -154,7 +154,7 @@ export async function getLatestExchangeRate(
 
 export async function getLatestUsdExchangeRates(
   quoteCurrencies: readonly string[],
-  selection: "latest" | "fresh" = "latest",
+  selection: "latest" | "fresh" | "recovery" = "latest",
 ): Promise<Record<string, ExchangeRateSnapshot>> {
   const quotes = Array.from(
     new Set(
@@ -169,11 +169,16 @@ export async function getLatestUsdExchangeRates(
   try {
     // A newer reference date at one provider can hide a more recently fetched
     // quote at another. Filter before DISTINCT ON for fresh-only consumers.
-    const fresh = selection === "fresh" ? Prisma.sql`
+    const fresh = selection !== "latest" ? Prisma.sql`
       AND rate > 0 AND rate <> 'NaN'::numeric AND length(trim(source)) > 0
       AND rate_date <= CURRENT_DATE
       AND fetched_at BETWEEN NOW() - make_interval(hours => ${MAX_FRESH_RATE_AGE_HOURS}::int) AND NOW()
     ` : Prisma.empty;
+    // On recovery prefer the quote with the most validity left. A newer
+    // reference date can belong to a feed expiring while this query runs.
+    const order = selection === "recovery"
+      ? Prisma.sql`fetched_at DESC, rate_date DESC, source, id`
+      : Prisma.sql`rate_date DESC, fetched_at DESC${selection === "fresh" ? Prisma.sql`, source, id` : Prisma.empty}`;
     const rows = await prisma.$queryRaw<RawExchangeRate[]>(Prisma.sql`
       SELECT DISTINCT ON (quote_currency)
         base_currency,
@@ -187,8 +192,7 @@ export async function getLatestUsdExchangeRates(
         AND quote_currency IN (${Prisma.join(quotes)})
         AND status = 'active'
       ${fresh}
-      ORDER BY quote_currency, rate_date DESC, fetched_at DESC
-        ${selection === "fresh" ? Prisma.sql`, source, id` : Prisma.empty}
+      ORDER BY quote_currency, ${order}
     `);
 
     return Object.fromEntries(
