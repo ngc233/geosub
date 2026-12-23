@@ -75,6 +75,13 @@ const taxTreatmentCopy: Record<SiteLocale, Record<Treatment, string>> = {
   pt: { included_likely: "Impostos geralmente incluídos · por confirmar", varies_by_region: "Depende da região", checkout_may_add: "Possíveis impostos no pagamento", unknown: "Impostos não confirmados", tax_included: "Impostos incluídos", tax_excluded: "Impostos não incluídos" },
 };
 
+export function formatTaxNote(value: string, note: string, locale: SiteLocale) {
+  const separator = ["zh", "zh-tw", "ja"].includes(locale) ? "；"
+    : locale === "ko" ? "; " : locale === "ar" ? "، " : ". ";
+  const label = formatTaxTreatment(value, locale);
+  return note.trim() ? label + separator + note.trim() : label;
+}
+
 function formatTaxTreatment(value: string, locale: SiteLocale) {
   const key = value === "tax_included" || value === "tax_excluded" ? value : getTaxTreatment(value);
   return taxTreatmentCopy[locale][key ?? "unknown"];
@@ -232,7 +239,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     for (const row of planRows) {
       const sourceKey = sourceKeys.get(`${row.sourceName}|${row.sourceUrl || ""}`) || "-";
       const sourceLabel = `${sourceKey} ${copy.sourceStatus[row.sourceStatus]}`;
-      const taxText = `${formatTaxTreatment(row.taxTreatment, dataset.locale)}. ${row.taxNote}`;
+      const taxText = formatTaxNote(row.taxTreatment, row.taxNote, dataset.locale);
       const regionName = names.layout(`${row.region} (${row.regionCode})`, columns[0].width - 8, 7.1);
       font(false).fontSize(6.3);
       const rowHeight = Math.max(29, regionName.height + 14, doc.heightOfString(taxText, { width: columns[4].width - 8, lineGap: 0 }) + 10);

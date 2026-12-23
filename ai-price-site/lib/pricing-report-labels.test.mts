@@ -17,7 +17,7 @@ const keys = [...Object.keys(treatments), "future_tax", "constructor"];
 const periods = [...Object.keys(cycles), "future_cycle"];
 const result = spawnSync(process.execPath, ["--conditions=react-server", "--experimental-strip-types", "--input-type=module", "-e", `
 import PDF from "pdfkit";
-import {renderPricingReportPdf} from "./lib/pricing-report-pdf.ts";
+import {renderPricingReportPdf,formatTaxNote} from "./lib/pricing-report-pdf.ts";
 import {buildPricingReportDataset} from "./lib/pricing-report.ts";
 const out={}, original=PDF.prototype.text;
 let items;
@@ -29,6 +29,7 @@ for(const locale of ${JSON.stringify(launchedSiteLocales)}) {
  const plans=${JSON.stringify(periods)}.map(billing=>({slug:billing,name:"Plan",billing,
    regions:${JSON.stringify(keys)}.map((taxTreatment,i)=>({taxTreatment,code:"R"+i,country:"Test",tax:"LABELTEST",
    billingPlatform:"ios",priceType:"list_price",localPriceValue:i+1,currencyCode:"USD",dataQuality:"verified"}))}));
+ if(formatTaxNote("unknown"," ",locale)!==formatTaxNote("unknown","LABELTEST",locale).split(/[；;،.]/)[0]) throw Error(locale);
  items=out[locale]=[];
  await renderPricingReportPdf(buildPricingReportDataset({product:{name:"Test",slug:"test",plans},exchangeRates:{},locale}));
 }
@@ -47,6 +48,11 @@ for (const locale of launchedSiteLocales) test(`${locale} report tax and billing
     if (period === "monthly" && locale === "zh") assert.match(heading, /月付 · /);
     const labels = items.splice(0, keys.length);
     for (const label of labels) assert.doesNotMatch(label, /_|included likely|varies by region|checkout may add|future tax/i);
+    for (const label of labels) {
+      const cjk = ["zh", "zh-tw", "ja"].includes(locale);
+      assert.ok(label.endsWith((cjk ? "；" : locale === "ko" ? "; " : locale === "ar" ? "، " : ". ") + "LABELTEST"));
+      if (cjk) assert.doesNotMatch(label, /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]\./u);
+    }
     assert.equal(new Set(labels.slice(0, 6)).size, 6, "unmapped known treatment fell back to unknown");
     assert.equal(labels[6], labels[0]);
     assert.equal(labels[7], labels[0]);
