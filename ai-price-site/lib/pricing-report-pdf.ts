@@ -17,6 +17,23 @@ const platformNames: Record<string, string> = {
   ios: "App Store", web: "Web", android: "Google Play", steam: "Steam", gift_card: "Gift Card",
 };
 
+const dateLabels: Record<SiteLocale, {
+  price: string; range: string; missing: string; stale: (days: number) => string; usd: string;
+}> = {
+  zh: { price: "价格日期", range: "价格日期范围", missing: "日期暂无", stale: n => `超过 ${n} 天未核验`, usd: "美元标价 · 无需折算" },
+  "zh-tw": { price: "價格日期", range: "價格日期範圍", missing: "日期暫無", stale: n => `超過 ${n} 天未核驗`, usd: "美元標價 · 無需換算" },
+  en: { price: "Price date", range: "Price date range", missing: "Missing dates", stale: n => `Older than ${n} days`, usd: "USD · no conversion" },
+  ja: { price: "価格確認日", range: "価格確認日の範囲", missing: "日付なし", stale: n => `確認から${n}日超`, usd: "米ドル建て・換算不要" },
+  ko: { price: "가격 확인일", range: "가격 확인 기간", missing: "날짜 없음", stale: n => `확인 후 ${n}일 초과`, usd: "미국 달러 · 환산 불필요" },
+  es: { price: "Fecha precio", range: "Fechas de precios", missing: "Sin fecha", stale: n => `Más de ${n} días`, usd: "USD · sin conversión" },
+  tr: { price: "Fiyat tarihi", range: "Fiyat tarihleri", missing: "Tarih yok", stale: n => `${n} günden eski`, usd: "USD · dönüşüm yok" },
+  ar: { price: "تاريخ السعر", range: "نطاق تواريخ الأسعار", missing: "بلا تاريخ", stale: n => `أقدم من ${n} يومًا`, usd: "بالدولار دون تحويل" },
+  fr: { price: "Date du prix", range: "Dates des prix", missing: "Sans date", stale: n => `Plus de ${n} jours`, usd: "USD · sans conversion" },
+  it: { price: "Data prezzo", range: "Date dei prezzi", missing: "Senza data", stale: n => `Oltre ${n} giorni`, usd: "USD · senza conversione" },
+  de: { price: "Preisdatum", range: "Preiszeitraum", missing: "Ohne Datum", stale: n => `Älter als ${n} Tage`, usd: "USD · ohne Umrechnung" },
+  pt: { price: "Data preço", range: "Datas dos preços", missing: "Sem data", stale: n => `Mais de ${n} dias`, usd: "USD · sem conversão" },
+};
+
 const reportCopy: Record<SiteLocale, {
   subtitle: string; product: string; plans: string; rows: string; lastVerified: string;
   fxDate: string; generated: string; datasetVersion: string; snapshotId: string;
@@ -190,18 +207,28 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   y = doc.y + 8;
   font(false).fontSize(10).fillColor(muted).text(copy.subtitle, MARGIN, y, { width: contentWidth });
   y = doc.y + 27;
+  const dates = dateLabels[dataset.locale];
+  const f = dataset.freshness;
+  const priceRange = f.earliest ? `${f.earliest} – ${f.latest}` : copy.unavailable;
   const summary = [
     [copy.product, dataset.productName], [copy.plans, String(new Set(dataset.rows.map((row) => row.planSlug)).size)],
-    [copy.rows, String(dataset.rows.length)], [copy.lastVerified, dataset.lastUpdated || copy.unavailable],
-    [copy.fxDate, dataset.exchangeRateUpdatedAt || copy.unavailable], [copy.generated, dataset.generatedAt],
+    [copy.rows, String(dataset.rows.length)], [dates.range, priceRange],
+    ...(f.missing ? [[dates.missing, String(f.missing)]] : []),
+    ...(f.stale ? [[dates.stale(f.maxDays), String(f.stale)]] : []),
+    ...f.rates.map(rate => [copy.exchangeRates, `${rate.name} · ${rate.date} · ${copy.rows}: ${rate.count}`]),
+    ...(f.usd ? [[dates.usd, String(f.usd)]] : []),
+    ...(f.noRate ? [[copy.fxPending, String(f.noRate)]] : []),
+    [copy.generated, dataset.generatedAt],
     [copy.datasetVersion, dataset.datasetVersion], [copy.snapshotId, dataset.snapshotId],
   ];
   summary.forEach(([label, value], index) => {
+    if (y + 32 > 775) { addPage(); y = 68; }
     if (index % 2) doc.rect(MARGIN, y - 5, contentWidth, 27).fill(soft);
     font(true).fontSize(8).fillColor(muted).text(label, MARGIN + 10, y + 4, { width: 135, lineBreak: false });
     font(false).fontSize(8.2).fillColor(ink).text(value, MARGIN + 155, y + 4, { width: contentWidth - 165, lineBreak: false });
     y += 30;
   });
+  if (y + 220 > 775) { addPage(); y = 68; }
   y += 12;
   font(true).fontSize(12).fillColor(ink).text(copy.howToRead, MARGIN, y);
   y = doc.y + 7;
@@ -226,23 +253,31 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     font(false).fontSize(8).fillColor(muted).text(`${platform} - ${copy.billing(reportBilling(billingCycle, dataset.locale), planRows.length)}`, MARGIN, y);
     y = doc.y + 19;
     const columns = [
-      { label: copy.region, x: MARGIN, width: 86 }, { label: copy.localPrice, x: MARGIN + 90, width: 80 },
-      { label: copy.usd, x: MARGIN + 174, width: 55 }, { label: copy.versusUs, x: MARGIN + 233, width: 52 },
+      { label: copy.region, x: MARGIN, width: 70 }, { label: copy.localPrice, x: MARGIN + 70, width: 69 },
+      { label: copy.usd, x: MARGIN + 139, width: 49 }, { label: copy.versusUs, x: MARGIN + 188, width: 50 },
       { label: copy.taxNote, x: MARGIN + 289, width: 164 }, { label: copy.source, x: MARGIN + 457, width: 58 },
     ];
+    const dateColumn = { label: dates.price, x: MARGIN + 238, width: 51 };
     const tableHeader = () => {
       doc.rect(MARGIN, y, contentWidth, 24).fill(soft);
-      columns.forEach((column) => font(true).fontSize(7).fillColor(muted).text(column.label, column.x + 4, y + 8, { width: column.width - 8, lineBreak: false }));
+      for (const column of [...columns, dateColumn]) {
+        font(true).fontSize(7).fillColor(muted);
+        const size = Math.min(7, 7 * (column.width - 6) / doc.widthOfString(column.label));
+        doc.fontSize(size).text(column.label, column.x + 3, y + 8, { lineBreak: false });
+      }
       y += 25;
     };
     tableHeader();
     for (const row of planRows) {
       const sourceKey = sourceKeys.get(`${row.sourceName}|${row.sourceUrl || ""}`) || "-";
       const sourceLabel = `${sourceKey} ${copy.sourceStatus[row.sourceStatus]}`;
+      const priceDate = row.lastVerified && Number.isFinite(Date.parse(row.lastVerified)) ? row.lastVerified : copy.unavailable;
       const taxText = formatTaxNote(row.taxTreatment, row.taxNote, dataset.locale);
       const regionName = names.layout(`${row.region} (${row.regionCode})`, columns[0].width - 8, 7.1);
+      const local = formatLocal(row, dataset.locale);
+      const localHeight = font(false).fontSize(7.1).heightOfString(local, {width: columns[1].width - 8});
       font(false).fontSize(6.3);
-      const rowHeight = Math.max(29, regionName.height + 14, doc.heightOfString(taxText, { width: columns[4].width - 8, lineGap: 0 }) + 10);
+      const rowHeight = Math.max(29, localHeight + 10, regionName.height + 14, doc.heightOfString(taxText, { width: columns[4].width - 8, lineGap: 0 }) + 10);
       if (y + rowHeight > 780) {
         addPage(); y = 66;
         font(true).fontSize(12).fillColor(ink).text(`${planName} - ${platform} - ${copy.continued}`, MARGIN, y);
@@ -250,14 +285,22 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       }
       doc.moveTo(MARGIN, y).lineTo(pageWidth - MARGIN, y).lineWidth(0.45).stroke(line);
       doc.fillColor(ink); names.draw(regionName, columns[0].x + 4, y + 9);
-      font(false).fontSize(7.1).text(formatLocal(row, dataset.locale), columns[1].x + 4, y + 9, { width: columns[1].width - 8, height: rowHeight - 8 });
+      font(false).fontSize(7.1).text(local, columns[1].x + 4, y + 9, { width: columns[1].width - 8, height: rowHeight - 8 });
       const usd = row.usdEquivalent === null ? copy.fxPending : formatPublicPrice(row.usdEquivalent, "USD", dataset.locale);
-      font(true).text(usd, columns[2].x + 4, y + 9, { width: columns[2].width - 8, lineBreak: false });
+      font(true).fontSize(7.1);
+      doc.fontSize(Math.min(7.1, 7.1 * (columns[2].width - 6) / doc.widthOfString(usd)))
+        .text(usd, columns[2].x + 3, y + 9, { lineBreak: false });
       if (row.exchangeRateDate) {
         font(false).fontSize(5.5).fillColor(muted).text(`FX ${row.exchangeRateDate}`, columns[2].x + 4, y + 19, { lineBreak: false });
       }
       const difference = hasUs && row.differenceVsUsPercent === null ? "—" : formatDifference(row, copy);
-      font(false).fontSize(7).fillColor(ink).text(difference, columns[3].x + 4, y + 9, { width: columns[3].width - 8, lineBreak: false });
+      font(false).fontSize(7).fillColor(ink);
+      const differenceWidth = columns[3].width - 6;
+      doc.fontSize(Math.min(7, 7 * differenceWidth / doc.widthOfString(difference)))
+        .text(difference, columns[3].x + 3, y + 9, { width: differenceWidth, lineBreak: false });
+      font(false).fontSize(7);
+      doc.fontSize(Math.min(7, 7 * (dateColumn.width - 6) / doc.widthOfString(priceDate)))
+        .text(priceDate, dateColumn.x + 3, y + 9, { lineBreak: false });
       font(false).fontSize(6.3).fillColor(muted).text(taxText, columns[4].x + 4, y + 7, { width: columns[4].width - 8, height: rowHeight - 6, lineGap: 0 });
       doc.fillColor(row.sourceStatus === "official" ? "#337a14" : muted).text(sourceLabel, columns[5].x + 4, y + 9, { width: columns[5].width - 8, height: rowHeight - 8 });
       y += rowHeight;
@@ -288,9 +331,12 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   const ensureSpace = (height: number) => { if (y + height > 780) { addPage(); y = 65; } };
   ensureSpace(70);
   y += 7; font(true).fontSize(11).fillColor(ink).text(copy.exchangeRates, MARGIN, y); y = doc.y + 8;
-  if (!dataset.exchangeRateSources.length) {
+  if (!dataset.exchangeRateSources.length && !f.usd) {
     font(false).fontSize(7.5).fillColor(muted).text(copy.noFx, MARGIN, y, { width: contentWidth }); y = doc.y + 15;
+  } else if (f.usd === dataset.rows.length) {
+    font(false).fontSize(7.5).fillColor(muted).text(dates.usd, MARGIN, y); y = doc.y + 15;
   } else dataset.exchangeRateSources.forEach((source) => {
+    ensureSpace(28);
     font(false).fontSize(7.5).fillColor(muted).text(`${source.name} - ${copy.rateDate} ${source.date || copy.unavailable}`, MARGIN, y); y = doc.y + 5;
   });
   font(true).fontSize(11).fillColor(ink).text(copy.taxTreatment, MARGIN, y); y = doc.y + 8;
