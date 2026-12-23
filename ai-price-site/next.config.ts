@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   trailingSlash: false,
   outputFileTracingIncludes: {
-    "/reports/**/*": ["./assets/fonts/*.otf", "./assets/fonts/*.ttf", "./node_modules/@fontsource/**/*.woff"],
+    "/reports/**/*": ["./public/brand/geosub-lockup-light.svg", "./public/brand-assets/*.jpg", "./public/brand-assets/*.png", "./public/brand-assets/*.webp", "./assets/fonts/*.otf", "./assets/fonts/*.ttf", "./node_modules/@fontsource/**/*.woff"],
   },
   async redirects() {
     return [

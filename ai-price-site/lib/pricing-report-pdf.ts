@@ -3,6 +3,9 @@ import "server-only";
 import { getTaxTreatment } from "./pricing-detail-tax.ts";
 import { getBillingCycleLabel } from "./billing-cycle-label.ts";
 import type { ProductPlan, RegionPrice } from "./public-pricing-model";
+import { readFileSync } from "node:fs";
+import { layoutCopy } from "./pricing-report-layout-copy.ts";
+import { getApprovedLocalBrandAsset } from "./product-brand-assets.ts";
 import path from "node:path";
 import { getPricingReportFontFiles } from "./pricing-report-fonts.ts";
 import { createReportText } from "./pricing-report-text.ts";
@@ -60,7 +63,7 @@ Object.assign(reportCopy.ja, { subtitle: "現在の地域別価格、データ�
 Object.assign(reportCopy.ko, { subtitle: "현재 지역별 가격, 데이터 출처 및 인용 정보", product: "제품", plans: "공개 요금제", rows: "지역 가격 항목", lastVerified: "가격 최종 확인", fxDate: "최신 환율 날짜", generated: "생성 시각(UTC)", datasetVersion: "데이터 버전", snapshotId: "스냅샷 ID", howToRead: "보고서 읽는 방법", canonicalUrls: "고정 URL", productPage: "제품 페이지", reportUrl: "보고서 URL", billing: (billing: string, count: number) => `${billing} · ${count}개 지역`, region: "지역", localPrice: "현지 가격", versusUs: "미국 대비", taxNote: "세금 / 설명", source: "출처", continued: "계속", provenance: "데이터 출처", pricingSources: "가격 출처", exchangeRates: "환율 출처", taxTreatment: "세금 처리", citation: "권장 인용 형식", verification: "검증 메타데이터", page: "{page}페이지", unavailable: "없음", noUsBase: "미국 기준 없음", baseline: "기준", sameAsUs: "동일 가격", urlNotLinked: "URL 없음", rateDate: "환율 날짜", sourceStatus: { official: "공식", linked: "링크됨", named: "명시됨", unlinked: "미연결" } });
 Object.assign(reportCopy.es, { subtitle: "Precios regionales actuales, procedencia y datos de citación", product: "Producto", plans: "Planes publicados", rows: "Registros regionales", lastVerified: "Última verificación", fxDate: "Fecha de cambio más reciente", generated: "Generado (UTC)", datasetVersion: "Versión de datos", snapshotId: "ID de captura", howToRead: "Cómo leer este informe", canonicalUrls: "URL permanentes", productPage: "Página del producto", reportUrl: "URL del informe", billing: (billing: string, count: number) => `${billing} · ${count} regiones`, region: "Región", localPrice: "Precio local", versusUs: "vs. EE. UU.", taxNote: "Impuestos / nota", source: "Fuente", continued: "continuación", provenance: "Procedencia de los datos", pricingSources: "Fuentes de precios", exchangeRates: "Tipos de cambio", taxTreatment: "Tratamiento fiscal", citation: "Cita sugerida", verification: "Metadatos de verificación", page: "Página {page}", unavailable: "No disponible", noUsBase: "Sin base de EE. UU.", baseline: "Base", sameAsUs: "Igual", urlNotLinked: "URL no enlazada", rateDate: "fecha del tipo", sourceStatus: { official: "oficial", linked: "enlazada", named: "identificada", unlinked: "sin enlace" } });
 Object.assign(reportCopy.tr, { subtitle: "Güncel bölgesel fiyatlar, veri kaynakları ve atıf bilgileri", product: "Ürün", plans: "Yayımlanan planlar", rows: "Bölgesel fiyat satırları", lastVerified: "Son fiyat doğrulaması", fxDate: "Son kur tarihi", generated: "Oluşturulma (UTC)", datasetVersion: "Veri sürümü", snapshotId: "Anlık görüntü kimliği", howToRead: "Bu rapor nasıl okunur", canonicalUrls: "Kalıcı URL'ler", productPage: "Ürün sayfası", reportUrl: "Rapor URL'si", billing: (billing: string, count: number) => `${billing} · ${count} bölge`, region: "Bölge", localPrice: "Yerel fiyat", versusUs: "ABD'ye göre", taxNote: "Vergi / not", source: "Kaynak", continued: "devam", provenance: "Veri kaynağı", pricingSources: "Fiyat kaynakları", exchangeRates: "Döviz kurları", taxTreatment: "Vergi uygulaması", citation: "Önerilen atıf", verification: "Doğrulama bilgileri", page: "Sayfa {page}", unavailable: "Mevcut değil", noUsBase: "ABD tabanı yok", baseline: "Temel", sameAsUs: "Aynı fiyat", urlNotLinked: "URL bağlı değil", rateDate: "kur tarihi", sourceStatus: { official: "resmî", linked: "bağlantılı", named: "belirtilmiş", unlinked: "bağlantısız" } });
-Object.assign(reportCopy.ar, { subtitle: "الأسعار الإقليمية الحالية ومصادر البيانات ومعلومات الاقتباس", product: "المنتج", plans: "الخطط المنشورة", rows: "سجلات الأسعار الإقليمية", lastVerified: "آخر تحقق من السعر", fxDate: "أحدث تاريخ لسعر الصرف", generated: "وقت الإنشاء (UTC)", datasetVersion: "إصدار البيانات", snapshotId: "معرف اللقطة", howToRead: "كيفية قراءة التقرير", canonicalUrls: "الروابط الثابتة", productPage: "صفحة المنتج", reportUrl: "رابط التقرير", billing: (billing: string, count: number) => `${billing} · ${count} منطقة`, region: "المنطقة", localPrice: "السعر المحلي", versusUs: "مقابل أمريكا", taxNote: "الضريبة / ملاحظة", source: "المصدر", continued: "تابع", provenance: "مصادر البيانات", pricingSources: "مصادر الأسعار", exchangeRates: "أسعار الصرف", taxTreatment: "المعالجة الضريبية", citation: "صيغة الاقتباس المقترحة", verification: "بيانات التحقق", page: "الصفحة {page}", unavailable: "غير متاح", noUsBase: "لا يوجد أساس أمريكي", baseline: "الأساس", sameAsUs: "مطابق", urlNotLinked: "الرابط غير متوفر", rateDate: "تاريخ السعر", sourceStatus: { official: "رسمي", linked: "مرتبط", named: "مذكور", unlinked: "غير مرتبط" } });
+Object.assign(reportCopy.ar, { subtitle: "الأسعار الإقليمية الحالية ومصادر البيانات ومعلومات الاقتباس", product: "المنتج", plans: "الخطط المنشورة", rows: "سجلات الأسعار الإقليمية", lastVerified: "آخر تحقق من السعر", fxDate: "أحدث تاريخ لسعر الصرف", generated: "وقت الإنشاء (UTC)", datasetVersion: "إصدار البيانات", snapshotId: "معرف اللقطة", howToRead: "كيفية قراءة التقرير", canonicalUrls: "الروابط الثابتة", productPage: "صفحة المنتج", reportUrl: "رابط التقرير", billing: (billing: string, count: number) => `${billing} · ${count} منطقة`, region: "المنطقة", localPrice: "السعر المحلي", versusUs: "مقابل أمريكا", taxNote: "الضريبة / ملاحظة", source: "المصدر", continued: "تابع", provenance: "مصادر البيانات", pricingSources: "مصادر الأسعار", exchangeRates: "أسعار الصرف", taxTreatment: "المعالجة الضريبية", citation: "صيغة الاقتباس المقترحة", verification: "بيانات التحقق", page: "الصفحة {page}", unavailable: "غير متاح", noUsBase: "لا يوجد أساس أمريكي", baseline: "الأساس", sameAsUs: "مطابق", urlNotLinked: "الرابط غير متوفر", rateDate: "تاريخ الصرف", sourceStatus: { official: "رسمي", linked: "مرتبط", named: "مذكور", unlinked: "غير مرتبط" } });
 Object.assign(reportCopy.fr, { subtitle: "Prix régionaux actuels, provenance et informations de citation", product: "Produit", plans: "Offres publiées", rows: "Lignes de prix régionales", lastVerified: "Dernière vérification", fxDate: "Dernière date de change", generated: "Généré (UTC)", datasetVersion: "Version des données", snapshotId: "ID de capture", howToRead: "Comment lire ce rapport", canonicalUrls: "URL permanentes", productPage: "Page produit", reportUrl: "URL du rapport", billing: (billing: string, count: number) => `${billing} · ${count} régions`, region: "Région", localPrice: "Prix local", versusUs: "vs États-Unis", taxNote: "Taxe / note", source: "Source", continued: "suite", provenance: "Provenance des données", pricingSources: "Sources tarifaires", exchangeRates: "Taux de change", taxTreatment: "Traitement fiscal", citation: "Citation suggérée", verification: "Métadonnées de vérification", page: "Page {page}", unavailable: "Indisponible", noUsBase: "Sans base US", baseline: "Référence", sameAsUs: "Même prix", urlNotLinked: "URL non liée", rateDate: "date du taux", sourceStatus: { official: "officielle", linked: "liée", named: "nommée", unlinked: "non liée" } });
 Object.assign(reportCopy.it, { subtitle: "Prezzi regionali attuali, provenienza e dati di citazione", product: "Prodotto", plans: "Piani pubblicati", rows: "Righe di prezzo regionali", lastVerified: "Ultima verifica", fxDate: "Data cambio più recente", generated: "Generato (UTC)", datasetVersion: "Versione dati", snapshotId: "ID snapshot", howToRead: "Come leggere il rapporto", canonicalUrls: "URL permanenti", productPage: "Pagina prodotto", reportUrl: "URL rapporto", billing: (billing: string, count: number) => `${billing} · ${count} regioni`, region: "Regione", localPrice: "Prezzo locale", versusUs: "vs USA", taxNote: "Imposte / nota", source: "Fonte", continued: "continua", provenance: "Provenienza dei dati", pricingSources: "Fonti dei prezzi", exchangeRates: "Tassi di cambio", taxTreatment: "Trattamento fiscale", citation: "Citazione suggerita", verification: "Metadati di verifica", page: "Pagina {page}", unavailable: "Non disponibile", noUsBase: "Nessuna base USA", baseline: "Base", sameAsUs: "Pari", urlNotLinked: "URL non collegato", rateDate: "data del tasso", sourceStatus: { official: "ufficiale", linked: "collegata", named: "indicata", unlinked: "non collegata" } });
 Object.assign(reportCopy.de, { subtitle: "Aktuelle regionale Preise, Datenherkunft und Zitierangaben", product: "Produkt", plans: "Veröffentlichte Tarife", rows: "Regionale Preiszeilen", lastVerified: "Letzte Preisprüfung", fxDate: "Letztes Wechselkursdatum", generated: "Erstellt (UTC)", datasetVersion: "Datenversion", snapshotId: "Snapshot-ID", howToRead: "So lesen Sie den Bericht", canonicalUrls: "Permanente URLs", productPage: "Produktseite", reportUrl: "Berichts-URL", billing: (billing: string, count: number) => `${billing} · ${count} Regionen`, region: "Region", localPrice: "Lokaler Preis", versusUs: "ggü. USA", taxNote: "Steuer / Hinweis", source: "Quelle", continued: "Fortsetzung", provenance: "Datenherkunft", pricingSources: "Preisquellen", exchangeRates: "Wechselkurse", taxTreatment: "Steuerbehandlung", citation: "Empfohlene Quellenangabe", verification: "Prüfmetadaten", page: "Seite {page}", unavailable: "Nicht verfügbar", noUsBase: "Keine US-Basis", baseline: "Basis", sameAsUs: "Preisgleich", urlNotLinked: "URL nicht verknüpft", rateDate: "Kursdatum", sourceStatus: { official: "offiziell", linked: "verknüpft", named: "benannt", unlinked: "nicht verknüpft" } });
@@ -121,7 +124,7 @@ const reportCycles: Record<SiteLocale, Record<Exclude<ProductPlan["billing"], "m
   pt: { quarterly: "Trimestral", lifetime: "Vitalício", unknown: "Período por confirmar" },
 };
 
-function reportBilling(value: string, locale: SiteLocale) {
+export function reportBilling(value: string, locale: SiteLocale) {
   if (value === "quarterly" || value === "lifetime") return reportCycles[locale][value];
   if (value !== "monthly" && value !== "yearly" && value !== "weekly" && value !== "one_time") {
     return reportCycles[locale].unknown;
@@ -169,192 +172,412 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     Keywords: `GeoSub, ${dataset.productName}, global pricing`,
     Creator: "GeoSub Global Pricing Report Export",
   } });
-  const names = createReportText(doc, [regularFont, ...[
+  const fallbacks = [
     "assets/fonts/GeoSubReportSC-Regular.ttf",
     "assets/fonts/GeoSubReportKR-Regular.ttf",
     "assets/fonts/GeoSubReportArabic-Regular.ttf",
-  ].map(resolveFont)]);
+  ].map(resolveFont);
+  const names = createReportText(doc, [regularFont, ...fallbacks]);
+  const strong = createReportText(doc, [boldFont, ...fallbacks.map(f => f.replace("-Regular.ttf", "-Bold.ttf"))]);
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const output = new Promise<Uint8Array>((resolve, reject) => {
     doc.on("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
     doc.on("error", reject);
   });
-  const ink = "#14191f";
-  const muted = "#626872";
-  const line = "#e0e3e6";
-  const soft = "#f6f7f8";
-  const accent = "#7ac700";
-  const pageWidth = 595.28;
-  const contentWidth = pageWidth - MARGIN * 2;
-  const font = (bold = false) => doc.font(bold ? boldFont : regularFont);
-  const addHeader = () => {
-    font(true).fontSize(10).fillColor(ink).text("GeoSub", MARGIN, 25, { lineBreak: false });
-    doc.circle(MARGIN + 42, 29, 2.6).fill(accent);
-    font(false).fontSize(7.5).fillColor(muted).text(dataset.reportTitle, 300, 26, { width: pageWidth - MARGIN - 300, align: "right", lineBreak: false });
-    doc.moveTo(MARGIN, 40).lineTo(pageWidth - MARGIN, 40).lineWidth(0.6).stroke(line);
+  const {locale, rows, freshness: f} = dataset;
+  const t = layoutCopy[locale], dates = dateLabels[locale], rtl = locale === "ar";
+  const ink = "#15171A", sub = "#3D4450", muted = "#5B616B", border = "#E4E4DF";
+  const green = "#3F6212", orange = "#9A3412", lime = "#F7FEE7", peach = "#FCEBE2", gray = "#F0F0EC";
+  const W = doc.page.width - 2 * MARGIN;
+  const left = (x: number, w: number) => MARGIN + (rtl ? W - x - w : x);
+  const box = (x: number, y: number, w: number, h: number, fill: string, r = 0) => {
+    doc.roundedRect(left(x,w),y,w,h,r);
+    if (r > 5) doc.lineWidth(.65).fillAndStroke(fill,fill === lime ? "#84CC16" : border);
+    else doc.fill(fill);
   };
-  // Headers and footers are drawn once, after content pagination is complete.
-  const addPage = () => { doc.addPage(); };
-  let y = 78;
-  font(true).fontSize(25).fillColor(ink).text(dataset.reportTitle, MARGIN, y, { width: contentWidth });
-  y = doc.y + 8;
-  font(false).fontSize(10).fillColor(muted).text(copy.subtitle, MARGIN, y, { width: contentWidth });
-  y = doc.y + 27;
-  const dates = dateLabels[dataset.locale];
-  const f = dataset.freshness;
-  const priceRange = f.earliest ? `${f.earliest} – ${f.latest}` : copy.unavailable;
-  const summary = [
-    [copy.product, dataset.productName], [copy.plans, String(new Set(dataset.rows.map((row) => row.planSlug)).size)],
-    [copy.rows, String(dataset.rows.length)], [dates.range, priceRange],
-    ...(f.missing ? [[dates.missing, String(f.missing)]] : []),
-    ...(f.stale ? [[dates.stale(f.maxDays), String(f.stale)]] : []),
-    ...f.rates.map(rate => [copy.exchangeRates, `${rate.name} · ${rate.date} · ${copy.rows}: ${rate.count}`]),
-    ...(f.usd ? [[dates.usd, String(f.usd)]] : []),
-    ...(f.noRate ? [[copy.fxPending, String(f.noRate)]] : []),
-    [copy.generated, dataset.generatedAt],
-    [copy.datasetVersion, dataset.datasetVersion], [copy.snapshotId, dataset.snapshotId],
-  ];
-  summary.forEach(([label, value], index) => {
-    if (y + 32 > 775) { addPage(); y = 68; }
-    if (index % 2) doc.rect(MARGIN, y - 5, contentWidth, 27).fill(soft);
-    font(true).fontSize(8).fillColor(muted).text(label, MARGIN + 10, y + 4, { width: 135, lineBreak: false });
-    font(false).fontSize(8.2).fillColor(ink).text(value, MARGIN + 155, y + 4, { width: contentWidth - 165, lineBreak: false });
-    y += 30;
+  const rule = (y: number, x = 0, w = W) => {
+    doc.moveTo(left(x,w),y).lineTo(left(x,w)+w,y).lineWidth(.55).stroke(border);
+  };
+  const wrap = (s: string, w: number, size = 8.3) =>
+    names.layout(s,w,size).lines.map(l => l.runs.map(r => r.text).join(""));
+  // Draw each script with its own face and baseline. Keep prices, codes and
+  // ISO dates in LTR runs when the surrounding table is mirrored.
+  function text(s: string, x: number, y: number, w: number, size = 8.3, bold = false, color = ink, end = false) {
+    if (!s) return;
+    const chunks = rtl && !/[\p{Script=Han}\p{Script=Hangul}]/u.test(s) && /\p{Script=Arabic}/u.test(s)
+      ? s.split(/((?:[A-Za-z0-9$()+~%./,:_-]+)(?: [A-Za-z0-9$()+~%./,:_-]+)*)/).reverse() : [s];
+    const runs = chunks.flatMap(part => (bold ? strong : names).lineFor(part,size).runs);
+    const width = runs.reduce((sum,r) => sum+r.width,0);
+    const scale = Math.min(1,w/(width || 1));
+    const start = left(x,w) + (end !== rtl ? w-width*scale : 0);
+    doc.save().translate(start,y+size*.82).scale(scale,1).fillColor(color);
+    let dx = 0;
+    for (const run of runs) {
+      doc.font(run.font).fontSize(size).text(run.text,dx,0,{width:Math.max(w,run.width+.1),lineBreak:false,baseline:"alphabetic",features:["tnum"]});
+      dx += run.width;
+    }
+    doc.restore();
+  }
+  const asset = getApprovedLocalBrandAsset(dataset.productSlug);
+  const local = (file: string) => path.join(/* turbopackIgnore: true */ process.cwd(),"public",file);
+  const logo = readFileSync(local("brand/geosub-lockup-light.svg"),"utf8");
+  const imagePath = asset?.path && local(asset.path);
+  // PDFKit accepts JPEG/PNG. Convert only registered WebP artwork, once per report.
+  const artwork = imagePath?.endsWith(".webp")
+    ? await (await import("sharp")).default(imagePath).png().toBuffer() : imagePath;
+  function icon(x: number,y: number,h: number) {
+    if (!asset?.path || !artwork) return;
+    const px = left(x,h);
+    doc.save().roundedRect(px,y,h,h,h*.22).clip()
+      .image(artwork,px,y,{[asset.displayMode === "app-icon" ? "cover" : "fit"]:[h,h],align:"center",valign:"center"}).restore();
+  }
+  const section = (s: string,y: number) => text(s,0,y,W,11.5,true);
+  const groups = new Map<string,PricingReportRow[]>();
+  for (const r of rows) {
+    if (!groups.has(r.planSlug)) groups.set(r.planSlug,[]);
+    groups.get(r.planSlug)!.push(r);
+  }
+  const plans = [...groups.values()].map(list => {
+    // The dataset already sorts on unrounded quotes, with missing quotes last.
+    const first = list[0], us = list.find(r=>r.regionCode==="US");
+    const priced = list.filter(r=>r.usdEquivalent!==null);
+    const lo = priced[0], hi = priced.at(-1);
+    const ratio = lo?.usdEquivalent && hi?.usdEquivalent ? (hi.usdEquivalent/lo.usdEquivalent).toFixed(2)+"×" : "—";
+    const platform = platformNames[first.billingPlatform] ?? first.billingPlatform;
+    const cycle = reportBilling(first.billingCycle,locale);
+    const unit = first.billingCycle==="monthly" ? "/"+t.month : "";
+    const name = first.planName.replace(dataset.productName+" ","");
+    return {list,first,lo,hi,us,ratio,platform,cycle,unit,name};
   });
-  if (y + 220 > 775) { addPage(); y = 68; }
-  y += 12;
-  font(true).fontSize(12).fillColor(ink).text(copy.howToRead, MARGIN, y);
-  y = doc.y + 7;
-  font(false).fontSize(8.5).fillColor(muted).text(copy.explanation, MARGIN, y, { width: contentWidth, lineGap: 2 });
-  y = doc.y + 20;
-  font(true).fontSize(12).fillColor(ink).text(copy.canonicalUrls, MARGIN, y);
-  y = doc.y + 7;
-  font(false).fontSize(8).fillColor(muted).text(`${copy.productPage}: ${dataset.canonicalPageUrl}`, MARGIN, y, { width: contentWidth, link: reportLink(dataset.canonicalPageUrl) });
-  y = doc.y + 7;
-  doc.text(`${copy.reportUrl}: ${dataset.canonicalReportUrl}`, MARGIN, y, { width: contentWidth, link: reportLink(dataset.canonicalReportUrl) });
-
-  const sourceKeys = new Map(dataset.pricingSources.map((source, index) => [`${source.name}|${source.url || ""}`, `S${index + 1}`]));
-  for (const planSlug of new Set(dataset.rows.map(row => row.planSlug))) {
-    const planRows = dataset.rows.filter(row => row.planSlug === planSlug);
-    const hasUs = planRows.some(row => row.regionCode === "US");
-    const { planName, billingCycle, billingPlatform } = planRows[0];
-    const platform = platformNames[billingPlatform] ?? billingPlatform;
-    addPage();
-    y = 65;
-    font(true).fontSize(17).fillColor(ink).text(planName, MARGIN, y);
-    y = doc.y + 4;
-    font(false).fontSize(8).fillColor(muted).text(`${platform} - ${copy.billing(reportBilling(billingCycle, dataset.locale), planRows.length)}`, MARGIN, y);
-    y = doc.y + 19;
-    const columns = [
-      { label: copy.region, x: MARGIN, width: 70 }, { label: copy.localPrice, x: MARGIN + 70, width: 69 },
-      { label: copy.usd, x: MARGIN + 139, width: 49 }, { label: copy.versusUs, x: MARGIN + 188, width: 50 },
-      { label: copy.taxNote, x: MARGIN + 289, width: 164 }, { label: copy.source, x: MARGIN + 457, width: 58 },
-    ];
-    const dateColumn = { label: dates.price, x: MARGIN + 238, width: 51 };
-    const tableHeader = () => {
-      doc.rect(MARGIN, y, contentWidth, 24).fill(soft);
-      for (const column of [...columns, dateColumn]) {
-        font(true).fontSize(7).fillColor(muted);
-        const size = Math.min(7, 7 * (column.width - 6) / doc.widthOfString(column.label));
-        doc.fontSize(size).text(column.label, column.x + 3, y + 8, { lineBreak: false });
+  type Row = PricingReportRow;
+  const usd = (r?: Row) => !r ? "—" : r.usdEquivalent===null ? copy.fxPending : formatPublicPrice(r.usdEquivalent,"USD",locale);
+  const diff = (r: Row) => r.usdEquivalent===null ? "—" : formatDifference(r,copy);
+  const tone = (r: Row) => (r.differenceVsUsPercent??0)<0 ? green : (r.differenceVsUsPercent??0)>0 ? orange : ink;
+  const tag = (r: Row) => r.taxTreatment==="included_likely" ? t.likely
+    : r.taxTreatment==="varies_by_region" ? t.varies : formatTaxTreatment(r.taxTreatment,locale);
+  const rep = plans.find(p=>p.first.planSlug===dataset.defaultPlan) ?? plans[0];
+  const best = plans.filter(p=>p.lo && p.platform===rep.platform && p.first.billingCycle===rep.first.billingCycle)
+    .sort((a,b)=>a.lo.usdEquivalent!-b.lo.usdEquivalent!)[0];
+  const range = f.earliest ? f.earliest+" – "+f.latest : copy.unavailable;
+  const rates = f.rates.map(r=>[r.name,r.date+" · "+r.count]);
+  if (f.usd) rates.push([dates.usd,String(f.usd)]);
+  if (f.noRate) rates.push([copy.fxPending,String(f.noRate)]);
+  const ratioLabel = t.high+" / "+t.low;
+  const platform = [...new Set(plans.map(p=>p.platform))].join(" / ");
+  const regions = new Map(rows.map(r=>[r.regionCode,r]));
+  const title = dataset.reportTitle;
+  icon(0,69,39);
+  text(title,48,71,W-48,21,true);
+  text([dataset.brand,"geosub.org"].filter(Boolean).join(" · "),48,99,W-48,9,false,sub);
+  const summary = locale==="zh"
+    ? [platform,plans.length+" 个套餐",regions.size+" 个地区",rows.length+" 条价格记录","美元折算对比美国同套餐"].join(" · ")
+    : [platform,copy.plans+" "+plans.length,copy.region+" "+regions.size,copy.rows+" "+rows.length].join(" · ");
+  text(summary,0,117,W,10,false,sub);
+  function card(x:number,w:number,label:string,value:string,a:string,b:string,primary=false) {
+    box(x,140,w,76,primary?lime:"#FFFFFF",7.5);
+    text(label,x+9,149,w-18,8.3,true,sub);
+    text(value,x+9,162,w-18,primary?17:14,true);
+    text(a,x+9,185,w-18,8.3);
+    text(b,x+9,197,w-18,8.3,true,primary?green:sub);
+  }
+  if (rep) {
+    const low = best?.lo;
+    card(0,202,[t.low,best?.cycle??rep.cycle,rep.platform].join(" · "),usd(low)+(best?.unit??""),
+      low ? [low.region,best.name,formatLocal(low,locale)].join(" · ") : copy.fxPending,
+      low ? copy.versusUs+" "+diff(low)+"   (US "+usd(best.us)+")" : "",true);
+    card(208,150,rep.name+" · "+t.low,rep.lo?.region??"—",usd(rep.lo)+" · "+(rep.lo?formatLocal(rep.lo,locale):"—"),
+      rep.lo ? copy.versusUs+" "+diff(rep.lo) : copy.fxPending);
+    card(364,W-364,t.fresh,dates.price+" "+(f.latest??"—"),copy.exchangeRates+" · "+new Set(f.rates.map(r=>r.name)).size,copy.generated+" "+dataset.generatedAt.slice(0,10));
+  }
+  function grid(y:number,widths:number[],labels:string[]) {
+    box(0,y,W,18,gray);
+    let x=0;
+    labels.forEach((label,i)=>{
+      text(label,x+4,y+5,widths[i]-8,8,true,sub);
+      x+=widths[i];
+    });
+  }
+  // Paginate exceptional catalogues in blocks; the five-plan reference fits one cover.
+  const common = ["US","JP","GB","DE","KR","SG","TR","IN","BR","PH"].filter(c=>regions.has(c));
+  for (let offset=0;offset<Math.max(plans.length,1);offset+=5) {
+    if (offset) doc.addPage();
+    const batch = plans.slice(offset,offset+5);
+    let y = offset ? 70 : 229;
+    section(t.overview,y);
+    y+=18;
+    grid(y,[92,44,125,125,77,52],[locale==="zh"?"套餐":copy.plans,"US",t.low,t.high,ratioLabel,copy.region]);
+    y+=18;
+    for (const p of batch) {
+      text(p.name,4,y+4,84,9,true);
+      text(p.cycle+" · "+p.platform,4,y+16,84,8,false,muted);
+      text(usd(p.us),96,y+10,36,8.5);
+      [p.lo,p.hi].forEach((r,i)=>{
+        const x=140+i*125;
+        text(usd(r)+" "+(r?.region??""),x,y+4,117,8.6,true,i?orange:green);
+        if(r) text(formatLocal(r,locale)+" · "+diff(r),x,y+16,117,8,false,sub);
+      });
+      text(p.ratio,390,y+10,69,9,true);
+      text(String(p.list.length),467,y+10,44,9);
+      rule(y+=29);
+    }
+    y+=9;
+    const details = [dates.range+" "+range,dates.stale(f.maxDays)+" · "+f.stale+"   "+dates.missing+" · "+f.missing,
+      ...rates.map(a=>a.join(" · "))];
+    const guide = t.guide.split(/(?<=[。.!?])\s*/u).filter(Boolean)
+      .flatMap(sentence=>wrap("• "+sentence,226));
+    const h = 32+Math.max(13*guide.length,11*Math.max(6,Math.min(details.length,8)));
+    box(0,y,254,h,"#FFFFFF",7);
+    box(260,y,W-260,h,peach,7);
+    text(copy.howToRead,9,y+9,235,9,true);
+    text(t.fresh,269,y+9,235,9,true);
+    guide.forEach((l,i)=>text(l,9,y+25+i*13,235));
+    const lines = details.length>8 ? [...details.slice(0,7),copy.exchangeRates+" → "+copy.provenance] : details;
+    lines.forEach((l,i)=>text(l,269,y+25+i*11,235,8.3,i===1,i===1?orange:ink));
+    y+=h+9;
+    const tags = [...new Map(rows.map(r=>[tag(r),r])).values()];
+    text(t.tax,0,y+3,54,8,true);
+    const tw = (W-56)/tags.length;
+    tags.forEach((r,i)=>{
+      const x=56+i*tw;
+      const label = tag(r);
+      const width = Math.min(tw-5,doc.font(regularFont).fontSize(8).widthOfString(label)+12);
+      box(x,y,width,14,r.taxTreatment==="varies_by_region"?peach:gray,5);
+      text(label,x+5,y+3,width-10,8);
+      if (tw-width>44) {
+        const full = formatTaxTreatment(r.taxTreatment,locale);
+        const note = locale==="zh" ? ({included_likely:"通常已含税，尚未逐项核实",varies_by_region:"依州、省或账单地址而定",unknown:"以结算页为准"} as Record<string,string>)[r.taxTreatment] : undefined;
+        text(note??(label===full?copy.taxTreatment:full),x+width+5,y+3,tw-width-10,8,false,sub);
       }
-      y += 25;
-    };
-    tableHeader();
-    for (const row of planRows) {
-      const sourceKey = sourceKeys.get(`${row.sourceName}|${row.sourceUrl || ""}`) || "-";
-      const sourceLabel = `${sourceKey} ${copy.sourceStatus[row.sourceStatus]}`;
-      const priceDate = row.lastVerified && Number.isFinite(Date.parse(row.lastVerified)) ? row.lastVerified : copy.unavailable;
-      const taxText = formatTaxNote(row.taxTreatment, row.taxNote, dataset.locale);
-      const regionName = names.layout(`${row.region} (${row.regionCode})`, columns[0].width - 8, 7.1);
-      const local = formatLocal(row, dataset.locale);
-      const localHeight = font(false).fontSize(7.1).heightOfString(local, {width: columns[1].width - 8});
-      font(false).fontSize(6.3);
-      const rowHeight = Math.max(29, localHeight + 10, regionName.height + 14, doc.heightOfString(taxText, { width: columns[4].width - 8, lineGap: 0 }) + 10);
-      if (y + rowHeight > 780) {
-        addPage(); y = 66;
-        font(true).fontSize(12).fillColor(ink).text(`${planName} - ${platform} - ${copy.continued}`, MARGIN, y);
-        y = doc.y + 14; tableHeader();
-      }
-      doc.moveTo(MARGIN, y).lineTo(pageWidth - MARGIN, y).lineWidth(0.45).stroke(line);
-      doc.fillColor(ink); names.draw(regionName, columns[0].x + 4, y + 9);
-      font(false).fontSize(7.1).text(local, columns[1].x + 4, y + 9, { width: columns[1].width - 8, height: rowHeight - 8 });
-      const usd = row.usdEquivalent === null ? copy.fxPending : formatPublicPrice(row.usdEquivalent, "USD", dataset.locale);
-      font(true).fontSize(7.1);
-      doc.fontSize(Math.min(7.1, 7.1 * (columns[2].width - 6) / doc.widthOfString(usd)))
-        .text(usd, columns[2].x + 3, y + 9, { lineBreak: false });
-      if (row.exchangeRateDate) {
-        font(false).fontSize(5.5).fillColor(muted).text(`FX ${row.exchangeRateDate}`, columns[2].x + 4, y + 19, { lineBreak: false });
-      }
-      const difference = hasUs && row.differenceVsUsPercent === null ? "—" : formatDifference(row, copy);
-      font(false).fontSize(7).fillColor(ink);
-      const differenceWidth = columns[3].width - 6;
-      doc.fontSize(Math.min(7, 7 * differenceWidth / doc.widthOfString(difference)))
-        .text(difference, columns[3].x + 3, y + 9, { width: differenceWidth, lineBreak: false });
-      font(false).fontSize(7);
-      doc.fontSize(Math.min(7, 7 * (dateColumn.width - 6) / doc.widthOfString(priceDate)))
-        .text(priceDate, dateColumn.x + 3, y + 9, { lineBreak: false });
-      font(false).fontSize(6.3).fillColor(muted).text(taxText, columns[4].x + 4, y + 7, { width: columns[4].width - 8, height: rowHeight - 6, lineGap: 0 });
-      doc.fillColor(row.sourceStatus === "official" ? "#337a14" : muted).text(sourceLabel, columns[5].x + 4, y + 9, { width: columns[5].width - 8, height: rowHeight - 8 });
-      y += rowHeight;
+    });
+    y+=25;
+    section(t.common+" · USD",y);
+    y+=18;
+    const cw = (W-92)/(batch.length||1);
+    grid(y,[92,...batch.map(()=>cw)],[copy.region,...batch.map(p=>p.name)]);
+    y+=18;
+    for(const code of common){
+      if(code==="US") box(0,y,W,16,gray);
+      text(regions.get(code)!.region+" "+code,4,y+4,84,8,code==="US");
+      batch.forEach((p,i)=>{
+        const r=p.list.find(row=>row.regionCode===code);
+        const x=96+i*cw;
+        const extra=r && code!=="US" && r.differenceVsUsPercent!==null;
+        text(usd(r),x,y+4,extra?cw*.5:cw-8,8,code==="US");
+        if(extra) text("("+diff(r)+")",x+cw*.5,y+4,cw*.5-7,8,false,tone(r));
+      });
+      rule(y+=16);
     }
   }
-
-  addPage(); y = 65;
-  font(true).fontSize(17).fillColor(ink).text(copy.provenance, MARGIN, y);
-  y = doc.y + 16;
-  font(true).fontSize(11).text(copy.pricingSources, MARGIN, y); y = doc.y + 8;
-  dataset.pricingSources.forEach((source, index) => {
-    const text = `S${index + 1}  [${copy.sourceStatus[source.status]}]  ${source.name}${source.url ? ` - ${source.url}` : ` - ${copy.urlNotLinked}`}`;
-    const sourceText = names.layout(text, contentWidth, 7.5);
-    const destination = reportLink(source.url);
-    doc.fillColor(muted);
-    for (const line of sourceText.lines) {
-      if (y + line.height > 780) { addPage(); y = 65; }
-      names.drawLine(line, sourceText.size, MARGIN, y);
-      // Explicit annotations work in readers that do not auto-detect URLs.
-      // Every wrapped line targets the unchanged canonical source address.
-      if (destination && line.width > 0) doc.link(MARGIN, y, line.width, line.height, destination);
-      y += line.height;
+  for (const p of plans) {
+    const widths=[19,100,71,78,52,87,54,54];
+    const headings=["#",copy.region,copy.localPrice,copy.usd+p.unit,copy.versusUs,t.tax,copy.rateDate,dates.price];
+    let y=0;
+    function tableStart(continued:boolean) {
+      doc.addPage();
+      icon(0,67,22.5);
+      text(p.first.planName,29,70,190,17,true);
+      text([p.platform,copy.billing(p.cycle,p.list.length),continued?copy.continued:t.order].join(" · "),223,75,W-223,9,false,sub);
+      y=96;
+      if (!continued) {
+        const stats=[[copy.baseline+" · US",usd(p.us)],[t.low,usd(p.lo)],[t.high,usd(p.hi)],[ratioLabel,p.ratio]];
+        const step=(W+5)/4;
+        stats.forEach(([label,value],i)=>{
+          const region=[undefined,p.lo,p.hi][i]?.region;
+          box(step*i,y,step-5,34,i===1?lime:"#FFFFFF",6);
+          text(label+(region?" · "+region:""),step*i+7,y+5,step-19,8,true,sub);
+          text(value,step*i+7,y+16,step-19,12,true,i===1?green:i===2?orange:ink);
+        });
+        y+=40;
+      }
+      grid(y,widths,headings);
+      y+=18;
     }
-    y += 5;
+    // Balance long plans so that a handful of rows do not occupy a whole last page.
+    const pageRows = Math.ceil(p.list.length / Math.ceil(p.list.length / 41));
+    let pageStart = 0;
+    tableStart(false);
+    p.list.forEach((r,i)=>{
+      const fullName = r.region+" ("+r.regionCode+")";
+      const country = names.layout(fullName,102,8).lines.length === 1 ? [fullName] : wrap(fullName,92,8);
+      const h=Math.max(15.2,country.length*10+4);
+      if(y+h>781 || i-pageStart>=pageRows) {
+        tableStart(true);
+        pageStart=i;
+      }
+      const us=r===p.us, low=r===p.lo, high=r===p.hi;
+      if(us||low||high) box(0,y,W,h,us?gray:low?lime:peach);
+      const top=y+(h-8)/2;
+      text(String(i+1),3,top,15,8,false,sub);
+      country.forEach((l,n)=>text(l,22,top+(n-(country.length-1)/2)*10,94,8,us));
+      text(formatLocal(r,locale),122,top,65,8,us,ink,true);
+      if(r.usdEquivalent && p.hi?.usdEquivalent) {
+        const bar=31*r.usdEquivalent/p.hi.usdEquivalent;
+        box(194,top+2.3,bar,3.5,us?sub:high?orange:"#84CC16",Math.min(bar/2,1.75));
+      }
+      text(usd(r),228,top,37,8,true);
+      text(diff(r),270,top,46,8,us,tone(r),true);
+      const label=tag(r), pill=Math.min(83,doc.font(regularFont).fontSize(8).widthOfString(label)+9);
+      box(322,top-2,pill,12,r.taxTreatment==="varies_by_region"?peach:gray,5);
+      text(label,326,top,pill-8,8,false,r.taxTreatment==="varies_by_region"?orange:sub);
+      text(r.localCurrency==="USD"?"USD":r.exchangeRateDate??"—",410,top,48,8,false,sub);
+      text(r.lastVerified??copy.unavailable,464,top,48,8,false,sub);
+      rule(y+=h);
+    });
+    [t.low,"US · "+copy.baseline,t.high].forEach((label,i)=>{
+      box(i*112,y+6,8,8,[lime,gray,peach][i]);
+      text(label,i*112+12,y+6,98,7.5,false,sub);
+    });
+  }
+  doc.addPage();
+  let y=70;
+  const ensure = (h:number) => {
+    if (y+h>785) {
+      doc.addPage();
+      text(copy.provenance+" · "+copy.continued,0,69,W,12,true);
+      y=92;
+    }
+  };
+  function heading(label:string) {
+    ensure(42);
+    section(label,y);
+    y+=18;
+  }
+  function detail(label:string,value:string,url?:string) {
+    const lines=wrap(value,354);
+    const key=wrap(label,142);
+    const count=Math.max(key.length,lines.length);
+    if(count<60) ensure(count*11+6);
+    // Keep each column contiguous in the PDF text stream for copying and search.
+    for (let offset=0;offset<count;) {
+      ensure(17);
+      const length=Math.min(count-offset,Math.floor((785-y-5)/11));
+      key.slice(offset,offset+length).forEach((line,i)=>text(line,4,y+3+i*11,142,8.3,false,sub));
+      lines.slice(offset,offset+length).forEach((line,i)=>{
+        text(line,155,y+3+i*11,354);
+        if(url) doc.link(left(155,354),y+1+i*11,354,11,url);
+      });
+      offset+=length;
+      y+=length*11;
+    }
+    rule(y+=5);
+  }
+  text(locale==="zh"?"附录：来源、汇率与引用":copy.provenance+" · "+copy.exchangeRates+" · "+copy.citation,0,y,W,16,true);
+  y+=29;
+  heading(copy.pricingSources);
+  // Compress only exact regional URL patterns. Every code retains its original
+  // link annotation. Unrecognised paths stay visible and wrap across pages.
+  const sources = new Map<string,Array<{code:string;url:string}>>();
+  for(const source of dataset.pricingSources) {
+    const url=reportLink(source.url);
+    const label=source.name+" · "+copy.sourceStatus[source.status];
+    const code=rows.find(r=>r.sourceUrl===url)?.regionCode;
+    const part=code && url?.split("/")[3];
+    // Some Web storefronts use a region-language path (pk-en) or a
+    // vendor-specific identifier (uk). Print the actual path token.
+    const storefront = part && /^[a-z]{2}(-[a-z]{2})?$/i.test(part)
+      && (part.slice(0,2).toUpperCase()===code || (part==="uk" && code==="GB"));
+    if (!url || !code || !part || !url.includes("/"+part+"/") || !storefront) {
+      detail(label,url??copy.urlNotLinked,url);
+      continue;
+    }
+    const pattern=url.replace("/"+part+"/","/{"+copy.region+"}/");
+    const k=JSON.stringify([label,pattern]);
+    if(!sources.has(k)) sources.set(k,[]);
+    sources.get(k)!.push({code:part,url});
+  }
+  for(const [k,links] of sources) {
+    const [label,pattern]=JSON.parse(k);
+    detail(label,pattern);
+    const perLine=links.some(link=>link.code.length>2) ? 16 : 30;
+    const step=W/perLine;
+    for(let i=0;i<links.length;i+=perLine) {
+      ensure(14);
+      links.slice(i,i+perLine).forEach(({code,url},j)=>{
+        const x=j*step;
+        text(code,x+2,y+2,step-3,8,false,sub);
+        doc.link(left(x,step),y,step,12,url);
+      });
+      y+=13;
+    }
+  }
+  y+=8;
+  heading(copy.exchangeRates);
+  for(const [provider,count] of rates) detail(provider,count+" · "+copy.rows);
+  if(!rates.length) detail(copy.exchangeRates,copy.noFx);
+  y+=9;
+  heading(copy.taxTreatment);
+  const notes = new Map<string,Map<string,string[]>>();
+  for(const r of rows) {
+    const note=formatTaxNote(r.taxTreatment,r.taxNote==="No tax note available"?"":r.taxNote,locale);
+    if(!notes.has(r.regionCode)) notes.set(r.regionCode,new Map());
+    const group=notes.get(r.regionCode)!;
+    group.set(note,[...(group.get(note)??[]),r.planName]);
+  }
+  const entries=[...notes].sort(([a],[b])=>a.localeCompare(b)).map(([code,set])=>{
+    const key=wrap(regions.get(code)!.region+" "+code,74,8);
+    const lines=[...set].flatMap(([note,plans])=>wrap(set.size>1 ? plans.join(", ")+" · "+note : note,168,8));
+    return {key,lines,h:Math.max(key.length,lines.length)*10+4};
   });
-  // A taller multilingual source list must not push the final fixed citation
-  // box or verification block through the footer.
-  const ensureSpace = (height: number) => { if (y + height > 780) { addPage(); y = 65; } };
-  ensureSpace(70);
-  y += 7; font(true).fontSize(11).fillColor(ink).text(copy.exchangeRates, MARGIN, y); y = doc.y + 8;
-  if (!dataset.exchangeRateSources.length && !f.usd) {
-    font(false).fontSize(7.5).fillColor(muted).text(copy.noFx, MARGIN, y, { width: contentWidth }); y = doc.y + 15;
-  } else if (f.usd === dataset.rows.length) {
-    font(false).fontSize(7.5).fillColor(muted).text(dates.usd, MARGIN, y); y = doc.y + 15;
-  } else dataset.exchangeRateSources.forEach((source) => {
-    ensureSpace(28);
-    font(false).fontSize(7.5).fillColor(muted).text(`${source.name} - ${copy.rateDate} ${source.date || copy.unavailable}`, MARGIN, y); y = doc.y + 5;
-  });
-  font(true).fontSize(11).fillColor(ink).text(copy.taxTreatment, MARGIN, y); y = doc.y + 8;
-  font(false).fontSize(7.5).fillColor(muted).text(copy.taxExplanation, MARGIN, y, { width: contentWidth }); y = doc.y + 18;
-  ensureSpace(110);
-  font(true).fontSize(11).fillColor(ink).text(copy.citation, MARGIN, y); y = doc.y + 8;
-  doc.rect(MARGIN, y, contentWidth, 62).fill(soft);
-  font(false).fontSize(8).fillColor(ink).text(dataset.citation, MARGIN + 10, y + 10, { width: contentWidth - 20, height: 44 }); y += 79;
-  ensureSpace(65);
-  font(true).fontSize(11).text(copy.verification, MARGIN, y); y = doc.y + 8;
-  font(false).fontSize(7.5).fillColor(muted).text(`${copy.snapshotId}: ${dataset.snapshotId}`, MARGIN, y); y = doc.y + 7;
-  doc.text(`${copy.generated}: ${dataset.generatedAt} | ${copy.schema}: ${dataset.schemaVersion}`, MARGIN, y);
-
-  const range = doc.bufferedPageRange();
-  for (let index = 0; index < range.count; index += 1) {
-    doc.switchToPage(index);
-    addHeader();
-    doc.moveTo(MARGIN, 786).lineTo(pageWidth - MARGIN, 786).lineWidth(0.5).stroke(line);
-    font(false).fontSize(6.5).fillColor(muted).text(dataset.datasetVersion, MARGIN, 794, { lineBreak: false });
-    const pageLabel = copy.page.replace("{page}", String(index + 1));
-    // PDFKit still enables its line wrapper when width is supplied, even with
-    // lineBreak:false. Font line heights can then push the footer onto a new
-    // page. Position this single line explicitly, outside the content flow.
-    doc.text(pageLabel, pageWidth - MARGIN - doc.widthOfString(pageLabel), 794, { lineBreak: false });
+  let index=0;
+  while(index<entries.length){
+    ensure(Math.min(690,entries[index].h));
+    const start=y;
+    const remaining = entries.slice(index).reduce((sum,r)=>sum+r.h,0);
+    // Leave a balanced continuation when the citation would otherwise be orphaned.
+    const capacity = 785-start;
+    const split = remaining/2 < capacity && remaining/2 > capacity-142 && remaining>450;
+    const target = start + (split ? remaining/3 : Math.min(capacity,remaining/2));
+    let bottom=start;
+    for(const x of [0,263]){
+      y=start;
+      while(index<entries.length){
+        const {key,lines,h}=entries[index];
+        if(y+h>785 && h<=690) break;
+        for(let i=0;i<Math.max(key.length,lines.length);i++){
+          if(y+12>785){ensure(20);bottom=y;}
+          if(key[i]) text(key[i],x+2,y+2,74,8);
+          if(lines[i]) text(lines[i],x+81,y+2,168,8);
+          y+=10;
+        }
+        rule(y+=4,x,252);
+        index++;
+        if(y>=target && (x===0 || split)) break;
+      }
+      bottom=Math.max(bottom,y);
+    }
+    y=bottom;
+    if (index<entries.length) {
+      doc.addPage();
+      section(copy.taxTreatment+" · "+copy.continued,70);
+      y=92;
+    }
+  }
+  y+=11;
+  heading(copy.citation+" · "+copy.verification);
+  detail(copy.citation,dataset.citation,reportLink(dataset.canonicalReportUrl));
+  detail(copy.snapshotId,dataset.snapshotId);
+  detail(copy.datasetVersion+" · "+copy.generated,dataset.datasetVersion+" · "+copy.schema+" "+dataset.schemaVersion+" · "+dataset.generatedAt);
+  if(asset?.sourceClass==="official-app-store-artwork") detail(dataset.productName,t.rights);
+  detail(copy.productPage,dataset.canonicalPageUrl,reportLink(dataset.canonicalPageUrl));
+  detail(copy.reportUrl,dataset.canonicalReportUrl,reportLink(dataset.canonicalReportUrl));
+  const {count}=doc.bufferedPageRange();
+  for(let i=0;i<count;i++){
+    doc.switchToPage(i);
+    doc.save().translate(MARGIN,41).scale(15/64);
+    const segments=logo.split("</g>");
+    segments.forEach((part,n)=>{
+      doc.save().translate(n===0?2:0,0);
+      for(const [,d,fill] of part.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g)) doc.path(d).fill(fill);
+      doc.restore();
+    });
+    doc.restore();
+    const width=Math.min(315,doc.font(regularFont).fontSize(8).widthOfString(title)+16);
+    icon((W-width)/2,43,10.5);
+    text(title,(W-width)/2+14,44,width-14,8,false,sub);
+    rule(59);
+    text("GeoSub · "+title,0,815,W-105,7.5,false,sub);
+    text(copy.page.replace("{page}",(i+1)+" / "+count),W-100,815,100,7.5,false,sub,true);
   }
   doc.end();
   return output;

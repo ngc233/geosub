@@ -81,5 +81,5 @@ export function createReportText(doc: PDFKit.PDFDocument, fontFiles: string[]) {
   const draw = (value: ReportTextLayout, x: number, y: number) => {
     for (const line of value.lines) { drawLine(line, value.size, x, y); y += line.height; }
   };
-  return { layout, drawLine, draw };
+  return { layout, lineFor, drawLine, draw };
 }

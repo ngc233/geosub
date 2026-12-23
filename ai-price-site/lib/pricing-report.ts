@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ExchangeRateSnapshot } from "./exchange-rates";
 import { convertLocalToUsd } from "./price-fx.ts";
-import { getDefaultPlanRegions, type RegionPrice, type SubscriptionProduct } from "./public-pricing-model.ts";
+import { getProductPlan, getDefaultPlanRegions, type RegionPrice, type SubscriptionProduct } from "./public-pricing-model.ts";
 import type { SiteLocale } from "./site-locale";
 
 export type PricingReportSourceStatus =
@@ -36,6 +36,8 @@ export type PricingReportDataset = {
   locale: SiteLocale;
   productSlug: string;
   productName: string;
+  brand?: string;
+  defaultPlan?: string;
   productCategory: string;
   reportTitle: string;
   canonicalPageUrl: string;
@@ -245,6 +247,8 @@ export function buildPricingReportDataset({
     locale,
     productSlug: product.slug,
     productName: product.name,
+    brand: product.brand,
+    defaultPlan: getProductPlan(product)?.slug,
     productCategory: product.category,
     reportTitle: localizedReportTitle[locale](product.name),
     canonicalPageUrl,
