@@ -4,14 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { scheduleWindow, writeTimers, atomic, retainAssets, route, timers, optionalGrowthTimers, managedTimers, effectiveSystemdService, effectiveEnvFileFromSystemctlShow, planTemporaryLiveDropIn, reconcileTemporaryLiveDropIn, safePath, digest, checkMigrationChanges, taskUnitText, taskLaunch, taskIsBusy, parseUpgradeCommit, verifyUpgradeCommit } from './rolling-release-lib.mjs';
+import { preparedArgs, verifyController, buildProof, readPrepared, consumePrepared } from './rolling-prepared.mjs';
 import { migrationPlan, executeMigrationPlan, webRuntime, webRuntimeEnv, ownedTaskTimers } from './component-release-lib.mjs';
 import contentContract from './content-release-contract.cjs';
 import { acquireCollectorBatchLock } from './collector-batch-lock.mjs';
 import { finalizeExistingCandidate } from './rolling-finalize-lib.mjs';
 import { verifyProxyRoute } from './rolling-proxy-route.mjs';
 import { createProxyDrain, readProxyWorkers } from './rolling-proxy-drain.mjs';
-import { guardPriceSwitch, proxyPort } from './rollback-price-gate.mjs';
+import { guardPriceSwitch, proxyPort, assertIdlePort } from './rollback-price-gate.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const run = (bin, args = [], options = {}) => execFileSync(bin, args, {
   stdio: 'inherit',
@@ -45,7 +46,7 @@ let drain, config,
   switched = false,
   paused = false,
   lock = false,
-  collectorAdmission;
+  schedule, collectorAdmission;
 const controlEnv = process.env;
 const enabled = name => {
   const value = spawnSync('systemctl', ['is-enabled', name], {encoding:'utf8'}).stdout.trim();
@@ -198,6 +199,27 @@ async function confirmOffTraffic(serving, retiring) {
   collectorAdmission?.assertHeld();
   return proof;
 }
+// A prior pre-pause refusal may already have vacated this slot. Do not
+// cause another manager reload (and redraw all NEXT values) for a stopped unit.
+async function vacatePreparedSlot(release) {
+  if (state.previous?.port === release.port) {
+    const spare = state.previous;
+    attempt.beforeBuildStop = await confirmOffTraffic(old, spare);
+    const fields = read('systemctl', ['show', spare.unit, '--all',
+      '--property=LoadState,ActiveState,UnitFileState,Job']).split('\n');
+    if (!fields.includes('LoadState=loaded') || !fields.includes('Job=')) {
+      throw Error('Unknown or busy retained slot');
+    }
+    if (fields.includes('UnitFileState=disabled') &&
+        (fields.includes('ActiveState=inactive') || fields.includes('ActiveState=failed'))) {
+      attempt.spareAlreadyStopped = true;
+    } else if (fields.includes('ActiveState=active')) {
+      run('systemctl', ['disable', '--now', spare.unit]);
+    } else throw Error('Unexpected retained slot state');
+  }
+  await assertIdlePort(release.port);
+}
+
 async function switchWithPrices(from, to, recovery, switchTraffic) {
   const retained = recovery || operation === 'rollback';
   identity(to);
@@ -232,6 +254,58 @@ async function switchWithPrices(from, to, recovery, switchTraffic) {
   });
 }
 const activeTimers = () => managedTimers(systemdDir);
+const holdFile = path.join(root, 'schedule-hold.json');
+
+function verifyWriterFiles() {
+  for (const name of ['task.env', 'collector.env', 'web-runtime.json', 'web-runtime.env']) {
+    const file = path.join(root, name);
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.uid !== 0 || (st.mode & 0o7777) !== 0o640 ||
+        !ok('sudo', ['-u', 'geosub', 'test', '-r', file])) throw Error('Unsafe writer configuration: ' + name);
+  }
+  const collector = fs.readFileSync(path.join(root, 'collector.env'), 'utf8');
+  const lockSettings = collector.split('\n').filter(line => line.includes('GEOSUB_COLLECTOR_LOCK_'));
+  if (lockSettings.length !== 2 || lockSettings[0] !== "export GEOSUB_COLLECTOR_LOCK_DIR='/run/geosub'" ||
+      lockSettings[1] !== "export GEOSUB_COLLECTOR_LOCK_FILE='/run/geosub/collector-jobs.lock'") {
+    throw Error('Unexpected independent collector lock');
+  }
+}
+
+function writerWindow() {
+  verifyWriterFiles();
+  const file = path.join(root, 'timers.json');
+  const window = scheduleWindow({
+    list: activeTimers, enabled, load: () => json(file), save: data => save(file, data),
+    show: (unit, fields) => read('env', ['LC_ALL=C', 'TZ=UTC', 'systemctl', 'show', unit, '--all', '--property=' + fields]),
+    control: (action, units) => run('systemctl', [action, ...units]),
+    allowLegacy: operation === 'upgrade' && old.version === '2.53.1' && attempt.target.version === '2.53.2'
+  });
+  attempt.schedule = { previous: window.previous, normal: window.baseline, drift: window.drift };
+  evidence('timer_baseline');
+  return window;
+}
+
+function pauseWriters(window = writerWindow()) {
+  verifyWriterFiles();
+  window.pause(() => {
+    // Never take over an interrupted window. Preserve the original evidence
+    // before changing either the shared snapshot or a running timer.
+    fs.writeFileSync(holdFile, JSON.stringify({id: attempt.id, ...attempt.schedule}) + '\n', {
+      flag: 'wx', mode: 0o600
+    });
+    schedule = window;
+    attempt.timers = Object.fromEntries(writeTimers.map(t => [t, window.baseline[t]]));
+    evidence('pause_writers');
+  });
+}
+
+function verifyWriters(stopped) {
+  if (!schedule) return;
+  if (json(holdFile).id !== attempt.id) throw Error('Schedule ownership changed');
+  verifyWriterFiles();
+  schedule.verify(stopped);
+}
+
 async function pauseTimers(selected = activeTimers()) {
   const snapshot = {};
   for (const timer of selected) {
@@ -357,7 +431,7 @@ function taskUnits(release) {
     }
   }
   const taskEnvFile = path.join(root, 'task.env');
-  atomic(taskEnvFile, `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\nexport GEOSUB_ENV_FILE='${taskEnvFile}'\n`, 0o640);
+  atomic(taskEnvFile, `source '${envFile}'\nexport GEOSUB_BACKEND_DIR='${live}/geosub-backend'\nexport GEOSUB_FRONTEND_DIR='${release.app}'\nexport GEOSUB_NEXT_DIST_DIR='${release.dist}'\nexport GEOSUB_WEB_HEALTH_URL='http://127.0.0.1:${release.port}/api/health'\nexport GEOSUB_ENV_FILE='${taskEnvFile}'\nexport GEOSUB_COLLECTOR_LOCK_DIR='/run/geosub'\nexport GEOSUB_COLLECTOR_LOCK_FILE='/run/geosub/collector-jobs.lock'\n`, 0o640);
   run('chown', ['root:geosub', taskEnvFile]);
   run('systemctl', ['daemon-reload']);
   if (typeof verifyOptionalLiveUnits === 'function' && expectedOptionalUnits.length) verifyOptionalLiveUnits(expectedOptionalUnits);
@@ -417,8 +491,10 @@ function checkedConfig() {
   lock = true;
 }
 try {
-  const expectedUpgradeCommit = operation === 'upgrade' ? parseUpgradeCommit(args) : null;
+  const expectedUpgradeCommit = operation === 'upgrade' ? parseUpgradeCommit(args.slice(0, 2)) : null;
+  const split = expectedUpgradeCommit && args.length > 2 ? preparedArgs(args.slice(2)) : null;
   checkedConfig();
+  if (fs.existsSync(holdFile)) throw Error('Unresolved schedule hold; manual review required');
   drain = createProxyDrain({
     snapshot: () => readProxyWorkers(config),
     readPort: () => proxyPort(config.origin)
@@ -560,83 +636,125 @@ try {
     const id = stamp.replace(/[-:]/g, '').replace(/\.(\d+)Z$/, 'Z-$1');
     attempt = {
       id,
-      operation,
+      operation: split?.prepare ? 'prepare' : operation,
+      ...(split?.ref ? { preparedAttempt: split.ref } : {}),
       previous: old,
       status: 'started',
       createdAt: new Date().toISOString(),
       migration: databasePlan || { required: false, reason: 'application-rollback-no-database-restore', files: [] }
     };
     evidence('preflight');
-    save(path.join(root, 'timers.json'), Object.fromEntries((typeof activeTimers === 'function' ? activeTimers() : timers).map(timer => [timer, {active: serviceActive(timer), enabled: enabled(timer)}])));
+    const controlled = !databasePlan?.required && fs.existsSync(path.join(root, 'collector-state.json'));
+    if (split && !controlled) throw Error('Prepared upgrade requires independent collector and no migration');
+    if (!controlled) {
+      if (!databasePlan?.required && fs.existsSync(path.join(root, 'collector.env'))) {
+        throw Error('Missing independent collector state');
+      }
+      const names = activeTimers();
+      save(path.join(root, 'timers.json'), Object.fromEntries(names.map(timer =>
+        [timer, { active: serviceActive(timer), enabled: enabled(timer) }])));
+    }
     if (operation === 'upgrade') {
       const commit = pinned;
-      const dir = path.join(root, 'builds', `${commit.slice(0, 12)}-${id}`);
-      safePath(dir);
-      fs.mkdirSync(dir, {
-        recursive: true
-      });
-      run('bash', ['-o', 'pipefail', '-c', 'git -c safe.directory="$1" -C "$1" archive "$2" | tar -x -C "$3"', 'archive', repo, commit, dir]);
-      run('chown', ['-R', 'geosub:geosub', dir]);
-      const release = {
-        id: `${commit.slice(0, 12)}-${id}`,
-        dir,
-        app: path.join(dir, 'ai-price-site'),
-        dist: '.next',
-        port: old.port === 3001 ? 3002 : 3001,
-        unit: `geosub-web-${commit.slice(0, 12)}-${id}.service`,
-        commit,
-        version: fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim()
-      };
-      release.envFile = envWrapper(release);
-      attempt.target = release;
-      evidence('build');
-      if (state.previous?.port === release.port) {
-        attempt.beforeBuildStop = await confirmOffTraffic(old, state.previous);
-        run('systemctl', ['disable', '--now', state.previous.unit]);
+      const ctx = split && { root, here, commit, old, envFile, configFile };
+      if (split) verifyController(ctx);
+      let release;
+      if (split?.ref) {
+        evidence('verify_prepared');
+        release = readPrepared(ctx, split.ref, id);
+        attempt.target = release;
+      } else {
+        const dir = path.join(root, 'builds', `${commit.slice(0, 12)}-${id}`);
+        safePath(dir);
+        fs.mkdirSync(dir, {
+          recursive: true
+        });
+        run('bash', ['-o', 'pipefail', '-c', 'git -c safe.directory="$1" -C "$1" archive "$2" | tar -x -C "$3"', 'archive', repo, commit, dir]);
+        run('chown', ['-R', 'geosub:geosub', dir]);
+        release = {
+          id: `${commit.slice(0, 12)}-${id}`,
+          dir,
+          app: path.join(dir, 'ai-price-site'),
+          dist: '.next',
+          port: old.port === 3001 ? 3002 : 3001,
+          unit: `geosub-web-${commit.slice(0, 12)}-${id}.service`,
+          commit,
+          version: fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim()
+        };
+        release.envFile = envWrapper(release);
+        attempt.target = release;
+        evidence('build');
+        if (!split && state.previous?.port === release.port) {
+          attempt.beforeBuildStop = await confirmOffTraffic(old, state.previous);
+          run('systemctl', ['disable', '--now', state.previous.unit]);
+        }
+        // Build is deliberately before the content fence, task pause and migration.
+        run('sudo', ['-u', 'geosub', '--', 'bash', '-c', 'cd "$1" && npm ci --omit=dev', 'backend', path.join(dir, 'geosub-backend')]);
+        user(release, 'npm', ['ci']);
+        user(release, 'npx', ['prisma', 'generate']);
+        user(release, 'npm', ['run', 'build']);
+        release.buildId = fs.readFileSync(path.join(release.app, '.next/BUILD_ID'), 'utf8').trim();
+        if (!split) release.assets = retainAssets(path.join(release.app, '.next/static'), assets);
+        run('chown', ['-R', 'root:geosub', dir]);
+        fs.mkdirSync(path.join(release.app, '.next/cache'), {
+          recursive: true
+        });
+        if (split) run('chmod', ['-R', 'go-w', dir]);
+        else run('chown', ['-R', 'geosub:geosub', path.join(release.app, '.next/cache')]);
       }
-      // Build is deliberately before the content fence, task pause and migration.
-      run('sudo', ['-u', 'geosub', '--', 'bash', '-c', 'cd "$1" && npm ci --omit=dev', 'backend', path.join(dir, 'geosub-backend')]);
-      user(release, 'npm', ['ci']);
-      user(release, 'npx', ['prisma', 'generate']);
-      user(release, 'npm', ['run', 'build']);
-      release.buildId = fs.readFileSync(path.join(release.app, '.next/BUILD_ID'), 'utf8').trim();
-      release.assets = retainAssets(path.join(release.app, '.next/static'), assets);
-      run('chown', ['-R', 'root:geosub', dir]);
-      fs.mkdirSync(path.join(release.app, '.next/cache'), {
-        recursive: true
-      });
-      run('chown', ['-R', 'geosub:geosub', path.join(release.app, '.next/cache')]);
       validateTaskUnits(release);
       // Reject a missing exact rollback contract before closing content or pausing tasks.
       evidence('content_rollback_preflight');
       contentGate(old, ['check-rollback', '--from-root', release.dir, '--to-root', old.dir, '--policy', path.join(here, 'rolling-content-compatibility.json')]);
-      evidence('content_fence');
-      contentGate(old, ['upgrade']);
-      contentGate(old, ['verify-closed', '--production']);
-      await executeMigrationPlan(databasePlan, {
-        pause: pauseTimers,
-        backup: async () => {
-          evidence('backup');
-          script(release, 'db-backup.sh');
-          const backupDir = env.GEOSUB_BACKUP_DIR || '/opt/geosub/backups';
-          const backups = fs.readdirSync(backupDir).filter(x => x.startsWith(`${env.GEOSUB_DB_NAME || 'geosub_app'}_`) && x.endsWith('.dump')).sort();
-          if (!backups.length) throw Error('No verified backup');
-          attempt.backup = path.join(backupDir, backups.at(-1));
-          run('sha256sum', ['-c', attempt.backup + '.sha256']);
-        },
-        migrate: async () => {
-          evidence('migrate');
-          script(release, 'db-apply-sql.sh', ['schema']);
-          user(release, 'node', ['scripts/prepare-prisma-baseline.cjs']);
-          user(release, 'npx', ['prisma', 'migrate', 'deploy']);
-        },
-        skipped: reason => { evidence('migration_skipped', 'running', reason); console.log(`Database migration skipped: ${reason}`); }
-      });
-      if (!databasePlan.required && !fs.existsSync(path.join(root, 'collector-state.json'))) await pauseTimers(['geosub-collector-jobs.timer']);
-      waitForCollectorBatch();
-      script(release, 'db-smoke-check.sh');
-      user(release, 'npm', ['run', 'sync:logos']);
-      evidence('candidate_start');
+      if (split?.prepare) {
+        attempt.proof = buildProof(ctx, id, release);
+        evidence('prepared', 'succeeded');
+        console.log('Prepared web attempt ' + id + ' for ' + commit + '. Traffic unchanged.');
+      } else {
+        if (split?.ref) {
+          const window = writerWindow();
+          try {
+            window.precheck();
+          } catch (error) {
+            if (error.code === 'WINDOW_SHORT') attempt.untouchedWindowRefusal = true;
+            throw error;
+          }
+          // Burn the reference under rolling.lock before the first side effect.
+          consumePrepared(root, split.ref, id);
+          await vacatePreparedSlot(release);
+          release.assets = retainAssets(path.join(release.app, '.next/static'), assets);
+          run('chown', ['-R', 'geosub:geosub', path.join(release.app, '.next/cache')]);
+          // A manager reload can redraw NEXT. Keep the earlier bound as well.
+          pauseWriters(window);
+        } else if (controlled) pauseWriters();
+        evidence('content_fence');
+        contentGate(old, ['upgrade']);
+        contentGate(old, ['verify-closed', '--production']);
+        await executeMigrationPlan(databasePlan, {
+          pause: pauseTimers,
+          backup: async () => {
+            evidence('backup');
+            script(release, 'db-backup.sh');
+            const backupDir = env.GEOSUB_BACKUP_DIR || '/opt/geosub/backups';
+            const backups = fs.readdirSync(backupDir).filter(x => x.startsWith(`${env.GEOSUB_DB_NAME || 'geosub_app'}_`) && x.endsWith('.dump')).sort();
+            if (!backups.length) throw Error('No verified backup');
+            attempt.backup = path.join(backupDir, backups.at(-1));
+            run('sha256sum', ['-c', attempt.backup + '.sha256']);
+          },
+          migrate: async () => {
+            evidence('migrate');
+            script(release, 'db-apply-sql.sh', ['schema']);
+            user(release, 'node', ['scripts/prepare-prisma-baseline.cjs']);
+            user(release, 'npx', ['prisma', 'migrate', 'deploy']);
+          },
+          skipped: reason => { evidence('migration_skipped', 'running', reason); console.log(`Database migration skipped: ${reason}`); }
+        });
+        if (!databasePlan.required && !fs.existsSync(path.join(root, 'collector-state.json'))) await pauseTimers(['geosub-collector-jobs.timer']);
+        waitForCollectorBatch();
+        script(release, 'db-smoke-check.sh');
+        user(release, 'npm', ['run', 'sync:logos']);
+        evidence('candidate_start');
+      }
     } else {
       const opt = Object.fromEntries(Array.from({
         length: args.length / 2
@@ -653,54 +771,75 @@ try {
       attempt.backup = prior.backup;
       identity(attempt.target);
       validateTaskUnits(attempt.target);
+      if (controlled) pauseWriters();
       waitForCollectorBatch();
       evidence('content_fence');
       rollbackFence(old, attempt.target);
     }
-    await switchWithPrices(old, attempt.target, false, (receipt, verifyLease, confirmTarget) => {
-      collectorAdmission?.assertHeld();
-      attempt.priceCheck = receipt;
-      evidence('switch');
-      return proxySwitch(attempt.target, verifyLease, confirmTarget, () => {
+    if (!split?.prepare) {
+      verifyWriters(true);
+      await switchWithPrices(old, attempt.target, false, (receipt, verifyLease, confirmTarget) => {
         collectorAdmission?.assertHeld();
-        switched = true;
+        verifyWriters(true);
+        attempt.priceCheck = receipt;
+        evidence('switch');
+        return proxySwitch(attempt.target, verifyLease, confirmTarget, () => {
+          collectorAdmission?.assertHeld();
+          switched = true;
+        });
       });
-    });
-    await proxyHealth(attempt.target);
-    point(attempt.target.dir);
-    taskUnits(attempt.target);
-    restoreTimers();
-    collectorAdmission?.assertHeld();
-    evidence('post_deploy');
-    run('bash', [path.join(here, 'post-deploy-check.sh')], {
-      env: envFor(attempt.target)
-    });
-    state = {
-      active: attempt.target,
-      previous: old
-    };
-    collectorAdmission?.assertHeld();
-    // A previously occupied build slot was already disabled before build.
-    // Only the original third (adopted) slot can still require cleanup.
-    const previous = beforeState.previous;
-    if (previous && ![old.id, attempt.target.id].includes(previous.id) && previous.port !== attempt.target.port) {
-      if (previous.unit === old.unit || previous.port === old.port) throw Error('Cannot retire retained slot');
-      attempt.beforeCleanup = await confirmOffTraffic(attempt.target, previous);
-      run('systemctl', ['disable', '--now', previous.unit]);
+      await proxyHealth(attempt.target);
+      point(attempt.target.dir);
+      taskUnits(attempt.target);
+      verifyWriters(true);
+      if (schedule) schedule.restore();
+      else restoreTimers();
+      collectorAdmission?.assertHeld();
+      evidence('post_deploy');
+      run('bash', [path.join(here, 'post-deploy-check.sh')], {
+        env: envFor(attempt.target),
+        ...(schedule ? { timeout: schedule.gateBudget() } : {})
+      });
+      state = {
+        active: attempt.target,
+        previous: old
+      };
+      collectorAdmission?.assertHeld();
+      // A previously occupied build slot was already disabled before build.
+      // Only the original third (adopted) slot can still require cleanup.
+      const previous = beforeState.previous;
+      if (previous && ![old.id, attempt.target.id].includes(previous.id) && previous.port !== attempt.target.port) {
+        if (previous.unit === old.unit || previous.port === old.port) throw Error('Cannot retire retained slot');
+        attempt.beforeCleanup = await confirmOffTraffic(attempt.target, previous);
+        run('systemctl', ['disable', '--now', previous.unit]);
+      }
+      verifyWriters(false);
+      collectorAdmission?.assertHeld();
+      record(attempt.target);
+      verifyWriters(false);
+      evidence('complete', 'succeeded');
+      if (schedule) fs.unlinkSync(holdFile);
+      console.log(`Release ${attempt.target.version} ${operation} verified; previous build retained.`);
     }
-    record(attempt.target);
-    evidence('complete', 'succeeded');
-    console.log(`Release ${attempt.target.version} ${operation} verified; previous build retained.`);
   }
 } catch (error) {
   console.error(error.message);
   if (attempt) {
     let recovered = !drain.blocked;
     try {
+      // Re-close even partially restored timers before any automatic
+      // reverse switch. An uncertain queue or clock forbids that switch.
+      if (schedule) {
+        attempt.manualHold = true;
+        schedule.stop();
+        verifyWriters(true);
+        collectorAdmission?.assertHeld();
+      }
       if (switched && recovered) {
         rollbackFence(attempt.target, old);
         await switchWithPrices(attempt.target, old, true, (receipt, verifyLease, confirmTarget) => {
           collectorAdmission?.assertHeld();
+          verifyWriters(true);
           attempt.recoveryPriceCheck = receipt;
           evidence('recovery_switch');
           return proxySwitch(old, verifyLease, confirmTarget, () => collectorAdmission?.assertHeld());
@@ -708,6 +847,7 @@ try {
         await proxyHealth(old);
         point(old.dir);
         taskUnits(old);
+        verifyWriters(true);
         state = beforeState;
         record(old);
       }
@@ -717,14 +857,19 @@ try {
       attempt.recoveryFailure = attempt.step;
     }
     try {
-      if (paused || switched) restoreTimers();
-      if (recovered && attempt.target && attempt.target.id !== old.id && operation === 'upgrade' && fs.existsSync('/etc/systemd/system/' + attempt.target.unit)) {
+      if (!schedule && (paused || switched)) restoreTimers();
+      if (recovered && attempt.operation !== 'prepare' && attempt.target && attempt.target.id !== old.id && operation === 'upgrade' && fs.existsSync('/etc/systemd/system/' + attempt.target.unit)) {
         attempt.beforeCandidateStop = await confirmOffTraffic(old, attempt.target);
         run('systemctl', ['disable', '--now', attempt.target.unit]);
       }
     } catch (cleanup) {
       recovered = false;
       console.error(`Recovery cleanup requires attention: ${cleanup.message}`);
+    }
+    if (schedule) {
+      attempt.routeRecovery = !switched ? 'not-switched' : recovered ? 'verified' : 'incomplete';
+      recovered = false; // scheduling stays closed, even when the old route was restored
+      console.error('Scheduled writes require manual review; keep external writers blocked');
     }
     evidence(attempt.step, 'failed', `${error.message}; recovery=${recovered ? 'verified' : 'incomplete'}`);
   }

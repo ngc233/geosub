@@ -57,13 +57,20 @@ def validate_request(req, action='start'):
     root = req['releaseRoot']
     if not re.fullmatch(r'/[A-Za-z0-9_./-]+', root) or '..' in root.split('/') or root.endswith('/'):
         raise ValueError('Invalid release root')
-    if req['kind'] not in ('web-upgrade', 'collector-upgrade', 'web-rollback', 'collector-rollback', 'web-finalize'):
+    if req['kind'] not in ('web-upgrade', 'web-prepare', 'web-activate', 'collector-upgrade', 'web-rollback', 'collector-rollback', 'web-finalize'):
         raise ValueError('Unknown release operation')
-    if (req['kind'].endswith('rollback') or req['kind'] == 'web-finalize') and not re.fullmatch(r'\d{8}T\d{6}Z(?:-\d{3})?', req.get('attempt', '')):
-        raise ValueError('Rollback requires an exact native attempt ID')
-    needs_candidate = req['kind'] in ('collector-upgrade', 'web-finalize') or (req['kind'] == 'web-upgrade' and action == 'start')
+    if (req['kind'].endswith('rollback') or req['kind'] in ('web-finalize', 'web-activate')) and not re.fullmatch(r'\d{8}T\d{6}Z(?:-\d{3})?', req.get('attempt') or ''):
+        raise ValueError('An exact native attempt ID is required')
+    needs_candidate = req['kind'] in ('collector-upgrade', 'web-finalize', 'web-prepare', 'web-activate') or (req['kind'] == 'web-upgrade' and action == 'start')
     if needs_candidate and not re.fullmatch(r'[a-f0-9]{40}', req.get('candidateCommit') or ''):
         raise ValueError('Upgrade/finalize requires a full candidate commit (--candidate-commit)')
+
+    if req['kind'] in ('web-prepare', 'web-activate') and req['controllerCommit'] != req['candidateCommit']:
+        raise ValueError('Prepared releases require matching controller and candidate commits')
+    if action == 'start' and req['kind'] == 'web-prepare' and req.get('attempt') is not None:
+        raise ValueError('web-prepare always builds a new candidate')
+    if req['kind'] == 'web-activate' and not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[0-9]{3}', req.get('attempt') or ''):
+        raise ValueError('web-activate requires a full preparation ID')
 
 
 class CIError(RuntimeError):
@@ -236,8 +243,13 @@ sys.exit(0 if code==0 else 1)
 
 def release_argv(req):
     controller = req['releaseRoot'] + '/controllers/' + req['controllerCommit']
-    if req['kind'] == 'web-upgrade':
-        return ['/bin/bash', controller + '/upgrade.sh', '--commit', req['candidateCommit']]
+    if req['kind'] in ('web-upgrade', 'web-prepare', 'web-activate'):
+        argv = ['/bin/bash', controller + '/upgrade.sh', '--commit', req['candidateCommit']]
+        if req['kind'] == 'web-prepare':
+            return argv + ['--prepare-only']
+        if req['kind'] == 'web-activate':
+            return argv + ['--activate-prepared', req['attempt']]
+        return argv
     if req['kind'] == 'collector-upgrade':
         return ['/bin/bash', controller + '/collector-release.sh', 'upgrade', '--commit', req['candidateCommit']]
     if req['kind'] == 'web-finalize':
@@ -416,7 +428,7 @@ def main():
         if name == 'start':
             p.add_argument('--host', required=True)
             p.add_argument('--controller-commit', required=True)
-            p.add_argument('--kind', choices=['web-upgrade', 'collector-upgrade', 'web-rollback', 'collector-rollback', 'web-finalize'], required=True)
+            p.add_argument('--kind', choices=['web-upgrade', 'web-prepare', 'web-activate', 'collector-upgrade', 'web-rollback', 'collector-rollback', 'web-finalize'], required=True)
             p.add_argument('--candidate-commit', help='Full 40-character candidate SHA; required for upgrades and finalize')
             p.add_argument('--attempt')
             p.add_argument('--release-root', default='/opt/geosub/releases')
@@ -443,11 +455,17 @@ def main():
                'kind': args.kind, 'candidateCommit': args.candidate_commit, 'attempt': args.attempt,
                'releaseRoot': args.release_root, 'createdAt': utc()}
         validate_request(req)
-        if args.kind in ('web-upgrade', 'collector-upgrade'):
+        if args.kind == 'web-upgrade' and args.attempt is not None:
+            print('web-upgrade builds from scratch and ignores --attempt. Use web-activate for a prepared build.', file=sys.stderr)
+        if args.kind in ('web-prepare', 'web-activate') and (args.allow_unverified_ci or args.approval_id):
+            raise ValueError('Prepared releases require verified CI')
+        if args.kind in ('web-upgrade', 'collector-upgrade', 'web-prepare', 'web-activate'):
             try:
                 req['ciCheck'] = check_ci(args.candidate_commit, args.allow_unverified_ci, args.approval_id)
             except CIError as error:
                 raise CIError('CI rejected for candidate ' + args.candidate_commit + ': ' + str(error)) from None
+            if args.kind in ('web-prepare', 'web-activate') and req['ciCheck'].get('mainCommit') != args.candidate_commit:
+                raise CIError('Prepared release no longer matches main')
             label = 'WARNING: UNVERIFIED CI EXCEPTION' if req['ciCheck']['overrideUsed'] else 'CI verified'
             print(label + ': ' + json.dumps(req['ciCheck']), file=sys.stderr)
         elif args.allow_unverified_ci or args.approval_id:
