@@ -163,8 +163,17 @@ test("share failures stay inside the dialog and allow retry without losing the p
   for (const stage of ["preview", "export", "encode"]) {
     await page.evaluate(stage => { window.failCanvas = stage; }, stage);
     if (stage === "preview") await trigger.click();
-    else await download.click();
-    await expect(retry).toBeVisible();
+    else {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await download.click();
+    }
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    expect(await retry.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
     await expect(download).toBeDisabled();
     await expect(dialog.locator("[data-share-image]:disabled")).toHaveCount(3);
     await expect(dialog.locator('[data-track-event="copy_share_link"]')).toBeEnabled();

@@ -63,6 +63,7 @@ export default function SharePriceModal({
 }: SharePriceModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -200,6 +201,14 @@ export default function SharePriceModal({
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [open, card, theme, images, request]);
+
+  useLayoutEffect(() => {
+    const retry = retryRef.current;
+    if (!open || !retry) return;
+    // Export can fail while the preview is scrolled behind the sticky header.
+    retry.focus({ preventScroll: true });
+    retry.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [open, images]);
 
   const handleCopyLink = async () => {
     try {
@@ -347,7 +356,7 @@ export default function SharePriceModal({
                   aria-label={[card.brand, planDisplayName, ...card.title, card.subtitle,
                     ...card.points.map(r => r.country + " " + formatUsd(r.priceUsd)), card.footer].join(" · ")} />
               ) : (
-                <button type="button" data-gs-ui="button" onClick={() => setAttempt(value => value + 1)}>{labels.failed}</button>
+                <button ref={retryRef} type="button" data-gs-ui="button" onClick={() => setAttempt(value => value + 1)}>{labels.failed}</button>
               )}
             </div>
             <div className="p-3">
