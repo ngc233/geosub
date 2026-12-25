@@ -77,7 +77,9 @@ export default function SharePriceModal({
     plan.freshness?.pageUpdatedAt || product.updatedAt) : null, [warm, plan, planDisplayName, locale, product.updatedAt]);
   const request = useMemo(() => ({ card, slug: product.slug, theme, attempt } as const), [card, product.slug, theme, attempt]);
   const [artwork, setArtwork] = useState<{ key: typeof request; images: CardArtwork | null }>();
-  const images = artwork?.key === request ? artwork.images : undefined;
+  // A late image load must not clear a canvas failure for this attempt.
+  const [failedRequest, setFailedRequest] = useState<typeof request>();
+  const images = failedRequest === request ? null : artwork?.key === request ? artwork.images : undefined;
   const [manualChannel, setManualChannel] = useState<ImageChannel | null>(null);
   const sharing = useRef(false);
   const closeDialog = () => {
@@ -187,13 +189,17 @@ export default function SharePriceModal({
       const width = Math.round(canvas.clientWidth * window.devicePixelRatio);
       if (!width || width === lastWidth) return;
       lastWidth = width;
-      drawPriceCard(canvas, card, theme, images ?? undefined, width);
+      try {
+        drawPriceCard(canvas, card, theme, images ?? undefined, width);
+      } catch {
+        setFailedRequest(request);
+      }
     };
     paint();
     const observer = new ResizeObserver(paint);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [open, card, theme, images]);
+  }, [open, card, theme, images, request]);
 
   const handleCopyLink = async () => {
     try {
@@ -211,14 +217,25 @@ export default function SharePriceModal({
     const preview = canvasRef.current;
     if (!card || !images || !preview) return;
     const canvas = preview.width === priceCardExportWidth ? preview : document.createElement("canvas");
-    if (canvas !== preview) drawPriceCard(canvas, card, theme, images);
-    return canvas;
+    try {
+      if (canvas !== preview) drawPriceCard(canvas, card, theme, images);
+      return canvas;
+    } catch {
+      setFailedRequest(request);
+    }
   };
 
   const handleDownload = () => {
     const canvas = exportCanvas();
     if (!canvas) return;
-    const png = canvas.toDataURL("image/png");
+    let png: string;
+    try {
+      png = canvas.toDataURL("image/png");
+      if (png === "data:,") throw new Error("PNG unavailable");
+    } catch {
+      setFailedRequest(request);
+      return;
+    }
     const link = document.createElement('a');
     link.download = filename;
     link.href = png;
@@ -314,7 +331,7 @@ export default function SharePriceModal({
           onClick={event => { if (event.target === event.currentTarget) closeDialog(); }}
         >
           <div>
-            <div className="flex items-center justify-between gap-2 ps-4 pe-2 py-1">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[var(--gs-surface)] ps-4 pe-2 py-1">
               <div aria-live="polite">
                 {manualChannel ? <p className="text-sm">{imageChannels[locale][manualChannel][1]}</p>
                   : <strong>{text.dialogLabel}</strong>}

@@ -135,6 +135,74 @@ test("image channels use the system share sheet or give local instructions", asy
   await expect(dialog.getByText(/下载图片/)).toHaveCount(0);
 });
 
+test("share failures stay inside the dialog and allow retry without losing the plan", async ({ page }) => {
+  const errors = [];
+  const downloads = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("download", download => downloads.push(download.suggestedFilename()));
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...args) {
+      if (args[0] === "2d" && (
+        (window.failCanvas === "preview" && this.closest("[data-share-price-card]")) ||
+        (window.failCanvas === "export" && !this.isConnected && this.width === 2160)
+      )) return null;
+      return getContext.apply(this, args);
+    };
+    const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (window.failCanvas === "encode" && this.width === 2160) return "data:,";
+      return toDataURL.apply(this, args);
+    };
+  });
+  await page.goto(`/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`);
+  const trigger = page.locator("[data-share-price-trigger]");
+  const dialog = page.getByRole("dialog", { name: "分享价格图" });
+  const retry = dialog.getByRole("button", { name: /图片生成失败/ });
+  const download = dialog.locator('[data-track-event="download_share_image"]');
+  for (const stage of ["preview", "export", "encode"]) {
+    await page.evaluate(stage => { window.failCanvas = stage; }, stage);
+    if (stage === "preview") await trigger.click();
+    else await download.click();
+    await expect(retry).toBeVisible();
+    await expect(download).toBeDisabled();
+    await expect(dialog.locator("[data-share-image]:disabled")).toHaveCount(3);
+    await expect(dialog.locator('[data-track-event="copy_share_link"]')).toBeEnabled();
+    await page.evaluate(() => { window.failCanvas = null; });
+    await retry.click();
+    await expect(download).toBeEnabled();
+  }
+  expect(downloads).toHaveLength(0);
+  const event = page.waitForEvent("download");
+  await download.click();
+  const file = await readFile(await (await event).path());
+  expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([2160, 2700]);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test("manual image sharing instructions remain in view on short screens", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  await page.goto(`/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`);
+  const dialog = page.getByRole("dialog", { name: "分享价格图" });
+  for (const [width, height] of [[844, 390], [320, 568], [390, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator("[data-share-price-trigger]").click();
+    await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    for (const name of ["微信", "小红书", "抖音"]) {
+      await dialog.getByRole("button", { name: `分享到 ${name}` }).click();
+      const instructions = dialog.getByText(/下载图片/);
+      await expect(instructions).toContainText(name);
+      await expect(instructions).toBeInViewport({ ratio: 1 });
+    }
+    const close = dialog.getByRole("button", { name: "关闭弹窗" });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await close.click();
+    await expect(dialog).toBeHidden();
+  }
+});
+
 test.describe("price share", () => {
   // At this density the preview reaches the export cap, allowing an exact byte comparison.
   test.use({ viewport: { width: 1280, height: 960 }, deviceScaleFactor: 5, colorScheme: "light" });

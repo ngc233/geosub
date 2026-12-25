@@ -46,7 +46,9 @@ export function drawPriceCard(canvas: HTMLCanvasElement, card: PriceCard, theme:
   const scale = Math.min(pixelWidth, priceCardExportWidth) / width;
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  const ctx = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Price card canvas unavailable");
+  const ctx = context;
   ctx.scale(scale, scale);
   const ink = theme === "dark" ? dark : colors;
   const muted = theme === "dark" ? dark["text-muted"] : colors.textMuted;
