@@ -5,12 +5,12 @@ import "../app/public-components.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share, X } from 'lucide-react';
-import { siFacebook, siReddit, siTelegram, siX } from 'simple-icons';
+import { siFacebook, siReddit, siTelegram, siTiktok, siWechat, siX, siXiaohongshu } from 'simple-icons';
 
 import { formatUsd, type PlanStats, type ProductPlan } from '../lib/public-pricing-model';
 import { getPlanDisplayName } from '../lib/pricing-labels';
 import type { SiteLocale } from '../lib/site-locale';
-import { getSharePriceCopy } from './SharePriceCopy';
+import { getSharePriceCopy, imageChannels, type ImageChannel } from './SharePriceCopy';
 import PublicIcon from "./PublicIcon";
 import { cardLabels, priceCard } from './share-price-card';
 import { drawPriceCard, loadCardArtwork, priceCardExportWidth, type CardArtwork, type CardTheme } from './draw-price-card';
@@ -32,11 +32,18 @@ type SharePriceModalProps = {
 
 function SocialBrandIcon({ icon }: { icon: { path: string } }) {
   return (
-    <svg aria-hidden="true" className="size-5" fill="currentColor" viewBox="0 0 24 24">
+    <svg aria-hidden="true" className={icon === siXiaohongshu ? "size-7" : "size-5"} fill="currentColor" viewBox="0 0 24 24">
       <path d={icon.path} />
     </svg>
   );
 }
+
+const imageActions = [
+  ["wechat", siWechat],
+  ["xiaohongshu", siXiaohongshu],
+  // The icon set indexes the shared musical-note mark under TikTok.
+  ["douyin", siTiktok],
+] as const;
 
 const darkScheme = "(prefers-color-scheme: dark)";
 const prefersDark = () => window.matchMedia(darkScheme).matches;
@@ -71,7 +78,12 @@ export default function SharePriceModal({
   const request = useMemo(() => ({ card, slug: product.slug, theme, attempt } as const), [card, product.slug, theme, attempt]);
   const [artwork, setArtwork] = useState<{ key: typeof request; images: CardArtwork | null }>();
   const images = artwork?.key === request ? artwork.images : undefined;
-  const closeDialog = () => setOpen(false);
+  const [manualChannel, setManualChannel] = useState<ImageChannel | null>(null);
+  const sharing = useRef(false);
+  const closeDialog = () => {
+    setOpen(false);
+    setManualChannel(null);
+  };
   const prepare = () => setWarm(true);
   const openDialog = () => {
     prepare();
@@ -194,16 +206,56 @@ export default function SharePriceModal({
     }
   };
 
-  const handleDownload = () => {
+  const filename = `${product.slug}-${plan.slug}-price-card.png`;
+  const exportCanvas = () => {
     const preview = canvasRef.current;
     if (!card || !images || !preview) return;
     const canvas = preview.width === priceCardExportWidth ? preview : document.createElement("canvas");
     if (canvas !== preview) drawPriceCard(canvas, card, theme, images);
+    return canvas;
+  };
+
+  const handleDownload = () => {
+    const canvas = exportCanvas();
+    if (!canvas) return;
     const png = canvas.toDataURL("image/png");
     const link = document.createElement('a');
-    link.download = `${product.slug}-${plan.slug}-price-card.png`;
+    link.download = filename;
     link.href = png;
     link.click();
+  };
+
+  const shareImage = async (channel: ImageChannel) => {
+    const dialog = dialogRef.current;
+    if (!dialog || sharing.current) return;
+    if (!navigator.share || !navigator.canShare) {
+      setManualChannel(channel);
+      return;
+    }
+    sharing.current = true;
+    setManualChannel(null);
+    try {
+      const canvas = exportCanvas();
+      if (!canvas) return;
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
+      if (!dialog.open || dialogRef.current !== dialog) return;
+      if (!blob) {
+        setManualChannel(channel);
+        return;
+      }
+      const files = [new File([blob], filename, { type: blob.type })];
+      if (!navigator.canShare({ files })) {
+        setManualChannel(channel);
+        return;
+      }
+      // The user chooses the receiving app in the OS sheet. No upload or automatic post.
+      await navigator.share({ files });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (dialog.open && dialogRef.current === dialog) setManualChannel(channel);
+    } finally {
+      sharing.current = false;
+    }
   };
 
   const handleSocialShare = (platform: 'x' | 'facebook' | 'telegram' | 'reddit') => {
@@ -263,7 +315,10 @@ export default function SharePriceModal({
         >
           <div>
             <div className="flex items-center justify-between gap-2 ps-4 pe-2 py-1">
-              <strong>{text.dialogLabel}</strong>
+              <div aria-live="polite">
+                {manualChannel ? <p className="text-sm">{imageChannels[locale][manualChannel][1]}</p>
+                  : <strong>{text.dialogLabel}</strong>}
+              </div>
               <button ref={closeButtonRef} type="button" data-gs-ui="icon-button"
                 aria-label={text.close} onClick={closeDialog}>
                 <X aria-hidden="true" className="size-5" strokeWidth={1.8} />
@@ -307,58 +362,73 @@ export default function SharePriceModal({
                 </button>
               </div>
 
-              <div className="mt-2 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('x')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to X"
-                  data-track-button={`${product.slug}:${plan.slug}:x`}
-                  data-track-placement="share_modal"
-                  data-gs-ui="icon-button"
-                  aria-label={text.shareTo('X')}
-                >
-                  <SocialBrandIcon icon={siX} />
-                </button>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+                <div className="flex gap-1">
+                  {imageActions.map(([channel, icon]) => {
+                    const label = text.shareTo(imageChannels[locale][channel][0]);
+                    return (
+                      <button key={channel} type="button" data-gs-ui="icon-button"
+                        data-share-image={channel} aria-label={label} title={label}
+                        disabled={!images} className="disabled:opacity-60"
+                        onClick={() => shareImage(channel)}>
+                        <SocialBrandIcon icon={icon} />
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('x')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to X"
+                    data-track-button={`${product.slug}:${plan.slug}:x`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('X')}
+                  >
+                    <SocialBrandIcon icon={siX} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('facebook')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to Facebook"
-                  data-track-button={`${product.slug}:${plan.slug}:facebook`}
-                  data-track-placement="share_modal"
-                  data-gs-ui="icon-button"
-                  aria-label={text.shareTo('Facebook')}
-                >
-                  <SocialBrandIcon icon={siFacebook} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('facebook')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to Facebook"
+                    data-track-button={`${product.slug}:${plan.slug}:facebook`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('Facebook')}
+                  >
+                    <SocialBrandIcon icon={siFacebook} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('telegram')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to Telegram"
-                  data-track-button={`${product.slug}:${plan.slug}:telegram`}
-                  data-track-placement="share_modal"
-                  data-gs-ui="icon-button"
-                  aria-label={text.shareTo('Telegram')}
-                >
-                  <SocialBrandIcon icon={siTelegram} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('telegram')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to Telegram"
+                    data-track-button={`${product.slug}:${plan.slug}:telegram`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('Telegram')}
+                  >
+                    <SocialBrandIcon icon={siTelegram} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('reddit')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to Reddit"
-                  data-track-button={`${product.slug}:${plan.slug}:reddit`}
-                  data-track-placement="share_modal"
-                  data-gs-ui="icon-button"
-                  aria-label={text.shareTo('Reddit')}
-                >
-                  <SocialBrandIcon icon={siReddit} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('reddit')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to Reddit"
+                    data-track-button={`${product.slug}:${plan.slug}:reddit`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('Reddit')}
+                  >
+                    <SocialBrandIcon icon={siReddit} />
+                  </button>
+                </div>
               </div>
             </div>
           </div>

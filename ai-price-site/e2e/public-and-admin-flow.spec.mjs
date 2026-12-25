@@ -76,6 +76,7 @@ test("share card paints prices before artwork and exports a complete PNG on mobi
       return pixels.some((value, i) => i % 4 === 0 && value < 100 && pixels[i + 3] === 255);
     })).toBe(true);
     await expect(download).toBeDisabled();
+    await expect(dialog.locator("[data-share-image]:disabled")).toHaveCount(3);
   } finally {
     release();
   }
@@ -88,6 +89,50 @@ test("share card paints prices before artwork and exports a complete PNG on mobi
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 2700]);
   await page.mouse.click(5, 5);
   await expect(dialog).toBeHidden();
+});
+
+test("image channels use the system share sheet or give local instructions", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    window.sharedImages = [];
+    Object.defineProperties(navigator, {
+      canShare: { configurable: true, value: data => data.files?.[0]?.type === "image/png" },
+      share: { configurable: true, value: async ({ files }) => {
+        const [file] = files;
+        const image = await createImageBitmap(file);
+        window.sharedImages.push([file.name, file.type, image.width, image.height]);
+        image.close();
+      } },
+    });
+  });
+  await page.goto(`/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`);
+  const trigger = page.locator("[data-share-price-trigger]");
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "分享价格图" });
+  const targets = dialog.locator("[data-share-image]");
+  await expect(targets).toHaveCount(3);
+  await expect(dialog.locator('[data-track-event="share_to_social"]')).toHaveCount(4);
+  const names = ["微信", "小红书", "抖音"];
+  for (const [index, name] of names.entries()) {
+    const button = targets.nth(index);
+    await expect(button).toHaveAccessibleName(`分享到 ${name}`);
+    await button.click();
+    await expect.poll(() => page.evaluate(() => window.sharedImages.length)).toBe(index + 1);
+  }
+  const images = await page.evaluate(() => window.sharedImages);
+  for (const image of images) {
+    expect(image).toEqual([`${fixture.productSlug}-${fixture.planSlug}-price-card.png`, "image/png", 2160, 2700]);
+  }
+  await page.evaluate(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
+  for (const [index, name] of names.entries()) {
+    await targets.nth(index).click();
+    await expect(dialog.getByText(/下载图片/)).toContainText(name);
+    await expect(dialog.locator('[data-track-event="download_share_image"]')).toBeEnabled();
+  }
+  expect(await page.evaluate(() => window.sharedImages.length)).toBe(3);
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await expect(dialog.getByText(/下载图片/)).toHaveCount(0);
 });
 
 test.describe("price share", () => {
