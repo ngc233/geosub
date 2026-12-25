@@ -95,12 +95,23 @@ test("image channels use the system share sheet or give local instructions", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     window.sharedImages = [];
+    window.supported = false;
+    window.exportCounts = { getContext: 0, toDataURL: 0, toBlob: 0 };
+    for (const method of ["getContext", "toDataURL", "toBlob"]) {
+      const original = HTMLCanvasElement.prototype[method];
+      HTMLCanvasElement.prototype[method] = function (...args) {
+        if (this.width === 2160) window.exportCounts[method]++;
+        return original.apply(this, args);
+      };
+    }
     Object.defineProperties(navigator, {
-      canShare: { configurable: true, value: data => data.files?.[0]?.type === "image/png" },
+      canShare: { configurable: true, value: data => window.supported && data.files?.[0]?.type === "image/png" },
       share: { configurable: true, value: async ({ files }) => {
         const [file] = files;
+        window.firstFile ??= file;
+        const active = navigator.userActivation.isActive;
         const image = await createImageBitmap(file);
-        window.sharedImages.push([file.name, file.type, image.width, image.height]);
+        window.sharedImages.push([file.name, file.type, image.width, image.height, active, file === window.firstFile]);
         image.close();
       } },
     });
@@ -113,6 +124,12 @@ test("image channels use the system share sheet or give local instructions", asy
   await expect(targets).toHaveCount(3);
   await expect(dialog.locator('[data-track-event="share_to_social"]')).toHaveCount(4);
   const names = ["微信", "小红书", "抖音"];
+  await expect(targets.first()).toBeEnabled();
+  // Unsupported channels must work even on a cold cache without drawing or encoding.
+  await targets.evaluateAll(buttons => buttons.forEach(button => button.click()));
+  await expect(dialog.getByText(/下载图片/)).toContainText("抖音");
+  expect(await page.evaluate(() => window.exportCounts)).toEqual({ getContext: 0, toDataURL: 0, toBlob: 0 });
+  await page.evaluate(() => { window.supported = true; });
   for (const [index, name] of names.entries()) {
     const button = targets.nth(index);
     await expect(button).toHaveAccessibleName(`分享到 ${name}`);
@@ -121,9 +138,19 @@ test("image channels use the system share sheet or give local instructions", asy
   }
   const images = await page.evaluate(() => window.sharedImages);
   for (const image of images) {
-    expect(image).toEqual([`${fixture.productSlug}-${fixture.planSlug}-price-card.png`, "image/png", 2160, 2700]);
+    expect(image).toEqual([`${fixture.productSlug}-${fixture.planSlug}-price-card.png`, "image/png", 2160, 2700, true, true]);
   }
-  await page.evaluate(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
+  expect(await page.evaluate(() => window.exportCounts)).toMatchObject({ toDataURL: 1, toBlob: 0 });
+  // A slow rejection from WeChat cannot overwrite a newer selection.
+  await page.evaluate(() => Object.defineProperty(navigator, "share", {
+    value: () => new Promise((_, reject) => { window.rejectShare = reject; }),
+  }));
+  await targets.first().click();
+  await page.evaluate(() => { window.supported = false; });
+  await targets.nth(1).click();
+  await expect(dialog.getByText(/下载图片/)).toContainText("小红书");
+  await page.evaluate(() => window.rejectShare(new Error("late rejection")));
+  await expect(dialog.getByText(/下载图片/)).toContainText("小红书");
   for (const [index, name] of names.entries()) {
     await targets.nth(index).click();
     await expect(dialog.getByText(/下载图片/)).toContainText(name);
@@ -151,7 +178,7 @@ test("share failures stay inside the dialog and allow retry without losing the p
     };
     const toDataURL = HTMLCanvasElement.prototype.toDataURL;
     HTMLCanvasElement.prototype.toDataURL = function (...args) {
-      if (window.failCanvas === "encode" && this.width === 2160) return "data:,";
+      if (["encode", "share"].includes(window.failCanvas) && this.width === 2160) return "data:,";
       return toDataURL.apply(this, args);
     };
   });
@@ -160,15 +187,21 @@ test("share failures stay inside the dialog and allow retry without losing the p
   const dialog = page.getByRole("dialog", { name: "分享价格图" });
   const retry = dialog.getByRole("button", { name: /图片生成失败/ });
   const download = dialog.locator('[data-track-event="download_share_image"]');
-  for (const stage of ["preview", "export", "encode"]) {
+  await page.evaluate(() => Object.defineProperties(navigator, {
+    canShare: { value: () => true },
+    share: { value: () => { throw new Error("Empty file reached share"); } },
+  }));
+  for (const stage of ["preview", "export", "encode", "share"]) {
     await page.evaluate(stage => { window.failCanvas = stage; }, stage);
     if (stage === "preview") await trigger.click();
     else {
       await page.setViewportSize({ width: 844, height: 390 });
       await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
-      await download.click();
+      if (stage === "share") await dialog.locator("[data-share-image]").first().click();
+      else await download.click();
     }
     await expect(retry).toBeFocused();
+    await expect(dialog.getByText(/下载图片/)).toHaveCount(0);
     await expect(retry).toBeInViewport({ ratio: 1 });
     expect(await retry.evaluate(el => {
       const box = el.getBoundingClientRect();
@@ -195,6 +228,8 @@ test("manual image sharing instructions remain in view on short screens", async 
   await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined }));
   await page.goto(`/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`);
   const dialog = page.getByRole("dialog", { name: "分享价格图" });
+  const decline = page.getByRole("button", { name: "拒绝统计", exact: true });
+  await page.addLocatorHandler(decline, () => decline.click());
   for (const [width, height] of [[844, 390], [320, 568], [390, 568]]) {
     await page.setViewportSize({ width, height });
     await page.locator("[data-share-price-trigger]").click();

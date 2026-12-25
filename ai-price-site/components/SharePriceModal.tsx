@@ -82,7 +82,13 @@ export default function SharePriceModal({
   const [failedRequest, setFailedRequest] = useState<typeof request>();
   const images = failedRequest === request ? null : artwork?.key === request ? artwork.images : undefined;
   const [manualChannel, setManualChannel] = useState<ImageChannel | null>(null);
-  const sharing = useRef(false);
+  const shareSequence = useRef(0);
+  const cachedPng = useRef<{ png: string; file?: File } | null>(null);
+  useLayoutEffect(() => () => {
+    cachedPng.current = null;
+    shareSequence.current++;
+  }, [request]);
+
   const closeDialog = () => {
     setOpen(false);
     setManualChannel(null);
@@ -93,8 +99,7 @@ export default function SharePriceModal({
     setOpen(true);
   };
 
-  // Start only near the trigger or on user intent. Keep the decoded artwork
-  // across opens, never the full-size canvas or an encoded PNG.
+  // Warm only the artwork. Encode lazily on the first download or supported share.
   useEffect(() => {
     const trigger = triggerRef.current;
     if (warm || !trigger || !("IntersectionObserver" in window)) return;
@@ -222,29 +227,26 @@ export default function SharePriceModal({
   };
 
   const filename = `${product.slug}-${plan.slug}-price-card.png`;
-  const exportCanvas = () => {
+  const exportPng = () => {
+    if (cachedPng.current) return cachedPng.current;
     const preview = canvasRef.current;
-    if (!card || !images || !preview) return;
-    const canvas = preview.width === priceCardExportWidth ? preview : document.createElement("canvas");
     try {
+      if (!card || !images || !preview) throw new Error("Preview unavailable");
+      const canvas = preview.width === priceCardExportWidth ? preview : document.createElement("canvas");
       if (canvas !== preview) drawPriceCard(canvas, card, theme, images);
-      return canvas;
+      const png = canvas.toDataURL("image/png");
+      if (!png.startsWith("data:image/png;base64,") || png.endsWith(",")) throw new Error("PNG unavailable");
+      cachedPng.current = { png };
+      return cachedPng.current;
     } catch {
       setFailedRequest(request);
     }
   };
 
   const handleDownload = () => {
-    const canvas = exportCanvas();
-    if (!canvas) return;
-    let png: string;
-    try {
-      png = canvas.toDataURL("image/png");
-      if (png === "data:,") throw new Error("PNG unavailable");
-    } catch {
-      setFailedRequest(request);
-      return;
-    }
+    const output = exportPng();
+    if (!output) return;
+    const { png } = output;
     const link = document.createElement('a');
     link.download = filename;
     link.href = png;
@@ -253,23 +255,38 @@ export default function SharePriceModal({
 
   const shareImage = async (channel: ImageChannel) => {
     const dialog = dialogRef.current;
-    if (!dialog || sharing.current) return;
-    if (!navigator.share || !navigator.canShare) {
-      setManualChannel(channel);
-      return;
-    }
-    sharing.current = true;
-    setManualChannel(null);
+    if (!dialog) return;
+    const sequence = ++shareSequence.current;
     try {
-      const canvas = exportCanvas();
-      if (!canvas) return;
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
-      if (!dialog.open || dialogRef.current !== dialog) return;
-      if (!blob) {
+      if (!navigator.share || !navigator.canShare?.({
+        files: [new File(["0"], filename, { type: "image/png" })],
+      })) {
         setManualChannel(channel);
         return;
       }
-      const files = [new File([blob], filename, { type: blob.type })];
+    } catch {
+      setManualChannel(channel);
+      return;
+    }
+
+    // Stay in the click gesture through navigator.share, including on the first export.
+    setManualChannel(null);
+    const output = exportPng();
+    if (!output) return;
+    try {
+      if (!output.file) {
+        const bytes = atob(output.png.slice(output.png.indexOf(",") + 1));
+        const data = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
+        output.file = new File([data], filename, { type: "image/png" });
+      }
+    } catch {
+      setFailedRequest(request);
+      return;
+    }
+
+    try {
+      const files = [output.file];
       if (!navigator.canShare({ files })) {
         setManualChannel(channel);
         return;
@@ -277,10 +294,10 @@ export default function SharePriceModal({
       // The user chooses the receiving app in the OS sheet. No upload or automatic post.
       await navigator.share({ files });
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      if (dialog.open && dialogRef.current === dialog) setManualChannel(channel);
-    } finally {
-      sharing.current = false;
+      if (error instanceof Error && error.name === "AbortError") return;
+      if (sequence === shareSequence.current && dialog.open && dialogRef.current === dialog) {
+        setManualChannel(channel);
+      }
     }
   };
 
