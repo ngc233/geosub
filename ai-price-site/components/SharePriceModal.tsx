@@ -2,7 +2,7 @@
 
 import "../app/public-tokens.css";
 import "../app/public-components.css";
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share, X } from 'lucide-react';
 import { siFacebook, siReddit, siTelegram, siX } from 'simple-icons';
@@ -13,7 +13,7 @@ import type { SiteLocale } from '../lib/site-locale';
 import { getSharePriceCopy } from './SharePriceCopy';
 import PublicIcon from "./PublicIcon";
 import { cardLabels, priceCard } from './share-price-card';
-import type { CardTheme } from './draw-price-card';
+import { drawPriceCard, loadCardArtwork, priceCardExportWidth, type CardArtwork, type CardTheme } from './draw-price-card';
 
 export type SharePriceProduct = {
   name: string;
@@ -38,6 +38,15 @@ function SocialBrandIcon({ icon }: { icon: { path: string } }) {
   );
 }
 
+const darkScheme = "(prefers-color-scheme: dark)";
+const prefersDark = () => window.matchMedia(darkScheme).matches;
+const serverDark = () => false;
+function watchScheme(update: () => void) {
+  const media = window.matchMedia(darkScheme);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+
 export default function SharePriceModal({
   product,
   plan,
@@ -45,54 +54,61 @@ export default function SharePriceModal({
   locale = 'zh',
   unifiedTrigger = false,
 }: SharePriceModalProps) {
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const text = getSharePriceCopy(locale, plan.billing);
   const [copyText, setCopyText] = useState(text.copyLink);
-  const [theme, setTheme] = useState<CardTheme>("light");
+  const theme: CardTheme = useSyncExternalStore(watchScheme, prefersDark, serverDark) ? "dark" : "light";
+  const [warm, setWarm] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [preview, setPreview] = useState<{ key: object; png: string }>();
   const labels = cardLabels[locale];
   const planDisplayName = getPlanDisplayName(product.name, plan.name);
-  const request = useMemo(() => {
-    if (!open) return null;
-    const verifiedDate = plan.freshness?.pageUpdatedAt || product.updatedAt;
-    return { card: priceCard(plan, planDisplayName, locale, verifiedDate), theme, attempt };
-  }, [open, plan, product.updatedAt, planDisplayName, locale, theme, attempt]);
-  const png = preview?.key === request ? preview.png : undefined;
-  const closeDialog = () => {
-    setOpen(false);
-    setPreview(undefined);
-  };
+  const card = useMemo(() => warm ? priceCard(plan, planDisplayName, locale,
+    plan.freshness?.pageUpdatedAt || product.updatedAt) : null, [warm, plan, planDisplayName, locale, product.updatedAt]);
+  const request = useMemo(() => ({ card, slug: product.slug, theme, attempt } as const), [card, product.slug, theme, attempt]);
+  const [artwork, setArtwork] = useState<{ key: typeof request; images: CardArtwork | null }>();
+  const images = artwork?.key === request ? artwork.images : undefined;
+  const closeDialog = () => setOpen(false);
+  const prepare = () => setWarm(true);
   const openDialog = () => {
-    setTheme(window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    prepare();
     setOpen(true);
   };
 
+  // Start only near the trigger or on user intent. Keep the decoded artwork
+  // across opens, never the full-size canvas or an encoded PNG.
   useEffect(() => {
-    if (!request) return;
-    let current = true;
-    const { card, theme } = request;
-    import("./draw-price-card")
-      .then(module => card ? module.drawPriceCard(card, product.slug, theme) : "")
-      .then(png => { if (current) setPreview({ key: request, png }); })
-      .catch(() => { if (current) setPreview({ key: request, png: "" }); });
-    return () => { current = false; };
-  }, [request, product.slug]);
+    const trigger = triggerRef.current;
+    if (warm || !trigger || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setWarm(true);
+    }, { rootMargin: "320px" });
+    observer.observe(trigger);
+    return () => observer.disconnect();
+  }, [warm]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
+    if (!request.card) return;
+    let current = true;
+    loadCardArtwork(request.card, request.slug, request.theme).then(
+      images => { if (current) setArtwork({ key: request, images }); },
+      () => { if (current) setArtwork({ key: request, images: null }); },
+    );
+    return () => { current = false; };
+  }, [request]);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
 
     const previouslyFocusedElement = document.activeElement;
     const triggerElement = triggerRef.current;
     const previousBodyOverflow = document.body.style.overflow;
-    const focusFrame = window.requestAnimationFrame(() => {
-      closeButtonRef.current?.focus();
-    });
+    dialog.showModal();
+    closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -139,7 +155,7 @@ export default function SharePriceModal({
     document.body.style.overflow = 'hidden';
 
     return () => {
-      window.cancelAnimationFrame(focusFrame);
+      dialog.close();
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousBodyOverflow;
       if (previouslyFocusedElement instanceof HTMLElement) {
@@ -149,6 +165,23 @@ export default function SharePriceModal({
       }
     };
   }, [open]);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!open || !canvas || !card) return;
+    // Do not block the first frame on image decoding or full-size PNG encoding.
+    let lastWidth = 0;
+    const paint = () => {
+      const width = Math.round(canvas.clientWidth * window.devicePixelRatio);
+      if (!width || width === lastWidth) return;
+      lastWidth = width;
+      drawPriceCard(canvas, card, theme, images ?? undefined, width);
+    };
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [open, card, theme, images]);
 
   const handleCopyLink = async () => {
     try {
@@ -162,7 +195,11 @@ export default function SharePriceModal({
   };
 
   const handleDownload = () => {
-    if (!png) return;
+    const preview = canvasRef.current;
+    if (!card || !images || !preview) return;
+    const canvas = preview.width === priceCardExportWidth ? preview : document.createElement("canvas");
+    if (canvas !== preview) drawPriceCard(canvas, card, theme, images);
+    const png = canvas.toDataURL("image/png");
     const link = document.createElement('a');
     link.download = `${product.slug}-${plan.slug}-price-card.png`;
     link.href = png;
@@ -194,12 +231,12 @@ export default function SharePriceModal({
     <>
       {unifiedTrigger ? <button ref={triggerRef} type="button" data-gs-ui="button" data-share-price-trigger
         data-track-event="open_share_modal" data-track-name="Open price share modal"
-        data-track-button={`${product.slug}:${plan.slug}`} data-track-placement="share_modal" onClick={openDialog}>
+        data-track-button={`${product.slug}:${plan.slug}`} data-track-placement="share_modal" onPointerEnter={prepare} onFocus={prepare} onPointerDown={prepare} onClick={openDialog}>
         <PublicIcon name="Share2" size={16}/><span>{locale === 'zh' ? '分享价格图' : text.button}</span>
       </button> : <button
         ref={triggerRef}
         type="button"
-        onClick={openDialog}
+        onPointerEnter={prepare} onFocus={prepare} onPointerDown={prepare} onClick={openDialog}
         data-track-event="open_share_modal"
         data-track-name="Open price share modal"
         data-track-button={`${product.slug}:${plan.slug}`}
@@ -212,52 +249,41 @@ export default function SharePriceModal({
       </button>}
 
       {open && createPortal(
-        <div
-          className="gs-public-unified fixed inset-0 z-[100] flex items-center justify-center bg-[var(--gs-scrim)] p-3"
-          onClick={closeDialog}
+        <dialog
+          ref={dialogRef}
+          className="gs-public-unified gs-dialog"
+          data-variant="share"
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          lang={locale}
+          role="dialog"
+          aria-modal="true"
+          aria-label={text.dialogLabel}
+          onCancel={event => { event.preventDefault(); closeDialog(); }}
+          onClick={event => { if (event.target === event.currentTarget) closeDialog(); }}
         >
-          {/* Reserve room for the theme and action rows before sizing the 4:5 preview.
-              Keep scrolling available at high zoom or on very short screens. */}
-          <div
-            ref={dialogRef}
-            tabIndex={-1}
-            className="[&_button:focus-visible]:outline-[var(--gs-focus)] w-full max-w-[clamp(320px,calc((96dvh_-_200px)*0.8),460px)] max-h-[96dvh] overflow-y-auto rounded-[var(--gs-radius-panel)] bg-[var(--gs-surface)] text-[var(--gs-text)]"
-            onClick={(event) => event.stopPropagation()}
-            dir={locale === "ar" ? "rtl" : "ltr"}
-            role="dialog"
-            aria-modal="true"
-            aria-label={text.dialogLabel}
-            lang={locale}
-          >
-            <div className="flex items-center gap-2 p-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 ps-4 pe-2 py-1">
+              <strong>{text.dialogLabel}</strong>
               <button ref={closeButtonRef} type="button" data-gs-ui="icon-button"
-                className="order-last ms-auto" aria-label={text.close} onClick={closeDialog}>
+                aria-label={text.close} onClick={closeDialog}>
                 <X aria-hidden="true" className="size-5" strokeWidth={1.8} />
               </button>
-              {(["light", "dark"] as const).map(mode => (
-                <button key={mode} type="button" data-gs-ui="button" aria-pressed={theme === mode}
-                  data-gs-variant={theme === mode ? "primary" : undefined} onClick={() => setTheme(mode)}>
-                  {labels[mode]}
-                </button>
-              ))}
             </div>
-            <div data-share-price-card className="grid aspect-[4/5] place-items-center bg-[var(--gs-page)]" aria-busy={png === undefined}>
-              {png && request?.card ? (
-                // The preview is the exact PNG downloaded below.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={png} width={1080} height={1350} className="block h-auto w-full"
-                  alt={[request.card.brand, planDisplayName, ...request.card.title, request.card.subtitle,
-                    ...request.card.points.map(r => r.country + " " + formatUsd(r.priceUsd)), request.card.footer].join(" · ")} />
-              ) : png === "" ? (
+            <div data-share-price-card className="grid grid-cols-1 aspect-[4/5] place-items-center bg-[var(--gs-page)]">
+              {card && images !== null ? (
+                <canvas ref={canvasRef} role="img" className="block aspect-[4/5] w-full"
+                  aria-label={[card.brand, planDisplayName, ...card.title, card.subtitle,
+                    ...card.points.map(r => r.country + " " + formatUsd(r.priceUsd)), card.footer].join(" · ")} />
+              ) : (
                 <button type="button" data-gs-ui="button" onClick={() => setAttempt(value => value + 1)}>{labels.failed}</button>
-              ) : <span role="status">{text.downloading}</span>}
+              )}
             </div>
             <div className="p-3">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={handleDownload}
-                  disabled={!png}
+                  disabled={!images}
                   data-track-event="download_share_image"
                   data-track-name="Download price share image"
                   data-track-button={`${product.slug}:${plan.slug}`}
@@ -336,7 +362,7 @@ export default function SharePriceModal({
               </div>
             </div>
           </div>
-        </div>, document.body
+        </dialog>, document.body
       )}
     </>
   );

@@ -53,31 +53,83 @@ test("visitor can move from home to an AI detail and switch language", async ({
   await expect(page.locator("h1").first()).toContainText(fixture.productName);
 });
 
-test("visitor can preview and dismiss a price share card", async ({ page }) => {
-  const detailPath = `/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`;
-  await page.goto(detailPath);
-
-  await page.locator('[data-track-event="open_share_modal"]').click();
-
+test("share card paints prices before artwork and exports a complete PNG on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route("**/brand/geosub-lockup-light.svg", async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto(`/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`);
+  const trigger = page.locator('[data-track-event="open_share_modal"]');
+  await trigger.scrollIntoViewIfNeeded();
   const dialog = page.getByRole("dialog", { name: "分享价格图" });
-  await expect(dialog).toBeVisible();
   const preview = dialog.getByRole("img", { name: fixture.productName });
-  await expect(preview).toBeVisible();
-  await expect(preview).toHaveJSProperty("naturalWidth", 2160);
-  await expect(preview).toHaveJSProperty("naturalHeight", 2700);
-  await expect(preview).toHaveAttribute("src", /^data:image\/png;base64,/);
-
-  const downloadButton = dialog.locator('[data-track-event="download_share_image"]');
-  await expect(downloadButton).toBeEnabled();
-  const downloadEvent = page.waitForEvent("download");
-  await downloadButton.click();
-  const download = await downloadEvent;
-  const png = await readFile(await download.path());
-  const previewUrl = await preview.getAttribute("src");
-  expect(png.equals(Buffer.from(previewUrl.split(",")[1], "base64"))).toBe(true);
-
-  await page.keyboard.press("Escape");
+  const download = dialog.locator('[data-track-event="download_share_image"]');
+  try {
+    await trigger.click();
+    await expect(preview).toBeVisible();
+    expect(await preview.evaluate(el => {
+      const pixels = el.getContext("2d").getImageData(0, 0, el.width, el.height).data;
+      return pixels.some((value, i) => i % 4 === 0 && value < 100 && pixels[i + 3] === 255);
+    })).toBe(true);
+    await expect(download).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(download).toBeEnabled();
+  await expect(dialog.locator('[data-track-event="share_to_social"]').last()).toBeInViewport();
+  const event = page.waitForEvent("download");
+  await download.click();
+  const png = await readFile(await (await event).path());
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 2700]);
+  await page.mouse.click(5, 5);
   await expect(dialog).toBeHidden();
+});
+
+test.describe("price share", () => {
+  // At this density the preview reaches the export cap, allowing an exact byte comparison.
+  test.use({ viewport: { width: 1280, height: 960 }, deviceScaleFactor: 5, colorScheme: "light" });
+
+  test("visitor can preview and dismiss a price share card", async ({ page }) => {
+    const detailPath = `/zh/ai-pricing/${fixture.productSlug}/${fixture.planSlug}`;
+    await page.goto(detailPath);
+
+    const trigger = page.locator('[data-track-event="open_share_modal"]');
+    await trigger.click();
+
+    const dialog = page.getByRole("dialog", { name: "分享价格图" });
+    await expect(dialog).toBeVisible();
+    const preview = dialog.getByRole("img", { name: fixture.productName });
+    await expect(preview).toBeVisible();
+    await expect(dialog.locator("[aria-pressed], [role=status]")).toHaveCount(0);
+    expect(await dialog.evaluate(el => el.matches(":modal"))).toBe(true);
+    expect(await dialog.evaluate(el => getComputedStyle(el, "::backdrop").backdropFilter)).toContain("blur(");
+    await expect(preview).toHaveJSProperty("width", 2160);
+    await expect(preview).toHaveJSProperty("height", 2700);
+
+    const downloadButton = dialog.locator('[data-track-event="download_share_image"]');
+    await expect(downloadButton).toBeEnabled();
+    const background = () => preview.evaluate(el => el.getContext("2d").getImageData(0, 0, 1, 1).data[0]);
+    expect(await background()).toBeGreaterThan(200);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(background).toBeLessThan(60);
+    await expect(downloadButton).toBeEnabled();
+    const downloadEvent = page.waitForEvent("download");
+    await downloadButton.click();
+    const download = await downloadEvent;
+    const png = await readFile(await download.path());
+    const previewUrl = await preview.evaluate(el => el.toDataURL("image/png"));
+    expect(previewUrl).toMatch(/^data:image\/png;base64,/);
+    expect(png.equals(Buffer.from(previewUrl.split(",")[1], "base64"))).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
 });
 
 test("admin can log in and approve a pending observation", async ({ page }) => {
