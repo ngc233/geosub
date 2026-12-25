@@ -34,7 +34,8 @@ function readSharePriceModalSource() {
   return [
     "SharePriceModal.tsx",
     "SharePriceCopy.ts",
-    "SharePriceMap.tsx",
+    "share-price-card.ts",
+    "draw-price-card.ts",
   ]
     .map((fileName) => readAppFile("..", "components", fileName))
     .join("\n");
