@@ -1,6 +1,5 @@
 import { colors } from "../design/design-tokens.json";
 import { dark } from "../design/public-theme-compatibility.json";
-import { getApprovedLocalBrandAsset } from "../lib/product-brand-assets";
 import { formatUsd } from "../lib/public-pricing-model";
 import { localFlag } from "../lib/local-flag";
 import type { PriceCard } from "./share-price-card";
@@ -11,29 +10,45 @@ async function image(path: string) {
   if (new URL(path, location.href).origin !== location.origin) throw new Error("Expected local artwork");
   const img = new Image();
   img.crossOrigin = "anonymous";
+  img.fetchPriority = "low";
   img.src = path;
   await img.decode();
   return img;
 }
 
 const width = 1080, height = 1350, margin = 58, inner = width - margin * 2;
-const scale = 2;
+export const priceCardExportWidth = width * 2;
 
-export async function drawPriceCard(card: PriceCard, slug: string, theme: CardTheme) {
-  const { rows, us, points, locale } = card;
+async function loadProductIcon(slug: string) {
+  // Keep the brand registry out of the initial page bundle.
+  const { getApprovedLocalBrandAsset } = await import("../lib/product-brand-assets");
   const asset = getApprovedLocalBrandAsset(slug);
+  return asset ? { image: await image(asset.path), mode: asset.displayMode } : null;
+}
+
+export async function loadCardArtwork(card: PriceCard, slug: string, theme: CardTheme) {
   const [logo, icon, flags] = await Promise.all([
     image(`/brand/geosub-lockup-${theme}.svg`),
-    asset ? image(asset.path) : null,
-    Promise.all(points.map(r => {
+    loadProductIcon(slug),
+    Promise.all(card.points.map(r => {
       const path = localFlag(r.code);
       return path ? image(path).catch(() => null) : null;
     })),
   ]);
-  const canvas = document.createElement("canvas");
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-  const ctx = canvas.getContext("2d")!;
+  return { logo, icon, flags };
+}
+
+export type CardArtwork = Awaited<ReturnType<typeof loadCardArtwork>>;
+
+// Use the same layout at screen density for previews and 2x for PNG downloads.
+export function drawPriceCard(canvas: HTMLCanvasElement, card: PriceCard, theme: CardTheme, artwork?: CardArtwork, pixelWidth = priceCardExportWidth) {
+  const { rows, us, points, locale } = card;
+  const scale = Math.min(pixelWidth, priceCardExportWidth) / width;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Price card canvas unavailable");
+  const ctx = context;
   ctx.scale(scale, scale);
   const ink = theme === "dark" ? dark : colors;
   const muted = theme === "dark" ? dark["text-muted"] : colors.textMuted;
@@ -65,18 +80,19 @@ export async function drawPriceCard(card: PriceCard, slug: string, theme: CardTh
     ctx.roundRect(x, y, w, h, radius);
   }
 
-  ctx.drawImage(logo, margin - 8, 35, 306, 306 * 64 / 230);
+  if (artwork) ctx.drawImage(artwork.logo, margin - 8, 35, 306, 306 * 64 / 230);
   line(card.brand, 79, 32, secondary, 500, margin + 320, inner - 320);
   const side = 116;
   const iconX = rtl ? width - margin - side : margin;
   rounded(iconX, 161, side, side, side * 0.22);
   ctx.save();
   ctx.clip();
-  if (icon && asset) {
-    const ratio = (asset.displayMode === "app-icon" ? Math.max : Math.min)(side / icon.naturalWidth, side / icon.naturalHeight);
+  if (artwork?.icon) {
+    const icon = artwork.icon.image;
+    const ratio = (artwork.icon.mode === "app-icon" ? Math.max : Math.min)(side / icon.naturalWidth, side / icon.naturalHeight);
     const w = icon.naturalWidth * ratio, h = icon.naturalHeight * ratio;
     ctx.drawImage(icon, iconX + (side - w) / 2, 161 + (side - h) / 2, w, h);
-  } else {
+  } else if (artwork) {
     ctx.fillStyle = ink.subtle;
     ctx.fillRect(iconX, 161, side, side);
     ctx.textAlign = "center";
@@ -140,12 +156,12 @@ export async function drawPriceCard(card: PriceCard, slug: string, theme: CardTh
   points.forEach((row, i) => {
     const x = center(rows.indexOf(row)), y = top(row.priceUsd);
     const color = row === us ? ink.baseline : i === 0 ? ink.low : ink.high;
-    const flag = flags[i], price = formatUsd(row.priceUsd);
+    const flag = artwork?.flags[i], price = formatUsd(row.priceUsd);
     const left = margin + i * slot + (i === 1 ? offset : 0) + (i ? 10 : 0);
     const right = margin + (i + 1) * slot + (i === 0 ? offset : 0) - (i === points.length - 1 ? 0 : 10);
     const space = right - left;
     const label = row.country + " " + price;
-    const flagSpace = flag ? 60 : 0;
+    const flagSpace = flag || (!artwork && localFlag(row.code)) ? 60 : 0;
     const stacked = fit(label, 34, 5000, 700) > space - flagSpace;
     const stagger = i === 0 && y > 890 && (!us || (top(us.priceUsd) > 790 && usX! > right));
     const labelY = stacked ? 638 : stagger ? 706 : 662;
@@ -182,5 +198,4 @@ export async function drawPriceCard(card: PriceCard, slug: string, theme: CardTh
   for (const d of [-12, 12]) rule(arrow - dir * 12, 1203 + d, arrow, 1203, ink.text, false);
   const footer = rtl ? card.footer.replace(/\d{4}-\d{2}-\d{2}/g, "\u2066$&\u2069") : card.footer;
   line(footer, 1290, 30, muted);
-  return canvas.toDataURL("image/png");
 }

@@ -2,6 +2,72 @@ import type { SiteLocale } from '../lib/site-locale';
 import type { ProductPlan } from '../lib/public-pricing-model';
 import { getBillingCycleLabel, getBillingCycleSuffix } from '../lib/billing-cycle-label.ts';
 
+export type ImageChannel = "wechat" | "xiaohongshu" | "douyin";
+
+// Each pair supplies the accessible platform name and a manual path when file sharing is unavailable.
+export const imageChannels = {
+  zh: {
+    wechat: ["微信", "下载图片发到微信聊天，或复制链接发送。"],
+    xiaohongshu: ["小红书", "下载图片后，在小红书发笔记时选择这张图。"],
+    douyin: ["抖音", "下载图片后，在抖音发布图文时选择这张图。"],
+  },
+  "zh-tw": {
+    wechat: ["微信", "下載圖片傳到微信聊天室，或複製連結傳送。"],
+    xiaohongshu: ["小紅書", "下載圖片後，在小紅書發筆記時選取這張圖。"],
+    douyin: ["抖音", "下載圖片後，在抖音發佈圖文時選取這張圖。"],
+  },
+  en: {
+    wechat: ["WeChat", "Download the image or copy the link to send in WeChat."],
+    xiaohongshu: ["Xiaohongshu", "Download the image and add it to a Xiaohongshu note."],
+    douyin: ["Douyin", "Download the image and add it to a Douyin photo post."],
+  },
+  ja: {
+    wechat: ["WeChat", "画像を保存するかリンクをコピーして、WeChat で送信してください。"],
+    xiaohongshu: ["小紅書", "画像を保存し、小紅書の投稿に追加してください。"],
+    douyin: ["抖音", "画像を保存し、抖音の写真投稿に追加してください。"],
+  },
+  ko: {
+    wechat: ["위챗", "이미지를 저장하거나 링크를 복사해 위챗으로 보내세요."],
+    xiaohongshu: ["샤오홍슈", "이미지를 저장한 뒤 샤오홍슈 게시물에 추가하세요."],
+    douyin: ["더우인", "이미지를 저장한 뒤 더우인 사진 게시물에 추가하세요."],
+  },
+  es: {
+    wechat: ["WeChat", "Descarga la imagen o copia el enlace para enviarlo por WeChat."],
+    xiaohongshu: ["Xiaohongshu", "Descarga la imagen y añádela a una nota de Xiaohongshu."],
+    douyin: ["Douyin", "Descarga la imagen y añádela a una publicación de fotos en Douyin."],
+  },
+  tr: {
+    wechat: ["WeChat", "WeChat’te göndermek için görseli indirin veya bağlantıyı kopyalayın."],
+    xiaohongshu: ["Xiaohongshu", "Görseli indirip Xiaohongshu notunuza ekleyin."],
+    douyin: ["Douyin", "Görseli indirip Douyin fotoğraf gönderinize ekleyin."],
+  },
+  ar: {
+    wechat: ["WeChat", "نزّل الصورة أو انسخ الرابط لإرساله عبر WeChat."],
+    xiaohongshu: ["Xiaohongshu", "نزّل الصورة وأضفها إلى ملاحظة على Xiaohongshu."],
+    douyin: ["Douyin", "نزّل الصورة وأضفها إلى منشور صور على Douyin."],
+  },
+  fr: {
+    wechat: ["WeChat", "Téléchargez l’image ou copiez le lien pour l’envoyer sur WeChat."],
+    xiaohongshu: ["Xiaohongshu", "Téléchargez l’image et ajoutez-la à une note Xiaohongshu."],
+    douyin: ["Douyin", "Téléchargez l’image et ajoutez-la à une publication photo sur Douyin."],
+  },
+  it: {
+    wechat: ["WeChat", "Scarica l’immagine o copia il link per inviarlo su WeChat."],
+    xiaohongshu: ["Xiaohongshu", "Scarica l’immagine e aggiungila a una nota su Xiaohongshu."],
+    douyin: ["Douyin", "Scarica l’immagine e aggiungila a un post fotografico su Douyin."],
+  },
+  de: {
+    wechat: ["WeChat", "Bild herunterladen oder Link kopieren und per WeChat senden."],
+    xiaohongshu: ["Xiaohongshu", "Bild herunterladen und in eine Xiaohongshu-Notiz einfügen."],
+    douyin: ["Douyin", "Bild herunterladen und einem Fotobeitrag auf Douyin hinzufügen."],
+  },
+  pt: {
+    wechat: ["WeChat", "Descarregue a imagem ou copie a ligação para enviar pelo WeChat."],
+    xiaohongshu: ["Xiaohongshu", "Descarregue a imagem e adicione-a a uma nota no Xiaohongshu."],
+    douyin: ["Douyin", "Descarregue a imagem e adicione-a a uma publicação de fotos no Douyin."],
+  },
+} satisfies Record<SiteLocale, Record<ImageChannel, [name: string, instructions: string]>>;
+
 export type ShareCopy = {
   button: string;
   dialogLabel: string;
