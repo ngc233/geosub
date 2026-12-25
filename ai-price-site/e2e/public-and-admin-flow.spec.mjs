@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,9 +61,20 @@ test("visitor can preview and dismiss a price share card", async ({ page }) => {
 
   const dialog = page.getByRole("dialog", { name: "分享价格图" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("svg").first()).toBeVisible();
-  await expect(dialog.getByText(fixture.productName, { exact: false }).first()).toBeVisible();
-  await expect(dialog.locator('[data-track-event="download_share_image"]')).toBeEnabled();
+  const preview = dialog.getByRole("img", { name: fixture.productName });
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveJSProperty("naturalWidth", 2160);
+  await expect(preview).toHaveJSProperty("naturalHeight", 2700);
+  await expect(preview).toHaveAttribute("src", /^data:image\/png;base64,/);
+
+  const downloadButton = dialog.locator('[data-track-event="download_share_image"]');
+  await expect(downloadButton).toBeEnabled();
+  const downloadEvent = page.waitForEvent("download");
+  await downloadButton.click();
+  const download = await downloadEvent;
+  const png = await readFile(await download.path());
+  const previewUrl = await preview.getAttribute("src");
+  expect(png.equals(Buffer.from(previewUrl.split(",")[1], "base64"))).toBe(true);
 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
