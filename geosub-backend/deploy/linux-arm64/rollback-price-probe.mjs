@@ -6,7 +6,9 @@ const sample = `
   WITH eligible AS MATERIALIZED (
     SELECT p.slug AS product, p.category::text AS category, pl.slug AS plan,
            pl.billing_cycle::text AS cycle, c.code AS country, rp.currency,
-           rp.local_price::text AS amount, rp.updated_at
+           rp.local_price::text AS amount, rp.updated_at,
+           floor(extract(epoch FROM rp.last_checked_at) * 1000)::bigint AS checked,
+           rp.confidence_score AS confidence
     FROM public.region_prices rp
     JOIN public.products p ON p.id = rp.product_id
     JOIN public.plans pl ON pl.id = rp.plan_id AND pl.product_id = p.id
@@ -22,7 +24,7 @@ const sample = `
   ), targets AS (
     SELECT * FROM latest ORDER BY updated_at DESC, product LIMIT 4
   )
-  SELECT product, category, plan, cycle, country, currency, amount
+  SELECT product, category, plan, cycle, country, currency, amount, checked, confidence
   FROM targets t JOIN eligible e USING (product, plan)
   ORDER BY t.updated_at DESC, product, country`;
 
@@ -50,7 +52,46 @@ async function loadPage(url, signal) {
     .replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
 }
 
-function checkPage(html, path, locale, rows) {
+// No code is loaded from the web slot by the privileged controller. This
+// independent expectation covers the probe's iOS subscription scope only.
+// A reference row is never accepted as a substitute for a current price.
+export function expectedReference({product, plan, country, cycle, checked, confidence}, now, limitDays) {
+  if (!Number.isSafeInteger(checked) || checked <= 0 || checked > now ||
+      !Number.isFinite(confidence) || confidence < 80) throw Error('Invalid price evidence');
+  const key = product + '/' + plan;
+  if (['manus/basic','manus/plus','netflix/basic','runwayml/unlimited','suno/basic',
+       'you-com/pro','you-com/pro-yearly'].includes(key)) return 'renewal';
+  if (key === 'crunchyroll/ultimate-fan' &&
+      !'AU BD BT CA IN IE MV NP NZ PK LK GB US'.split(' ').includes(country)) return 'eligibility';
+  if (product === 'kimi' && ['moderato','allegretto','allegro','vivace'].includes(plan) &&
+      'AE AR AU BR CA CH CL CO DE DK EG ES FR GB ID IL IN IT JP KE KR MX MY NG NL NO NZ PH PK PL SA SE SG TH TR TW US VN ZA'.split(' ').includes(country)) return 'unavailable';
+  if (cycle === 'monthly' && ['reelshort/subscription','dramabox/membership'].includes(key)) return 'cycle';
+  if (key === 'boomplay/premium' && country === 'KE') return 'promo';
+  if (key === 'gemini/plus' && country === 'CA') return 'capacity';
+  const days = Number(limitDays ?? 14);
+  if (!Number.isFinite(days) || days <= 0) throw Error('Invalid price age limit');
+  if (now > checked + Math.min(14, days) * 86400000) return 'expired';
+}
+
+function checkReferenceRows(main, expected, locale, fail) {
+  const sections = [...main.matchAll(/<section class="gs-plan-panel gs-plan-refresh-notice" data-price-reference="true">([\s\S]*?)<\/section>/g)];
+  if (sections.length !== (expected.size ? 1 : 0)) fail();
+  if (!expected.size) return;
+  const body = sections[0][1];
+  const title = locale === 'zh' ? '参考标价' : 'Reference prices';
+  if (!body.includes('>'+title+' ('+expected.size+')</summary>')) fail();
+  const items = [...body.matchAll(/<li data-reference-country="([A-Z]{2})" data-reference-cycle="([a-z]+)" data-reference-reason="([a-z]+)">([^<]+)<bdi>([^<]+)<\/bdi> · App Store · <time dateTime="([0-9-]+)">([0-9-]+)<\/time> · ([^<]+)<\/li>/g)];
+  if (items.length !== expected.size || (body.match(/<li\b/g) ?? []).length !== expected.size) fail();
+  for (const [,country,cycle,reason,label,amount,stamp,date,note] of items) {
+    const row = expected.get(country);
+    if (!row || row.cycle !== cycle || row.reason !== reason || !label.trim() || !note.trim() ||
+        amount !== row.currency+' '+Number(row.amount) ||
+        date !== stamp || date !== new Date(row.checked).toISOString().slice(0, 10)) fail();
+    expected.delete(country);
+  }
+}
+
+function checkPage(html, path, locale, sampleRows, splitPrices) {
   const fail = () => { throw Error('Rollback price mismatch: ' + path); };
   const links = [...html.matchAll(/<link rel="canonical" href="([^"]+)"\s*\/?>/g)];
   if (links.length !== 1 || !URL.canParse(links[0][1])) fail();
@@ -60,17 +101,32 @@ function checkPage(html, path, locale, rows) {
 
   const mains = [...html.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main>/g)];
   if (mains.length !== 1) fail();
+  const main = mains[0][1];
+  if (new Set(sampleRows.map(row => row.country)).size !== sampleRows.length) fail();
+  const references = new Map(), rows = [];
+  const now = Date.now();
+  for (const row of sampleRows) {
+    const reason = splitPrices && expectedReference(row, now, process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS);
+    if (reason) references.set(row.country, { ...row, reason });
+    else rows.push(row);
+  }
+  checkReferenceRows(main, references, locale, fail);
   // Every disclosure is itself a section. Do not stop at the first </section>.
   const regions = mains[0][1].split(/<section class="gs-plan-regions"[^>]*>/);
-  const cycle = cycles[locale][rows[0].cycle];
-  const scope = locale === 'zh' ? `每${cycle} · ${rows.length} 个地区`
-    : `/${cycle} · ${rows.length} ${rows.length === 1 ? 'region' : 'regions'}`;
-  if (regions.length !== 2 || !regions[0].includes(`</h1><p>App Store · ${scope}`)) fail();
   const tabs = [...regions[0].matchAll(/<a [^>]*class="gs-plan-keycap"[^>]*>/g)];
   if (tabs.length) {
     const active = tabs.filter(([link]) => link.includes('aria-current="page"'));
     if (active.length !== 1 || !active[0][0].includes(`href="${path}"`)) fail();
   }
+
+  if (!rows.length) {
+    if (regions.length !== 1 || /gs-plan-row"|data-overflow-country=|<\/h1><p>App Store ·/.test(main)) fail();
+    return;
+  }
+  const cycle = cycles[locale][rows[0].cycle];
+  const scope = locale === 'zh' ? `每${cycle} · ${rows.length} 个地区`
+    : `/${cycle} · ${rows.length} ${rows.length === 1 ? 'region' : 'regions'}`;
+  if (regions.length !== 2 || !regions[0].includes(`</h1><p>App Store · ${scope}`)) fail();
 
   // PlanCanvasPricing renders the first nine rows in disclosures and the rest
   // in a server-rendered table. Compare each local amount in its own country
@@ -112,10 +168,14 @@ function checkPage(html, path, locale, rows) {
   }
 }
 
-export async function verifyPrices({ query, origin, signal }) {
+export async function verifyPrices({ query, origin, signal, version }) {
   if (typeof origin !== 'string' || !/^http:\/\/127\.0\.0\.1:300[012]$/.test(origin)) {
     throw Error('Rollback price origin must be a local web slot');
   }
+  if (version !== undefined && !/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid price target version');
+  // Apply the original all-ranked contract to retained versions through 2.55.
+  const [major, minor] = (version ?? '0.0.0').split('.').map(Number);
+  const splitPrices = major > 2 || (major === 2 && minor >= 56);
   const deadline = AbortSignal.timeout(15_000);
   const limit = signal ? AbortSignal.any([signal, deadline]) : deadline;
   limit.throwIfAborted();
@@ -136,7 +196,7 @@ export async function verifyPrices({ query, origin, signal }) {
     for (const locale of ['zh', 'en']) {
       limit.throwIfAborted();
       const route = '/' + locale + path;
-      checkPage(await loadPage(origin + route, limit), route, locale, prices);
+      checkPage(await loadPage(origin + route, limit), route, locale, prices, splitPrices);
     }
   }
   limit.throwIfAborted();

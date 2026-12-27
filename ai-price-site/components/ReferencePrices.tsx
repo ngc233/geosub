@@ -17,7 +17,8 @@ export function ReferencePrices({ locale, plan }: { locale: SiteLocale; plan: Pr
         <summary className="min-h-11 cursor-pointer py-2 font-medium">{copy.heading} ({prices.length})</summary>
         <ul className="space-y-2 text-sm leading-6">
           {prices.map(row => (
-            <li key={row.code + row.platform}>
+            <li key={row.code + row.platform} data-reference-country={row.code}
+              data-reference-cycle={plan.billing} data-reference-reason={row.reason}>
               {row.country} · <bdi>{row.currency} {row.amount}</bdi> · {row.platform === "ios" ? "App Store" : row.platform}
               {" · "}<time dateTime={row.date}>{row.date}</time> · {copy.reasons[row.reason]}
             </li>

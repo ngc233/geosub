@@ -166,3 +166,22 @@ test("the paid-app pilot expires together at the oldest of all 40 checked storef
   assert.equal(projectCurrentPricing(fixture(paidApp.slug, plan(paidApp.plan, rows.slice(1), "one_time")), now)
     .plans[0].regions.length, 0);
 });
+
+test("release probe independently predicts the same subscription panels across markets", async () => {
+  const { expectedReference } = await import("../../geosub-backend/deploy/linux-arm64/rollback-price-probe.mjs");
+  const keys = [...renewalOnlyPlans, "netflix/premium", "kimi/moderato", "kimi/allegretto",
+    "kimi/allegro", "kimi/vivace", "you-com/pro", "you-com/pro-yearly", "reelshort/subscription",
+    "dramabox/membership", "gemini/plus", "boomplay/premium", "crunchyroll/ultimate-fan", "chatgpt/plus"];
+  for (const key of keys) {
+    const [product, plan] = key.split("/");
+    for (const country of [...purchaseStorefronts(paidApp.slug, paidApp.plan), "CN"]) {
+      for (const cycle of ["weekly", "monthly", "yearly"]) {
+        const item = { product, plan, country, cycle, confidence: 85, checked: now - 14 * day };
+        const hold = comparisonHold(product, plan, "ios", country, cycle);
+        assert.equal(expectedReference(item, now, 14), hold, key + "/" + country);
+        assert.equal(expectedReference(item, now + 1, 14), hold ?? "expired");
+        assert.equal(expectedReference(item, now, 7), hold ?? "expired");
+      }
+    }
+  }
+});

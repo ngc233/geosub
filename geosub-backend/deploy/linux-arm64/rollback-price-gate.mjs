@@ -86,7 +86,7 @@ export async function guardPriceSwitch({
   if (![from, to].every(slot => [3000,3001,3002].includes(slot.port)) ||
       from.port === to.port || from.unit === to.unit || from.app === to.app ||
       to.app !== path.join(to.dir, 'ai-price-site') || typeof retained !== 'boolean' ||
-      !/^[a-f0-9]{40}$/.test(to.commit)) throw Error('Invalid price switch slots');
+      !/^\d+\.\d+\.\d+$/.test(to.version) || !/^[a-f0-9]{40}$/.test(to.commit)) throw Error('Invalid price switch slots');
   const origin = 'http://127.0.0.1:' + to.port;
   const confirmSource = async () => {
     if (await checkRoute() !== from.port) throw Error('Cannot confirm current traffic slot');
@@ -99,7 +99,7 @@ export async function guardPriceSwitch({
   await start();
   await verify();
   await verifyTarget(origin, to);
-  const counts = await verifyPrices({ query: db.readPriceSample, origin });
+  const counts = await verifyPrices({ query: db.readPriceSample, origin, version: to.version });
   await confirmSource();
   const receipt = { ...counts, isolated, revision: revision.split(':')[0] };
   await db.withPriceLock(revision, async verifyLease => {

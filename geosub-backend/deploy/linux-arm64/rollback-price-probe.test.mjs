@@ -112,3 +112,48 @@ test('forwards a deadline cancellation during a request and stops probing', asyn
   }), /Probe deadline reached/);
   assert.equal(request.mock.callCount(), 1);
 });
+
+function references(path, row, reason) {
+  const day = new Date(row.checked).toISOString().slice(0, 10);
+  const title = path.startsWith('/zh/') ? '参考标价' : 'Reference prices';
+  return '<section class="gs-plan-panel gs-plan-refresh-notice" data-price-reference="true"><details>' +
+    `<summary>${title} (1)</summary><ul><li data-reference-country="${row.country}" data-reference-cycle="${row.cycle}" data-reference-reason="${reason}">` +
+    `Country · <bdi>${row.currency} ${Number(row.amount)}</bdi> · App Store · <time dateTime="${day}">${day}</time> · ${reason}</li></ul></details></section>`;
+}
+
+test('2.56 checks each reference in its own country, including the date and original currency', async t => {
+  const row = { ...us, product: 'netflix', category: 'streaming', checked: Date.now()-1000, confidence: 85 };
+  const target = { version: '2.56.0' };
+  let alter = html => html;
+  const { run } = setup(t, path => alter(page(path).replace(/<p>App Store.*?<\/p>/, '')
+    .replace(/<section class="gs-plan-regions"[\s\S]*<\/main>/, references(path, row, 'renewal') + '</main>')));
+  assert.deepEqual(await run([row], target), { plans:1, pages:2, prices:2 });
+  await assert.rejects(run([row], {version:'2.55.0'}), /mismatch/);
+  for (alter of [
+    s=>s.replace('USD 11','EUR 11'), s=>s.replace('USD 11','USD 10'),
+    s=>s.replace('App Store','Web'), s=>s.replace('country="US"','country="CA"'),
+    s=>s.replace('monthly','weekly'), s=>s.replace('reason="renewal"','reason="expired"'),
+    s=>s.replace('dateTime="','dateTime="1'), s=>s.replace('</time>','1</time>'),
+    s=>s.replace('</ul>','<li>extra</li></ul>'), s=>s.replace('<li ', '<li hidden '),
+    s=>s.replace('<section','<script><section').replace('</section>','</section></script>'),
+    s=>s.replace('</main>','<section class="gs-plan-regions"></section></main>'),
+  ]) await assert.rejects(run([row], target), /mismatch/);
+});
+
+test('current and reference subsets cannot substitute for each other or change the sampled population', async t => {
+  const row = { ...us, checked: Date.now()-1000, confidence: 90 };
+  const held = { ...row, country:'CA', amount:'12', checked: Date.now()-15*86400000 };
+  const target = { version:'2.56.0' };
+  let render = path => page(path).replace('</main>',references(path, held, 'expired')+'</main>');
+  const { run } = setup(t, path=>render(path));
+  assert.equal((await run([row,held],target)).prices,4);
+  await assert.rejects(run([row,{...held,checked:row.checked}],target),/mismatch/);
+  await assert.rejects(run([row,{...held,country:'US'}],target),/mismatch/);
+  for (const patch of [{checked:null},{checked:Date.now()+60000},{confidence:0}])
+    await assert.rejects(run([row,{...held,...patch}],target),/Invalid/);
+  render=path=>page(path,[row,held]);
+  await assert.rejects(run([row,held],target),/mismatch/);
+  assert.equal((await run([row,held],{version:'2.55.0'})).prices,4);
+  render=path=>page(path);
+  await assert.rejects(run([row,held],target),/mismatch/);
+});
