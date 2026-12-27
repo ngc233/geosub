@@ -38,7 +38,9 @@ test('PDF response validator changes with rendered bytes even when the pricing s
   assert.equal(fixed.headers.get('Link'),`<${dataset.canonicalReportUrl}>; rel="canonical"`);
   quote.validThroughMs=Date.now()+15000;
   const short=await get();
-  assert.match(short.headers.get('CDN-Cache-Control')!,/max-age=1[0-5],/);
+  for (const name of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control']) {
+    assert.match(short.headers.get(name)!,/^public, max-age=1[0-5], must-revalidate$/);
+  }
   quote.validThroughMs=Date.now()-1;
   const expired=await get();
   assert.equal(expired.status,503);

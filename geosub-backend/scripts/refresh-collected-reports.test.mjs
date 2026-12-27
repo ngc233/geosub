@@ -34,7 +34,11 @@ test('scheduler hook follows successful review and full locale inventory matches
  const launched=locales.match(/export const launchedSiteLocales = \[([\s\S]*?)\]/)[1].match(/"([\w-]+)"/g).map(s=>JSON.parse(s));
  assert.deepEqual(reportLocales,launched);
  const route=fs.readFileSync(new URL('../../ai-price-site/app/reports/[locale]/[filename]/route.ts',import.meta.url),'utf8');
- assert.doesNotMatch(route,/stale-while-revalidate/);assert.match(route,/Cloudflare-CDN-Cache-Control.*max-age=300/);
+ assert.doesNotMatch(route,/stale-while-revalidate/);
+ // Both shared caches must stop at the first price/FX expiry, at most 300 seconds.
+ assert.match(route,/const ttl = Math\.min\(300, Math\.floor\(\(deadline - Date\.now\(\)\) \/ 1000\)\)/);
+ assert.match(route,/const cdnCache = ttl \? `public, max-age=\$\{ttl\}, must-revalidate` : "no-store"/);
+ for(const header of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control'])assert.ok(route.includes('"'+header+'": cdnCache'));
 });
 
 test('CLI executes through deployment symlink and propagates invalid-configuration failure',()=>{
