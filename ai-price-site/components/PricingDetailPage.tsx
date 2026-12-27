@@ -940,6 +940,7 @@ export async function getPricingDetailMetadata({
     productName: product.name,
     planName: activePlan.name,
     stats,
+    billing: contentPlan.billing,
     billingChannel: getPricingChannelLabel(contentPlan),
   });
   const seoCopy = getPricingDetailSeoCopy({
@@ -1445,6 +1446,7 @@ export default async function PricingDetailPage({
     productName: product.name,
     planName: activePlan.name,
     stats,
+    billing: contentPlan.billing,
     billingChannel: getPricingChannelLabel(contentPlan),
   });
   const editorialContent = taiwan?.editorial ?? getProductEditorialContent(

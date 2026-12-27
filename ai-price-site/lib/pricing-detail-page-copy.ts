@@ -1,4 +1,5 @@
-import { formatUsd, type PlanStats } from "./public-pricing-model.ts";
+import { formatUsd, type PlanStats, type ProductPlan } from "./public-pricing-model.ts";
+import { getBillingCycleSuffix } from "./billing-cycle-label.ts";
 import { getPlanDisplayName } from "./pricing-labels.ts";
 import { getOneTimePurchaseCopy } from "./one-time-purchase-copy.ts";
 import { getShadowrocketPlanCopy } from "./shadowrocket-metadata.ts";
@@ -267,11 +268,14 @@ function getFaqs(
   productName: string,
   planName: string,
   stats: PlanStats | null,
+  billing: ProductPlan["billing"],
 ): PricingFaq[] {
   const name = getPlanDisplayName(productName, planName);
   const year = new Date().getFullYear();
-  const lowestCountry = stats?.minRegion.country;
-  const lowestPrice = stats ? formatUsd(stats.minRegion.priceUsd) : null;
+  const lowestCountry = billing === "unknown" ? undefined : stats?.minRegion.country;
+  const lowestPrice = stats
+    ? `${formatUsd(stats.minRegion.priceUsd)}${getBillingCycleSuffix(billing, locale)}`
+    : null;
 
   const faqByLocale: Record<PreparedSiteLocale, PricingFaq[]> =
     {
@@ -279,7 +283,7 @@ function getFaqs(
       {
         q: `截至 ${year} 年，${name} 哪个地区价格最低？`,
         a: lowestCountry
-          ? `按本页最近核验的 App Store 价格，${lowestCountry}当前最低，美元折算约 ${lowestPrice}/月。价格可能随平台定价、税费和汇率变化，请同时查看页面标注日期，并以官方结算价为准。`
+          ? `按本页最近核验的 App Store 价格，${lowestCountry}当前最低，美元折算约 ${lowestPrice}。价格可能随平台定价、税费和汇率变化，请同时查看页面标注日期，并以官方结算价为准。`
           : "本页会在取得足够的已核验地区价格后显示最低价地区。价格可能随平台定价、税费和汇率变化，请以页面标注日期和官方结算价为准。",
       },
       {
@@ -303,7 +307,7 @@ function getFaqs(
     {
         q: `截至 ${year} 年，${name} 哪個地區價格最低？`,
         a: lowestCountry
-            ? `按本頁最近核驗的 App Store 價格，${lowestCountry}當前最低，美元折算約 ${lowestPrice}/月。價格可能隨平台定價、稅費和匯率變化，請同時檢視頁面標註日期，並以官方結算價為準。`
+            ? `按本頁最近核驗的 App Store 價格，${lowestCountry}當前最低，美元折算約 ${lowestPrice}。價格可能隨平台定價、稅費和匯率變化，請同時檢視頁面標註日期，並以官方結算價為準。`
             : "本頁會在取得足夠的已核驗地區價格後顯示最低價地區。價格可能隨平台定價、稅費和匯率變化，請以頁面標註日期和官方結算價為準。",
     },
     {
@@ -327,7 +331,7 @@ function getFaqs(
       {
         q: `Which region has the lowest ${name} price in ${year}?`,
         a: lowestCountry
-          ? `Based on the latest reviewed App Store prices on this page, ${lowestCountry} is currently the lowest at about ${lowestPrice} per month. Check the displayed dates and official checkout price because platform pricing, taxes and exchange rates can change.`
+          ? `Based on the latest reviewed App Store prices on this page, ${lowestCountry} is currently the lowest at about ${lowestPrice}. Check the displayed dates and official checkout price because platform pricing, taxes and exchange rates can change.`
           : "The lowest-price region will appear once enough reviewed regional prices are available. Check the displayed dates and official checkout price because platform pricing, taxes and exchange rates can change.",
       },
       {
@@ -351,7 +355,7 @@ function getFaqs(
       {
         q: `${year}年現在、${name} が最も安い国・地域はどこですか？`,
         a: lowestCountry
-          ? `このページで確認済みの最新App Store料金では、現在は${lowestCountry}が最安で、月額約${lowestPrice}です。料金、税金、為替は変動するため、表示日と公式の決済金額もご確認ください。`
+          ? `このページで確認済みの最新App Store料金では、現在は${lowestCountry}が最安で、約${lowestPrice}です。料金、税金、為替は変動するため、表示日と公式の決済金額もご確認ください。`
           : "十分な数の地域別料金を確認でき次第、最安地域を表示します。料金、税金、為替は変動するため、表示日と公式の決済金額もご確認ください。",
       },
       {
@@ -375,7 +379,7 @@ function getFaqs(
       {
         q: `${year}년 기준 ${name} 가격이 가장 저렴한 지역은 어디인가요?`,
         a: lowestCountry
-          ? `이 페이지에서 최근 검토한 App Store 가격 기준으로 현재 최저가는 ${lowestCountry}이며 월 약 ${lowestPrice}입니다. 가격, 세금과 환율은 변동될 수 있으므로 표시된 날짜와 공식 결제 금액도 확인하세요.`
+          ? `이 페이지에서 최근 검토한 App Store 가격 기준으로 현재 최저가는 ${lowestCountry}이며 약 ${lowestPrice}입니다. 가격, 세금과 환율은 변동될 수 있으므로 표시된 날짜와 공식 결제 금액도 확인하세요.`
           : "충분한 지역별 가격이 검토되면 최저가 지역을 표시합니다. 가격, 세금과 환율은 변동될 수 있으므로 표시된 날짜와 공식 결제 금액도 확인하세요.",
       },
       {
@@ -399,7 +403,7 @@ function getFaqs(
       {
         q: `¿En qué región es más barato ${name} en ${year}?`,
         a: lowestCountry
-          ? `Según los últimos precios de App Store verificados en esta página, ${lowestCountry} es actualmente la región más barata, con unos ${lowestPrice} al mes. Consulta también las fechas indicadas y el importe oficial de pago, ya que los precios, impuestos y tipos de cambio pueden variar.`
+          ? `Según los últimos precios de App Store verificados en esta página, ${lowestCountry} es actualmente la región más barata, con unos ${lowestPrice}. Consulta también las fechas indicadas y el importe oficial de pago, ya que los precios, impuestos y tipos de cambio pueden variar.`
           : "La región más barata aparecerá cuando haya suficientes precios regionales verificados. Consulta las fechas indicadas y el importe oficial de pago, ya que los precios, impuestos y tipos de cambio pueden variar.",
       },
       {
@@ -423,7 +427,7 @@ function getFaqs(
       {
         q: `${year} yılında ${name} en ucuz hangi bölgede?`,
         a: lowestCountry
-          ? `Bu sayfadaki son doğrulanmış App Store fiyatlarına göre şu anda en düşük fiyat ${lowestCountry} bölgesinde ve aylık yaklaşık ${lowestPrice}. Fiyatlar, vergiler ve döviz kurları değişebileceği için gösterilen tarihleri ve resmî ödeme tutarını da kontrol edin.`
+          ? `Bu sayfadaki son doğrulanmış App Store fiyatlarına göre şu anda en düşük fiyat ${lowestCountry} bölgesinde ve yaklaşık ${lowestPrice}. Fiyatlar, vergiler ve döviz kurları değişebileceği için gösterilen tarihleri ve resmî ödeme tutarını da kontrol edin.`
           : "Yeterli sayıda bölgesel fiyat doğrulandığında en ucuz bölge gösterilir. Fiyatlar, vergiler ve döviz kurları değişebileceği için gösterilen tarihleri ve resmî ödeme tutarını da kontrol edin.",
       },
       {
@@ -447,7 +451,7 @@ function getFaqs(
       {
         q: `ما المنطقة التي تقدم أرخص سعر لاشتراك ${name} في ${year}؟`,
         a: lowestCountry
-          ? `بحسب أحدث أسعار App Store التي تمت مراجعتها في هذه الصفحة، تُعد ${lowestCountry} الأرخص حاليًا بسعر يقارب ${lowestPrice} شهريًا. راجع التواريخ المعروضة وسعر الدفع الرسمي لأن الأسعار والضرائب وأسعار الصرف قد تتغير.`
+          ? `بحسب أحدث أسعار App Store التي تمت مراجعتها في هذه الصفحة، تُعد ${lowestCountry} الأرخص حاليًا بسعر يقارب ${lowestPrice}. راجع التواريخ المعروضة وسعر الدفع الرسمي لأن الأسعار والضرائب وأسعار الصرف قد تتغير.`
           : "ستظهر المنطقة الأرخص بعد توفر عدد كافٍ من الأسعار الإقليمية المراجعة. راجع التواريخ المعروضة وسعر الدفع الرسمي لأن الأسعار والضرائب وأسعار الصرف قد تتغير.",
       },
       {
@@ -468,28 +472,28 @@ function getFaqs(
       },
     ],
     fr: [
-      { q: `Dans quelle région ${name} est-il le moins cher en ${year} ?`, a: lowestCountry ? `D’après les derniers prix App Store vérifiés sur cette page, ${lowestCountry} est actuellement la région la moins chère, à environ ${lowestPrice} par mois. Consultez aussi les dates affichées et le prix officiel au paiement.` : "La région la moins chère apparaîtra dès que suffisamment de prix régionaux auront été vérifiés. Consultez les dates affichées et le prix officiel au paiement." },
+      { q: `Dans quelle région ${name} est-il le moins cher en ${year} ?`, a: lowestCountry ? `D’après les derniers prix App Store vérifiés sur cette page, ${lowestCountry} est actuellement la région la moins chère, à environ ${lowestPrice}. Consultez aussi les dates affichées et le prix officiel au paiement.` : "La région la moins chère apparaîtra dès que suffisamment de prix régionaux auront été vérifiés. Consultez les dates affichées et le prix officiel au paiement." },
       { q: `Le prix affiché pour ${name} inclut-il les taxes ?`, a: "Cela dépend de la région et des règles de paiement. La TVA, la GST, les taxes sur les ventes et l’état de vérification sont indiqués lorsqu’ils sont connus ; des frais de change ou taxes supplémentaires peuvent s’ajouter au paiement." },
       { q: `Puis-je souscrire à ${name} dans la région la moins chère ?`, a: "Pas toujours. Cela peut dépendre du pays de l’identifiant Apple, du moyen de paiement, des coordonnées de facturation, de la disponibilité locale et des contrôles de la plateforme. GeoSub compare les prix publics sans recommander le contournement des règles." },
       { q: `Pourquoi ${productName} coûte-t-il plus cher dans certaines régions ?`, a: "Les stratégies tarifaires locales, les taxes, les taux de change, le positionnement et le pouvoir d’achat influencent les prix. L’équivalent en dollars facilite la comparaison, mais ne signifie pas que la plateforme applique uniquement le taux du jour." },
       { q: `À quelle fréquence les prix régionaux de ${name} sont-ils actualisés ?`, a: "GeoSub vérifie régulièrement les prix publiés et distingue la date de collecte, la date du taux de change, la révision de l’offre et la mise à jour de la page. Un nouveau prix n’est publié qu’après les contrôles de cohérence." },
     ],
     it: [
-      { q: `In quale regione ${name} costa meno nel ${year}?`, a: lowestCountry ? `Secondo gli ultimi prezzi App Store verificati in questa pagina, ${lowestCountry} è attualmente la regione meno cara, a circa ${lowestPrice} al mese. Controlla anche le date indicate e il prezzo ufficiale al pagamento.` : "La regione meno cara apparirà quando saranno disponibili abbastanza prezzi regionali verificati. Controlla le date indicate e il prezzo ufficiale al pagamento." },
+      { q: `In quale regione ${name} costa meno nel ${year}?`, a: lowestCountry ? `Secondo gli ultimi prezzi App Store verificati in questa pagina, ${lowestCountry} è attualmente la regione meno cara, a circa ${lowestPrice}. Controlla anche le date indicate e il prezzo ufficiale al pagamento.` : "La regione meno cara apparirà quando saranno disponibili abbastanza prezzi regionali verificati. Controlla le date indicate e il prezzo ufficiale al pagamento." },
       { q: `Il prezzo mostrato per ${name} include le imposte?`, a: "Dipende dalla regione e dalle regole di pagamento. IVA, GST, imposte sulle vendite e stato della verifica sono indicati quando noti; al pagamento possono aggiungersi commissioni di cambio o altre imposte." },
       { q: `Posso abbonarmi a ${name} dalla regione meno cara?`, a: "Non sempre. Possono contare la regione dell’Apple ID, il metodo di pagamento, i dati di fatturazione, la disponibilità locale e i controlli della piattaforma. GeoSub confronta prezzi pubblici e non consiglia di aggirare le regole." },
       { q: `Perché ${productName} costa di più in alcune regioni?`, a: "Strategie di prezzo locali, imposte, cambi, posizionamento e potere d’acquisto influenzano il costo. L’equivalente in dollari facilita il confronto, ma non implica che la piattaforma usi soltanto il cambio del giorno." },
       { q: `Con quale frequenza vengono aggiornati i prezzi regionali di ${name}?`, a: "GeoSub ricontrolla periodicamente i prezzi pubblicati e distingue data di raccolta, data del cambio, revisione del piano e aggiornamento della pagina. Le variazioni vengono pubblicate dopo i controlli di coerenza." },
     ],
     de: [
-      { q: `In welcher Region ist ${name} im Jahr ${year} am günstigsten?`, a: lowestCountry ? `Nach den zuletzt geprüften App-Store-Preisen auf dieser Seite ist ${lowestCountry} derzeit mit etwa ${lowestPrice} pro Monat am günstigsten. Beachten Sie auch die Datumsangaben und den offiziellen Endpreis.` : "Die günstigste Region wird angezeigt, sobald genügend Regionalpreise geprüft wurden. Beachten Sie die Datumsangaben und den offiziellen Endpreis." },
+      { q: `In welcher Region ist ${name} im Jahr ${year} am günstigsten?`, a: lowestCountry ? `Nach den zuletzt geprüften App-Store-Preisen auf dieser Seite ist ${lowestCountry} derzeit mit etwa ${lowestPrice} am günstigsten. Beachten Sie auch die Datumsangaben und den offiziellen Endpreis.` : "Die günstigste Region wird angezeigt, sobald genügend Regionalpreise geprüft wurden. Beachten Sie die Datumsangaben und den offiziellen Endpreis." },
       { q: `Enthält der angezeigte Preis für ${name} Steuern?`, a: "Das hängt von Region und Zahlungsregeln ab. Bekannte Umsatzsteuer, GST, Verkaufssteuer und Prüfstatus werden angezeigt; Wechselgebühren oder zusätzliche Steuern können erst beim Bezahlen hinzukommen." },
       { q: `Kann ich ${name} über die günstigste Region abonnieren?`, a: "Nicht immer. Maßgeblich können Apple-ID-Region, Zahlungsmethode, Rechnungsdaten, lokale Verfügbarkeit und Plattformprüfungen sein. GeoSub vergleicht öffentliche Preise und empfiehlt keine Umgehung von Regeln." },
       { q: `Warum kostet ${productName} in manchen Regionen mehr?`, a: "Lokale Preisstrategien, Steuern, Wechselkurse, Marktpositionierung und Kaufkraft beeinflussen den Preis. Der Dollarwert dient dem Vergleich und bedeutet nicht, dass die Plattform nur zum Tageskurs umrechnet." },
       { q: `Wie oft werden die Regionalpreise für ${name} aktualisiert?`, a: "GeoSub prüft veröffentlichte Preise regelmäßig neu und zeigt Erhebungsdatum, Wechselkursdatum, Tarifprüfung und Seitenaktualisierung getrennt an. Änderungen werden erst nach Konsistenzprüfungen veröffentlicht." },
     ],
     pt: [
-      { q: `Em que região ${name} é mais barato em ${year}?`, a: lowestCountry ? `Segundo os últimos preços da App Store verificados nesta página, ${lowestCountry} é atualmente a região mais barata, a cerca de ${lowestPrice} por mês. Consulte também as datas apresentadas e o preço oficial no pagamento.` : "A região mais barata aparecerá quando existirem preços regionais verificados suficientes. Consulte as datas apresentadas e o preço oficial no pagamento." },
+      { q: `Em que região ${name} é mais barato em ${year}?`, a: lowestCountry ? `Segundo os últimos preços da App Store verificados nesta página, ${lowestCountry} é atualmente a região mais barata, a cerca de ${lowestPrice}. Consulte também as datas apresentadas e o preço oficial no pagamento.` : "A região mais barata aparecerá quando existirem preços regionais verificados suficientes. Consulte as datas apresentadas e o preço oficial no pagamento." },
       { q: `O preço apresentado para ${name} inclui impostos?`, a: "Depende da região e das regras de pagamento. IVA, GST, impostos sobre vendas e estado da verificação são apresentados quando conhecidos; poderão acrescer taxas cambiais ou outros impostos no pagamento." },
       { q: `Posso assinar ${name} através da região mais barata?`, a: "Nem sempre. Pode depender da região do Apple ID, do método de pagamento, dos dados de faturação, da disponibilidade local e dos controlos da plataforma. O GeoSub compara preços públicos e não recomenda contornar regras." },
       { q: `Porque é que ${productName} custa mais em algumas regiões?`, a: "Estratégias locais de preço, impostos, câmbio, posicionamento e poder de compra influenciam o valor. O equivalente em dólares facilita a comparação, mas não significa que a plataforma use apenas o câmbio do dia." },
@@ -506,6 +510,7 @@ export function getPricingDetailPageCopy({
   productSlug,
   planName,
   stats,
+  billing = "unknown",
   billingChannel = 'App Store',
   oneTimeOnly = false,
 }: {
@@ -514,6 +519,7 @@ export function getPricingDetailPageCopy({
   productSlug?: string;
   planName: string;
   stats: PlanStats | null;
+  billing?: ProductPlan["billing"];
   billingChannel?: string;
   oneTimeOnly?: boolean;
 }) {
@@ -553,6 +559,6 @@ export function getPricingDetailPageCopy({
     },
     pageTitle: getPageTitle(locale, productName, planName),
     description: getBillingSourceText(getDescription(locale, productName), billingChannel),
-    faqs: getBillingSourceFaqs(getFaqs(locale, productName, planName, stats), billingChannel),
+    faqs: getBillingSourceFaqs(getFaqs(locale, productName, planName, stats, billing), billingChannel),
   };
 }
