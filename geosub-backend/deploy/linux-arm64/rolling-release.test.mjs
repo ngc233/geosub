@@ -1428,3 +1428,5 @@ test('EnvironmentFile rejects wildcard overrides fail-closed, supports literal p
   assert.equal(showLiteralPercentPath.envError, false);
   assert.equal(showLiteralPercentPath.envFile, '/opt/geosub/releases/%literal/task.env');
 });
+
+import './rolling-prepared.test.mjs';

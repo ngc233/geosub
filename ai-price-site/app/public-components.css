@@ -160,6 +160,25 @@
 .gs-public-unified.gs-header[data-hide-header-search="true"] .gs-search-trigger { opacity:0; visibility:hidden; pointer-events:none; }
 .gs-public-unified.gs-dialog { padding:0; border:var(--gs-border-width) solid var(--gs-border); border-radius:var(--gs-radius-panel); width:min(calc(100% - var(--gs-space-36)),calc(var(--gs-space-56) * 10)); max-height:90dvh; margin:var(--gs-space-64) auto auto; background:var(--gs-surface); color:var(--gs-text); box-shadow:var(--gs-shadow-floating); }
 .gs-public-unified.gs-dialog::backdrop { background:var(--gs-scrim); }
+/* The native backdrop is outside the opaque Canvas root, above fixed page UI. */
+.gs-public-unified.gs-dialog[data-variant="share"] {
+  margin:auto;
+  width:min(calc(100% - 2 * var(--gs-space-12)), clamp(320px, (96dvh - 184px) * 0.8, 460px));
+  height:fit-content;
+  max-height:96dvh;
+  border-radius:var(--gs-radius-panel);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.gs-public-unified.gs-dialog[data-variant="share"]::backdrop {
+  -webkit-backdrop-filter:blur(var(--gs-space-8));
+  backdrop-filter:blur(var(--gs-space-8));
+}
+@media (prefers-color-scheme: dark) {
+  .gs-public-unified.gs-dialog[data-variant="share"]::backdrop {
+    background:color-mix(in srgb, var(--gs-scrim) 55%, transparent);
+  }
+}
 .gs-public-unified .gs-dialog-body { padding:var(--gs-space-20); }
 .gs-public-unified .gs-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--gs-space-16); margin-bottom:var(--gs-space-16); }
 .gs-public-unified .gs-dialog-body > input { width:100%; }

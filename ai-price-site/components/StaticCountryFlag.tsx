@@ -1,3 +1,4 @@
+import { localFlag } from "../lib/local-flag.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -19,6 +20,6 @@ export default function StaticCountryFlag({ code }: { code: string }) {
   return <span className="gs-home-flag" aria-hidden="true">
     {/* Local SVG, explicit dimensions, no optimizer or client hydration needed. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={inlineFlags.get(normalized) ?? `/flags/${normalized}.svg`} width={28} height={20} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+    <img src={inlineFlags.get(normalized) ?? localFlag(normalized)!} width={28} height={20} alt="" aria-hidden="true" loading="lazy" decoding="async" />
   </span>;
 }
