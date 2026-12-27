@@ -1,3 +1,4 @@
+import { entitlement, entitlementText } from "./entitlement-facts.ts";
 import type { ProductEditorialContent } from "./product-editorial-content";
 import type { SiteLocale } from "./site-locale";
 import { shadowrocketApp, shadowrocketMetadata } from "./shadowrocket-metadata.ts";
@@ -69,8 +70,7 @@ const zh: EditorialExpansion = {
     },
   },
   crunchyroll: {
-    summary:
-      "Crunchyroll 付费层主要按同时观看设备数、离线下载和附加会员权益区分。Fan 适合单人串流，Mega Fan 增加多设备和离线功能，Ultimate Fan 则面向设备更多的家庭，但仅在部分市场提供。",
+    summary: "Crunchyroll 的 Fan、Mega Fan 和 Ultimate Fan 在可同时观看的设备数量、下载条件和附加服务上存在差异。美国 Fan 已有离线观看功能，Ultimate Fan 只面向部分市场，商店标价与账户能否新购需要分别核对。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -78,30 +78,23 @@ const zh: EditorialExpansion = {
     sourceLabel: "查看 Crunchyroll 官方会员说明",
     plans: {
       fan: {
-        bestFor:
-          "主要在一台设备观看动画，不需要离线下载或多人同时观看的个人用户。",
-        difference:
-          "Fan 提供无广告观看与完整会员片库，但通常只支持一台设备同时串流，也不含离线下载。",
-        sourceUrl:
-          "https://help.crunchyroll.com/hc/en-us/articles/19133832775956-Why-can-t-I-stream-on-multiple-devices-at-the-same-time",
+        bestFor: "通常独自在一台设备上观看动画，想要无广告播放并希望核对本地下载条件的观众。",
+        get difference() { return entitlementText("crunchyroll-offline", "zh"); },
+        sourceUrl: entitlement("crunchyroll-offline").sources[0],
       },
       "mega-fan": {
         bestFor:
           "需要手机离线下载、跨设备观看，或与家人共享更多同时串流名额的用户。",
-        difference:
-          "Mega Fan 通常支持四台设备同时观看，并加入离线下载和 Crunchyroll Game Vault 等权益。",
+        difference: "Mega Fan 通常可供四台设备同时观看，部分市场还提供 Game Vault 等会员权益。",
         sourceUrl:
           "https://help.crunchyroll.com/hc/en-us/articles/19133832775956-Why-can-t-I-stream-on-multiple-devices-at-the-same-time",
       },
       "ultimate-fan": {
         bestFor:
           "设备较多、需要最多同时串流名额，并重视商店或会员附加权益的重度用户。",
-        difference:
-          "Ultimate Fan 通常把同时串流提高到六台，并增加更高等级的会员权益。",
-        availabilityNote:
-          "Ultimate Fan 目前主要面向美国市场；其他地区可能只提供 Fan 与 Mega Fan。",
-        sourceUrl:
-          "https://help.crunchyroll.com/hc/en-us/articles/19133832775956-Why-can-t-I-stream-on-multiple-devices-at-the-same-time",
+        difference: "Ultimate Fan 通常支持六台设备同时观看，在部分市场另有会员权益。新购前需先确认当地资格。",
+        get availabilityNote() { return entitlementText("crunchyroll-eligibility", "zh"); },
+        sourceUrl: entitlement("crunchyroll-eligibility").sources[0],
       },
     },
   },
@@ -171,50 +164,36 @@ const zh: EditorialExpansion = {
     },
   },
   kimi: {
-    summary:
-      "Kimi 是月之暗面推出的 AI 助手，覆盖对话、文档处理、深度研究、演示文稿和编程等任务。GeoSub 在这里比较 Apple App Store 可核验的 Moderato、Allegretto、Allegro 与 Vivace 周期性月度订阅；Kimi 官网与 App Store 的套餐名单可能不同，因此不把 Web 端权益直接套用到应用内购。",
+    get summary() { return entitlementText("kimi-legacy", "zh"); },
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
     availabilityLabel: "订阅前注意",
-    sourceLabel: "查看 Kimi 官方套餐或 App Store 说明",
+    sourceLabel: "查看 Kimi 官方会员说明",
     plans: {
       moderato: {
-        bestFor:
-          "希望从 Kimi 较低价的周期性 App Store 会员开始，并主要用于日常对话、文档和轻量研究的个人用户。",
-        difference:
-          "在 GeoSub 当前 App Store 数据中，Moderato 是四个周期性月度档位的最低价层；Kimi 官网将同名档位定位为效率升级。",
-        availabilityNote:
-          "官网与 App Store 的套餐名单并不完全一致，实际额度和功能应以付款前的应用内权益页为准。",
-        sourceUrl: "https://www.kimi.com/help/membership/membership-pricing",
+        bestFor: "账单上仍有 Moderato 记录，需要核对原来日常对话、文档整理和轻量研究所用档位的订户。",
+        difference: "Moderato 属于中国大陆官网注明的旧订阅。若账户仍在续费，先核对原订阅包含的模型、文件工具和下次扣款日。",
+        get availabilityNote() { return entitlementText("kimi-legacy", "zh"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       allegretto: {
-        bestFor:
-          "更频繁使用 Kimi 处理专业研究、并行 Agent 或编程任务，并愿意为更高使用容量付费的个人用户。",
-        difference:
-          "Kimi 官网将 Allegretto 定位为专业档，并公开说明其额度和 Agent 能力高于 Moderato；应用内购的具体权益仍需单独核对。",
-        availabilityNote:
-          "GeoSub 比较的是 App Store 标价，不保证官网与应用内同名套餐在每个地区都具备完全相同的权益。",
-        sourceUrl: "https://www.kimi.com/help/membership/membership-pricing",
+        bestFor: "原来使用 Allegretto 做编程、批量分析文档或并行研究，想确认续订权益是否保持的用户。",
+        difference: "Allegretto 保留旧名称便于核对续费账单。应用内订阅的研究和编程额度需要回到原账户核实，不能按中国大陆官网新档推算。",
+        get availabilityNote() { return entitlementText("kimi-legacy", "zh"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       allegro: {
-        bestFor:
-          "高频使用 Kimi 的研究、Agent、文档和编程能力，并需要更大额度或更强并行能力的重度个人用户。",
-        difference:
-          "Kimi 官网将 Allegro 定位为全能高阶档，公开权益高于 Allegretto；GeoSub 只确认 App Store 价格，不把动态额度写成固定承诺。",
-        availabilityNote:
-          "额度按实际用量消耗且可能调整，订阅前应在当前账号的应用内套餐页确认功能、限制和续费价格。",
-        sourceUrl: "https://www.kimi.com/help/membership/membership-pricing",
+        bestFor: "历史账单中订阅过 Allegro，想比较大规模研究任务、模型调用和其他原有权益的个人用户。",
+        difference: "Allegro 的历史费用对应当时的服务范围。旧订户如果考虑换档，应先核对任务并发、剩余额度、续费安排和旧权益保留条件。",
+        get availabilityNote() { return entitlementText("kimi-legacy", "zh"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       vivace: {
-        bestFor:
-          "仅适合在 App Store 订阅页仍能看到 Vivace，并已确认其当期权益确实符合高强度使用需求的用户。",
-        difference:
-          "Vivace 是 GeoSub 当前 App Store 周期性月度套餐中的最高价层，但 Kimi 现行公开帮助中心未提供它的权益对照，因此不能推断固定额度或功能。",
-        availabilityNote:
-          "Vivace 可能是渠道或历史差异套餐；若应用内没有清晰列出权益，不应只因价格更高就假定功能更多。",
-        sourceUrl:
-          "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
+        bestFor: "在原 Apple 账户中仍能看到 Vivace 并需要核对具体扣款日期、额度和续费状态的订户。",
+        difference: "现有官方对照表未列明 Vivace 的接替方案。请从原内购凭证确认商品名称，不能根据历史月费高低推断模型、服务等级或额度。",
+        get availabilityNote() { return entitlementText("kimi-legacy", "zh"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
     },
   },
@@ -543,8 +522,7 @@ const zh: EditorialExpansion = {
     },
   },
   runwayml: {
-    summary:
-      "Runway 是用来生成图像、视频和音频的创作工具。Standard 与 Pro 主要按月度生成积分区分，历史套餐 Unlimited 还有低速生成模式。本页按地区比较 Apple App Store 中可核验的个人应用内订阅价格。",
+    get summary() { return `Runway 是图像、视频和音频创作工具，Standard 与 Pro 的月度积分不同。${entitlementText("runwayml-migration", "zh")} 原 Unlimited 标价仅作历史参考。`; },
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -556,6 +534,7 @@ const zh: EditorialExpansion = {
           "以制作短片样稿或尝试图像生成效果为主，所需月度积分较少的个人创作者。",
         difference:
           "Standard 是入门付费层，每月提供 625 点积分，可用于生成图像、视频或音频。",
+        get availabilityNote() { return entitlementText("runwayml-migration", "zh"); },
         sourceUrl:
           "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
       },
@@ -564,19 +543,17 @@ const zh: EditorialExpansion = {
           "经常迭代画面、生成片段或搭配音频，需要更多月度生成积分的个人创作者。",
         difference:
           "Pro 的每月积分增至 2,250 点，订阅所含的未用积分在计费日到期。",
+        get availabilityNote() { return entitlementText("runwayml-migration", "zh"); },
         sourceUrl:
           "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
       },
       unlimited: {
         bestFor:
           "仍在使用旧订阅，习惯在较慢的生成队列中反复尝试创作方向的用户。",
-        difference:
-          "Unlimited 在月度积分之外提供低速的 Explore 模式，可用于反复生成和比较创作方案。",
-        availabilityNote:
-          "Runway 自 2026 年 6 月 1 日起停止发售 Unlimited，并自 2026 年 12 月 1 日起分批将现有订户转到 Max。",
+        difference: "Unlimited 曾提供 Explore 低速生成模式，已于 2026 年 6 月 1 日停止新售。",
+        get availabilityNote() { return entitlementText("runwayml-migration", "zh"); },
         indexingStatus: "legacy",
-        sourceUrl:
-          "https://help.runwayml.com/hc/en-us/articles/52068047744019-Unlimited-plan-is-switching-to-Max",
+        sourceUrl: entitlement("runwayml-migration").sources[0],
       },
     },
   },
@@ -629,8 +606,7 @@ const zh: EditorialExpansion = {
     },
   },
   "microsoft-365": {
-    summary:
-      "Microsoft 365 将 Word、Excel、PowerPoint 等办公应用与 OneDrive 云存储组合成订阅。面向个人和家庭的付费档位主要按存储容量、可用人数、办公应用和 Copilot 权益区分。本页比较各地区 App Store 中面向个人和家庭的订阅价格。",
+    get summary() { return `Microsoft 365 提供 Word、Excel 等办公应用和 OneDrive 存储。个人方案按单人计算，家庭型方案需查看开通时间和续订日期。${entitlementText("microsoft-365-pool", "zh")}`; },
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -648,10 +624,9 @@ const zh: EditorialExpansion = {
       family: {
         bestFor:
           "希望家里多位成员分别使用 Word、Excel 等办公工具，并各自保存文件的家庭。",
-        difference:
-          "Family 可供最多六人使用，每人各有 1 TB 的 OneDrive 云存储。Copilot 的订阅权益由订阅者本人使用。",
-        sourceUrl:
-          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+        get difference() { return entitlementText("microsoft-365-pool", "zh"); },
+        get availabilityNote() { return entitlementText("microsoft-365-renewal", "zh"); },
+        sourceUrl: entitlement("microsoft-365-pool").sources[0],
       },
       personal: {
         bestFor:
@@ -664,10 +639,9 @@ const zh: EditorialExpansion = {
       premium: {
         bestFor:
           "经常借助 Copilot 研究资料或分析数据，同时需要使用 Microsoft 365 办公应用的订阅者。",
-        difference:
-          "Premium 在 Family 权益基础上，为订阅者本人提高 Copilot 使用额度，并加入高级研究和数据分析功能。",
-        sourceUrl:
-          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+        difference: "Premium 在 Family 的办公和存储功能基础上，为订阅者本人增加 Copilot 额度与进阶研究工具。其他成员的账户不会获得相同的 AI 额度。",
+        get availabilityNote() { return `${entitlementText("microsoft-365-pool", "zh")}${entitlementText("microsoft-365-renewal", "zh")}`; },
+        sourceUrl: entitlement("microsoft-365-pool").sources[0],
       },
     },
   },
@@ -750,8 +724,7 @@ const zh: EditorialExpansion = {
     },
   },
   heygen: {
-    summary:
-      "HeyGen 是一款 AI 数字人视频制作和翻译工具，可以把脚本做成带配音的数字人视频，也可以将已有视频翻译成其他语言。本页比较各地区通过 App Store 购买的个人订阅价格。比较套餐时可以看单条成片时长、导出分辨率和每月积分，Creator 和 Pro 1000 的单条时长上限相同，Pro 1000 提供更高的导出分辨率和更多积分。",
+    get summary() { return `HeyGen 支持数字人视频制作和翻译。Creator、Pro 1000、Pro 1500 等内购名需按积分与续订周期区分。${entitlementText("heygen-identity", "zh")}`; },
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -771,14 +744,15 @@ const zh: EditorialExpansion = {
           "需要导出 4K 视频，或制作和翻译视频时经常用完 Creator 月度积分的个人创作者。",
         difference:
           "Pro 1000 每月含 1,000 积分，支持 4K 导出，单条视频时长上限仍为 30 分钟。",
+        get availabilityNote() { return entitlementText("heygen-identity", "zh"); },
         sourceUrl:
           "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
       },
       "pro-1500": {
         bestFor:
           "同一个月内要分批制作多条数字人视频，或翻译多个版本并需要较大积分余量的创作者。",
-        difference:
-          "App Store 将 Pro 1500 列为独立月付档，每月含 1,500 积分，比 Pro 1000 多 500 积分。",
+        difference: "Pro 1500 是原商店条目中的独立积分规格。当地缺少该档时，不可直接借用 1000 或 2000 档的价格。",
+        get availabilityNote() { return entitlementText("heygen-identity", "zh"); },
         sourceUrl:
           "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
       },
@@ -899,8 +873,7 @@ const zh: EditorialExpansion = {
     },
   },
   dramabox: {
-    summary:
-      "DramaBox 是以连载短剧为主的流媒体服务，提供都市情感、家庭故事等不同题材，适合用手机分段追剧。Membership 以订阅周期提供剧集观看权限。本页比较各地区 Apple App Store 可核验的个人订阅价格。",
+    summary: "DramaBox 提供按集播放的手机短剧，Membership 是商店中多个条目共用的名称。仅凭名称与标价无法判断一次扣款覆盖几天或几个月，核对历史费用时，请同时查看 Apple 账户中写明的续订日期和扣款周期。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -910,8 +883,7 @@ const zh: EditorialExpansion = {
       membership: {
         bestFor:
           "同时追看多部剧情短剧，希望用同一个会员订阅观看不同系列的个人观众。",
-        difference:
-          "Membership 提供订阅期内多部短剧的观看权限，通过 Apple 购买时可在账户设置管理续订。",
+        get difference() { return entitlementText("dramabox-cycle", "zh"); },
         sourceUrl:
           "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
       },
@@ -931,8 +903,8 @@ const zh: EditorialExpansion = {
           "常用 Boomplay 听专辑或歌单，希望播放不中断，也会在没网时收听已下载音乐的听众。",
         difference:
           "月度订阅提供音乐无广告播放、不限量的离线音乐下载，以及仅订阅者可用的精选歌单。",
-        sourceUrl:
-          "https://apps.apple.com/us/app/boomplay-music-live-stream/id1437251983",
+        get availabilityNote() { return entitlementText("boomplay-promo", "zh"); },
+        sourceUrl: entitlement("boomplay-promo").sources[0],
       },
     },
   },
@@ -956,8 +928,7 @@ const zh: EditorialExpansion = {
     },
   },
   reelshort: {
-    summary:
-      "ReelShort 是以原创竖屏迷你剧为主的流媒体应用，单集较短，涵盖爱情故事和逆袭题材。Subscription 是按订阅期付费的观看方式。本页比较各地区 Apple App Store 可核验的个人订阅价格。",
+    summary: "ReelShort 提供适合手机观看的竖屏短剧。Apple 商店可能同时显示周订阅、带广告的方案和仅写订阅的条目，名称或价格相近时仍需核对周期和广告条件。旧标价仅供核对账单。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -967,21 +938,34 @@ const zh: EditorialExpansion = {
       subscription: {
         bestFor:
           "喜欢在手机上连续观看竖屏迷你剧，并希望用 Apple 账户管理续订的个人观众。",
-        difference:
-          "Subscription 以订阅期提供剧集访问。通过 App Store 确认订阅后，Apple 账户负责扣款，可在账户订阅设置取消续订。",
-        sourceUrl:
-          "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
+        get difference() { return entitlementText("reelshort-cycle", "zh"); },
+        sourceUrl: entitlement("reelshort-cycle").sources[0],
+      },
+    },
+  },
+  duolingo: {
+    summary: "Super Duolingo 适合希望减少广告干扰、集中练习语言的学习者。请核对当前课程支持的功能，区分个人与家庭方案，特别留意 Video Call 开放进度及旧 Max 订户的迁移安排。",
+    sectionTitle: "这个套餐适合谁",
+    bestForLabel: "适合",
+    differenceLabel: "主要区别",
+    availabilityLabel: "订阅前注意",
+    sourceLabel: "查看 Duolingo 官方变更说明",
+    plans: {
+      super: {
+        bestFor: "正在规律学习语言，希望减少课程间广告干扰，花更多时间复习错题和薄弱环节的用户。",
+        difference: "此处比较 Super 月付条目。Super 免除课后广告并提供额外的个性化练习，视频通话功能需按课程确认。",
+        get availabilityNote() { return entitlementText("duolingo-rollout", "zh"); },
+        sourceUrl: entitlement("duolingo-rollout").sources[0],
       },
     },
   },
   "1password": {
-    summary:
-      "1Password 用来保存密码、通行密钥和其他登录资料，并可在多台设备上自动填写。本页比较 Apple App Store 应用内的个人月付和家庭年付订阅价格。两档的主要区别是使用人数和共享保险库：个人档为一个人使用，家庭档让每位成员保有自己的私人保险库，并可共同使用共享保险库。",
+    summary: "1Password 可保存密码和通行密钥，在多台设备间同步并自动填写登录资料。个人和家庭方案均有月付与年付条目。比较前先选使用人数与计费周期，再确认家庭成员各自的私人保险库和共同使用的共享保险库如何分配。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
     availabilityLabel: "订阅前注意",
-    sourceLabel: "查看 1Password 官方套餐说明",
+    sourceLabel: "查看 1Password 官方方案",
     plans: {
       "individual-monthly": {
         bestFor:
@@ -999,11 +983,20 @@ const zh: EditorialExpansion = {
         sourceUrl:
           "https://support.1password.com/explore/families/",
       },
+      "individual-yearly": {
+        bestFor: "固定一年使用个人密码管理器，希望集中保存密码和通行密钥并一次安排全年费用的人。",
+        get difference() { return entitlementText("1password-individual", "zh"); },
+        sourceUrl: entitlement("1password-individual").sources[0],
+      },
+      "family-monthly": {
+        bestFor: "家庭成员需要共享部分登录资料、分别保存私人密码，并想用月付安排家庭支出的人。",
+        get difference() { return entitlementText("1password-family", "zh"); },
+        sourceUrl: entitlement("1password-family").sources[0],
+      },
     },
   },
   goodnotes: {
-    summary:
-      "Goodnotes 是一款手写笔记和文档批注工具，可用于课程笔记、手写草稿和整理 PDF。本页比较各地区 Apple App Store 个人应用内订阅价格。Essential 和 Pro 都按年续订，Essential 适合以笔记和整理为主的使用方式，Pro 则增加更丰富的协作功能和会议转写工具。",
+    summary: "Goodnotes 用来写笔记、整理文档和批注 PDF。Essential 和 Pro 都按年续订，Pro 还提供协作和会议转写功能。AI Pass 是需要合资格付费基础方案的月付加购项。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -1023,8 +1016,15 @@ const zh: EditorialExpansion = {
           "经常与别人一起编辑笔记，或希望在会议过程中转写讨论内容并跟进实时摘要的个人用户。",
         difference:
           "Pro 按年续订，在 Essential 的基础上加入私密链接分享、实时协作，以及带实时摘要的云端会议转写。",
+        get availabilityNote() { return entitlementText("goodnotes-sharing", "zh"); },
         sourceUrl:
           "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features",
+      },
+      "ai-pass": {
+        bestFor: "已在使用符合条件的付费方案，希望在笔记和文档上使用更多 AI 工具或积分的人。",
+        get difference() { return entitlementText("goodnotes-addon", "zh"); },
+        get availabilityNote() { return entitlementText("goodnotes-sharing", "zh"); },
+        sourceUrl: entitlement("goodnotes-addon").sources[0],
       },
     },
   },
@@ -1056,8 +1056,7 @@ const zh: EditorialExpansion = {
     },
   },
   vsco: {
-    summary:
-      "VSCO 是用于修饰照片和短视频的应用，提供滤镜预设、调色和编辑工具。本页比较各地区 Apple App Store 个人应用内订阅价格。Plus 提供同一档位的月付和年付选择，主要区别是续订周期。Pro 年付在 Plus 的基础上提供更多编辑工具和专属预设。",
+    summary: "VSCO 提供照片和视频编辑、滤镜与调色工具。本页记录 Plus 和 Pro 的月付、年付订阅。Plus 适合日常移动编辑，Pro 扩展了专业预设、桌面编辑和作品展示工具。按同档同周期比较可避免混淆整年与单月费用。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -1088,16 +1087,20 @@ const zh: EditorialExpansion = {
         sourceUrl:
           "https://support.vsco.co/en/articles/12698420-vsco-pro-membership",
       },
+      "pro-monthly": {
+        bestFor: "在单个拍摄项目中需要使用专业预设、桌面编辑或与客户分享作品集，又想逐月续费的人。",
+        get difference() { return entitlementText("vsco-pro", "zh"); },
+        sourceUrl: entitlement("vsco-pro").sources[0],
+      },
     },
   },
   dropbox: {
-    summary:
-      "Dropbox 是用来存储、同步和共享文件的云端服务。个人 Plus 提供 2 TB 存储空间，以及文件版本记录与误删恢复工具。本页比较各地区 Apple App Store 的个人应用内订阅价格。这里的 Plus 月付和年付属于同一档位，存储额度相同，区别在计费和续订周期。",
+    summary: "Dropbox 提供文件同步、云端存储和版本恢复功能。Plus 与 Professional 都供个人使用，两档的存储容量和可恢复文件版本的时间不同。Family 则由多名成员共享容量。请先选定个人或家庭方案，再比较同一周期的费用。",
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
     availabilityLabel: "订阅前注意",
-    sourceLabel: "查看 Dropbox 官方套餐说明",
+    sourceLabel: "查看 Dropbox 官方说明",
     plans: {
       "plus-monthly": {
         bestFor:
@@ -1114,6 +1117,16 @@ const zh: EditorialExpansion = {
           "年付 Plus 同样提供 2 TB 存储空间和 30 天文件版本记录，可找回误删文件并恢复以前的版本，订阅按年续订。",
         sourceUrl:
           "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
+      },
+      "professional-monthly": {
+        bestFor: "独立承接设计、摄影或其他客户项目，需要较大存储空间和较长文件恢复期的个人用户。",
+        get difference() { return entitlementText("dropbox-professional", "zh"); },
+        sourceUrl: entitlement("dropbox-professional").sources[0],
+      },
+      "family-monthly": {
+        bestFor: "家庭成员希望集中支付云盘费用，同时保留各自账号和个人照片、文件管理权限的用户。",
+        get difference() { return entitlementText("dropbox-family", "zh"); },
+        sourceUrl: entitlement("dropbox-family").sources[0],
       },
     },
   },
@@ -1182,8 +1195,7 @@ const zh: EditorialExpansion = {
     },
   },
   udio: {
-    summary:
-      "Udio 使用点数生成、延长和重新编排音乐片段。Standard 和 Pro 提供不同的月度创作额度，两档在 App Store 中都列有月付和年付。本页按套餐和续订周期分别比较地区标价。应用内名称可能与官网不同，实际权益与税费以账号内结账页为准。",
+    get summary() { return `Udio 支持生成、延长和重新编排音乐。月付和年付按各自续订周期扣款，制作前要同时确认每月点数和导出条件。${entitlementText("udio-downloads", "zh")}`; },
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
@@ -1195,32 +1207,32 @@ const zh: EditorialExpansion = {
           "按月写歌、试听编曲并延长选中片段，预计每首作品只需少量迭代的个人音乐人。",
         difference:
           "Standard Monthly 提供 Standard 的每月音乐生成额度，按月续订。可先按每首歌预计需要的修改次数安排用量。",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "zh"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
       pro: {
         bestFor:
           "一个制作周期内需要比较多种编曲、反复延长片段，预计用量超出 Standard 的音乐人。",
         difference:
           "Pro Monthly 比 Standard Monthly 分配更多月度点数，适合需要多轮重做的曲目。两档均按月续订。",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "zh"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
       "standard-yearly": {
         bestFor:
           "全年规律创作乐曲、每月用量落在 Standard 额度内，希望按年安排订阅的音乐人。",
         difference:
           "Standard Annual 按年结算，创作点数仍按月分配。比较年付标价时，应同时核对每月的可用点数。",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "zh"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
       "pro-yearly": {
         bestFor:
           "全年都在制作多首歌曲、每月需要反复试听和调整编曲，希望保持 Pro 额度的创作者。",
         difference:
           "Pro Annual 按年续订，并保留 Pro 较高的每月点数上限。整年标价与每月可用于生成音乐的额度分别计算。",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "zh"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
     },
   },
@@ -1673,29 +1685,24 @@ const zh: EditorialExpansion = {
     },
   },
   "you-com": {
-    summary:
-      "You.com 可在对话中结合网页检索回答问题，适合查找资料并回看引用来源。本页比较官方 iOS 应用列出的 YouPro 月付与年付。研究项目的持续时间、所用模型与查询需求，可帮助判断哪种续订周期合适。",
+    get summary() { return `You.com 聊天服务可结合网页检索回答问题。${entitlementText("you-com-renewal", "zh")} 原有订户应按 Apple 账户中的实际扣款周期核对月费或年费。`; },
     sectionTitle: "这个套餐适合谁",
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
     availabilityLabel: "订阅前注意",
-    sourceLabel: "查看 You.com 官方 App Store 内购列表",
+    sourceLabel: "查看聊天订阅变更公告",
     plans: {
       pro: {
-        bestFor:
-          "要为短期研究项目搜索资料、比较说法和检查引用来源，准备逐月安排预算的人。",
-        difference:
-          "YouPro (Monthly) 按月续订应用内的 YouPro，便于在集中调研阶段结束时重新评估订阅需求。",
-        sourceUrl:
-          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+        bestFor: "仍持有有效 YouPro 月付订阅，需要核对下一次扣款金额和聊天访问条件的现有用户。",
+        difference: "YouPro 月付对应原订户的每月扣款安排。取消会影响以后使用聊天服务的资格。",
+        get availabilityNote() { return entitlementText("you-com-renewal", "zh"); },
+        sourceUrl: entitlement("you-com-renewal").sources[0],
       },
       "pro-yearly": {
-        bestFor:
-          "每周都要搜集行业资料或复核文章来源，并已确定会全年使用这款搜索工具的人。",
-        difference:
-          "YouPro (Annual) 是同一档位的年付条目。比较各地区标价时应对照完整年度续订金额。",
-        sourceUrl:
-          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+        bestFor: "原本按年付费使用 You.com 聊天和搜索功能，需要核对整年费用与续订安排的订户。",
+        difference: "YouPro 年付按完整订阅年度计算。请核对 Apple 账单的整年金额和有效期，避免误取消。",
+        get availabilityNote() { return entitlementText("you-com-renewal", "zh"); },
+        sourceUrl: entitlement("you-com-renewal").sources[0],
       },
     },
   },
@@ -1941,8 +1948,7 @@ const en: EditorialExpansion = {
     },
   },
   crunchyroll: {
-    summary:
-      "Crunchyroll paid tiers mainly differ by simultaneous streams, offline viewing and additional membership benefits. Fan suits a single viewer, Mega Fan adds multi-device and offline use, while Ultimate Fan targets larger households but is limited to selected markets.",
+    summary: "Fan, Mega Fan and Ultimate Fan differ in simultaneous streams, downloads and additional features. US Fan includes offline viewing. Ultimate Fan is limited to selected markets, so check purchase eligibility separately.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -1950,30 +1956,23 @@ const en: EditorialExpansion = {
     sourceLabel: "Crunchyroll membership guide",
     plans: {
       fan: {
-        bestFor:
-          "Individuals who mainly watch anime on one device and do not need offline viewing or simultaneous household streams.",
-        difference:
-          "Fan includes ad-free access to the member library, but normally allows one simultaneous stream and does not include offline viewing.",
-        sourceUrl:
-          "https://help.crunchyroll.com/hc/en-us/articles/19133832775956-Why-can-t-I-stream-on-multiple-devices-at-the-same-time",
+        bestFor: "Individual anime viewers who typically watch on one screen and want to confirm local offline access.",
+        get difference() { return entitlementText("crunchyroll-offline", "en"); },
+        sourceUrl: entitlement("crunchyroll-offline").sources[0],
       },
       "mega-fan": {
         bestFor:
           "Viewers needing mobile downloads, cross-device use or more simultaneous streams for a household.",
-        difference:
-          "Mega Fan normally supports four simultaneous streams and adds offline viewing and benefits such as Crunchyroll Game Vault.",
+        difference: "Mega Fan generally supports four simultaneous streams. Game Vault benefits vary by market.",
         sourceUrl:
           "https://help.crunchyroll.com/hc/en-us/articles/19133832775956-Why-can-t-I-stream-on-multiple-devices-at-the-same-time",
       },
       "ultimate-fan": {
         bestFor:
           "Heavy users with more devices who want the largest stream allowance and additional store or membership perks.",
-        difference:
-          "Ultimate Fan normally raises simultaneous streaming to six devices and adds higher-tier membership benefits.",
-        availabilityNote:
-          "Ultimate Fan is primarily a US offering; many markets only offer Fan and Mega Fan.",
-        sourceUrl:
-          "https://help.crunchyroll.com/hc/en-us/articles/19133832775956-Why-can-t-I-stream-on-multiple-devices-at-the-same-time",
+        difference: "Ultimate Fan generally supports six concurrent streams. Check local availability and additional benefits before buying.",
+        get availabilityNote() { return entitlementText("crunchyroll-eligibility", "en"); },
+        sourceUrl: entitlement("crunchyroll-eligibility").sources[0],
       },
     },
   },
@@ -2043,50 +2042,36 @@ const en: EditorialExpansion = {
     },
   },
   kimi: {
-    summary:
-      "Kimi is Moonshot AI's assistant for chat, document work, deep research, presentations and coding. GeoSub compares the recurring monthly Moderato, Allegretto, Allegro and Vivace subscriptions verifiable in Apple's App Store. Kimi's web and App Store line-ups can differ, so web-plan benefits are not automatically assigned to in-app purchases.",
+    get summary() { return entitlementText("kimi-legacy", "en"); },
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
     availabilityLabel: "Before subscribing",
-    sourceLabel: "Kimi plan or App Store details",
+    sourceLabel: "Kimi membership guide",
     plans: {
       moderato: {
-        bestFor:
-          "Individuals starting with a lower-priced recurring Kimi App Store membership for everyday chat, documents and lighter research.",
-        difference:
-          "Moderato is the lowest-priced of the four recurring monthly tiers in GeoSub's current App Store dataset; Kimi's website positions the same-named tier as a productivity upgrade.",
-        availabilityNote:
-          "The website and App Store do not always show the same plan line-up. Confirm current allowances and features in the in-app benefit sheet before paying.",
-        sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
+        bestFor: "Existing members checking the Moderato entry on prior bills for routine chat, document work and research.",
+        difference: "Moderato is listed as a legacy membership in mainland China. Check the models, document tools and next charge in your current subscription.",
+        get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       allegretto: {
-        bestFor:
-          "Individuals using Kimi more frequently for professional research, parallel Agent work or coding and willing to pay for greater capacity.",
-        difference:
-          "Kimi positions Allegretto as a professional tier with more credits and Agent capability than Moderato, while the exact in-app entitlements still require channel-specific confirmation.",
-        availabilityNote:
-          "GeoSub compares App Store list prices and does not assume that web and in-app plans with the same name have identical benefits in every region.",
-        sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
+        bestFor: "Members checking a previous Allegretto subscription used for coding, parallel research or document analysis.",
+        difference: "Allegretto identifies a prior renewal tier. Verify research and coding allowances in the original account. New mainland China tiers do not establish an equivalent.",
+        get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       allegro: {
-        bestFor:
-          "Heavy individual users who need larger allowances or stronger parallel capacity across Kimi research, Agent, document and coding workflows.",
-        difference:
-          "Kimi positions Allegro as its all-in-one premium web tier above Allegretto. GeoSub verifies its App Store price but does not present changing credit allowances as permanent promises.",
-        availabilityNote:
-          "Usage is metered and can change. Confirm features, limits and renewal pricing on the current in-app subscription page before purchase.",
-        sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
+        bestFor: "People reviewing former Allegro charges and the terms for research tasks, model access and other features.",
+        difference: "Allegro charges relate to the service at the time. Before switching, verify task concurrency, remaining usage, renewal terms and which benefits you keep.",
+        get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       vivace: {
-        bestFor:
-          "Only users who still see Vivace in the App Store subscription sheet and have verified that its current benefits justify the high-intensity use case they need.",
-        difference:
-          "Vivace is the highest-priced recurring monthly tier in GeoSub's current App Store dataset, but Kimi's current public help center does not provide a Vivace benefit comparison, so fixed features or allowances cannot be inferred.",
-        availabilityNote:
-          "Vivace may reflect a channel or legacy difference. A higher price alone should not be treated as proof of additional benefits when the in-app sheet is unclear.",
-        sourceUrl:
-          "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
+        bestFor: "Subscribers who can still see Vivace in their Apple account and need to confirm renewal status, limits or a past charge.",
+        difference: "No official replacement is confirmed for Vivace. Verify the original purchase in your account. Its previous price does not establish a model or usage allowance.",
+        get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
+        sourceUrl: entitlement("kimi-legacy").sources[0],
       },
     },
   },
@@ -2415,8 +2400,7 @@ const en: EditorialExpansion = {
     },
   },
   runwayml: {
-    summary:
-      "Runway is a creative tool for generating images, video and audio. Standard and Pro mainly differ in monthly generation credits, while the legacy Unlimited plan also has a slower generation mode. This page compares verified prices for individual App Store subscriptions by region.",
+    get summary() { return `Runway offers image, video and audio generation. Standard and Pro have different monthly allowances. ${entitlementText("runwayml-migration", "en")} Previous Unlimited prices are historical.`; },
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -2428,6 +2412,7 @@ const en: EditorialExpansion = {
           "Individual creators who make short video drafts or try out image generation and have modest monthly usage.",
         difference:
           "The entry-level paid tier includes 625 monthly credits that can be spent on image, video or audio generation.",
+        get availabilityNote() { return entitlementText("runwayml-migration", "en"); },
         sourceUrl:
           "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
       },
@@ -2436,19 +2421,17 @@ const en: EditorialExpansion = {
           "Individual creators who iterate on visuals, generate clips or add audio frequently and need a larger monthly generation allowance.",
         difference:
           "Pro raises the monthly allowance to 2,250 credits. Unused credits included with the subscription expire on the billing date.",
+        get availabilityNote() { return entitlementText("runwayml-migration", "en"); },
         sourceUrl:
           "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work",
       },
       unlimited: {
         bestFor:
           "Existing subscribers who use a slower generation queue to try multiple creative directions.",
-        difference:
-          "Unlimited's Explore Mode adds slower generation alongside the monthly credits, allowing subscribers to iterate and compare results.",
-        availabilityNote:
-          "Runway stopped offering Unlimited on June 1, 2026, and began moving existing subscribers to Max in stages on December 1, 2026.",
+        difference: "Unlimited offered slower generation in Explore Mode. New sales ended on June 1, 2026.",
+        get availabilityNote() { return entitlementText("runwayml-migration", "en"); },
         indexingStatus: "legacy",
-        sourceUrl:
-          "https://help.runwayml.com/hc/en-us/articles/52068047744019-Unlimited-plan-is-switching-to-Max",
+        sourceUrl: entitlement("runwayml-migration").sources[0],
       },
     },
   },
@@ -2501,8 +2484,7 @@ const en: EditorialExpansion = {
     },
   },
   "microsoft-365": {
-    summary:
-      "Microsoft 365 offers subscriptions that combine productivity apps such as Word, Excel and PowerPoint with OneDrive storage. Consumer tiers differ in storage, how many people can use them, included apps and Copilot access. This page compares App Store subscription prices for individuals and households across regions.",
+    get summary() { return `Microsoft 365 combines Office apps and OneDrive storage. Check when a family subscription began and when it renews. ${entitlementText("microsoft-365-pool", "en")}`; },
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -2520,10 +2502,9 @@ const en: EditorialExpansion = {
       family: {
         bestFor:
           "Households where multiple people want their own copy of the productivity apps and separate cloud storage.",
-        difference:
-          "Family covers up to six people with 1 TB of OneDrive storage each. The subscription's Copilot benefits are reserved for the owner.",
-        sourceUrl:
-          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+        get difference() { return entitlementText("microsoft-365-pool", "en"); },
+        get availabilityNote() { return entitlementText("microsoft-365-renewal", "en"); },
+        sourceUrl: entitlement("microsoft-365-pool").sources[0],
       },
       personal: {
         bestFor:
@@ -2536,10 +2517,9 @@ const en: EditorialExpansion = {
       premium: {
         bestFor:
           "People who use Microsoft 365 apps and frequently turn to Copilot for research or data analysis.",
-        difference:
-          "Premium builds on Family with higher Copilot limits and advanced research and analysis tools for the subscription owner.",
-        sourceUrl:
-          "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+        difference: "Premium extends Family with higher Copilot allowances and advanced research tools for the subscription owner. Check the owner's AI limits separately from the group's shared OneDrive storage.",
+        get availabilityNote() { return `${entitlementText("microsoft-365-pool", "en")} ${entitlementText("microsoft-365-renewal", "en")}`; },
+        sourceUrl: entitlement("microsoft-365-pool").sources[0],
       },
     },
   },
@@ -2622,8 +2602,7 @@ const en: EditorialExpansion = {
     },
   },
   heygen: {
-    summary:
-      "HeyGen creates AI avatar videos from scripts and translates existing videos into other languages. This page compares regional App Store prices for individual subscriptions. Compare the plans on maximum video length, export resolution and monthly credits. Creator and Pro 1000 share the same maximum video length. Pro 1000 offers higher-resolution exports and more credits.",
+    get summary() { return `HeyGen offers avatar video creation and translation. Compare the exact credit amount, output resolution and billing period. ${entitlementText("heygen-identity", "en")}`; },
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "What changes",
@@ -2643,14 +2622,15 @@ const en: EditorialExpansion = {
           "Creators who need 4K exports or regularly use up their Creator credits making and translating videos.",
         difference:
           "Pro 1000 includes 1,000 monthly credits and supports 4K exports. The maximum video length stays at 30 minutes.",
+        get availabilityNote() { return entitlementText("heygen-identity", "en"); },
         sourceUrl:
           "https://help.heygen.com/en/articles/10207693-how-to-get-started-with-heygen-for-mobile",
       },
       "pro-1500": {
         bestFor:
           "Creators who need more monthly credits for several avatar videos or for translating multiple versions.",
-        difference:
-          "The App Store lists Pro 1500 as a separate monthly tier with 1,500 credits, 500 more than Pro 1000.",
+        difference: "Pro 1500 identifies a distinct credit tier. If it is absent locally, prices for 1000 or 2000 credits should be checked separately.",
+        get availabilityNote() { return entitlementText("heygen-identity", "en"); },
         sourceUrl:
           "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
       },
@@ -2771,8 +2751,7 @@ const en: EditorialExpansion = {
     },
   },
   dramabox: {
-    summary:
-      "DramaBox streams episodic short dramas for mobile viewing, including contemporary romance and family stories. Membership provides viewing access for a subscription term. This page compares verified prices for individual App Store subscriptions by region.",
+    summary: "DramaBox streams short dramas for mobile viewers. Several purchases use the label Membership. Check your Apple subscription details for a confirmed billing period and next renewal date.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -2782,8 +2761,7 @@ const en: EditorialExpansion = {
       membership: {
         bestFor:
           "Viewers who follow several short dramas and want to watch different series with one membership.",
-        difference:
-          "Membership provides access to multiple short dramas for the subscription term. If purchased through Apple, renewal is managed in the Apple Account settings.",
+        get difference() { return entitlementText("dramabox-cycle", "en"); },
         sourceUrl:
           "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
       },
@@ -2803,8 +2781,8 @@ const en: EditorialExpansion = {
           "Regular listeners who play albums or playlists on Boomplay and want to listen without interruptions or an internet connection.",
         difference:
           "The monthly subscription offers ad-free music playback, unlimited offline music downloads and curated playlists for subscribers.",
-        sourceUrl:
-          "https://apps.apple.com/us/app/boomplay-music-live-stream/id1437251983",
+        get availabilityNote() { return entitlementText("boomplay-promo", "en"); },
+        sourceUrl: entitlement("boomplay-promo").sources[0],
       },
     },
   },
@@ -2828,8 +2806,7 @@ const en: EditorialExpansion = {
     },
   },
   reelshort: {
-    summary:
-      "ReelShort streams original vertical miniseries in short episodes, including romances and comeback stories. Its subscription provides viewing access for the membership term. This page compares verified regional App Store prices for individual subscriptions.",
+    summary: "ReelShort offers vertical short dramas. App Store entries may include weekly subscriptions, ad-supported offers and generic labels. Confirm the billing interval and advertising terms separately.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -2839,21 +2816,34 @@ const en: EditorialExpansion = {
       subscription: {
         bestFor:
           "Viewers who like watching several episodes of a vertical series in a row on their phone and want to manage renewal through Apple.",
-        difference:
-          "Subscription offers access to series for a subscription term. The App Store charges the Apple Account after confirmation, and renewal can be cancelled in the account's subscription settings.",
-        sourceUrl:
-          "https://apps.apple.com/us/app/reelshort-stream-drama-tv/id1636235979",
+        get difference() { return entitlementText("reelshort-cycle", "en"); },
+        sourceUrl: entitlement("reelshort-cycle").sources[0],
       },
     },
   },
-  "1password": {
-    summary:
-      "1Password stores passwords, passkeys and other account details and fills them in across devices. This page compares regional App Store prices for the monthly Individual and annual Family in-app subscriptions. The Individual plan is for one person. The Family plan gives members separate private vaults and a vault for shared items.",
+  duolingo: {
+    summary: "Super Duolingo removes lesson ads and offers additional practice. Check your course, account, individual or family subscription and the Video Call rollout before changing plans.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
     availabilityLabel: "Before subscribing",
-    sourceLabel: "1Password plan guide",
+    sourceLabel: "Duolingo rollout announcement",
+    plans: {
+      super: {
+        bestFor: "Language learners who want fewer interruptions and targeted practice for skills that need more work.",
+        difference: "This comparison covers monthly Super listings. Super removes post-lesson ads and adds personalized practice. Confirm Video Call availability for your course.",
+        get availabilityNote() { return entitlementText("duolingo-rollout", "en"); },
+        sourceUrl: entitlement("duolingo-rollout").sources[0],
+      },
+    },
+  },
+  "1password": {
+    summary: "1Password stores passwords and passkeys across devices. Individual and family options appear with monthly and annual billing. Compare like billing periods and check which vaults are private or shared.",
+    sectionTitle: "Who this plan is for",
+    bestForLabel: "Best for",
+    differenceLabel: "Main difference",
+    availabilityLabel: "Before subscribing",
+    sourceLabel: "Official 1Password plans",
     plans: {
       "individual-monthly": {
         bestFor:
@@ -2871,11 +2861,20 @@ const en: EditorialExpansion = {
         sourceUrl:
           "https://support.1password.com/explore/families/",
       },
+      "individual-yearly": {
+        bestFor: "People who use a personal password manager year-round and want one annual bill for their credentials and passkeys.",
+        get difference() { return entitlementText("1password-individual", "en"); },
+        sourceUrl: entitlement("1password-individual").sources[0],
+      },
+      "family-monthly": {
+        bestFor: "Households that need separate private vaults plus shared logins and prefer a monthly payment.",
+        get difference() { return entitlementText("1password-family", "en"); },
+        sourceUrl: entitlement("1password-family").sources[0],
+      },
     },
   },
   goodnotes: {
-    summary:
-      "Goodnotes is a handwriting and document annotation app for taking notes and marking up PDFs. This page compares regional App Store prices for the personal in-app subscriptions. Essential and Pro both renew yearly. Pro extends the note-taking tools in Essential with more collaboration and meeting transcription features.",
+    summary: "Goodnotes supports handwritten notes, document organization and PDF markup. Essential and Pro renew annually. Pro adds collaboration and meeting transcription. AI Pass is a monthly add-on for eligible paid plans.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -2895,8 +2894,15 @@ const en: EditorialExpansion = {
           "People who frequently work on shared documents or want live transcription and summaries during meetings.",
         difference:
           "Pro renews yearly and adds private sharing links, real-time collaboration and cloud meeting transcription with live summaries to the Essential features.",
+        get availabilityNote() { return entitlementText("goodnotes-sharing", "en"); },
         sourceUrl:
           "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features",
+      },
+      "ai-pass": {
+        bestFor: "People on a qualifying paid plan who need more AI features or credits for their existing notebooks.",
+        get difference() { return entitlementText("goodnotes-addon", "en"); },
+        get availabilityNote() { return entitlementText("goodnotes-sharing", "en"); },
+        sourceUrl: entitlement("goodnotes-addon").sources[0],
       },
     },
   },
@@ -2928,8 +2934,7 @@ const en: EditorialExpansion = {
     },
   },
   vsco: {
-    summary:
-      "VSCO is a photo and video editor with presets and color adjustments. This page compares regional App Store prices for personal in-app subscriptions. Monthly and yearly Plus provide the same Plus editing features on different renewal cycles. Yearly Pro adds exclusive presets and more advanced editing tools.",
+    summary: "VSCO offers photo and video editing, filters and color tools. Both Plus and Pro have monthly and annual options. Pro adds advanced presets, desktop editing and tools to display work to clients.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -2960,16 +2965,20 @@ const en: EditorialExpansion = {
         sourceUrl:
           "https://support.vsco.co/en/articles/12698420-vsco-pro-membership",
       },
+      "pro-monthly": {
+        bestFor: "Photographers handling short projects who need advanced editing and client galleries with monthly billing.",
+        get difference() { return entitlementText("vsco-pro", "en"); },
+        sourceUrl: entitlement("vsco-pro").sources[0],
+      },
     },
   },
   dropbox: {
-    summary:
-      "Dropbox stores, syncs and shares files across devices. The personal Plus plan includes 2 TB of storage and access to file version history and recovery. This page compares regional App Store prices for personal in-app subscriptions. Monthly and yearly Plus have the same storage allowance and differ in how often they renew.",
+    summary: "Dropbox offers file storage, syncing and recovery. Plus and Professional serve individuals with different storage and recovery limits. Family shares storage across several accounts. Match the plan and renewal period first.",
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
     availabilityLabel: "Before subscribing",
-    sourceLabel: "Dropbox plan guide",
+    sourceLabel: "Dropbox plan details",
     plans: {
       "plus-monthly": {
         bestFor:
@@ -2986,6 +2995,16 @@ const en: EditorialExpansion = {
           "Yearly Plus provides the same 2 TB of storage and 30 days of file version history and recovery as Monthly Plus, with one renewal per year.",
         sourceUrl:
           "https://apps.apple.com/us/app/dropbox-cloud-storage-backup/id327630330",
+      },
+      "professional-monthly": {
+        bestFor: "Independent professionals who work with large client files and want a longer recovery window.",
+        get difference() { return entitlementText("dropbox-professional", "en"); },
+        sourceUrl: entitlement("dropbox-professional").sources[0],
+      },
+      "family-monthly": {
+        bestFor: "Households sharing a storage bill while keeping separate accounts and personal files.",
+        get difference() { return entitlementText("dropbox-family", "en"); },
+        sourceUrl: entitlement("dropbox-family").sources[0],
       },
     },
   },
@@ -3054,8 +3073,7 @@ const en: EditorialExpansion = {
     },
   },
   udio: {
-    summary:
-      "Udio uses credits to generate, extend and remix music. Standard and Pro have different monthly credit allowances. Both appear in the App Store with monthly and annual billing, so each tier and renewal interval is compared separately. Names in the app can differ from the website. Check your account’s checkout screen for the included features and applicable taxes.",
+    get summary() { return `Udio lets you generate, extend and rearrange music. Monthly and annual subscriptions renew on different schedules. ${entitlementText("udio-downloads", "en")}`; },
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
@@ -3067,32 +3085,32 @@ const en: EditorialExpansion = {
           "Songwriters who create a few versions of an arrangement and extend selected clips during a month-long project.",
         difference:
           "Standard Monthly supplies the Standard monthly credit allowance. Generating, extending and remixing a track each draw on that allowance.",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "en"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
       pro: {
         bestFor:
           "Musicians comparing arrangements or extending many clips in one production month who expect to exceed Standard’s allowance.",
         difference:
           "Pro Monthly has a higher monthly credit limit than Standard Monthly, leaving more room for alternate takes. Both renew monthly.",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "en"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
       "standard-yearly": {
         bestFor:
           "Songwriters who make music throughout the year and can fit a typical month of work into the Standard allowance.",
         difference:
           "Standard Annual changes the billing interval to a year. Credits are still allocated by month, which matters when planning a busy recording session.",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "en"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
       "pro-yearly": {
         bestFor:
           "Creators with a year-round production schedule who use Pro’s larger monthly allowance for alternate versions of each song.",
         difference:
           "Pro Annual bills the Pro tier for a year. The higher monthly credit limit applies separately each month of that billing period.",
-        sourceUrl:
-          "https://help.udio.com/en/articles/10739134-credits-and-credit-limits",
+        get availabilityNote() { return entitlementText("udio-downloads", "en"); },
+        sourceUrl: entitlement("udio-downloads").sources[0],
       },
     },
   },
@@ -3545,29 +3563,24 @@ const en: EditorialExpansion = {
     },
   },
   "you-com": {
-    summary:
-      "You.com combines conversational AI with web research so readers can ask questions and trace answers back to their sources. The official iOS app lists monthly and annual YouPro subscriptions. Consider the length of a research project and your use of model-based searches when choosing a billing term.",
+    get summary() { return `You.com offers web-assisted chat. ${entitlementText("you-com-renewal", "en")} Check your original Apple billing schedule before making any changes.`; },
     sectionTitle: "Who this plan is for",
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
     availabilityLabel: "Before subscribing",
-    sourceLabel: "You.com in-app purchases on the App Store",
+    sourceLabel: "You Chat subscription changes",
     plans: {
       pro: {
-        bestFor:
-          "Researchers working on a short project who want to gather sources, compare accounts and inspect citations on a monthly budget.",
-        difference:
-          "YouPro (Monthly) renews the in-app YouPro subscription each month, making it possible to review the subscription as soon as a research sprint ends.",
-        sourceUrl:
-          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+        bestFor: "Existing YouPro monthly subscribers checking their next charge and continued access to chat.",
+        difference: "Monthly YouPro is a billing option for existing members. Cancellation affects future access to chat.",
+        get availabilityNote() { return entitlementText("you-com-renewal", "en"); },
+        sourceUrl: entitlement("you-com-renewal").sources[0],
       },
       "pro-yearly": {
-        bestFor:
-          "People who gather industry research or verify article sources every week and expect to use the search assistant throughout the year.",
-        difference:
-          "YouPro (Annual) bills the same in-app tier for a full year. Use the annual renewal amount when comparing the purchase across storefronts.",
-        sourceUrl:
-          "https://apps.apple.com/us/app/you-com-enterprise-grade-ai/id1600782099",
+        bestFor: "Current annual members checking a full year of You.com chat and search costs against their next renewal.",
+        difference: "Annual YouPro covers a full subscription year. Check your Apple renewal date and total charge before changing it.",
+        get availabilityNote() { return entitlementText("you-com-renewal", "en"); },
+        sourceUrl: entitlement("you-com-renewal").sources[0],
       },
     },
   },
@@ -3750,509 +3763,181 @@ const en: EditorialExpansion = {
 
 type AdditionalEditorialLocale = Exclude<SiteLocale, "zh" | "en">;
 
+// The old names remain useful for checking receipts. Retain translated
+// guidance without inheriting a new mainland-China offer or a price ranking.
+function kimiHistory(
+  labels: Omit<ProductEditorialContent, "plans">,
+  bestFor: (name: string) => string,
+  difference: (name: string) => string,
+  availabilityNote: string,
+): ProductEditorialContent {
+  return {
+    ...labels,
+    plans: Object.fromEntries(["Moderato", "Allegretto", "Allegro", "Vivace"].map(name => [
+      name.toLowerCase(),
+      {
+        bestFor: bestFor(name),
+        difference: difference(name),
+        availabilityNote,
+        sourceUrl: entitlement("kimi-legacy").sources[0],
+      },
+    ])),
+  };
+}
+
 export const localizedEditorialContent: Record<
   AdditionalEditorialLocale,
   Record<string, ProductEditorialContent>
 > = {
   "zh-tw": {
-    kimi: {
-      summary:
-        "Kimi 是月之暗面推出的 AI 助手，涵蓋對話、文件處理、深度研究、簡報和程式設計等任務。GeoSub 在這裡比較 Apple App Store 可核驗的 Moderato、Allegretto、Allegro 與 Vivace 週期性月度訂閱；Kimi 官網與 App Store 的方案名單可能不同，因此不會把 Web 端權益直接套用到 App 內購買。",
-      sectionTitle: "這個方案適合誰",
-      bestForLabel: "適合",
-      differenceLabel: "與其他方案的主要差異",
-      availabilityLabel: "訂閱前注意",
-      sourceLabel: "Kimi 官方方案",
-      plans: {
-        moderato: {
-          bestFor:
-            "已超出免費版用量，希望更穩定地處理日常對話、文件和一般研究，又不需要最高額度的個人使用者。",
-          difference:
-            "Kimi 官網把 Moderato 定位為生產力升級層；App Store 內購的實際權益和動態額度仍須以目前帳號顯示為準。",
-          availabilityNote:
-            "Kimi 官網與 App Store 可能提供不同方案。訂閱前請確認 App 內購買頁的功能、限制和續訂價格。",
-          sourceUrl: "https://www.kimi.com/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "經常進行深度研究、長文件分析、簡報製作或程式設計，需要比 Moderato 更高使用量的專業使用者。",
-          difference:
-            "Kimi 官網把 Allegretto 定位為專業層，通常提供更高容量；App Store 內購的具體額度仍可能因帳號和渠道而異。",
-          availabilityNote:
-            "不要只依方案名稱推定 Web 與 App Store 權益完全一致；請以目前 App 內購買頁為準。",
-          sourceUrl: "https://www.kimi.com/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "把 Kimi 當作高強度核心工作工具，並已確認需要更高模型與任務容量的個人使用者。",
-          difference:
-            "Kimi 官網把 Allegro 定位為高階完整方案，容量高於 Allegretto；實際 App Store 權益和動態限制仍須個別核對。",
-          availabilityNote:
-            "用量按實際消耗計算且可能調整。訂閱前請在目前帳號的 App 內方案頁確認功能、限制和續訂價格。",
-          sourceUrl: "https://www.kimi.com/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "僅適合仍能在 App Store 訂閱頁看到 Vivace，並已確認當期權益確實符合高強度需求的使用者。",
-          difference:
-            "Vivace 是 GeoSub 目前 App Store 週期性月度資料中的最高價層，但 Kimi 現行公開說明沒有提供其權益對照，因此不能推定固定功能或額度。",
-          availabilityNote:
-            "Vivace 可能反映渠道或歷史差異；若 App 內頁面沒有清楚列出權益，不應只因價格較高就假定功能更多。",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "Kimi 中國大陸官網已將 Moderato、Allegretto 與 Allegro 列為舊方案，Vivace 的對應方案仍未確認。請用這些名稱核對歷史帳單，不要把舊價格當成目前可以新訂的報價。",
+        sectionTitle: "這個方案適合誰",
+        bestForLabel: "適合",
+        differenceLabel: "與其他方案的主要差異",
+        availabilityLabel: "訂閱前注意",
+        sourceLabel: "Kimi 官方方案",
       },
-    },
+      name => `曾經訂閱 ${name}、需要核對原 Apple 帳號的扣款日、續訂狀態與當時權益的使用者。`,
+      name => `此處保留 ${name} 舊名稱，方便對照原始收據。新方案的名稱與權益不能直接套用到原訂閱，請查閱帳號內的條款。`,
+      "目前無法確認能否新訂，續訂條件以原帳號為準。",
+    ),
   },
   ja: {
-    kimi: {
-      summary:
-        "Kimi は Moonshot AI の AI アシスタントで、対話、文書処理、ディープリサーチ、プレゼンテーション、コーディングなどに対応します。GeoSub では Apple App Store で確認できる Moderato、Allegretto、Allegro、Vivace の月額サブスクリプションを比較します。Web 版と App Store 版ではプラン構成が異なる場合があるため、Web 版の特典をアプリ内課金に自動的には適用しません。",
-      sectionTitle: "このプランが向いている人",
-      bestForLabel: "おすすめの利用者",
-      differenceLabel: "他のプランとの主な違い",
-      availabilityLabel: "登録前の確認事項",
-      sourceLabel: "Kimi 公式プラン",
-      plans: {
-        moderato: {
-          bestFor:
-            "無料枠では足りず、日常の対話、文書処理、一般的な調査を安定して使いたいものの、最上位の容量までは不要な個人利用者。",
-          difference:
-            "Kimi の公式ヘルプでは Moderato を生産性向上向けの層と位置付けています。App Store 版の具体的な特典や動的上限は、現在のアカウント画面で確認する必要があります。",
-          availabilityNote:
-            "Web 版と App Store 版では提供プランが異なる場合があります。購入前にアプリ内の機能、制限、更新価格を確認してください。",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "ディープリサーチ、長文書の分析、スライド作成、コーディングを頻繁に行い、Moderato より高い使用量が必要な専門ユーザー。",
-          difference:
-            "公式ヘルプでは Allegretto をプロ向けの層と位置付けています。App Store 版の実際の容量は、アカウントや販売チャネルによって異なる場合があります。",
-          availabilityNote:
-            "プラン名だけで Web 版と App Store 版の特典が同一だと判断せず、現在のアプリ内課金画面を確認してください。",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Kimi を高頻度の中核業務ツールとして使い、より大きなモデル利用量やタスク容量が必要だと確認できている個人利用者。",
-          difference:
-            "公式ヘルプでは Allegro を上位の総合プランと位置付け、Allegretto より高い容量を提供しています。App Store 版の特典と動的制限は別途確認が必要です。",
-          availabilityNote:
-            "使用量は実際の消費に応じて計算され、変更される場合があります。購入前に現在のアプリ内プラン画面で機能、制限、更新価格を確認してください。",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "App Store の購入画面に Vivace が表示され、その時点の特典が高負荷の用途に見合うと確認できた利用者に限られます。",
-          difference:
-            "Vivace は GeoSub の現在の App Store 月額データで最も高価な層ですが、Kimi の現行公開ヘルプには特典比較がないため、固定機能や利用量を推測できません。",
-          availabilityNote:
-            "Vivace は販売チャネルまたは旧プランの違いを反映している可能性があります。アプリ内画面の説明が明確でない場合、価格だけで機能が多いと判断しないでください。",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "中国本土の Kimi 公式サイトでは Moderato、Allegretto、Allegro が旧プランに分類されています。Vivace の後継プランは確認できません。過去の掲載価格は請求の確認用です。",
+        sectionTitle: "このプランが向いている人",
+        bestForLabel: "おすすめの利用者",
+        differenceLabel: "他のプランとの主な違い",
+        availabilityLabel: "登録前の確認事項",
+        sourceLabel: "Kimi 公式プラン",
       },
-    },
+      name => `以前 ${name} を契約し、元の Apple アカウントで支払いと更新条件を確認したい方。`,
+      name => `領収書と照合できるよう、以前の ${name} の名称を残しています。新しいプランの機能や利用枠が引き継がれるとは限りません。`,
+      "新規購入の可否は未確認です。更新条件は元のアカウントで確認してください。",
+    ),
   },
   ko: {
-    kimi: {
-      summary:
-        "Kimi는 Moonshot AI의 AI 어시스턴트로 대화, 문서 처리, 심층 조사, 프레젠테이션 및 코딩 작업을 지원합니다. GeoSub는 Apple App Store에서 확인 가능한 Moderato, Allegretto, Allegro, Vivace 정기 월간 구독을 비교합니다. Kimi 웹사이트와 App Store의 요금제 구성은 다를 수 있으므로 웹 요금제 혜택을 앱 내 구독에 자동으로 적용하지 않습니다.",
-      sectionTitle: "이 요금제가 적합한 사용자",
-      bestForLabel: "적합한 사용자",
-      differenceLabel: "다른 요금제와의 주요 차이",
-      availabilityLabel: "구독 전 확인",
-      sourceLabel: "Kimi 공식 요금제",
-      plans: {
-        moderato: {
-          bestFor:
-            "무료 사용량을 넘어 일상 대화, 문서 작업과 일반 조사를 안정적으로 처리하고 싶지만 최고 수준의 용량은 필요하지 않은 개인 사용자.",
-          difference:
-            "Kimi 공식 도움말은 Moderato를 생산성 향상 단계로 설명합니다. App Store 구독의 실제 혜택과 동적 한도는 현재 계정 화면에서 확인해야 합니다.",
-          availabilityNote:
-            "웹과 App Store에서 제공하는 요금제가 다를 수 있습니다. 구독 전에 앱 내 구매 화면의 기능, 제한 및 갱신 가격을 확인하세요.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "심층 조사, 긴 문서 분석, 프레젠테이션 제작 또는 코딩을 자주 수행하며 Moderato보다 높은 사용량이 필요한 전문 사용자.",
-          difference:
-            "공식 도움말은 Allegretto를 전문 사용 단계로 설명합니다. App Store에서 제공되는 실제 용량은 계정과 판매 채널에 따라 달라질 수 있습니다.",
-          availabilityNote:
-            "요금제 이름만으로 웹과 App Store 혜택이 같다고 판단하지 말고 현재 앱 내 구매 화면을 확인하세요.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Kimi를 고강도 핵심 업무 도구로 사용하며 더 높은 모델 및 작업 용량이 필요하다고 확인한 개인 사용자.",
-          difference:
-            "공식 도움말은 Allegro를 Allegretto보다 용량이 높은 상위 종합 요금제로 설명합니다. App Store 혜택과 동적 제한은 별도로 확인해야 합니다.",
-          availabilityNote:
-            "사용량은 실제 소비에 따라 계산되며 변경될 수 있습니다. 구독 전 현재 계정의 앱 내 요금제 화면에서 기능, 제한 및 갱신 가격을 확인하세요.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "App Store 구독 화면에 Vivace가 계속 표시되고 현재 혜택이 실제 고강도 사용 목적에 적합하다고 확인한 사용자에게만 해당합니다.",
-          difference:
-            "Vivace는 GeoSub의 현재 App Store 정기 월간 데이터에서 가장 비싼 단계이지만 Kimi의 현재 공개 도움말에는 혜택 비교가 없어 고정 기능이나 사용량을 추정할 수 없습니다.",
-          availabilityNote:
-            "Vivace는 판매 채널 또는 이전 요금제의 차이를 반영할 수 있습니다. 앱 내 설명이 명확하지 않다면 가격이 높다는 이유만으로 기능이 더 많다고 판단하지 마세요.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "중국 본토 Kimi 공식 사이트에서는 Moderato, Allegretto, Allegro를 기존 요금제로 분류합니다. Vivace의 후속 요금제는 확인되지 않았습니다. 이전 가격은 청구 내역 확인용입니다.",
+        sectionTitle: "이 요금제가 적합한 사용자",
+        bestForLabel: "적합한 사용자",
+        differenceLabel: "다른 요금제와의 주요 차이",
+        availabilityLabel: "구독 전 확인",
+        sourceLabel: "Kimi 공식 요금제",
       },
-    },
+      name => `기존 ${name} 구독의 결제 내역과 갱신 조건을 원래 Apple 계정에서 확인하려는 사용자.`,
+      name => `영수증과 대조할 수 있도록 이전 ${name} 이름을 유지합니다. 새 요금제의 기능과 한도가 기존 구독에도 적용되는지 계정에서 확인하세요.`,
+      "신규 가입 가능 여부는 확인되지 않았습니다. 원래 계정에서 갱신 조건을 확인하세요.",
+    ),
   },
   es: {
-    kimi: {
-      summary:
-        "Kimi es el asistente de IA de Moonshot AI para conversación, documentos, investigación profunda, presentaciones y programación. GeoSub compara las suscripciones mensuales recurrentes Moderato, Allegretto, Allegro y Vivace verificables en Apple App Store. La oferta de Kimi en la web y en App Store puede variar, por lo que las ventajas de los planes web no se asignan automáticamente a las compras dentro de la aplicación.",
-      sectionTitle: "Para quién es este plan",
-      bestForLabel: "Recomendado para",
-      differenceLabel: "Diferencia principal frente a otros planes",
-      availabilityLabel: "Antes de suscribirte",
-      sourceLabel: "Planes oficiales de Kimi",
-      plans: {
-        moderato: {
-          bestFor:
-            "Personas que han superado el nivel gratuito y necesitan una capacidad más estable para conversaciones, documentos e investigación habitual, sin requerir el nivel más alto.",
-          difference:
-            "La ayuda oficial de Kimi presenta Moderato como una mejora de productividad. Las ventajas y los límites dinámicos de la compra en App Store deben confirmarse en la cuenta actual.",
-          availabilityNote:
-            "Los planes disponibles en la web y en App Store pueden ser distintos. Comprueba las funciones, los límites y el precio de renovación dentro de la aplicación antes de suscribirte.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "Usuarios profesionales que realizan con frecuencia investigación profunda, análisis de documentos largos, presentaciones o programación y necesitan más capacidad que Moderato.",
-          difference:
-            "La ayuda oficial sitúa Allegretto como el nivel profesional, normalmente con más capacidad. La asignación concreta de App Store puede variar según la cuenta y el canal.",
-          availabilityNote:
-            "No supongas que las ventajas de la web y App Store son idénticas solo por compartir nombre; revisa la pantalla de compra actual dentro de la aplicación.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Personas que usan Kimi como herramienta central de trabajo intensivo y han confirmado que necesitan una mayor capacidad de modelos y tareas.",
-          difference:
-            "La ayuda oficial presenta Allegro como el nivel premium más completo y con más capacidad que Allegretto. Las ventajas y límites dinámicos de App Store requieren una comprobación independiente.",
-          availabilityNote:
-            "El consumo se mide según el uso real y puede cambiar. Confirma funciones, límites y precio de renovación en la pantalla actual del plan dentro de la aplicación.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "Solo para quienes todavía ven Vivace en la pantalla de suscripción de App Store y han confirmado que sus ventajas actuales justifican un uso intensivo.",
-          difference:
-            "Vivace es el nivel mensual recurrente más caro del conjunto actual de App Store de GeoSub, pero la ayuda pública vigente de Kimi no compara sus ventajas, por lo que no se pueden inferir funciones ni cuotas fijas.",
-          availabilityNote:
-            "Vivace puede reflejar una diferencia de canal o un plan anterior. Si la ficha dentro de la aplicación no es clara, un precio mayor no demuestra por sí solo que incluya más funciones.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "Kimi considera Moderato, Allegretto y Allegro planes antiguos en China continental. No se ha confirmado un sucesor de Vivace. Los precios anteriores sirven para consultar facturas.",
+        sectionTitle: "Para quién es este plan",
+        bestForLabel: "Recomendado para",
+        differenceLabel: "Diferencia principal frente a otros planes",
+        availabilityLabel: "Antes de suscribirte",
+        sourceLabel: "Planes oficiales de Kimi",
       },
-    },
+      name => `Personas que ya tenían ${name} y quieren revisar sus cargos en su cuenta de Apple original.`,
+      name => `Conservamos el nombre ${name} para cotejar los recibos. Comprueba qué funciones y límites siguen incluidos antes de cambiar de plan.`,
+      "La disponibilidad para altas nuevas no está confirmada. Revisa la renovación en tu cuenta.",
+    ),
   },
   tr: {
-    kimi: {
-      summary:
-        "Kimi, Moonshot AI tarafından sunulan; sohbet, belge işleme, derin araştırma, sunum ve kodlama görevlerini destekleyen bir yapay zekâ asistanıdır. GeoSub, Apple App Store'da doğrulanabilen yinelenen aylık Moderato, Allegretto, Allegro ve Vivace aboneliklerini karşılaştırır. Kimi'nin web ve App Store paketleri farklı olabileceğinden web paketlerinin avantajları uygulama içi satın alımlara otomatik olarak aktarılmaz.",
-      sectionTitle: "Bu paket kimler için uygun",
-      bestForLabel: "Uygun olduğu kullanıcılar",
-      differenceLabel: "Diğer paketlerden temel farkı",
-      availabilityLabel: "Abone olmadan önce",
-      sourceLabel: "Kimi resmi paketleri",
-      plans: {
-        moderato: {
-          bestFor:
-            "Ücretsiz kullanım sınırını aşan; günlük sohbet, belge ve olağan araştırma işleri için daha istikrarlı kapasite isteyen ancak en yüksek seviyeye ihtiyaç duymayan bireysel kullanıcılar.",
-          difference:
-            "Kimi'nin resmi yardım sayfası Moderato'yu bir üretkenlik yükseltmesi olarak konumlandırır. App Store avantajları ve dinamik sınırlar mevcut hesap ekranından doğrulanmalıdır.",
-          availabilityNote:
-            "Web ve App Store'da sunulan paketler farklı olabilir. Abone olmadan önce uygulama içindeki özellikleri, sınırları ve yenileme fiyatını kontrol edin.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "Sık sık derin araştırma, uzun belge analizi, sunum veya kodlama yapan ve Moderato'dan daha yüksek kullanıma ihtiyaç duyan profesyonel kullanıcılar.",
-          difference:
-            "Resmi yardım sayfası Allegretto'yu profesyonel seviye olarak tanımlar ve genellikle daha yüksek kapasite sunar. App Store'daki kesin sınırlar hesaba ve kanala göre değişebilir.",
-          availabilityNote:
-            "Yalnızca paket adına bakarak web ve App Store avantajlarının aynı olduğunu varsaymayın; güncel uygulama içi satın alma ekranını kontrol edin.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Kimi'yi yoğun iş akışlarının merkezinde kullanan ve daha yüksek model ile görev kapasitesine ihtiyaç duyduğunu doğrulamış bireysel kullanıcılar.",
-          difference:
-            "Resmi yardım sayfası Allegro'yu Allegretto'dan daha yüksek kapasiteli kapsamlı üst seviye paket olarak konumlandırır. App Store avantajları ve dinamik sınırlar ayrıca doğrulanmalıdır.",
-          availabilityNote:
-            "Kullanım gerçek tüketime göre ölçülür ve değişebilir. Abone olmadan önce mevcut uygulama içi paket ekranında özellikleri, sınırları ve yenileme fiyatını doğrulayın.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "Yalnızca App Store abonelik ekranında Vivace'ı hâlâ gören ve mevcut avantajlarının yoğun kullanım ihtiyacını karşıladığını doğrulayan kullanıcılar.",
-          difference:
-            "Vivace, GeoSub'ın mevcut App Store yinelenen aylık veri setindeki en pahalı seviyedir; ancak Kimi'nin güncel açık yardım sayfası avantaj karşılaştırması sunmadığından sabit özellik veya kota çıkarılamaz.",
-          availabilityNote:
-            "Vivace kanal veya eski paket farkını yansıtabilir. Uygulama içi açıklama net değilse daha yüksek fiyat tek başına daha fazla özellik kanıtı değildir.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "Kimi, Çin ana karasında Moderato, Allegretto ve Allegro seçeneklerini eski planlar olarak listeliyor. Vivace için yeni bir karşılık doğrulanmadı. Eski fiyatlar fatura kontrolü içindir.",
+        sectionTitle: "Bu paket kimler için uygun",
+        bestForLabel: "Uygun olduğu kullanıcılar",
+        differenceLabel: "Diğer paketlerden temel farkı",
+        availabilityLabel: "Abone olmadan önce",
+        sourceLabel: "Kimi resmi paketleri",
       },
-    },
+      name => `Önceden ${name} kullanan ve ödemelerini ilk Apple hesabında kontrol etmek isteyen aboneler.`,
+      name => `Makbuzlarla karşılaştırabilmeniz için ${name} adı korunur. Güncel planların özellikleri ve kotaları eski aboneliğe doğrudan uygulanmayabilir.`,
+      "Yeni abonelik olanağı doğrulanmadı. Yenileme koşullarını hesabınızdan kontrol edin.",
+    ),
   },
   ar: {
-    kimi: {
-      summary:
-        "Kimi هو مساعد ذكاء اصطناعي من Moonshot AI للمحادثة ومعالجة المستندات والبحث المتعمق والعروض التقديمية والبرمجة. تقارن GeoSub اشتراكات Moderato، Allegretto، Allegro وVivace الشهرية المتكررة التي يمكن التحقق منها في Apple App Store. قد تختلف باقات Kimi على الويب عن باقات App Store، لذلك لا تُنسب مزايا باقات الويب تلقائياً إلى عمليات الشراء داخل التطبيق.",
-      sectionTitle: "لمن تناسب هذه الباقة",
-      bestForLabel: "الأنسب لـ",
-      differenceLabel: "الفرق الرئيسي عن الباقات الأخرى",
-      availabilityLabel: "قبل الاشتراك",
-      sourceLabel: "باقات Kimi الرسمية",
-      plans: {
-        moderato: {
-          bestFor:
-            "المستخدمون الأفراد الذين تجاوزوا المستوى المجاني ويحتاجون إلى سعة أكثر استقراراً للمحادثات اليومية والمستندات والبحث المعتاد من دون الحاجة إلى أعلى مستوى.",
-          difference:
-            "يصف مركز مساعدة Kimi الرسمي Moderato بأنه ترقية للإنتاجية. يجب التحقق من المزايا والحدود المتغيرة لاشتراك App Store في شاشة الحساب الحالية.",
-          availabilityNote:
-            "قد تختلف الباقات المتاحة على الويب وفي App Store. تحقّق من الميزات والحدود وسعر التجديد داخل التطبيق قبل الاشتراك.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "المستخدمون المحترفون الذين يجرون أبحاثاً متعمقة أو يحللون مستندات طويلة أو ينشئون عروضاً أو يبرمجون بانتظام ويحتاجون إلى سعة أعلى من Moderato.",
-          difference:
-            "يضع الدليل الرسمي Allegretto في المستوى المهني بسعة أعلى عادةً. وقد تختلف السعة الفعلية في App Store باختلاف الحساب وقناة البيع.",
-          availabilityNote:
-            "لا تفترض تطابق مزايا الويب وApp Store اعتماداً على اسم الباقة فقط؛ راجع شاشة الشراء الحالية داخل التطبيق.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "الأفراد الذين يستخدمون Kimi أداة أساسية للعمل المكثف وتأكدوا من حاجتهم إلى سعة أكبر للنماذج والمهام.",
-          difference:
-            "يصف الدليل الرسمي Allegro بأنه المستوى المتكامل الأعلى وبسعة أكبر من Allegretto. ويجب التحقق بصورة مستقلة من مزايا App Store وحدوده المتغيرة.",
-          availabilityNote:
-            "يُقاس الاستخدام بحسب الاستهلاك الفعلي وقد يتغير. تحقّق من الميزات والحدود وسعر التجديد في شاشة الباقة الحالية داخل التطبيق قبل الاشتراك.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "فقط لمن ما زال يرى Vivace في شاشة اشتراك App Store وتحقق من أن مزاياه الحالية تبرر استخدامه المكثف المطلوب.",
-          difference:
-            "Vivace هو أعلى مستوى سعراً ضمن بيانات GeoSub الحالية للاشتراكات الشهرية المتكررة في App Store، لكن مركز مساعدة Kimi العام الحالي لا يقدم مقارنة لمزاياه، لذلك لا يمكن استنتاج ميزات أو حصص ثابتة.",
-          availabilityNote:
-            "قد يعكس Vivace اختلافاً في قناة البيع أو باقة قديمة. إذا لم تكن التفاصيل داخل التطبيق واضحة، فالسعر الأعلى وحده لا يثبت وجود مزايا إضافية.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "تدرج Kimi باقات Moderato وAllegretto وAllegro ضمن الباقات القديمة في البر الرئيسي للصين. لم يتأكد بديل Vivace. الأسعار السابقة لمراجعة الفواتير.",
+        sectionTitle: "لمن تناسب هذه الباقة",
+        bestForLabel: "الأنسب لـ",
+        differenceLabel: "الفرق الرئيسي عن الباقات الأخرى",
+        availabilityLabel: "قبل الاشتراك",
+        sourceLabel: "باقات Kimi الرسمية",
       },
-    },
+      name => `لمن اشترك سابقًا في ${name} ويريد مراجعة المدفوعات عبر حساب Apple الأصلي.`,
+      name => `نحتفظ باسم ${name} لمطابقة الإيصالات السابقة. راجع المزايا وحدود الاستخدام في حسابك قبل تغيير الباقة.`,
+      "لم يتأكد توفر اشتراك جديد. راجع شروط التجديد في حسابك الأصلي.",
+    ),
   },
   fr: {
-    kimi: {
-      summary:
-        "Kimi est l'assistant IA de Moonshot AI pour la conversation, le traitement de documents, la recherche approfondie, les présentations et le développement. GeoSub compare les abonnements mensuels récurrents Moderato, Allegretto, Allegro et Vivace vérifiables dans l'Apple App Store. Les offres web et App Store de Kimi peuvent différer ; les avantages des offres web ne sont donc pas attribués automatiquement aux achats intégrés.",
-      sectionTitle: "À qui s'adresse cette offre",
-      bestForLabel: "Recommandé pour",
-      differenceLabel: "Principale différence avec les autres offres",
-      availabilityLabel: "Avant de s'abonner",
-      sourceLabel: "Offres officielles Kimi",
-      plans: {
-        moderato: {
-          bestFor:
-            "Les personnes qui dépassent le niveau gratuit et souhaitent une capacité plus stable pour les conversations, les documents et la recherche courante, sans avoir besoin du niveau le plus élevé.",
-          difference:
-            "L'aide officielle de Kimi présente Moderato comme une amélioration de productivité. Les avantages et limites dynamiques de l'achat App Store doivent être vérifiés dans le compte actuel.",
-          availabilityNote:
-            "Les offres disponibles sur le web et dans l'App Store peuvent différer. Vérifiez les fonctions, les limites et le prix de renouvellement dans l'application avant de vous abonner.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "Les professionnels qui effectuent fréquemment des recherches approfondies, analysent de longs documents, créent des présentations ou programment et ont besoin de plus de capacité que Moderato.",
-          difference:
-            "L'aide officielle place Allegretto au niveau professionnel, généralement avec une capacité supérieure. L'allocation App Store exacte peut varier selon le compte et le canal.",
-          availabilityNote:
-            "Ne supposez pas que les avantages du web et de l'App Store sont identiques sur la seule base du nom ; consultez l'écran d'achat intégré actuel.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Les personnes qui utilisent Kimi comme outil central pour des tâches intensives et ont confirmé leur besoin d'une capacité supérieure pour les modèles et les tâches.",
-          difference:
-            "L'aide officielle présente Allegro comme l'offre premium complète, avec une capacité supérieure à Allegretto. Les avantages et limites dynamiques de l'App Store doivent être vérifiés séparément.",
-          availabilityNote:
-            "L'utilisation est mesurée selon la consommation réelle et peut évoluer. Vérifiez les fonctions, les limites et le prix de renouvellement dans l'écran actuel de l'offre intégrée.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "Uniquement les personnes qui voient encore Vivace dans l'écran d'abonnement App Store et ont confirmé que ses avantages actuels justifient leur usage intensif.",
-          difference:
-            "Vivace est le niveau mensuel récurrent le plus cher dans les données App Store actuelles de GeoSub, mais l'aide publique actuelle de Kimi ne compare pas ses avantages ; aucune fonction ni aucun quota fixe ne peut donc être déduit.",
-          availabilityNote:
-            "Vivace peut refléter une différence de canal ou une ancienne offre. Si la fiche intégrée manque de clarté, un prix supérieur ne prouve pas à lui seul l'existence d'avantages supplémentaires.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "Kimi classe Moderato, Allegretto et Allegro parmi les anciennes offres en Chine continentale. Aucun successeur de Vivace n’est confirmé. Les anciens prix servent à contrôler vos factures.",
+        sectionTitle: "À qui s'adresse cette offre",
+        bestForLabel: "Recommandé pour",
+        differenceLabel: "Principale différence avec les autres offres",
+        availabilityLabel: "Avant de s'abonner",
+        sourceLabel: "Offres officielles Kimi",
       },
-    },
+      name => `Abonnés ayant déjà utilisé ${name} qui souhaitent vérifier leurs paiements dans le compte Apple d’origine.`,
+      name => `Le nom ${name} est conservé pour retrouver les reçus. Vérifiez les fonctions et quotas de votre contrat avant de changer de formule.`,
+      "Les nouvelles souscriptions ne sont pas confirmées. Vérifiez le renouvellement dans votre compte.",
+    ),
   },
   it: {
-    kimi: {
-      summary:
-        "Kimi è l'assistente IA di Moonshot AI per conversazioni, documenti, ricerca approfondita, presentazioni e programmazione. GeoSub confronta gli abbonamenti mensili ricorrenti Moderato, Allegretto, Allegro e Vivace verificabili nell'Apple App Store. Le offerte Kimi sul web e nell'App Store possono differire, quindi i vantaggi dei piani web non vengono attribuiti automaticamente agli acquisti in-app.",
-      sectionTitle: "A chi è adatto questo piano",
-      bestForLabel: "Ideale per",
-      differenceLabel: "Differenza principale rispetto agli altri piani",
-      availabilityLabel: "Prima dell'abbonamento",
-      sourceLabel: "Piani ufficiali Kimi",
-      plans: {
-        moderato: {
-          bestFor:
-            "Chi ha superato il livello gratuito e desidera una capacità più stabile per conversazioni, documenti e ricerche ordinarie senza aver bisogno del livello più alto.",
-          difference:
-            "La guida ufficiale di Kimi presenta Moderato come un miglioramento della produttività. I vantaggi e i limiti dinamici dell'acquisto App Store devono essere verificati nell'account attuale.",
-          availabilityNote:
-            "I piani disponibili sul web e nell'App Store possono essere diversi. Prima di abbonarti, controlla funzioni, limiti e prezzo di rinnovo all'interno dell'app.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "Professionisti che svolgono spesso ricerche approfondite, analizzano documenti lunghi, creano presentazioni o programmano e necessitano di più capacità rispetto a Moderato.",
-          difference:
-            "La guida ufficiale colloca Allegretto nel livello professionale, in genere con capacità maggiore. La disponibilità effettiva nell'App Store può variare in base all'account e al canale.",
-          availabilityNote:
-            "Non presumere che i vantaggi web e App Store coincidano solo perché il nome del piano è uguale; verifica la schermata di acquisto in-app attuale.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Chi usa Kimi come strumento centrale per attività intensive e ha confermato la necessità di una capacità maggiore per modelli e attività.",
-          difference:
-            "La guida ufficiale presenta Allegro come il livello premium completo, con capacità superiore ad Allegretto. I vantaggi e i limiti dinamici dell'App Store richiedono una verifica separata.",
-          availabilityNote:
-            "L'utilizzo è misurato in base al consumo effettivo e può cambiare. Controlla funzioni, limiti e prezzo di rinnovo nella schermata del piano in-app prima dell'abbonamento.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "Solo per chi vede ancora Vivace nella schermata di abbonamento dell'App Store e ha verificato che i vantaggi attuali giustifichino l'uso intensivo richiesto.",
-          difference:
-            "Vivace è il livello mensile ricorrente più costoso nei dati App Store attuali di GeoSub, ma la guida pubblica attuale di Kimi non confronta i suoi vantaggi; non è quindi possibile dedurre funzioni o quote fisse.",
-          availabilityNote:
-            "Vivace può riflettere una differenza di canale o un piano precedente. Se la schermata in-app non è chiara, il prezzo più alto non dimostra da solo la presenza di vantaggi aggiuntivi.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "Kimi indica Moderato, Allegretto e Allegro come piani precedenti in Cina continentale. Non è confermato un successore di Vivace. I vecchi prezzi servono a verificare le fatture.",
+        sectionTitle: "A chi è adatto questo piano",
+        bestForLabel: "Ideale per",
+        differenceLabel: "Differenza principale rispetto agli altri piani",
+        availabilityLabel: "Prima dell'abbonamento",
+        sourceLabel: "Piani ufficiali Kimi",
       },
-    },
+      name => `Abbonati che hanno già usato ${name} e vogliono controllare gli addebiti sul proprio account Apple originale.`,
+      name => `Il nome ${name} resta visibile per confrontare le ricevute. Verifica funzioni e limiti del tuo abbonamento prima di cambiare piano.`,
+      "La disponibilità per i nuovi utenti non è confermata. Verifica il rinnovo nel tuo account.",
+    ),
   },
   de: {
-    kimi: {
-      summary:
-        "Kimi ist der KI-Assistent von Moonshot AI für Gespräche, Dokumente, vertiefte Recherche, Präsentationen und Programmierung. GeoSub vergleicht die wiederkehrenden monatlichen Abonnements Moderato, Allegretto, Allegro und Vivace, die im Apple App Store überprüfbar sind. Das Web- und App-Store-Angebot von Kimi kann abweichen; Vorteile der Web-Tarife werden daher nicht automatisch In-App-Käufen zugeordnet.",
-      sectionTitle: "Für wen dieser Tarif geeignet ist",
-      bestForLabel: "Geeignet für",
-      differenceLabel: "Wichtigster Unterschied zu anderen Tarifen",
-      availabilityLabel: "Vor dem Abonnieren",
-      sourceLabel: "Kimi-Mitgliedschaft",
-      plans: {
-        moderato: {
-          bestFor:
-            "Personen, denen der kostenlose Umfang nicht mehr genügt und die stabilere Kapazität für tägliche Gespräche, Dokumente und allgemeine Recherche benötigen, aber keinen Höchsttarif brauchen.",
-          difference:
-            "Die offizielle Kimi-Hilfe beschreibt Moderato als Produktivitäts-Upgrade. Leistungen und dynamische Grenzen des App-Store-Kaufs müssen im aktuellen Konto geprüft werden.",
-          availabilityNote:
-            "Die verfügbaren Web- und App-Store-Tarife können sich unterscheiden. Prüfen Sie vor dem Abonnement Funktionen, Grenzen und Verlängerungspreis in der App.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "Professionelle Nutzer, die häufig vertieft recherchieren, lange Dokumente analysieren, Präsentationen erstellen oder programmieren und mehr Kapazität als bei Moderato benötigen.",
-          difference:
-            "Die offizielle Hilfe positioniert Allegretto als professionellen Tarif mit in der Regel höherer Kapazität. Die genaue App-Store-Zuteilung kann je nach Konto und Kanal variieren.",
-          availabilityNote:
-            "Gehen Sie nicht allein aufgrund des Namens von identischen Web- und App-Store-Leistungen aus; prüfen Sie die aktuelle In-App-Kaufansicht.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Personen, die Kimi intensiv als zentrales Arbeitswerkzeug einsetzen und bestätigt haben, dass sie höhere Modell- und Aufgabenkapazität benötigen.",
-          difference:
-            "Die offizielle Hilfe beschreibt Allegro als umfassenden Premium-Tarif mit höherer Kapazität als Allegretto. App-Store-Leistungen und dynamische Grenzen müssen separat geprüft werden.",
-          availabilityNote:
-            "Die Nutzung wird nach tatsächlichem Verbrauch gemessen und kann sich ändern. Prüfen Sie Funktionen, Grenzen und Verlängerungspreis vor dem Abonnement im aktuellen In-App-Tarifbildschirm.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "Nur für Personen, denen Vivace noch im App-Store-Abonnementbildschirm angezeigt wird und die geprüft haben, dass die aktuellen Leistungen ihren intensiven Einsatz rechtfertigen.",
-          difference:
-            "Vivace ist der teuerste wiederkehrende Monatstarif im aktuellen App-Store-Datensatz von GeoSub. Die derzeitige öffentliche Kimi-Hilfe vergleicht seine Leistungen jedoch nicht, sodass keine festen Funktionen oder Kontingente abgeleitet werden können.",
-          availabilityNote:
-            "Vivace kann einen Kanal- oder Altvertragsunterschied widerspiegeln. Sind die In-App-Angaben unklar, beweist ein höherer Preis allein keine zusätzlichen Leistungen.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "In Festlandchina führt Kimi Moderato, Allegretto und Allegro als frühere Tarife. Für Vivace ist kein Nachfolgetarif bestätigt. Frühere Preise dienen der Rechnungskontrolle.",
+        sectionTitle: "Für wen dieser Tarif geeignet ist",
+        bestForLabel: "Geeignet für",
+        differenceLabel: "Wichtigster Unterschied zu anderen Tarifen",
+        availabilityLabel: "Vor dem Abonnieren",
+        sourceLabel: "Kimi-Mitgliedschaft",
       },
-    },
+      name => `Bestandskunden, die frühere Zahlungen für ${name} im ursprünglichen Apple-Account prüfen möchten.`,
+      name => `Der Name ${name} bleibt für den Abgleich mit alten Belegen erhalten. Prüfen Sie Funktionen und Limits Ihres Vertrags vor dem Tarifwechsel.`,
+      "Ob ein Neuabschluss möglich ist, ist unbestätigt. Prüfen Sie die Verlängerung im ursprünglichen Konto.",
+    ),
   },
   pt: {
-    kimi: {
-      summary:
-        "Kimi é o assistente de IA da Moonshot AI para conversação, documentos, pesquisa aprofundada, apresentações e programação. A GeoSub compara as subscrições mensais recorrentes Moderato, Allegretto, Allegro e Vivace verificáveis na Apple App Store. As ofertas web e App Store da Kimi podem ser diferentes, pelo que os benefícios dos planos web não são atribuídos automaticamente às compras na aplicação.",
-      sectionTitle: "A quem se destina este plano",
-      bestForLabel: "Indicado para",
-      differenceLabel: "Principal diferença face aos outros planos",
-      availabilityLabel: "Antes de subscrever",
-      sourceLabel: "Planos oficiais Kimi",
-      plans: {
-        moderato: {
-          bestFor:
-            "Pessoas que ultrapassaram o nível gratuito e precisam de capacidade mais estável para conversas, documentos e pesquisa corrente, sem necessitarem do nível mais elevado.",
-          difference:
-            "A ajuda oficial da Kimi apresenta o Moderato como uma melhoria de produtividade. Os benefícios e limites dinâmicos da compra na App Store devem ser confirmados na conta atual.",
-          availabilityNote:
-            "Os planos disponíveis na web e na App Store podem ser diferentes. Confirme as funcionalidades, os limites e o preço de renovação dentro da aplicação antes de subscrever.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegretto: {
-          bestFor:
-            "Profissionais que fazem frequentemente pesquisa aprofundada, analisam documentos longos, criam apresentações ou programam e precisam de mais capacidade do que o Moderato.",
-          difference:
-            "A ajuda oficial posiciona o Allegretto como nível profissional, geralmente com maior capacidade. A disponibilidade concreta na App Store pode variar conforme a conta e o canal.",
-          availabilityNote:
-            "Não pressuponha que os benefícios web e App Store são iguais apenas pelo nome do plano; consulte o ecrã atual de compra na aplicação.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        allegro: {
-          bestFor:
-            "Pessoas que utilizam o Kimi como ferramenta central em trabalho intensivo e confirmaram que precisam de maior capacidade para modelos e tarefas.",
-          difference:
-            "A ajuda oficial apresenta o Allegro como o nível premium completo, com capacidade superior ao Allegretto. Os benefícios e limites dinâmicos da App Store exigem confirmação separada.",
-          availabilityNote:
-            "A utilização é medida pelo consumo real e pode mudar. Confirme as funcionalidades, os limites e o preço de renovação no ecrã atual do plano dentro da aplicação.",
-          sourceUrl: "https://www.kimi.com/en/help/membership/membership-pricing",
-        },
-        vivace: {
-          bestFor:
-            "Apenas para quem ainda vê o Vivace no ecrã de subscrição da App Store e confirmou que os benefícios atuais justificam a utilização intensiva pretendida.",
-          difference:
-            "O Vivace é o nível mensal recorrente mais caro nos dados atuais da App Store da GeoSub, mas a ajuda pública atual da Kimi não compara os seus benefícios; por isso, não é possível inferir funcionalidades ou quotas fixas.",
-          availabilityNote:
-            "O Vivace pode refletir uma diferença de canal ou um plano antigo. Se a descrição na aplicação não for clara, um preço superior não prova, por si só, a existência de benefícios adicionais.",
-          sourceUrl:
-            "https://apps.apple.com/us/app/kimi-kimi-k3-is-live/id6474233312",
-        },
+    kimi: kimiHistory(
+      {
+        summary: "A Kimi identifica Moderato, Allegretto e Allegro como planos antigos na China continental. Não há sucessor confirmado para o Vivace. Os preços anteriores servem para conferir faturas.",
+        sectionTitle: "A quem se destina este plano",
+        bestForLabel: "Indicado para",
+        differenceLabel: "Principal diferença face aos outros planos",
+        availabilityLabel: "Antes de subscrever",
+        sourceLabel: "Planos oficiais Kimi",
       },
-    },
+      name => `Assinantes que já usaram ${name} e querem verificar as cobranças na conta Apple original.`,
+      name => `Mantemos o nome ${name} para conferir os recibos. Consulte os recursos e limites de sua assinatura antes de mudar de plano.`,
+      "A disponibilidade para novas assinaturas não foi confirmada. Confira a renovação em sua conta.",
+    ),
   },
 };
 

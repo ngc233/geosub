@@ -54,11 +54,12 @@ const priorityPlans = {
   boomplay: ["premium"],
   goodshort: ["weekly-vip"],
   reelshort: ["subscription"],
-  "1password": ["individual-monthly", "family-yearly"],
-  goodnotes: ["essential-yearly", "pro-yearly"],
+  "1password": ["individual-monthly", "family-yearly", "individual-yearly", "family-monthly"],
+  goodnotes: ["essential-yearly", "pro-yearly", "ai-pass"],
   strava: ["subscription", "family-yearly"],
-  vsco: ["plus-monthly", "plus-yearly", "pro-yearly"],
-  dropbox: ["plus-monthly", "plus-yearly"],
+  vsco: ["plus-monthly", "plus-yearly", "pro-yearly", "pro-monthly"],
+  dropbox: ["plus-monthly", "plus-yearly", "professional-monthly", "family-monthly"],
+  duolingo: ["super"],
   dreamina: ["basic", "standard", "advanced"],
   elevenlabs: ["creator", "creator-yearly"],
   udio: ["standard", "pro", "standard-yearly", "pro-yearly"],
@@ -85,17 +86,17 @@ const officialSourceHosts: Record<string, string[]> = {
   shadowrocket: ["apps.apple.com"],
   "apple-music": ["www.apple.com", "support.apple.com"],
   chatgpt: ["openai.com", "help.openai.com"],
-  claude: ["support.anthropic.com"],
+  claude: ["support.anthropic.com", "support.claude.com"],
   netflix: ["help.netflix.com"],
   gemini: ["one.google.com"],
-  grok: ["x.ai"],
+  grok: ["docs.grok.com"],
   manus: ["help.manus.im"],
   perplexity: ["www.perplexity.ai"],
-  suno: ["help.suno.com"],
+  suno: ["help.suno.com", "suno.com"],
   disney: ["www.disneyplus.com"],
   "hbo-max": ["help.max.com"],
   captions: ["help.captions.ai"],
-  crunchyroll: ["help.crunchyroll.com"],
+  crunchyroll: ["help.crunchyroll.com", "www.crunchyroll.com"],
   deezer: ["www.deezer.com"],
   "kling-ai": ["app.klingai.com"],
   "leonardo-ai": ["leonardo.ai"],
@@ -114,7 +115,7 @@ const officialSourceHosts: Record<string, string[]> = {
   runwayml: ["help.runwayml.com"],
   "f1-tv": ["www.formula1.com"],
   soundcloud: ["help.soundcloud.com"],
-  "microsoft-365": ["www.microsoft.com"],
+  "microsoft-365": ["www.microsoft.com", "support.microsoft.com"],
   notability: ["support.gingerlabs.com", "www.notability.com"],
   todoist: ["www.todoist.com"],
   grammarly: ["support.grammarly.com"],
@@ -127,11 +128,12 @@ const officialSourceHosts: Record<string, string[]> = {
   boomplay: ["apps.apple.com"],
   goodshort: ["apps.apple.com"],
   reelshort: ["apps.apple.com"],
-  "1password": ["apps.apple.com", "support.1password.com"],
+  "1password": ["1password.com", "apps.apple.com", "support.1password.com"],
   goodnotes: ["support.goodnotes.com"],
   strava: ["support.strava.com"],
   vsco: ["support.vsco.co"],
-  dropbox: ["apps.apple.com"],
+  dropbox: ["apps.apple.com", "help.dropbox.com"],
+  duolingo: ["investors.duolingo.com"],
   dreamina: ["dreamina.capcut.com"],
   elevenlabs: ["elevenlabs.io"],
   udio: ["help.udio.com"],
@@ -147,7 +149,7 @@ const officialSourceHosts: Record<string, string[]> = {
   lovable: ["docs.lovable.dev"],
   quillbot: ["quillbot.com"],
   monica: ["apps.apple.com"],
-  "you-com": ["apps.apple.com"],
+  "you-com": ["support.you.com"],
   plaud: ["support.plaud.ai"],
   speechify: ["speechify.com"],
   viggle: ["apps.apple.com"],
@@ -278,7 +280,7 @@ test("Kimi keeps App Store channel differences explicit", () => {
     assert.ok(vivace?.plan.availabilityNote);
     assert.equal(
       new URL(vivace.plan.sourceUrl).hostname,
-      "apps.apple.com",
+      "www.kimi.com",
     );
   }
 });
@@ -339,14 +341,10 @@ test("staged locales do not receive an English editorial fallback", () => {
 });
 
 test("SEO coverage counts only content that is actually rendered", () => {
-  assert.deepEqual(
-    getProductEditorialCoverage("claude", priorityPlans.claude),
-    {
-      summary:
-        "Claude 是 Anthropic 的 AI 助手，常用于写作、分析、研究与编程。个人付费层级主要按可用容量区分：Pro 面向规律使用，Max 5x 和 Max 20x 面向更高频、更长时间的专业工作。",
-      describedPlanCount: 3,
-    },
-  );
+  const coverage = getProductEditorialCoverage("claude", priorityPlans.claude);
+  assert.equal(coverage.describedPlanCount, 3);
+  assert.equal(coverage.summary, getProductEditorialContent("zh", "claude", "max-20x")?.summary);
+  assert.match(coverage.summary ?? "", /Pro、Max 和 Ultra/);
   const geminiCoverage = getProductEditorialCoverage(
     "gemini",
     priorityPlans.gemini,
@@ -368,14 +366,10 @@ test("ChatGPT Pro 500 has distinct bilingual content and preserves existing rout
   }
 });
 
-test("Goodnotes omits the AI Pass add-on without published pricing", () => {
-  const coverage = getProductEditorialCoverage("goodnotes", [
-    ...priorityPlans.goodnotes,
-    "ai-pass",
-  ]);
-  assert.ok(coverage.summary);
-  assert.equal(coverage.describedPlanCount, 2);
+test("Goodnotes describes AI Pass as an add-on alongside both base plans", () => {
+  assert.equal(getProductEditorialCoverage("goodnotes", priorityPlans.goodnotes).describedPlanCount, 3);
   for (const locale of ["zh", "en"] as const) {
-    assert.equal(getProductEditorialContent(locale, "goodnotes", "ai-pass"), null);
+    const pass = getProductEditorialContent(locale, "goodnotes", "ai-pass");
+    assert.match(pass?.plan.difference ?? "", locale === "zh" ? /加购/ : /add-on/i);
   }
 });

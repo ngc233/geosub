@@ -78,7 +78,7 @@ test("Heavy guidance cannot leak into other tiers, products, locales or unsuppor
     const content = getPlanBillingContent({ locale, productSlug: "grok", plan: heavy });
     assert.ok(content);
     assert.equal(content.faqs.length, 2);
-    assert.deepEqual(content.sources.map(source => new URL(source.href).hostname), ["x.ai", "help.x.com"]);
+    assert.deepEqual(content.sources.map(source => new URL(source.href).hostname), ["docs.grok.com", "help.x.com"]);
     for (const slug of ["super", "super-lite", "plus", "super-plus"]) {
       assert.equal(getPlanBillingContent({ locale, productSlug: "grok", plan: { ...heavy, slug } }), null);
     }
