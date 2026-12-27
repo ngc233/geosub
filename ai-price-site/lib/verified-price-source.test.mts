@@ -23,7 +23,7 @@ function modules(overrides: Record<string, unknown>, runtime: Record<string, unk
     const testModule = { exports: {} };
     loaded.set(path, testModule.exports);
     const code = ts.transpileModule(readFileSync(path, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-    vm.runInNewContext(code, { module: testModule, exports: testModule.exports, require: (id: string) => id in overrides ? overrides[id] : id.startsWith("./") ? load(id) : require(id), Date, console, ...runtime }, { filename: path });
+    vm.runInNewContext(code, { module: testModule, exports: testModule.exports, structuredClone, require: (id: string) => id in overrides ? overrides[id] : id.startsWith("./") ? load(id) : require(id), Date, console, ...runtime }, { filename: path });
     return testModule.exports;
   }
   return load;
@@ -63,13 +63,8 @@ test("one additional FX query covers all non-USD currencies without widening the
 test("one-hour country and homepage snapshot expires immediately on single-product approval and collection", async () => {
   let reads = 0;
   const snapshot = makeVerifiedPriceScale(100);
-  const settings: { keys: string[]; options: { revalidate: number; tags: string[] } }[] = [];
-  const entries = new Map<string, Promise<unknown>>();
-  const expire = (tag: string) => {
-    for (const { keys, options } of settings) {
-      if (options.tags.includes(tag)) entries.delete(JSON.stringify(keys));
-    }
-  };
+  const expired: string[] = [];
+  const expire = (tag: string) => expired.push(tag);
   const load = modules({ "server-only": {}, "react": { cache: (fn: unknown) => fn },
     "./country-hubs.ts": projection,
     "./verified-price-source": { readVerifiedPriceSource: async () => { reads++; return snapshot; } },
@@ -81,19 +76,7 @@ test("one-hour country and homepage snapshot expires immediately on single-produ
       revalidateTag: (tag: string, profile: { expire?: number }) => {
         if (profile?.expire === 0) expire(tag);
       },
-      unstable_cache: (fn: () => Promise<unknown>, keys: string[], options: { revalidate: number; tags: string[] }) => {
-        settings.push({ keys, options });
-        return () => {
-          const key = JSON.stringify(keys);
-          if (!entries.has(key)) {
-            entries.set(key, fn().then(value => {
-              assert.ok("plans" in (value as object), "cache stores the compact DTO, not expanded rows");
-              return JSON.parse(JSON.stringify(value));
-            }));
-          }
-          return entries.get(key);
-        };
-      },
+      unstable_cache: () => { throw new Error("verified snapshots must not persist to disk"); },
     },
   });
   const country = load("./cached-country-hub").loadCountryHub as (code: string) => Promise<unknown>;
@@ -102,7 +85,7 @@ test("one-hour country and homepage snapshot expires immediately on single-produ
   assert.equal(JSON.stringify(results[0]), JSON.stringify(projection.getCountryHubRows(snapshot.prices, "PH", snapshot.rates)));
   assert.equal(JSON.stringify(results[2]), JSON.stringify(projection.getComparablePriceRows(snapshot.prices, snapshot.rates)));
   assert.equal(reads, 1);
-  assert.equal(settings.length, 4, "no separate per-country persistent cache");
+  assert.equal(expired.length, 0);
   const actions = load("./public-pricing-cache-actions");
   for (const [index, name] of ["invalidatePublicPricing", "invalidatePublicPricingFromRoute"].entries()) {
     const invalidate = actions[name] as (slug: string) => void;
@@ -112,11 +95,7 @@ test("one-hour country and homepage snapshot expires immediately on single-produ
     await country("JP");
     assert.equal(reads, index + 2, "the second consumer reuses the refreshed source");
   }
-  for (const { keys, options } of settings) {
-    assert.equal(JSON.stringify(keys), JSON.stringify(["verified-price-source-v3-display-currencies", "unit-preview"]));
-    assert.equal(options.revalidate, 3600);
-    assert.equal(JSON.stringify(options.tags), JSON.stringify(["public-pricing", "public-pricing-list", "public-pricing-exchange-rates"]));
-  }
+  assert.equal(expired.filter(tag => tag === "public-pricing-list").length, 2);
 });
 
 

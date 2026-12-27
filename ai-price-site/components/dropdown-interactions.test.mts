@@ -14,7 +14,8 @@ function readSharePriceModalSource() {
   return [
     "SharePriceModal.tsx",
     "SharePriceCopy.ts",
-    "SharePriceMap.tsx",
+    "share-price-card.ts",
+    "draw-price-card.ts",
   ]
     .map(readComponent)
     .join("\n");
@@ -153,8 +154,8 @@ test("share modal keeps the generated card as the primary preview", () => {
   assert.match(source, /closeButtonRef\.current\?\.focus\(\)/);
   assert.match(source, /event\.key !== 'Tab'/);
   assert.match(source, /previouslyFocusedElement\.focus\(\)/);
-  assert.match(source, /ref=\{cardRef\}/);
-  assert.match(source, /toPng\(cardRef\.current/);
+  assert.match(source, /link\.href = png/);
+  assert.match(source, /canvas\.toDataURL\("image\/png"\)/);
   assert.doesNotMatch(source, /marginBottom/);
   assert.doesNotMatch(source, /transform:\s*['"`]scale/);
   assert.doesNotMatch(source, /142\.86/);
@@ -162,7 +163,7 @@ test("share modal keeps the generated card as the primary preview", () => {
   assert.doesNotMatch(source, />分享到</);
   assert.doesNotMatch(source, /min-w-\[86px\] rounded-xl/);
   assert.match(source, /grid grid-cols-2 gap-2/);
-  assert.match(source, /h-10.*rounded-lg/);
+  assert.match(source, /data-gs-ui="icon-button"/);
   assert.match(source, /data-share-price-card/);
 });
 

@@ -29,6 +29,36 @@ class OfflineTest(unittest.TestCase):
 
 
 class OpsTest(OfflineTest):
+    def test_split_upgrade_requires_current_main_and_separate_preparation(self):
+        commit, ref = 'b'*40, '20261223T134319Z-820'
+        with tempfile.TemporaryDirectory() as temp:
+            for kind, extra, suffix in [('web-prepare', [], ['--prepare-only']),
+                                        ('web-activate', ['--attempt', ref], ['--activate-prepared', ref])]:
+                receipt = Path(temp)/kind
+                args = [str(SCRIPT), 'start', '--kind', kind, '--controller-commit', commit,
+                        '--candidate-commit', commit, '--host', 'test-host', '--identity', 'unused',
+                        '--known-hosts', 'unused', '--receipt', str(receipt)] + extra
+                with patch.object(sys, 'argv', args), patch.object(ops, 'check_ci') as ci, \
+                        patch.object(ops, 'ssh_request', return_value={'state':'running'}) as dispatch, \
+                        patch('sys.stdout', new_callable=io.StringIO), patch('sys.stderr', new_callable=io.StringIO):
+                    ci.return_value = {'mainCommit':'c'*40, 'overrideUsed':False}
+                    with self.assertRaises(ops.CIError):
+                        ops.main()
+                    with patch.object(sys,'argv',args+['--allow-unverified-ci']), self.assertRaises(ValueError):
+                        ops.main()
+                    dispatch.assert_not_called()
+                    self.assertFalse(receipt.exists())
+                    ci.return_value = {'mainCommit':commit, 'overrideUsed':False}
+                    self.assertEqual(ops.main(), 3)
+                    req = json.loads(receipt.read_text())
+                    self.assertEqual(dispatch.call_args.args[1:], ('start', req))
+                    self.assertEqual(ops.release_argv(req), ['/bin/bash', req['releaseRoot']+'/controllers/'+commit+'/upgrade.sh',
+                                     '--commit', commit] + suffix)
+                    for changed in [{'candidateCommit':None},{'controllerCommit':'a'*40},
+                                    {'attempt':ref if not extra else None},{'attempt':ref[:-4]}, {'attempt':'../'+ref}]:
+                        with self.assertRaises(ValueError):
+                            ops.validate_request({**req, **changed})
+
     def test_web_upgrade_passes_exact_candidate_to_controller(self):
         req = dict(id='pinned', controllerCommit='a'*40, candidateCommit='b'*40,
                    releaseRoot='/opt/geosub/releases', kind='web-upgrade')

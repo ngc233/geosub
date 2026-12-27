@@ -2,8 +2,13 @@
 set -Eeuo pipefail
 
 # Validate before reading configuration or starting either deployment mode.
-if [[ $# -ne 2 || "${1:-}" != "--commit" || ! "${2:-}" =~ ^[a-f0-9]{40}$ ]]; then
+if [[ "${1:-}" != "--commit" || ! "${2:-}" =~ ^[a-f0-9]{40}$ ]]; then
   echo "Upgrade requires --commit with an exact 40-character candidate SHA" >&2
+  exit 1
+fi
+if [[ $# -ne 2 ]] && ! { [[ $# -eq 3 && $3 == --prepare-only ]] ||
+    [[ $# -eq 4 && $3 == --activate-prepared && $4 =~ ^[0-9]{8}T[0-9]{6}Z-[0-9]{3}$ ]]; }; then
+  echo "Upgrade requires an exact 40-character candidate SHA and valid phase arguments" >&2
   exit 1
 fi
 readonly EXPECTED_CANDIDATE_COMMIT="$2"
@@ -25,6 +30,7 @@ fi
 case "${GEOSUB_DEPLOY_MODE:-rolling-v1}" in
   rolling-v1) exec node "$(dirname "$0")/rolling-release.mjs" upgrade "$@" ;;
   maintenance-v1)
+    [[ $# -eq 2 ]] || { echo "Prepared upgrades require rolling-v1" >&2; exit 1; }
     if [[ -f "${GEOSUB_RELEASE_DIR:-/opt/geosub/releases}/rolling-state.json" ]]; then
       echo "Rolling deployment is already adopted; maintenance mode would target the wrong runtime. Refusing." >&2
       exit 1

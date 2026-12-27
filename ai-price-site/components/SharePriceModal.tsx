@@ -1,16 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { toPng } from 'html-to-image';
+import "../app/public-tokens.css";
+import "../app/public-components.css";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share, X } from 'lucide-react';
-import { siFacebook, siReddit, siTelegram, siX } from 'simple-icons';
+import { siFacebook, siReddit, siTelegram, siTiktok, siWechat, siX, siXiaohongshu } from 'simple-icons';
 
 import { formatUsd, type PlanStats, type ProductPlan } from '../lib/public-pricing-model';
 import { getPlanDisplayName } from '../lib/pricing-labels';
 import type { SiteLocale } from '../lib/site-locale';
-import { getSharePriceCopy } from './SharePriceCopy';
+import { getSharePriceCopy, imageChannels, type ImageChannel } from './SharePriceCopy';
 import PublicIcon from "./PublicIcon";
-import ShareMiniMap, { getDiffPercent, getReadableDiffByLocale } from './SharePriceMap';
+import { cardLabels, priceCard } from './share-price-card';
+import { drawPriceCard, loadCardArtwork, priceCardExportWidth, type CardArtwork, type CardTheme } from './draw-price-card';
 
 export type SharePriceProduct = {
   name: string;
@@ -29,10 +32,26 @@ type SharePriceModalProps = {
 
 function SocialBrandIcon({ icon }: { icon: { path: string } }) {
   return (
-    <svg aria-hidden="true" className="size-5" fill="currentColor" viewBox="0 0 24 24">
+    <svg aria-hidden="true" className={icon === siXiaohongshu ? "size-7" : "size-5"} fill="currentColor" viewBox="0 0 24 24">
       <path d={icon.path} />
     </svg>
   );
+}
+
+const imageActions = [
+  ["wechat", siWechat],
+  ["xiaohongshu", siXiaohongshu],
+  // The icon set indexes the shared musical-note mark under TikTok.
+  ["douyin", siTiktok],
+] as const;
+
+const darkScheme = "(prefers-color-scheme: dark)";
+const prefersDark = () => window.matchMedia(darkScheme).matches;
+const serverDark = () => false;
+function watchScheme(update: () => void) {
+  const media = window.matchMedia(darkScheme);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
 }
 
 export default function SharePriceModal({
@@ -42,60 +61,78 @@ export default function SharePriceModal({
   locale = 'zh',
   unifiedTrigger = false,
 }: SharePriceModalProps) {
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const text = getSharePriceCopy(locale, plan.billing);
   const [copyText, setCopyText] = useState(text.copyLink);
-  const [downloading, setDownloading] = useState(false);
+  const theme: CardTheme = useSyncExternalStore(watchScheme, prefersDark, serverDark) ? "dark" : "light";
+  const [warm, setWarm] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const labels = cardLabels[locale];
   const planDisplayName = getPlanDisplayName(product.name, plan.name);
+  const card = useMemo(() => warm ? priceCard(plan, planDisplayName, locale,
+    plan.freshness?.pageUpdatedAt || product.updatedAt) : null, [warm, plan, planDisplayName, locale, product.updatedAt]);
+  const request = useMemo(() => ({ card, slug: product.slug, theme, attempt } as const), [card, product.slug, theme, attempt]);
+  const [artwork, setArtwork] = useState<{ key: typeof request; images: CardArtwork | null }>();
+  // A late image load must not clear a canvas failure for this attempt.
+  const [failedRequest, setFailedRequest] = useState<typeof request>();
+  const images = failedRequest === request ? null : artwork?.key === request ? artwork.images : undefined;
+  const [manualChannel, setManualChannel] = useState<ImageChannel | null>(null);
+  const shareSequence = useRef(0);
+  const cachedPng = useRef<{ png: string; file?: File } | null>(null);
+  useLayoutEffect(() => () => {
+    cachedPng.current = null;
+    shareSequence.current++;
+  }, [request]);
 
-  const sortedRegions = useMemo(
-    () => [...plan.regions].sort((a, b) => a.priceUsd - b.priceUsd),
-    [plan.regions]
-  );
+  const closeDialog = () => {
+    setOpen(false);
+    setManualChannel(null);
+  };
+  const prepare = () => setWarm(true);
+  const openDialog = () => {
+    prepare();
+    setOpen(true);
+  };
 
-  const lowestRegions = sortedRegions.filter(
-    (region) => formatUsd(region.priceUsd) === formatUsd(stats.minRegion.priceUsd),
-  );
-  const highestRegions = sortedRegions.filter(
-    (region) => formatUsd(region.priceUsd) === formatUsd(stats.maxRegion.priceUsd),
-  );
-
-  const referenceRegion =
-    plan.regions.find((region) => region.code.toUpperCase() === 'US') ||
-    stats.referenceRegion;
-
-  const cheapDiff = getDiffPercent(
-    stats.minRegion.priceUsd,
-    referenceRegion.priceUsd
-  );
-  const regionSeparator = locale === 'zh' || locale === 'zh-tw' || locale === 'ja'
-    ? '、'
-    : ', ';
-  const lowestRegionNames = lowestRegions.map((region) => region.country).join(regionSeparator);
-  const highestRegionNames = highestRegions.map((region) => region.country).join(regionSeparator);
-  const verifiedDate = plan.freshness?.pageUpdatedAt || product.updatedAt;
-  const sourceLabel = plan.freshness?.sourceLabel || referenceRegion.sourceName || 'App Store';
-  const fxRateDate = plan.freshness?.fxRateDate || referenceRegion.fxRateDate;
+  // Warm only the artwork. Encode lazily on the first download or supported share.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (warm || !trigger || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setWarm(true);
+    }, { rootMargin: "320px" });
+    observer.observe(trigger);
+    return () => observer.disconnect();
+  }, [warm]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
+    if (!request.card) return;
+    let current = true;
+    loadCardArtwork(request.card, request.slug, request.theme).then(
+      images => { if (current) setArtwork({ key: request, images }); },
+      () => { if (current) setArtwork({ key: request, images: null }); },
+    );
+    return () => { current = false; };
+  }, [request]);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
 
     const previouslyFocusedElement = document.activeElement;
     const triggerElement = triggerRef.current;
     const previousBodyOverflow = document.body.style.overflow;
-    const focusFrame = window.requestAnimationFrame(() => {
-      closeButtonRef.current?.focus();
-    });
+    dialog.showModal();
+    closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
+        closeDialog();
         return;
       }
 
@@ -138,7 +175,7 @@ export default function SharePriceModal({
     document.body.style.overflow = 'hidden';
 
     return () => {
-      window.cancelAnimationFrame(focusFrame);
+      dialog.close();
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousBodyOverflow;
       if (previouslyFocusedElement instanceof HTMLElement) {
@@ -148,6 +185,35 @@ export default function SharePriceModal({
       }
     };
   }, [open]);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!open || !canvas || !card) return;
+    // Do not block the first frame on image decoding or full-size PNG encoding.
+    let lastWidth = 0;
+    const paint = () => {
+      const width = Math.round(canvas.clientWidth * window.devicePixelRatio);
+      if (!width || width === lastWidth) return;
+      lastWidth = width;
+      try {
+        drawPriceCard(canvas, card, theme, images ?? undefined, width);
+      } catch {
+        setFailedRequest(request);
+      }
+    };
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [open, card, theme, images, request]);
+
+  useLayoutEffect(() => {
+    const retry = retryRef.current;
+    if (!open || !retry) return;
+    // Export can fail while the preview is scrolled behind the sticky header.
+    retry.focus({ preventScroll: true });
+    retry.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [open, images]);
 
   const handleCopyLink = async () => {
     try {
@@ -160,26 +226,78 @@ export default function SharePriceModal({
     }
   };
 
-  const handleDownload = async () => {
-    if (!cardRef.current) {
+  const filename = `${product.slug}-${plan.slug}-price-card.png`;
+  const exportPng = () => {
+    if (cachedPng.current) return cachedPng.current;
+    const preview = canvasRef.current;
+    try {
+      if (!card || !images || !preview) throw new Error("Preview unavailable");
+      const canvas = preview.width === priceCardExportWidth ? preview : document.createElement("canvas");
+      if (canvas !== preview) drawPriceCard(canvas, card, theme, images);
+      const png = canvas.toDataURL("image/png");
+      if (!png.startsWith("data:image/png;base64,") || png.endsWith(",")) throw new Error("PNG unavailable");
+      cachedPng.current = { png };
+      return cachedPng.current;
+    } catch {
+      setFailedRequest(request);
+    }
+  };
+
+  const handleDownload = () => {
+    const output = exportPng();
+    if (!output) return;
+    const { png } = output;
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = png;
+    link.click();
+  };
+
+  const shareImage = async (channel: ImageChannel) => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const sequence = ++shareSequence.current;
+    try {
+      if (!navigator.share || !navigator.canShare?.({
+        files: [new File(["0"], filename, { type: "image/png" })],
+      })) {
+        setManualChannel(channel);
+        return;
+      }
+    } catch {
+      setManualChannel(channel);
+      return;
+    }
+
+    // Stay in the click gesture through navigator.share, including on the first export.
+    setManualChannel(null);
+    const output = exportPng();
+    if (!output) return;
+    try {
+      if (!output.file) {
+        const bytes = atob(output.png.slice(output.png.indexOf(",") + 1));
+        const data = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
+        output.file = new File([data], filename, { type: "image/png" });
+      }
+    } catch {
+      setFailedRequest(request);
       return;
     }
 
     try {
-      setDownloading(true);
-
-      const dataUrl = await toPng(cardRef.current, {
-        cacheBust: true,
-        pixelRatio: 3,
-        backgroundColor: '#f7f8fa',
-      });
-
-      const link = document.createElement('a');
-      link.download = `${product.slug}-${plan.slug}-price-card.png`;
-      link.href = dataUrl;
-      link.click();
-    } finally {
-      setDownloading(false);
+      const files = [output.file];
+      if (!navigator.canShare({ files })) {
+        setManualChannel(channel);
+        return;
+      }
+      // The user chooses the receiving app in the OS sheet. No upload or automatic post.
+      await navigator.share({ files });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      if (sequence === shareSequence.current && dialog.open && dialogRef.current === dialog) {
+        setManualChannel(channel);
+      }
     }
   };
 
@@ -208,12 +326,12 @@ export default function SharePriceModal({
     <>
       {unifiedTrigger ? <button ref={triggerRef} type="button" data-gs-ui="button" data-share-price-trigger
         data-track-event="open_share_modal" data-track-name="Open price share modal"
-        data-track-button={`${product.slug}:${plan.slug}`} data-track-placement="share_modal" onClick={() => setOpen(true)}>
+        data-track-button={`${product.slug}:${plan.slug}`} data-track-placement="share_modal" onPointerEnter={prepare} onFocus={prepare} onPointerDown={prepare} onClick={openDialog}>
         <PublicIcon name="Share2" size={16}/><span>{locale === 'zh' ? '分享价格图' : text.button}</span>
       </button> : <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onPointerEnter={prepare} onFocus={prepare} onPointerDown={prepare} onClick={openDialog}
         data-track-event="open_share_modal"
         data-track-name="Open price share modal"
         data-track-button={`${product.slug}:${plan.slug}`}
@@ -225,128 +343,53 @@ export default function SharePriceModal({
         <span>{text.button}</span>
       </button>}
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 px-3 py-4 backdrop-blur-md sm:px-4 sm:py-8"
-          onClick={() => setOpen(false)}
+      {open && createPortal(
+        <dialog
+          ref={dialogRef}
+          className="gs-public-unified gs-dialog"
+          data-variant="share"
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          lang={locale}
+          role="dialog"
+          aria-modal="true"
+          aria-label={text.dialogLabel}
+          onCancel={event => { event.preventDefault(); closeDialog(); }}
+          onClick={event => { if (event.target === event.currentTarget) closeDialog(); }}
         >
-          <div
-            ref={dialogRef}
-            tabIndex={-1}
-            className="relative w-full max-w-[560px] overflow-hidden rounded-xl bg-white shadow-2xl shadow-zinc-950/25"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label={text.dialogLabel}
-          >
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={() => setOpen(false)}
-              className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 shadow-sm transition-colors hover:bg-zinc-50 hover:text-zinc-950"
-              aria-label={text.close}
-            >
-              <X aria-hidden="true" className="size-5" strokeWidth={1.8} />
-            </button>
-
-            <div className="max-h-[calc(100vh-2rem)] overflow-y-auto p-3 pt-12 [scrollbar-width:none] sm:p-4 sm:pt-12 [&::-webkit-scrollbar]:hidden">
-              <div
-                ref={cardRef}
-                data-share-price-card
-                className="w-full rounded-xl border border-zinc-200 bg-[#f7f8fa] p-4 text-zinc-950 shadow-sm sm:p-5"
-              >
-                <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500">
-                  <span className="h-0.5 w-7 rounded-full bg-lime-500" />
-                  {product.brand} · {text.global}
-                </div>
-
-                <h2 className="mt-3 text-[28px] font-semibold leading-none tracking-[-0.025em] text-zinc-950">
-                  {text.cardTitle(product.name)}
-                </h2>
-
-                <div className="mt-3 inline-flex max-w-full items-center rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-zinc-700">
-                  {referenceRegion.code.toUpperCase() === 'US'
-                    ? text.planBadge(planDisplayName, formatUsd(referenceRegion.priceUsd))
-                    : `${planDisplayName} · ${referenceRegion.country} ${formatUsd(referenceRegion.priceUsd)}`}
-                </div>
-
-                <ShareMiniMap
-                  plan={plan}
-                  referenceRegion={referenceRegion}
-                  locale={locale}
-                />
-
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  <div className="rounded-lg border border-lime-200 bg-lime-50 p-3">
-                    <div className="text-[9px] font-semibold text-lime-700">
-                      {lowestRegions.length > 1
-                        ? text.tiedCheapestRegion(lowestRegions.length)
-                        : text.cheapestRegion}
-                    </div>
-                    <div className="mt-2 line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-zinc-950">
-                      {lowestRegionNames}
-                    </div>
-                    <div className="mt-2 text-lg font-semibold leading-none text-lime-700">
-                      {formatUsd(stats.minRegion.priceUsd)}
-                    </div>
-                    <div className="mt-1 text-[9px] text-zinc-500">
-                      {getReadableDiffByLocale(cheapDiff, locale)}
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-zinc-200 bg-white p-3">
-                    <div className="text-[9px] font-semibold text-zinc-500">
-                      {referenceRegion.code.toUpperCase() === 'US' ? text.usBase : referenceRegion.country}
-                    </div>
-                    <div className="mt-2 line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-zinc-950">
-                      {referenceRegion.country}
-                    </div>
-                    <div className="mt-2 text-lg font-semibold leading-none text-zinc-950">
-                      {formatUsd(referenceRegion.priceUsd)}
-                    </div>
-                    <div className="mt-1 text-[9px] text-zinc-500">{text.priceLabel}</div>
-                  </div>
-
-                  <div className="rounded-lg border border-[#e6c4bc] bg-[#f8eeeb] p-3">
-                    <div className="text-[9px] font-semibold text-[#a24b3a]">
-                      {text.highestRegion}
-                    </div>
-                    <div className="mt-2 line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-zinc-950">
-                      {highestRegionNames}
-                    </div>
-                    <div className="mt-2 text-lg font-semibold leading-none text-[#a24b3a]">
-                      {formatUsd(stats.maxRegion.priceUsd)}
-                    </div>
-                    <div className="mt-1 text-[9px] text-zinc-500">{text.priceLabel}</div>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2.5">
-                  <span className="text-[10px] font-medium text-zinc-500">{text.maxSpread}</span>
-                  <span className="text-base font-semibold text-zinc-950">{stats.spreadPercent}%</span>
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-zinc-200 pt-3 text-[9px] leading-4 text-zinc-500">
-                  <span>{text.priceSource}: <strong className="font-semibold text-zinc-700">{sourceLabel}</strong></span>
-                  <span>{text.coverage(plan.regions.length)}</span>
-                  {fxRateDate ? <span>{text.fxDate}: <strong className="font-semibold text-zinc-700">{fxRateDate}</strong></span> : <span />}
-                  <span>GeoSub · {text.verifiedAt(verifiedDate).replace(/^GeoSub\s*[·・]\s*/, '')}</span>
-                </div>
+          <div>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[var(--gs-surface)] ps-4 pe-2 py-1">
+              <div aria-live="polite">
+                {manualChannel ? <p className="text-sm">{imageChannels[locale][manualChannel][1]}</p>
+                  : <strong>{text.dialogLabel}</strong>}
               </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <button ref={closeButtonRef} type="button" data-gs-ui="icon-button"
+                aria-label={text.close} onClick={closeDialog}>
+                <X aria-hidden="true" className="size-5" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div data-share-price-card className="grid grid-cols-1 aspect-[4/5] place-items-center bg-[var(--gs-page)]">
+              {card && images !== null ? (
+                <canvas ref={canvasRef} role="img" className="block aspect-[4/5] w-full"
+                  aria-label={[card.brand, planDisplayName, ...card.title, card.subtitle,
+                    ...card.points.map(r => r.country + " " + formatUsd(r.priceUsd)), card.footer].join(" · ")} />
+              ) : (
+                <button ref={retryRef} type="button" data-gs-ui="button" onClick={() => setAttempt(value => value + 1)}>{labels.failed}</button>
+              )}
+            </div>
+            <div className="p-3">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={handleDownload}
-                  disabled={downloading}
+                  disabled={!images}
                   data-track-event="download_share_image"
                   data-track-name="Download price share image"
                   data-track-button={`${product.slug}:${plan.slug}`}
                   data-track-placement="share_modal"
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  data-gs-ui="button" data-gs-variant="primary" className="disabled:opacity-60"
                 >
                   <Download aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                  {downloading ? text.downloading : text.download}
+                  {text.download}
                 </button>
 
                 <button
@@ -356,68 +399,83 @@ export default function SharePriceModal({
                   data-track-name="Copy price page link"
                   data-track-button={`${product.slug}:${plan.slug}`}
                   data-track-placement="share_modal"
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50 hover:text-zinc-950"
+                  data-gs-ui="button" aria-live="polite"
                 >
                   {copyText}
                 </button>
               </div>
 
-              <div className="mt-2 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('x')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to X"
-                  data-track-button={`${product.slug}:${plan.slug}:x`}
-                  data-track-placement="share_modal"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
-                  aria-label={text.shareTo('X')}
-                >
-                  <SocialBrandIcon icon={siX} />
-                </button>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+                <div className="flex gap-1">
+                  {imageActions.map(([channel, icon]) => {
+                    const label = text.shareTo(imageChannels[locale][channel][0]);
+                    return (
+                      <button key={channel} type="button" data-gs-ui="icon-button"
+                        data-share-image={channel} aria-label={label} title={label}
+                        disabled={!images} className="disabled:opacity-60"
+                        onClick={() => shareImage(channel)}>
+                        <SocialBrandIcon icon={icon} />
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('x')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to X"
+                    data-track-button={`${product.slug}:${plan.slug}:x`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('X')}
+                  >
+                    <SocialBrandIcon icon={siX} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('facebook')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to Facebook"
-                  data-track-button={`${product.slug}:${plan.slug}:facebook`}
-                  data-track-placement="share_modal"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
-                  aria-label={text.shareTo('Facebook')}
-                >
-                  <SocialBrandIcon icon={siFacebook} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('facebook')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to Facebook"
+                    data-track-button={`${product.slug}:${plan.slug}:facebook`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('Facebook')}
+                  >
+                    <SocialBrandIcon icon={siFacebook} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('telegram')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to Telegram"
-                  data-track-button={`${product.slug}:${plan.slug}:telegram`}
-                  data-track-placement="share_modal"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
-                  aria-label={text.shareTo('Telegram')}
-                >
-                  <SocialBrandIcon icon={siTelegram} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('telegram')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to Telegram"
+                    data-track-button={`${product.slug}:${plan.slug}:telegram`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('Telegram')}
+                  >
+                    <SocialBrandIcon icon={siTelegram} />
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleSocialShare('reddit')}
-                  data-track-event="share_to_social"
-                  data-track-name="Share price card to Reddit"
-                  data-track-button={`${product.slug}:${plan.slug}:reddit`}
-                  data-track-placement="share_modal"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
-                  aria-label={text.shareTo('Reddit')}
-                >
-                  <SocialBrandIcon icon={siReddit} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSocialShare('reddit')}
+                    data-track-event="share_to_social"
+                    data-track-name="Share price card to Reddit"
+                    data-track-button={`${product.slug}:${plan.slug}:reddit`}
+                    data-track-placement="share_modal"
+                    data-gs-ui="icon-button"
+                    aria-label={text.shareTo('Reddit')}
+                  >
+                    <SocialBrandIcon icon={siReddit} />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </dialog>, document.body
       )}
     </>
   );
