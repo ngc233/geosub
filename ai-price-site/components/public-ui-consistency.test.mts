@@ -14,7 +14,8 @@ function readSharePriceModalSource() {
   return [
     "SharePriceModal.tsx",
     "SharePriceCopy.ts",
-    "SharePriceMap.tsx",
+    "share-price-card.ts",
+    "draw-price-card.ts",
   ]
     .map(readComponent)
     .join("\n");
@@ -285,11 +286,11 @@ test("purchasing power prepares every v2.1 locale while share cards cover active
     /satisfies Record<SiteLocale, ShareCopy>/,
   );
   assert.match(shareModal, /text\.tiedCheapestRegion/);
-  assert.match(shareModal, /text\.highestRegion/);
-  assert.match(shareModal, /text\.maxSpread/);
-  assert.match(shareModal, /text\.priceSource/);
+  assert.match(shareModal, /labels\.view/);
+  assert.match(shareModal, /text\.diffBelow/);
+  assert.match(shareModal, /labels\.source/);
   assert.match(shareModal, /text\.coverage/);
-  assert.match(shareModal, /text\.fxDate/);
+  assert.match(shareModal, /labels\.fx/);
   assert.doesNotMatch(shareModal, /locale === 'en'/);
 });
 
@@ -328,7 +329,7 @@ test("missing US prices use the actual fallback region instead of a false US lab
   assert.match(pricingView, /hasUsReference \? copy\.usBase : referenceRegion\.country/);
   assert.match(regionTable, /hasUsReference \? copy\.vsUs : referenceCountry/);
   assert.match(regionTable, /if \(!hasUsReference\)/);
-  assert.match(shareModal, /referenceRegion\.code\.toUpperCase\(\) === 'US'/);
+  assert.match(shareModal, /getReferenceRegion\(/);
 });
 
 test("unified public chrome keeps cross-locale parity and anchors the nav indicator close to the label", () => {

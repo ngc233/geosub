@@ -134,3 +134,13 @@ test("exchange-rate freshness is stricter than the public 12-hour refresh window
   assert.match(collector, /transientFailures/);
   assert.match(collector, /Temporary storefront failures must be retried/);
 });
+
+test("only purchase recovery prioritizes remaining quote lifetime, with the same freshness filter", () => {
+  const reader = readProjectFile("lib/exchange-rates.ts");
+  const purchase = readProjectFile("components/SoftwarePurchasePage.tsx");
+  assert.match(purchase, /getLatestUsdExchangeRates\(currencies, "fresh"\)/);
+  assert.match(purchase, /recoverRates = .*getLatestUsdExchangeRates\(currencies, "recovery"\)/);
+  assert.match(purchase, /resolvePurchaseRates\(regions, cached, recoverRates\)/);
+  assert.match(reader, /selection !== "latest"[\s\S]*?fetched_at BETWEEN NOW\(\) - make_interval[\s\S]*?AND NOW\(\)/);
+  assert.match(reader, /selection === "recovery"\s*\? Prisma\.sql`fetched_at DESC, rate_date DESC, source, id`\s*: Prisma\.sql`rate_date DESC, fetched_at DESC/);
+});

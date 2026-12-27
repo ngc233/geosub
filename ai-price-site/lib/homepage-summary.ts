@@ -9,10 +9,21 @@ type Rows = ReturnType<typeof getComparablePriceRows>;
 type Representatives = ReturnType<typeof getHomepageRepresentatives>["representatives"];
 export function homepageStatistics(rows: Rows) {
   if (!rows.length) return null;
-  const times = rows.flatMap(row => row.checkedAt && Number.isFinite(Date.parse(row.checkedAt)) ? [row.checkedAt] : []);
-  return { products: new Set(rows.map(row => row.productSlug)).size,
-    regions: new Set(rows.map(row => row.countryCode)).size, prices: rows.length,
-    updatedAt: times.sort((a,b) => Date.parse(b)-Date.parse(a))[0] ?? null };
+  const products = new Set<string>();
+  const regions = new Set<string>();
+  let latest = -Infinity;
+  let updatedAt: string | null = null;
+  for (const row of rows) {
+    products.add(row.productSlug);
+    regions.add(row.countryCode);
+    if (!row.checkedAt) continue;
+    const time = Date.parse(row.checkedAt);
+    if (time > latest) {
+      latest = time;
+      updatedAt = row.checkedAt;
+    }
+  }
+  return { products: products.size, regions: regions.size, prices: rows.length, updatedAt };
 }
 export function homepageProducts(representatives: Representatives, locale: CanvasLocale = "zh") {
   return representatives.map(rep => {
