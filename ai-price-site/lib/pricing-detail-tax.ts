@@ -1,6 +1,6 @@
 import type { RegionPrice } from "./public-pricing-model";
 import type { DetailLocale } from "./detail-page-copy";
-import { localizeTaxNote } from "./tax-note-localization";
+import { localizeTaxNote } from "./tax-note-localization.ts";
 export function getTaxNote({
   taxNote,
   taxProfileNoteZh,
