@@ -64,6 +64,27 @@ function legalMonthlyPrices(text, market) {
   return [...text.matchAll(new RegExp(pattern, 'gi'))].map(match => numericPrice(match[1], market));
 }
 
+// Family 4 and Family 6 share both IDs and, in some markets, the same
+// unnumbered title. Only the base accounts benefit proves included seats.
+// These exact localized labels come from the reviewed storefront captures.
+const sixAccountLabels = new Set([
+  'Up to 6 Premium accounts', 'Hadi akaunti 6 za Premium', "Jusqu'à 6 comptes Premium",
+  '最大6つのPremiumアカウントまたはKidsアカウント', '最多可供 6 個 Premium 帳戶使用',
+  'Fins a 6 comptes Premium', 'Bis zu 6 Premium Konten', 'Tot 6 Premium-accounts',
+  'Počet účtů Premium: až 6', 'Hasta 6 cuentas Premium', 'Jopa 6 Premium-tiliä',
+  'Έως 6 λογαριασμοί Premium', 'Akár 6 Premium-fiók', 'Fino a 6 account Premium',
+  'Do 6 kont Premium', 'Upp till 6 Premium‑konton',
+].map(label => label.normalize('NFKC')));
+
+function sixAccountFamily(card) {
+  const accounts = Array.isArray(card.benefits)
+    ? card.benefits.filter(b => b?.benefitType === 'ACCOUNTS_DESCRIPTION') : [];
+  return accounts.length === 1
+    && sixAccountLabels.has(plain(accounts[0].children).normalize('NFKC'))
+    && !/(?:^|[^0-9])4\s*(?:family|premium|miembros|familiares|cuentas|családtag)/i.test(plain(card.legalDisclaimer).normalize('NFKC'))
+    && !/family-master-4(?:[/?#]|$)/i.test(card.button?.href ?? '');
+}
+
 // The public server response contains the same plan cards rendered to visitors.
 // Read the explicit recurring price field, never an introductory-price lozenge.
 export function parseSpotifyOfficialHtml(html, { countryCode, currency, finalUrl }) {
@@ -96,11 +117,8 @@ export function parseSpotifyOfficialHtml(html, { countryCode, currency, finalUrl
     for (const slug of market.plan_slugs) {
       const [id, identifier, header] = identities[slug];
       const allMatches = cards.filter(card => card.planId === id);
-      // Family 4 and Family 6 share Spotify IDs. The canonical Family plan is
-      // six accounts; require both its exact localized header and capacity.
-      const matches = allMatches.length > 1 && slug === 'family'
-        ? allMatches.filter(card => plain(card.header) === market.headers.family
-          && card.benefits?.some(benefit => benefit.benefitType === 'ACCOUNTS_DESCRIPTION' && /\b6\b/.test(plain(benefit.children))))
+      const matches = slug === 'family'
+        ? allMatches.filter(card => plain(card.header) === market.headers.family && sixAccountFamily(card))
         : allMatches;
       if (matches.length !== 1) { result.issues.push(`plan_identity_missing_or_duplicate:${slug}`); continue; }
       const card = matches[0];
@@ -108,9 +126,7 @@ export function parseSpotifyOfficialHtml(html, { countryCode, currency, finalUrl
         || card.isRecurringProduct !== true || card.hasNonRecurringProduct !== false
         || (['standard','platinum'].includes(slug) && !card.benefits?.some(benefit =>
           benefit.benefitType === 'ACCOUNTS_DESCRIPTION' && plain(benefit.children) ===
-            (slug === 'standard' ? '1 Standard account' : 'Up to 3 Platinum accounts')))
-        || (slug === 'family' && /\b6$/.test(market.headers.family)
-          && !card.benefits?.some(benefit => benefit.benefitType === 'ACCOUNTS_DESCRIPTION' && /\b6\b/.test(plain(benefit.children))))) {
+            (slug === 'standard' ? '1 Standard account' : 'Up to 3 Platinum accounts')))) {
         result.issues.push(`plan_identity_or_cycle_mismatch:${slug}`); continue;
       }
       // A promotion must explicitly state its later recurring monthly price.
@@ -137,13 +153,14 @@ export function parseSpotifyOfficialHtml(html, { countryCode, currency, finalUrl
       result.candidates.push({ plan_slug: slug, plan_name: `Spotify ${header}`,
         raw_price: price, currency: market.currency, billing_cycle: 'monthly', price_type: 'list_price',
         observed_price_text: regularText,
+        ...(slug === 'family' ? { included_accounts: 6 } : {}),
         evidence_text: `${id}; ${header}; ${regularText}; ${legal}`.slice(0, 1800),
         availability_note: slug === 'platinum'
           ? `Official ${countryCode} Web monthly price for the whole Platinum plan, up to three accounts at the same address. No US price is available for this plan; eligibility and taxes are determined by Spotify at checkout.`
           : slug === 'standard'
             ? `Official ${countryCode} Web regular monthly Standard price for one account. No US price is available for this plan; eligibility and taxes are determined by Spotify at checkout.`
           : slug === 'family'
-          ? `Official ${countryCode} Web monthly price for the whole Family plan; household eligibility and taxes are determined by Spotify at checkout.`
+          ? `Official ${countryCode} Web monthly price for the whole six-account Family plan; household eligibility and taxes are determined by Spotify at checkout.`
           : `Official ${countryCode} Web regular monthly price after any introductory offer; eligibility and taxes are determined by Spotify at checkout.`,
       });
     }

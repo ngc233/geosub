@@ -875,13 +875,12 @@
       "group": " ",
       "symbol_position": "prefix",
       "headers": {
-        "individual": "Premium Individual",
-        "family": "Premium Familiar"
+        "individual": "Premium Individual"
       },
       "plan_slugs": [
-        "individual",
-        "family"
-      ]
+        "individual"
+      ],
+      "family_exclusion": "four_account_base"
     },
     "EE": {
       "path": "ee-en",
@@ -1343,13 +1342,12 @@
       "group": ",",
       "symbol_position": "prefix",
       "headers": {
-        "individual": "Premium Individual",
-        "family": "Premium Family"
+        "individual": "Premium Individual"
       },
       "plan_slugs": [
-        "individual",
-        "family"
-      ]
+        "individual"
+      ],
+      "family_exclusion": "four_account_base"
     },
     "IQ": {
       "path": "iq-en",
@@ -2113,13 +2111,12 @@
       "group": ",",
       "symbol_position": "prefix",
       "headers": {
-        "individual": "Premium Individual",
-        "family": "Premium Family"
+        "individual": "Premium Individual"
       },
       "plan_slugs": [
-        "individual",
-        "family"
-      ]
+        "individual"
+      ],
+      "family_exclusion": "four_account_base"
     },
     "MZ": {
       "path": "mz-en",
@@ -2329,13 +2326,12 @@
       "group": ",",
       "symbol_position": "prefix",
       "headers": {
-        "individual": "Premium Individual",
-        "family": "Premium Familiar"
+        "individual": "Premium Individual"
       },
       "plan_slugs": [
-        "individual",
-        "family"
-      ]
+        "individual"
+      ],
+      "family_exclusion": "four_account_base"
     },
     "PG": {
       "path": "pg",
@@ -2509,13 +2505,12 @@
       "group": ",",
       "symbol_position": "suffix",
       "headers": {
-        "individual": "Premium Individual",
-        "family": "Premium Family"
+        "individual": "Premium Individual"
       },
       "plan_slugs": [
-        "individual",
-        "family"
-      ]
+        "individual"
+      ],
+      "family_exclusion": "four_account_base"
     },
     "RS": {
       "path": "rs-en",
