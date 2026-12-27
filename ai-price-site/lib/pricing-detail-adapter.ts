@@ -1,3 +1,4 @@
+import { projectCurrentPricing } from "./current-pricing-projection.ts";
 import {
   getPlanFreshness,
   type ProductPlan,
@@ -356,6 +357,7 @@ function buildProductFromRows(
       billingPlatform: row.billing_platform || "unknown",
       billingPlatformLabel: getBillingPlatformLabel(row.billing_platform),
       lastCheckedAt: formatDate(row.last_checked_at),
+      priceCheckedMs: row.last_checked_at ? new Date(row.last_checked_at).getTime() : undefined,
       fxRateDate: row.fx_rate_date || undefined,
       reviewedAt: formatDate(row.reviewed_at),
       sourceName: row.source_name || (row.billing_platform === "ios" ? "App Store" : undefined),
@@ -638,5 +640,6 @@ export async function getPricingDetailProduct(
     locale === "zh-tw" ? "zh" : locale,
   );
 
-  return locale === "zh-tw" ? toTraditionalChinese(product) : product;
+  const current = product ? projectCurrentPricing(product) : null;
+  return locale === "zh-tw" ? toTraditionalChinese(current) : current;
 }

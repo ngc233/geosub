@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchAppleMusicOfficialSnapshot } from './lib/apple-music-official-web.mjs';
-import { fetchSpotifyOfficialSnapshot } from './lib/spotify-official-web.mjs';
+import { fetchSpotifyOfficialSnapshot, spotifyMarkets } from './lib/spotify-official-web.mjs';
 import { assertAutomaticWebSource, reviewOfficialWebMarket } from './lib/official-web-auto-review.mjs';
 
 import {
@@ -152,6 +152,10 @@ export function validateSnapshot(source, market, snapshot) {
     issues.push("parser_version_mismatch");
   }
   const candidates = parserResult.candidates ?? [];
+  if (source.parser_key === 'spotify_official_web'
+    && candidates.some(row => row.plan_slug === 'family' && row.included_accounts !== 6)) {
+    issues.push('spotify_family_capacity_mismatch');
+  }
   const actualPlans = [...new Set(candidates.map((candidate) => candidate.plan_slug))].sort();
   const expectedPlans = [...(market.required_plan_slugs ?? source.required_plan_slugs)].sort();
   if (JSON.stringify(actualPlans) !== JSON.stringify(expectedPlans)) {
@@ -295,6 +299,12 @@ export async function insertMarketObservations({
         billing_cycle: candidate.billing_cycle,
         availability_note: candidate.availability_note ?? null
       };
+      if (source.parser_key === 'spotify_official_web' && candidate.plan_slug === 'family') {
+        if (candidate.included_accounts !== 6 || !spotifyMarkets[market.country_code]?.plan_slugs.includes('family')) {
+          throw Error('spotify_family_capacity_mismatch');
+        }
+        rawPayload.included_accounts = candidate.included_accounts;
+      }
       if(snapshot.request_context)rawPayload.request_context=snapshot.request_context;
       if (source.parser_key === "claude_us_pro") {
         if (source.review_admission_policy) rawPayload.review_admission_policy=source.review_admission_policy;
@@ -521,6 +531,7 @@ async function main() {
     parser_key: source.parser_key,
     parser_version: source.parser_version,
     requested_market_count: markets.length,
+    requested_country_codes: markets.map(m => m.country_code),
     complete_market_count: 0,
     failed_market_count: 0,
     inserted_observation_count: 0,
@@ -578,7 +589,7 @@ async function main() {
         }
 
         const review = client && source.auto_review && !skipAutoReview
-          ? await reviewOfficialWebMarket({ client, source, market, database, sourceId }) : null;
+          ? await reviewOfficialWebMarket({ client, source, market, database, sourceId, capturedAt: snapshot.captured_at }) : null;
         summary.published_price_count += review?.published ?? 0;
         summary.complete_market_count += 1;
         summary.markets.push({
@@ -589,6 +600,7 @@ async function main() {
           content_hash: snapshot.content_hash,
           inserted: writeResult.inserted,
           skipped: writeResult.skipped,
+          verified_this_run: review?.verifiedThisRun ?? 0,
           auto_review: review,
           observations
         });

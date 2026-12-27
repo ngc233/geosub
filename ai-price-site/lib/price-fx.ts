@@ -29,3 +29,10 @@ export function convertLocalToUsd(
   const usd = amount / rate.rate;
   return Number.isFinite(usd) && usd > 0 ? { usd, fxDate: rate.rateDate } : null;
 }
+
+// Expired rates already contribute no conversion. Bound snapshots only by
+// rates eligible at the same evaluation instant as the comparison.
+export function conversionDeadline(rates: Record<string, HubRate>, now: Date): number {
+  return Object.values(rates).reduce((until, rate) => isFreshPriceRate(rate, now)
+    ? Math.min(until, Date.parse(rate.fetchedAt!) + RATE_MAX_AGE_MS) : until, Number.MAX_SAFE_INTEGER);
+}

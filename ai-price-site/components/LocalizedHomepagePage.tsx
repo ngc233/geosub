@@ -21,12 +21,13 @@ const FEATURED_PRODUCT_SLUGS = [
   "hbo-max",
 ] as const;
 
-const getHomepageProducts = unstable_cache(
-  async (locale: SiteLocale) => Promise.all([
+const loadHomepageProducts = async (locale: SiteLocale) => Promise.all([
     getDbAiPricingProducts({ locale, productSlugs: FEATURED_PRODUCT_SLUGS }),
     getDbHomepagePricingEvidence(),
-  ]),
-  ["localized-homepage-products"],
+  ]);
+const getHomepageProducts = unstable_cache(
+  loadHomepageProducts,
+  ["localized-homepage-products", "eligible-v1"],
   { revalidate: 1800, tags: ["pricing-products", "homepage-pricing"] },
 );
 
@@ -37,7 +38,9 @@ function getProductHref(locale: SiteLocale, category: HomepageProduct["category"
 
 async function loadHomepageData(locale: SiteLocale) {
   try {
-    const [allProducts, evidence] = await getHomepageProducts(locale);
+    const snapshot = await getHomepageProducts(locale);
+    const [allProducts, evidence] = snapshot[1].validThroughMs >= Date.now()
+      ? snapshot : await loadHomepageProducts(locale);
     const compactProducts = allProducts.flatMap<HomepageProduct>((product) => {
       if (product.category !== "ai" && product.category !== "streaming") return [];
       const plan = getDefaultPlan(product);
@@ -72,7 +75,7 @@ async function loadHomepageData(locale: SiteLocale) {
     console.error(`Failed to load the ${locale} homepage pricing experience`, error);
     return {
       products: [] as HomepageProduct[],
-      evidence: { products: 0, regions: 0, prices: 0, updatedAt: new Date().toISOString() },
+      evidence: { products: 0, regions: 0, prices: 0, updatedAt: "" },
     };
   }
 }

@@ -78,7 +78,7 @@ test("one-hour country and homepage snapshot expires immediately on single-produ
       },
       unstable_cache: () => { throw new Error("verified snapshots must not persist to disk"); },
     },
-  });
+  }, { process: { env: {} } });
   const country = load("./cached-country-hub").loadCountryHub as (code: string) => Promise<unknown>;
   const comparable = load("./comparable-prices-data").loadComparablePrices as () => Promise<unknown>;
   const results = await Promise.all([country("PH"), country("JP"), comparable(), country("US")]);

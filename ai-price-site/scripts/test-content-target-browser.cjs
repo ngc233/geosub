@@ -269,7 +269,9 @@ async function publicProof(id, expectedModeGeneration) {
       const auditsBeforeFacts=(await db.query('SELECT id,to_jsonb(a) AS row FROM audit_logs a ORDER BY id')).rows;
       const originalProofs=await Promise.all(['overview:zh:claude','overview:en:claude'].map(id=>publicProof(id)));
       const otherPrices=(await db.query('SELECT to_jsonb(p) AS row FROM region_prices p WHERE id<>$1 ORDER BY id',[price])).rows;
-      await db.query("UPDATE region_prices SET local_price=30,price_usd=30,last_checked_at='2026-10-22T12:00:00Z' WHERE id=$1",[price]);
+      const updatedQuote = new Date();
+      const checkedDate = updatedQuote.toISOString().slice(0,10);
+      await db.query("UPDATE region_prices SET local_price=30,price_usd=30,last_checked_at=$2 WHERE id=$1",[price,updatedQuote]);
       await db.query("INSERT INTO price_observations(product_id,plan_id,country_id,source_id,raw_price,currency,converted_usd,billing_platform,price_type,source_level,status,confidence_score,observed_at,raw_payload) SELECT product_id,plan_id,country_id,primary_source_id,local_price,currency,price_usd,billing_platform,price_type,'A','approved',100,last_checked_at,'{\"fx_rate_date\":\"2026-10-21\"}'::jsonb FROM region_prices WHERE id=$1",[price]);
       // A real existing OWNER action invalidates the canonical product price tag.
       // No test endpoint or production token is added to exercise invalidation.
@@ -280,7 +282,7 @@ async function publicProof(id, expectedModeGeneration) {
       for(const [index,id] of ['overview:zh:claude','overview:en:claude'].entries()) {
         const proof=await publicProof(id);assert.notEqual(proof.factsHash,originalProofs[index].factsHash);
         const html=await (await fetch(origin.origin+registry.getRegisteredContentTarget(id).canonicalPath)).text();
-        assert.ok(html.includes('$30.00–$30.00'));assert.ok(html.includes('2026-10-22'));assert.ok(html.includes('2026-10-21'));
+        assert.ok(html.includes('$30.00–$30.00'));assert.ok(html.includes(checkedDate));assert.ok(html.includes('2026-10-21'));
         assert.equal(html.includes('{{pro.'),false);
         await page.goto(origin.origin+'/admin/content/effects?target='+encodeURIComponent(id));
         const capture=page.locator('form').filter({has:page.locator('[name=operation][value=capture]')});
@@ -295,7 +297,7 @@ async function publicProof(id, expectedModeGeneration) {
       for(const row of auditsBeforeFacts)assert.deepEqual(auditsAfterFacts.get(row.id),row.row,'Existing audit history immutable across fact refresh');
       const expectedPrices=(await db.query('SELECT to_jsonb(p) AS row FROM region_prices p ORDER BY id')).rows;
       factsBefore.splice(0,factsBefore.length,...expectedPrices);
-      results.push({dynamicFactTokens:true,bothLocales:true,metadataAndHtmlAndFaqJsonLd:true,formalPriceTagInvalidation:'real OWNER save action',changedPrice:30,priceCollectedAt:'2026-10-22',fxRateDate:'2026-10-21',contentAndAuditHistoryPreserved:true,unrelatedPricesUnchanged:true,effectsAfterFactChange:'insufficient',unknownTokenRejected:true,tokenHelpExpandedKeyboardAndFourStates:true});
+      results.push({dynamicFactTokens:true,bothLocales:true,metadataAndHtmlAndFaqJsonLd:true,formalPriceTagInvalidation:'real OWNER save action',changedPrice:30,priceCollectedAt:checkedDate,fxRateDate:'2026-10-21',contentAndAuditHistoryPreserved:true,unrelatedPricesUnchanged:true,effectsAfterFactChange:'insufficient',unknownTokenRejected:true,tokenHelpExpandedKeyboardAndFourStates:true});
     }
     // Chinese rollback retains history and leaves the other language unchanged.
     const beforeRollbackZh=await state('overview:zh:claude'),beforeRollbackEn=await state('overview:en:claude');

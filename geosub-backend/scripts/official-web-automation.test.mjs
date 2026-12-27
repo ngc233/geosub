@@ -16,6 +16,7 @@ export function spotifyPage(change = () => {}) {
         button:{href:'https://www.spotify.com/us/purchase/offer/trial?country=US'}},
       {planId:'PREMIUM_FAMILY',planIdentifier:'premium-family',header:'Premium Family',
         isRecurringProduct:true,hasNonRecurringProduct:false,primaryPriceDescription:'$21.99 / month',
+        benefits:[{benefitType:'ACCOUNTS_DESCRIPTION',children:'Up to 6 Premium accounts'}],
         legalDisclaimer:'For up to 6 family members residing at the same address.',
         button:{href:'https://www.spotify.com/us/purchase/offer/family?country=US'}},
     ]}}] };
@@ -26,18 +27,27 @@ const context = {countryCode:'US',currency:'USD',finalUrl:'https://www.spotify.c
 const parse = (change, extra={}) => parseSpotifyOfficialHtml(spotifyPage(change),{...context,...extra});
 
 const worldFixtures=JSON.parse(readFileSync(new URL('./fixtures/spotify-world.json',import.meta.url)));
+const fourAccountOnly = ['EC', 'IL', 'MY', 'PE', 'RO'];
 for(const fixture of worldFixtures) test(`official ${fixture.country_code} purchase evidence parses its actual monthly prices`,()=>{
   const market=spotifyMarkets[fixture.country_code];
   const result=parseSpotifyOfficialHtml(`<script id="__NEXT_DATA__">${JSON.stringify({props:{pageProps:fixture.props}})}</script>`,
     {countryCode:fixture.country_code,currency:market.currency,finalUrl:fixture.source_url});
   assert.equal(result.complete,true,result.issues.join(','));
   assert.deepEqual(result.candidates.map(c=>c.plan_slug),market.plan_slugs);
-  assert.deepEqual(result.candidates.map(c=>c.raw_price),fixture.prices);
+  const fourOnly = fourAccountOnly.includes(fixture.country_code);
+  // Keep the original capture unchanged, including the historically misclassified price.
+  assert.deepEqual(result.candidates.map(c=>c.raw_price),fourOnly ? fixture.prices.slice(0,1) : fixture.prices);
+  if (fourOnly) assert.deepEqual(market.plan_slugs,['individual']);
+  if (market.plan_slugs.includes('family')) {
+    assert.equal(result.candidates.find(c=>c.plan_slug==='family').included_accounts,6);
+  }
 });
 test('world allowlist covers every discovered region or records a distinct unsupported catalog',()=>{
   assert.equal(Object.keys(spotifyMarkets).length,184);
   assert.equal(worldFixtures.length,184);
-  assert.equal(Object.values(spotifyMarkets).reduce((n,m)=>n+m.plan_slugs.length,0),363);
+  assert.equal(Object.values(spotifyMarkets).reduce((n,m)=>n+m.plan_slugs.length,0),358);
+  assert.equal(Object.values(spotifyMarkets).filter(m=>m.plan_slugs.includes('family')).length,169);
+  assert.deepEqual(Object.keys(spotifyMarkets).filter(k=>spotifyMarkets[k].family_exclusion==='four_account_base').sort(),fourAccountOnly);
   const registry=JSON.parse(readFileSync(new URL('../data/spotify-official-markets.json',import.meta.url)));
   assert.equal(registry.official_region_count,worldFixtures.length+registry.excluded_markets.length);
   assert.deepEqual(registry.excluded_markets,[]);
@@ -93,6 +103,28 @@ test('Family 4 cannot replace the canonical six-account Family price',()=>{
     assert.equal(result.complete,false);
   }
 });
+test('one unnumbered Family card requires unambiguous six-account base evidence',()=>{
+  const mutate = fn => parse(p=>fn(p.components[0].attributes.plans[1]));
+  for (const change of [
+    c=>delete c.benefits,
+    c=>c.benefits[0].children='Up to 4 Premium accounts',
+    c=>c.benefits[0].children='4 accounts, expandable to 6',
+    c=>c.benefits[0].children='6 months of Premium',
+    c=>c.benefits[0].children='Up to 16 Premium accounts',
+    c=>c.benefits[0].children='Up to 6 Premium accounts with paid add-ons',
+    c=>c.benefits.push({benefitType:'ACCOUNTS_DESCRIPTION',children:'Up to 4 Premium accounts'}),
+    c=>c.legalDisclaimer='For up to 4 family members with 2 more available for a fee.',
+    c=>c.button.href='https://www.spotify.com/us/purchase/offer/default-family-master-4?country=US',
+  ]) {
+    const result=mutate(change);
+    assert.equal(result.complete,false);
+    assert.ok(!result.candidates.some(c=>c.plan_slug==='family'));
+  }
+  const six=mutate(c=>c.benefits[0].children='Up to ６ Premium accounts');
+  assert.equal(six.complete,true);
+  assert.equal(six.candidates[1].included_accounts,6);
+});
+
 test('a missing regional Family is optional only for explicitly allowlisted individual-only markets',()=>{
   const source=JSON.parse(readFileSync(new URL('../data/official-web-price-sources.json',import.meta.url))).sources.spotify;
   const fixture=worldFixtures.find(f=>f.country_code==='KR'),market=source.markets.find(m=>m.country_code==='KR');
@@ -188,6 +220,17 @@ test('three independent observations approve, record supporting IDs, and ignore 
   const result=decideOfficialWebReview(stableSamples(),null,now);
   assert.equal(result.decision,'approved');assert.deepEqual(result.observationIds,['sample0','sample1','sample2']);
 });
+test('Spotify Family cannot reuse unproven or four-account samples in its approval window',()=>{
+  const check = rows => decideOfficialWebReview(rows,null,now,undefined,undefined,'family');
+  const rows = stableSamples();
+  assert.equal(check(rows).decision,'isolated');
+  for (const row of rows) row.raw_payload.included_accounts = 6;
+  assert.equal(check(rows).decision,'approved');
+  rows[1].raw_payload.included_accounts = 4;
+  assert.equal(check(rows).decision,'isolated');
+  assert.equal(decideOfficialWebReview(rows,null,now,undefined,undefined,'individual').decision,'approved');
+});
+
 test('regional review accepts only evidence from its own country and currency',()=>{
   const market={country_code:'NG',currency:'NGN',url:'https://www.spotify.com/ng/premium/'};
   const rows=stableSamples().map(row=>({...row,raw_price:1600,currency:'NGN',
@@ -242,7 +285,7 @@ test('regional publication waits for FX and uses local currency with an existing
       const price=params[1]==='individual'?1600:2500;
       return {rows:[0,12,24].map((hours,index)=>({id:`${params[1]}-${index}`,raw_price:price,currency:'NGN',
         observed_at:new Date(observedAt.getTime()-hours*3_600_000),source_level:'A',confidence_score:82,status:'pending',evidence_ok:true,
-        raw_payload:{publication_eligible:true,billing_cycle:'monthly',automatic_rule:source.auto_review.rule_id,
+        raw_payload:{included_accounts:params[1]==='family'?6:undefined,publication_eligible:true,billing_cycle:'monthly',automatic_rule:source.auto_review.rule_id,
           requested_country:'NG',source_url:market.url,final_url:market.url,render_mode:'structured_http',availability_note:'Official NG Web price'}}))};
     }
     if(sql.includes('FROM exchange_rates')) return {rows:client.fxAvailable?[{rate:'1000',rate_date:'2026-10-25'}]:[]};

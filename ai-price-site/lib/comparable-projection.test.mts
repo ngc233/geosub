@@ -34,3 +34,23 @@ test("freshness changes on exact millisecond, including future dates and clock r
     assert.deepEqual(read(prices, rates, now), getComparablePriceRows(prices, rates, now));
   }
 });
+
+test("a tighter public price window also bounds the cached comparable projection", () => {
+  const { prices } = makeVerifiedPriceScale(39);
+  const sample = [{ ...prices[0], currency: "USD", checkedAt: scaleNow.toISOString() }];
+  const read = createComparableProjection();
+  const previous = process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS;
+  try {
+    process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS = "14";
+    const afterOneDay = new Date(scaleNow.getTime() + 86_400_001);
+    assert.equal(read(sample, {}, afterOneDay).length, 1);
+    process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS = "1";
+    assert.equal(read(sample, {}, afterOneDay).length, 0);
+    const exact = new Date(scaleNow.getTime() + 86_400_000);
+    assert.equal(read(sample, {}, exact).length, 1);
+    assert.equal(read(sample, {}, afterOneDay).length, 0);
+  } finally {
+    if (previous === undefined) delete process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS;
+    else process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS = previous;
+  }
+});

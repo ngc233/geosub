@@ -1,3 +1,4 @@
+import { entitlement, entitlementReviewDate, entitlementText } from "./entitlement-facts.ts";
 import { xPremiumEditorial } from "./x-premium-editorial.ts";
 import { spotifyEditorial } from './spotify-editorial.ts';
 import { grokSuperEvidence } from "./grok-super-decision.ts";
@@ -36,8 +37,7 @@ const editorialContent: Record<
     "x-premium": xPremiumEditorial.zh,
     spotify: spotifyEditorial.zh,
     chatgpt: {
-      summary:
-        "ChatGPT 是 OpenAI 面向个人用户的 AI 助手。各付费层级主要差在使用额度、可用模型、记忆与上下文，以及 Codex 等高级工具的访问范围。本页只比较可核验的个人月度订阅价格，不混入团队版或 API 计费。",
+      summary: "ChatGPT 个人付费套餐提供对话、分析与编程工具。各档的模型、用量和工具权限不同。下列月费来自 App Store，官网报价、团队订阅和 API 账单另算。API 赠额需按订阅档位和账户条件核对。",
       sectionTitle: "这个套餐适合谁",
       bestForLabel: "适合",
       differenceLabel: "与其他套餐的主要区别",
@@ -63,28 +63,28 @@ const editorialContent: Record<
             "使用频率明显高于 Plus，但暂时不需要最高额度的专业个人用户。",
           difference:
             "当前官方名称为 Pro 100。旧 5x 名称用于识别历史套餐，不代表当前固定倍数；包含用量以官方套餐页为准。",
+          get availabilityNote() { return entitlementText("chatgpt-ultrafast", "zh"); },
           sourceUrl:
             "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
         },
         pro: {
           bestFor:
             "每天高强度使用高级模型、长上下文或 Codex，并需要比 Pro 100 更多包含用量的用户。",
-          difference:
-            "当前官方名称为 Pro 200，包含用量高于 Pro 100。Pro 500 是另一个更高档位并包含 Ultrafast；旧 20x 名称不代表当前固定倍数。",
+          difference: "Pro 200 的周用量高于 Pro 100，适合需要更多高级模型和编程额度的用户。",
+          get availabilityNote() { return entitlementText("chatgpt-ultrafast", "zh"); },
           sourceUrl:
             "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
         },
         "pro-500": {
-          bestFor: "需要个人 Pro 档位最高包含用量及 Ultrafast 的高频专业用户。",
-          difference: "Pro 500 是独立于 Pro 100 和 Pro 200 的按月计费档位。美国网页月费为 500 美元；各地区 App Store 价格须分别核验。",
-          availabilityNote: "地区价格仍在审核，不以网页报价代替 App Store 标价。",
+          bestFor: "每天长时间进行专业研究或编程、希望获得个人 Pro 档位最高周用量的用户。",
+          difference: "Pro 500 是独立月付档，周用量高于 Pro 100 和 Pro 200，适合高强度使用多款模型的人。",
+          get availabilityNote() { return entitlementText("chatgpt-ultrafast", "zh"); },
           sourceUrl: "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
         },
       },
     },
     claude: {
-      summary:
-        "Claude 是 Anthropic 的 AI 助手，常用于写作、分析、研究与编程。个人付费层级主要按可用容量区分：Pro 面向规律使用，Max 5x 和 Max 20x 面向更高频、更长时间的专业工作。",
+      summary: "Claude 个人订阅分为 Pro、Max 和 Ultra。比较套餐时，先看手头的工作容易触及五小时用量限制还是每周上限。原 Max 20x 已转为 Ultra，旧档名仍可用来核对历史账单。API 赠额的申领条件请按实际档位核对。",
       sectionTitle: "这个套餐适合谁",
       bestForLabel: "适合",
       differenceLabel: "与其他套餐的主要区别",
@@ -102,18 +102,16 @@ const editorialContent: Record<
         "max-5x": {
           bestFor:
             "频繁处理长文档、代码或研究任务，Pro 额度经常不足的专业用户。",
-          difference:
-            "官方定位为约 Pro 的 5 倍使用容量，适合高频工作，但仍低于 Max 20x 的最高额度。",
-          sourceUrl:
-            "https://support.anthropic.com/en/articles/11049762-choosing-a-claude-ai-plan",
+          get difference() { return entitlementText("claude-max", "zh"); },
+          get availabilityNote() { return entitlementText("claude-api", "zh"); },
+          sourceUrl: entitlement("claude-max").sources[0],
         },
         "max-20x": {
           bestFor:
             "把 Claude 作为核心生产工具，需要个人套餐最高使用容量的重度用户。",
-          difference:
-            "官方定位为约 Pro 的 20 倍使用容量，是个人套餐中的最高额度层。",
-          sourceUrl:
-            "https://support.anthropic.com/en/articles/11049762-choosing-a-claude-ai-plan",
+          get difference() { return entitlementText("claude-ultra", "zh"); },
+          get availabilityNote() { return entitlementText("claude-api", "zh"); },
+          sourceUrl: entitlement("claude-ultra").sources[0],
         },
       },
     },
@@ -166,6 +164,7 @@ const editorialContent: Record<
             "希望以较低成本提高 Gemini、NotebookLM 和 Google 应用内 AI 使用额度的个人用户。",
           difference:
             "这是 Google AI 的个人入门付费层，提供更多 Gemini 与 Flow 使用量和云存储，但额度低于 Pro 与 Ultra。",
+          get availabilityNote() { return entitlementText("gemini-storage", "zh"); },
           sourceUrl: "https://one.google.com/about/google-ai-plans/",
         },
         pro: {
@@ -199,8 +198,7 @@ const editorialContent: Record<
       },
     },
     grok: {
-      summary:
-        "Grok 是 xAI 的对话与创作助手，支持实时网页和 X 搜索、文件分析、语音以及图片和视频生成。SuperGrok 各层级主要按每周使用额度和高级模型访问范围区分，实际动态限制以账号页面为准。",
+      get summary() { return `本站记录的是 Apple 商店中 SuperGrok Lite、SuperGrok 和 Heavy 的月付条目。${entitlementText("grok-channel", "zh")}`; },
       sectionTitle: "这个套餐适合谁",
       bestForLabel: "适合",
       differenceLabel: "与其他套餐的主要区别",
@@ -208,25 +206,25 @@ const editorialContent: Record<
       sourceLabel: "查看 xAI 官方套餐说明",
       plans: {
         "super-lite": {
-          bestFor:
-            "希望比免费版获得更高额度，但使用强度仍以日常问答、搜索和轻量创作为主的个人用户。",
+          bestFor: "正在续订 Lite，或在应用内看到了这一档且主要使用搜索和日常问答的个人用户。",
           difference:
             "Lite 是 SuperGrok 的低额度付费层，保留核心应用能力，但可用容量低于标准版与 Heavy。",
-          sourceUrl: "https://x.ai/pricing",
+          get availabilityNote() { return entitlementText("grok-channel", "zh"); },
+          sourceUrl: entitlement("grok-channel").sources[0],
         },
         super: {
           bestFor:
             "经常使用 Grok 搜索、专家模式、连接器和图片视频生成，需要稳定较高额度的个人用户。",
           difference:
             "标准 SuperGrok 提供高级模型和更高功能限额，是 Lite 与 Heavy 之间的主流个人层。",
-          sourceUrl: "https://x.ai/pricing",
+          get availabilityNote() { return entitlementText("grok-channel", "zh"); },
+          sourceUrl: entitlement("grok-channel").sources[0],
         },
         "super-heavy": {
-          bestFor:
-            "将 Grok 用作高强度研究、创作或生产工具，并需要个人套餐最高使用容量的用户。",
-          difference:
-            "Heavy 是个人套餐中的最高容量层，核心差异主要是比标准 SuperGrok 更高的共享使用额度。",
-          sourceUrl: "https://x.ai/pricing",
+          bestFor: "仍在使用原 Heavy 方案处理研究或创作任务，希望核对当前账单和可用额度的人。",
+          difference: "Heavy 在原 SuperGrok 系列中提供较高用量。官网新套餐采用另一套档名，请分别核对。",
+          get availabilityNote() { return entitlementText("grok-channel", "zh"); },
+          sourceUrl: entitlement("grok-channel").sources[0],
         },
       },
     },
@@ -299,8 +297,7 @@ const editorialContent: Record<
       },
     },
     suno: {
-      summary:
-        "Suno 是面向音乐创作的生成式 AI 服务。个人方案主要按创作额度和商业使用权区分：Basic 适合非商业试用，Pro 每月提供 2,500 积分，Premier 每月提供 10,000 积分。付费期间创作的歌曲可获得商业使用权，但是否受版权保护仍取决于所在地区法律。",
+      get summary() { return `${entitlementText("suno-quota", "zh")} 本页比较可识别的 App Store 条目。核对订阅时，分别查看生成积分和下载次数。`; },
       sectionTitle: "这个套餐适合谁",
       bestForLabel: "适合",
       differenceLabel: "与其他套餐的主要区别",
@@ -320,16 +317,16 @@ const editorialContent: Record<
         pro: {
           bestFor:
             "持续创作音乐、需要每月稳定额度，并希望将订阅期间生成的歌曲用于商业发布的个人创作者。",
-          difference:
-            "Pro 是付费入门层，每月提供 2,500 积分，并为订阅期间创作的歌曲提供商业使用权。",
-          sourceUrl: "https://help.suno.com/en/articles/2410049",
+          difference: "Pro 是付费入门档，适合规律制作音乐的个人创作者。歌曲下载次数和创作积分分别计算。",
+          get availabilityNote() { return entitlementText("suno-quota", "zh"); },
+          sourceUrl: entitlement("suno-quota").sources[0],
         },
         "premier-plan": {
           bestFor:
             "创作频率较高、每月需要大量生成额度，并计划持续制作和发布音乐内容的专业或重度用户。",
-          difference:
-            "Premier 是最高月度积分层，每月提供 10,000 积分；商业使用权与 Pro 相同，主要差别是创作额度。",
-          sourceUrl: "https://help.suno.com/en/articles/2410049",
+          difference: "Premier 比 Pro 提供更多生成额度和下载次数，还可进入 Studio 制作音乐。",
+          get availabilityNote() { return entitlementText("suno-quota", "zh"); },
+          sourceUrl: entitlement("suno-quota").sources[0],
         },
       },
     },
@@ -406,8 +403,7 @@ const editorialContent: Record<
     "x-premium": xPremiumEditorial.en,
     spotify: spotifyEditorial.en,
     chatgpt: {
-      summary:
-        "ChatGPT is OpenAI's AI assistant for individuals. Paid tiers mainly differ in usage limits, model access, memory and context capacity, and access to advanced tools such as Codex. This page compares verified monthly consumer subscriptions, excluding team plans and API usage.",
+      summary: "ChatGPT personal plans differ in models, usage limits and coding tools. Prices here cover monthly App Store subscriptions. Website offers, team plans and API bills are separate. Check the API credit rules for your plan and account.",
       sectionTitle: "Who this plan is for",
       bestForLabel: "Best for",
       differenceLabel: "Main difference",
@@ -433,28 +429,28 @@ const editorialContent: Record<
             "Professional individuals whose usage frequently exceeds Plus but who do not need the highest allowance.",
           difference:
             "Now officially named Pro 100. The older 5x label identifies the historical tier rather than a guaranteed current multiplier. Check the official plan page for included usage.",
+          get availabilityNote() { return entitlementText("chatgpt-ultrafast", "en"); },
           sourceUrl:
             "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
         },
         pro: {
           bestFor:
             "Heavy daily users of advanced models, long context or Codex who need more included usage than Pro 100.",
-          difference:
-            "Now officially named Pro 200, with more included usage than Pro 100. Pro 500 is a separate higher tier with Ultrafast; the older 20x label is not a guaranteed current multiplier.",
+          difference: "Pro 200 includes more weekly usage than Pro 100 for heavier model and coding workloads.",
+          get availabilityNote() { return entitlementText("chatgpt-ultrafast", "en"); },
           sourceUrl:
             "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
         },
         "pro-500": {
-          bestFor: "Frequent professional users who need the highest included Pro usage and Ultrafast.",
-          difference: "Pro 500 is a separate monthly tier from Pro 100 and Pro 200. US web pricing is $500 per month; regional App Store prices require separate verification.",
-          availabilityNote: "Regional prices are under review. Web pricing does not replace App Store evidence.",
+          bestFor: "Professionals using ChatGPT for sustained research or coding who need the highest weekly Pro allowance.",
+          difference: "Pro 500 is a separate monthly tier with more weekly usage than Pro 100 and Pro 200.",
+          get availabilityNote() { return entitlementText("chatgpt-ultrafast", "en"); },
           sourceUrl: "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers",
         },
       },
     },
     claude: {
-      summary:
-        "Claude is Anthropic's AI assistant for writing, analysis, research and coding. Individual paid tiers mainly differ by capacity: Pro supports regular use, while Max 5x and Max 20x are designed for sustained professional workloads.",
+      summary: "Claude offers Pro, Max and Ultra for individuals. Compare the five-hour and weekly allowances separately. Max 20x has moved to Ultra. Keep the old name for checking past bills. Check the API credit eligibility for your plan.",
       sectionTitle: "Who this plan is for",
       bestForLabel: "Best for",
       differenceLabel: "Main difference",
@@ -472,18 +468,16 @@ const editorialContent: Record<
         "max-5x": {
           bestFor:
             "Professionals handling long documents, code or research tasks who frequently exhaust Pro capacity.",
-          difference:
-            "Positioned at roughly five times Pro usage capacity, for frequent work below the highest Max 20x allowance.",
-          sourceUrl:
-            "https://support.anthropic.com/en/articles/11049762-choosing-a-claude-ai-plan",
+          get difference() { return entitlementText("claude-max", "en"); },
+          get availabilityNote() { return entitlementText("claude-api", "en"); },
+          sourceUrl: entitlement("claude-max").sources[0],
         },
         "max-20x": {
           bestFor:
             "Heavy users who rely on Claude as a primary production tool and need the highest individual capacity.",
-          difference:
-            "Positioned at roughly twenty times Pro usage capacity, making it the highest-capacity individual tier.",
-          sourceUrl:
-            "https://support.anthropic.com/en/articles/11049762-choosing-a-claude-ai-plan",
+          get difference() { return entitlementText("claude-ultra", "en"); },
+          get availabilityNote() { return entitlementText("claude-api", "en"); },
+          sourceUrl: entitlement("claude-ultra").sources[0],
         },
       },
     },
@@ -536,6 +530,7 @@ const editorialContent: Record<
             "Individuals seeking an affordable increase in Gemini, NotebookLM and Google app AI usage.",
           difference:
             "Google AI's entry paid consumer tier, with more Gemini and Flow access plus cloud storage, below Pro and Ultra limits.",
+          get availabilityNote() { return entitlementText("gemini-storage", "en"); },
           sourceUrl: "https://one.google.com/about/google-ai-plans/",
         },
         pro: {
@@ -569,8 +564,7 @@ const editorialContent: Record<
       },
     },
     grok: {
-      summary:
-        "Grok is xAI's assistant for conversation and creation, with real-time web and X search, file analysis, voice, image and video generation. SuperGrok tiers mainly differ by shared weekly usage capacity and advanced model access.",
+      get summary() { return `This comparison covers monthly App Store listings for SuperGrok Lite, SuperGrok and Heavy. ${entitlementText("grok-channel", "en")}`; },
       sectionTitle: "Who this plan is for",
       bestForLabel: "Best for",
       differenceLabel: "Main difference",
@@ -578,23 +572,22 @@ const editorialContent: Record<
       sourceLabel: "xAI plan guide",
       plans: {
         "super-lite": {
-          bestFor:
-            "Everyday users who want more capacity than Free for search, questions and light creative work.",
+          bestFor: "Existing Lite subscribers and people whose app checkout still offers this plan for occasional searches and questions.",
           difference:
             "The lower-capacity paid SuperGrok tier, retaining core app capabilities below standard SuperGrok and Heavy limits.",
-          sourceUrl: "https://x.ai/pricing",
+          get availabilityNote() { return entitlementText("grok-channel", "en"); },
+          sourceUrl: entitlement("grok-channel").sources[0],
         },
         super: {
           ...grokSuperEvidence.choices.super,
-          availabilityNote: "This is a collected App Store plan identity. Check the current website offer separately; a country listing does not establish new-purchase availability.",
-          sourceUrl: "https://x.ai/news/x-subscription",
+          get availabilityNote() { return `${entitlementText("grok-channel", "en")} A country listing does not establish new-purchase availability.`; },
+          sourceUrl: entitlement("grok-channel").sources[0],
         },
         "super-heavy": {
-          bestFor:
-            "Heavy research and creative users who rely on Grok as a production tool and need maximum individual capacity.",
-          difference:
-            "The highest-capacity individual tier, primarily distinguished by a larger shared usage allowance than SuperGrok.",
-          sourceUrl: "https://x.ai/pricing",
+          bestFor: "Existing Heavy users who want to check renewal costs and the usage allowance for research or production.",
+          difference: "Heavy is a higher-usage tier in the older SuperGrok lineup. Check the current website bundle separately.",
+          get availabilityNote() { return entitlementText("grok-channel", "en"); },
+          sourceUrl: entitlement("grok-channel").sources[0],
         },
       },
     },
@@ -667,8 +660,7 @@ const editorialContent: Record<
       },
     },
     suno: {
-      summary:
-        "Suno is a generative AI music creation service. Consumer tiers mainly differ in creation credits and commercial-use rights: Basic is intended for non-commercial trials, Pro includes 2,500 monthly credits, and Premier includes 10,000 monthly credits. Songs made while subscribed to a paid plan receive commercial-use rights, while copyright eligibility still depends on local law.",
+      get summary() { return `${entitlementText("suno-quota", "en")} These figures describe the website. Verify both allowances for your specific App Store offer.`; },
       sectionTitle: "Who this plan is for",
       bestForLabel: "Best for",
       differenceLabel: "Main difference",
@@ -688,16 +680,16 @@ const editorialContent: Record<
         pro: {
           bestFor:
             "Individual creators making music regularly who need a monthly allowance and commercial-use rights for songs made while subscribed.",
-          difference:
-            "Pro is the entry paid tier with 2,500 monthly credits and commercial-use rights for songs created during the subscription.",
-          sourceUrl: "https://help.suno.com/en/articles/2410049",
+          difference: "Pro is the entry paid tier for regular music creation. Downloads and song credits have separate allowances.",
+          get availabilityNote() { return entitlementText("suno-quota", "en"); },
+          sourceUrl: entitlement("suno-quota").sources[0],
         },
         "premier-plan": {
           bestFor:
             "High-volume creators and professionals who need substantially more generations each month for ongoing music production.",
-          difference:
-            "Premier is the highest monthly-credit tier with 10,000 credits; its main difference from Pro is creation capacity.",
-          sourceUrl: "https://help.suno.com/en/articles/2410049",
+          difference: "Premier includes Studio and greater generation and download allowances than Pro.",
+          get availabilityNote() { return entitlementText("suno-quota", "en"); },
+          sourceUrl: entitlement("suno-quota").sources[0],
         },
       },
     },
@@ -785,8 +777,14 @@ export function getProductEditorialContent(
   const plan = product.plans[planSlug];
   if (!plan) return null;
 
+  const date = locale === "zh" || locale === "en"
+    ? entitlementReviewDate(productSlug, planSlug)
+    : undefined;
   return {
     ...product,
+    sourceLabel: date
+      ? product.sourceLabel + (locale === "zh" ? " · 权益复核 " : " · Benefits reviewed ") + date
+      : product.sourceLabel,
     plan,
   };
 }

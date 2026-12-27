@@ -6,8 +6,9 @@ test("current offers exclude legacy renewals without mutating the input", () => 
   assert.deepEqual(selectCurrentOrLegacyPlans(plans, p => p.current).map(p => p.slug), ["standard", "premium"]);
   assert.equal(plans.length, 3);
 });
-test("legacy-only products remain discoverable using the same overview fallback", () => {
+test("a temporary current-price gap cannot promote a legacy renewal", () => {
   const legacy = [{ slug: "old", current: false }];
-  assert.equal(selectCurrentOrLegacyPlans(legacy, p => p.current), legacy);
+  assert.deepEqual(selectCurrentOrLegacyPlans(legacy, p => p.current), []);
+  assert.equal(legacy.length, 1);
   assert.deepEqual(selectCurrentOrLegacyPlans([], () => true), []);
 });

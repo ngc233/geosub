@@ -1,10 +1,10 @@
+import { entitlement, entitlementText } from "./entitlement-facts.ts";
 import type { ProductEditorialContent } from "./product-editorial-content";
 import type { PlanBillingContent } from "./plan-billing-content";
 
-// Official sources reviewed 2026-09-08; independent of price freshness.
 export const xPremiumEditorial: Record<"zh" | "en", ProductEditorialContent> = {
   "zh": {
-    "summary": "X Premium 有 Basic、Premium 和 Premium+ 三档。先明确自己需要发帖工具、认证资格，还是更高档的使用权益，再比较同一套餐、同一计费周期的地区价格。本页价格表沿用 App Store 月付范围，不能与官网年付折算直接混用。",
+    get summary() { return "这里列出原 Basic、Premium 和 Premium+ 的 App Store 月付条目。" + entitlementText("x-premium-channel", "zh"); },
     "sectionTitle": "套餐选择",
     "bestForLabel": "适合",
     "differenceLabel": "套餐差异",
@@ -13,7 +13,7 @@ export const xPremiumEditorial: Record<"zh" | "en", ProductEditorialContent> = {
     "plans": {
       "basic": {
         "bestFor": "主要需要编辑、长文等发帖工具，不以认证或减少广告为主要目的的用户。",
-        "difference": "属于入门档，提供编辑和长帖等功能，不提供减少广告权益。",
+        "difference": "原 Basic 方案提供编辑和长帖等发帖工具，不提供减少广告的权益。",
         "availabilityNote": "Basic 不属于订阅蓝标的合格档位。",
         "sourceUrl": "https://help.x.com/en/using-x/x-premium"
       },
@@ -32,7 +32,7 @@ export const xPremiumEditorial: Record<"zh" | "en", ProductEditorialContent> = {
     }
   },
   "en": {
-    "summary": "X Premium has Basic, Premium and Premium+ tiers. Choose the benefits you need before comparing regional prices for the same tier and billing period. This page retains its App Store monthly pricing scope; website annual equivalents are not interchangeable quotes.",
+    get summary() { return "These App Store monthly listings refer to the original Basic, Premium and Premium+ plans. " + entitlementText("x-premium-channel", "en"); },
     "sectionTitle": "Choosing a tier",
     "bestForLabel": "Best for",
     "differenceLabel": "Main difference",
@@ -64,7 +64,7 @@ export const xPremiumEditorial: Record<"zh" | "en", ProductEditorialContent> = {
 export const xPremiumBilling: Record<"zh" | "en", PlanBillingContent> = {
   "zh": {
     "title": "核对订阅渠道与权益",
-    "body": "本页比较 App Store 月付价格，官网年付折算不是同一报价。权益来源复核：2026-09-08；这不是价格采集日期。",
+    get body() { return entitlementText("x-premium-channel", "zh"); },
     "faqs": [
       {
         "q": "购买后一定立即获得蓝标吗？",
@@ -94,13 +94,13 @@ export const xPremiumBilling: Record<"zh" | "en", PlanBillingContent> = {
       },
       {
         "label": "Grok 账号与订阅",
-        "href": "https://docs.x.ai/grok/faq"
+        "href": entitlement("x-premium-channel").sources[1]
       }
     ]
   },
   "en": {
     "title": "Check the subscription channel and benefits",
-    "body": "This page compares App Store monthly prices, not annual website equivalents. Benefits sources reviewed on 2026-09-08; this is not the price collection date.",
+    get body() { return entitlementText("x-premium-channel", "en"); },
     "faqs": [
       {
         "q": "Is a blue checkmark guaranteed immediately?",
@@ -130,7 +130,7 @@ export const xPremiumBilling: Record<"zh" | "en", PlanBillingContent> = {
       },
       {
         "label": "Grok account and subscription FAQ",
-        "href": "https://docs.x.ai/grok/faq"
+        "href": entitlement("x-premium-channel").sources[1]
       }
     ]
   }

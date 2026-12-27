@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import vm from 'node:vm';
+import { conversionDeadline } from './price-fx.ts';
 
 const require=createRequire(import.meta.url),ts=require('typescript');
 const code=ts.transpileModule(readFileSync(new URL('../app/reports/[locale]/[filename]/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -11,10 +12,12 @@ test('PDF response validator changes with rendered bytes even when the pricing s
   let pdf=Buffer.from('%PDF-1.7\nOriginal rendered representation\n%%EOF');
   const dataset={rows:[{}],snapshotId:'geosub-fixture-same-data',datasetVersion:'geosub-fixture',canonicalReportUrl:'https://geosub.org/reports/en/fixture-global-pricing.pdf'};
   const result={exports:{} as {GET:(request:Request,context:{params:Promise<{locale:string;filename:string}>})=>Promise<Response>}};
+  const quote={currencyCode:"USD",validThroughMs:Number.MAX_SAFE_INTEGER};
   const mocks:Record<string,unknown>={
     'next/server':{NextResponse:Response},
+    '../../../../lib/price-fx':{conversionDeadline},
     '../../../../lib/exchange-rates':{getLatestUsdExchangeRates:async()=>({})},
-    '../../../../lib/pricing-detail-adapter':{getPricingDetailProduct:async()=>({plans:[{regions:[{currencyCode:'USD'}]}]})},
+    '../../../../lib/pricing-detail-adapter':{getPricingDetailProduct:async()=>({plans:[{regions:[quote]}]})},
     '../../../../lib/pricing-report':{buildPricingReportDataset:()=>dataset},
     '../../../../lib/pricing-report-pdf':{renderPricingReportPdf:async()=>pdf},
     '../../../../lib/site-locale':{isSiteLocale:(locale:string)=>locale==='en'},
@@ -33,6 +36,15 @@ test('PDF response validator changes with rendered bytes even when the pricing s
   assert.equal(fixed.headers.get('Cache-Control'),'no-cache, max-age=0, must-revalidate');
   for(const name of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control'])assert.equal(fixed.headers.get(name),'public, max-age=300, must-revalidate');
   assert.equal(fixed.headers.get('Link'),`<${dataset.canonicalReportUrl}>; rel="canonical"`);
+  quote.validThroughMs=Date.now()+15000;
+  const short=await get();
+  for (const name of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control']) {
+    assert.match(short.headers.get(name)!,/^public, max-age=1[0-5], must-revalidate$/);
+  }
+  quote.validThroughMs=Date.now()-1;
+  const expired=await get();
+  assert.equal(expired.status,503);
+  assert.equal(expired.headers.get('Cache-Control'),'no-store');
   dataset.rows.length=0;
   assert.equal((await get()).status,404,'a product without comparable rows must not issue an empty PDF');
 });

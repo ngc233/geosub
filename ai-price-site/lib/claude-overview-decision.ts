@@ -1,3 +1,4 @@
+import { entitlement, entitlementText } from "./entitlement-facts.ts";
 import type { SiteLocale } from "./site-locale.ts";
 
 export function hasClaudeOverviewDecision(locale: SiteLocale, productSlug: string) {
@@ -23,22 +24,26 @@ export const claudeOverviewEvidence = {
     },
     "max-5x": {
       bestFor: "Frequent work that repeatedly reaches Pro's included usage limits.",
-      difference: "Five times Pro's per-session allowance, with a weekly limit as well. Compare the same-country monthly step up before upgrading.",
+      get difference() { return entitlementText("claude-max", "en"); },
     },
     "max-20x": {
-      bestFor: "Sustained daily work that needs more capacity than the lower Max tier.",
-      difference: "Twenty times Pro's per-session allowance. Weekly and other limits still apply; this is not unlimited usage.",
+      bestFor: "Sustained daily work that needs more capacity than Max.",
+      get difference() { return entitlementText("claude-ultra", "en"); },
     },
   },
   purchaseTitle: "Can you use the lowest listed Claude price?",
-  paragraphs: [
-    "Check Claude's supported locations and the offer available to your own account. An App Store listing and its USD conversion do not establish that you can subscribe from another country. Payment options for an iOS subscription are determined by Apple; do not assume that a website payment method or price applies to the app.",
-    "Keep billing commitments separate. Pro offers monthly and annual subscriptions; Max is monthly only. A website annual equivalent or website Max quote is not an App Store monthly price. Confirm the full recurring amount and taxes before subscribing, and use the platform where you originally subscribed to manage billing.",
-    "Choose capacity for your work rather than assuming a higher tier is unlimited. Max's 5x and 20x labels describe per-session usage relative to Pro. Sessions reset every five hours, and weekly limits also apply. Check your account's current usage and limits before choosing a tier.",
-  ],
+  get paragraphs() {
+    return [
+      "Check Claude's supported locations and the offer available to your own account. An App Store listing and its USD conversion do not establish that you can subscribe from another country. Payment options for an iOS subscription are determined by Apple; do not assume that a website payment method or price applies to the app.",
+      "Compare the same payment schedule and billing platform. Check the total recurring amount and taxes, and manage billing through the platform you used to subscribe.",
+      entitlementText("claude-api", "en"),
+    ];
+  },
   sources: [
     { label: "Pro benefits, billing periods and limits", href: "https://support.claude.com/en/articles/8325606-what-is-the-pro-plan" },
     { label: "Max tiers, monthly billing and usage limits", href: "https://support.claude.com/en/articles/11049741-what-is-the-max-plan" },
+    { label: "Ultra migration and verified accounts", href: entitlement("claude-ultra").sources[0] },
+    { label: "API credits and eligibility", href: entitlement("claude-api").sources[0] },
     { label: "Supported locations", href: "https://support.claude.com/en/articles/8461763-where-can-i-access-claude" },
     { label: "Website versus app-store billing and payment options", href: "https://support.claude.com/en/articles/8325618-paid-plan-billing-faqs" },
   ],

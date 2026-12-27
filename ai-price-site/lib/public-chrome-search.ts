@@ -138,6 +138,8 @@ export function minimumSearchPrice(
   } else {
     const decisionPlans = comparableOverview(product, rates, fxNow).plans;
     const monthly = decisionPlans.filter((plan) => plan.billing === "monthly");
+    if (!monthly.length && (decisionPlans.some(plan => plan.billing === "unknown") ||
+      new Set(decisionPlans.map(plan => plan.billing)).size > 1)) return null;
     plans = monthly.length ? monthly : decisionPlans;
   }
   return (

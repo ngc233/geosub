@@ -49,7 +49,7 @@ export function assertAutomaticWebSource(source) {
 
 // Time-separated observations measure local price stability; neither retries
 // nor exchange-rate movement are evidence of a subscription-price change.
-export function decideOfficialWebReview(samples, baseline, now = new Date(), market = {country_code:'US',currency:'USD',url:'https://www.spotify.com/us/premium/'}, expectedRule = ruleId) {
+export function decideOfficialWebReview(samples, baseline, now = new Date(), market = {country_code:'US',currency:'USD',url:'https://www.spotify.com/us/premium/'}, expectedRule = ruleId, planSlug) {
   const distinct = [...new Map(samples.map(sample => [sample.observed_at.toISOString(), sample])).values()]
     .sort((a, b) => b.observed_at - a.observed_at);
   const latest = distinct[0];
@@ -68,6 +68,7 @@ export function decideOfficialWebReview(samples, baseline, now = new Date(), mar
   if (window.some(row => row.anomaly_flag || row.status === 'rejected' || !row.evidence_ok || row.source_level !== 'A'
     || Number(row.confidence_score) < 80 || row.currency !== market.currency
     || !Number.isFinite(Number(row.raw_price)) || Number(row.raw_price) <= 0 || Number(row.raw_price) >= 1_000_000
+    || (expectedRule === ruleId && planSlug === 'family' && row.raw_payload?.included_accounts !== 6)
     || row.raw_payload?.billing_cycle !== 'monthly'
     || row.raw_payload?.publication_eligible !== true
     || row.raw_payload?.automatic_rule !== expectedRule || row.raw_payload?.requested_country !== market.country_code
@@ -95,7 +96,7 @@ export function decideOfficialWebReview(samples, baseline, now = new Date(), mar
     confidenceScore: Math.min(...window.map(row => Number(row.confidence_score))) };
 }
 
-export async function reviewOfficialWebMarket({ client, source, market, database, sourceId }) {
+export async function reviewOfficialWebMarket({ client, source, market, database, sourceId, capturedAt }) {
   assertAutomaticWebSource(source);
   if (source.product_slug === "claude") {
     if (source.review_admission_policy) {
@@ -159,7 +160,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
           AND o.parser_version=$6 AND o.raw_payload->>'automatic_rule'=$7
         ORDER BY o.observed_at DESC,o.created_at DESC LIMIT 40`,
         [product.id,plan.id,country.id,sourceId,market.evidence_url ?? market.url,source.parser_version,ruleId,market.country_code,source.product_slug==='claude',claudeProHelpUrl]);
-      const result = decideOfficialWebReview(samples.rows, prices.rows[0],new Date(),market,ruleId);
+      const result = decideOfficialWebReview(samples.rows, prices.rows[0],new Date(),market,ruleId,slug);
       decisions.push({ ...result, planSlug: slug, planId: plan.id });
     }
     // A partly parsed/unstable market cannot make a new product public.
@@ -208,7 +209,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
         }
       }
     }
-    let published = 0;
+    let published = 0, verifiedThisRun = 0;
     for (const result of decisions) {
       const row = result.observation;
       if (row.status === 'approved') continue;
@@ -239,6 +240,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
             OR ($8::boolean AND parser_version='apple-music-official-web-v1'))`,
         [product.id,result.planId,country.id,sourceId,row.observed_at,row.id,ruleId,source.product_slug==='apple-music']);
       published++;
+      if (+row.observed_at === Date.parse(capturedAt)) verifiedThisRun++;
     }
     if (market.country_code === 'US' && published > 0) {
       await client.query(`UPDATE region_prices regional SET
@@ -260,7 +262,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
         WHERE id=$1 AND status IN ('draft','review')`, [product.id,source.public_description ?? null]);
     }
     await client.query('COMMIT');
-    return { published, decisions: decisions.map(({observation,...result}) => result) };
+    return { published, verifiedThisRun, decisions: decisions.map(({observation,...result}) => result) };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     throw error;

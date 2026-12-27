@@ -1,3 +1,5 @@
+import { getCurrentPlanName } from "./current-plan-names.ts";
+import { listingPriceDisposition, publicPriceMaxAge, paidAppScopeValid } from "./current-price-eligibility.ts";
 import { getTaiwanPlanOffer, isProductIndexReleaseHeld } from "./product-seo-indexing-policy.ts";
 import { ProductCategory } from "@prisma/client";
 import { prisma } from "./prisma.ts";
@@ -112,7 +114,7 @@ export async function getProductSeoQualityAudits({
               },
               select: {
                 countryId: true,
-                status: true, dataQuality: true, priceType: true,
+                status: true, dataQuality: true, priceType: true, confidenceScore: true,
                 localPrice: true, currency: true,
                 billingPlatform: true,
                 country: { select: { code: true, nameZh: true, nameEn: true } },
@@ -180,8 +182,16 @@ export async function getProductSeoQualityAudits({
           getPlanEditorialIndexingStatus(product.slug, plan.slug) === "legacy",
       ).length;
       const currentPlanCount = product.plans.length - legacyPlanCount;
+      // Keep ineligible rows in the quality audit. Exclude them only from public price claims.
+      const maxAge = publicPriceMaxAge(product.slug);
       const overviewPlans = selectCurrentOrLegacyPlans(
-        plans.filter((plan) => plan.regionPrices.length > 0),
+        plans.map(plan => ({
+          ...plan,
+          name: getCurrentPlanName(product.slug, plan.slug, plan.name),
+          regionPrices: plan.regionPrices.filter(price =>
+            listingPriceDisposition(product.slug, plan, price, databaseClockRows[0].current_time.getTime(), maxAge) === "current"),
+        })).filter((plan) => plan.regionPrices.length > 0 && (product.slug !== "shadowrocket"
+          || paidAppScopeValid(plan.slug, plan.billingCycle.toLowerCase(), plan.regionPrices.map(row => row.country.code)))),
         (plan) => getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
       );
       const overviewCountries = new Map(overviewPlans.flatMap((plan) =>
