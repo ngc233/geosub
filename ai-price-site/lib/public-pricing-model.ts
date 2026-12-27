@@ -29,6 +29,9 @@ export type RegionPrice = {
   billingPlatform?: string;
   billingPlatformLabel?: string;
   lastCheckedAt?: string;
+  /** Exact formal verification instant and inclusive deadline, retained through the cache. */
+  priceCheckedMs?: number;
+  validThroughMs?: number;
   fxRateDate?: string;
   reviewedAt?: string;
   sourceName?: string;
@@ -57,6 +60,10 @@ export type ProductPlan = {
   description?: string;
   priceStatus?: "published" | "pending" | "empty";
   pendingObservationCount?: number;
+  referencePrices?: Array<{
+    code: string; country: string; amount: number; currency: string;
+    platform: string; date: string; reason: import("./current-price-eligibility").ReferenceReason;
+  }>;
   freshness?: PlanDataFreshness;
   regions: RegionPrice[];
 };

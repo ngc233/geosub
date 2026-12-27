@@ -103,6 +103,11 @@ export function getProductOverviewSearchFaqs({
     });
     return faqs;
   }
+  if (!plans.length) return [];
+  const cycle = plans.find(plan => plan.billing === "monthly")?.billing ?? plans[0].billing;
+  const period = { yearly: ["年付", "annual"], weekly: ["周付", "weekly"], monthly: ["月付", "monthly"],
+    quarterly: ["季付", "quarterly"], lifetime: ["终身", "lifetime"], one_time: ["买断", "one-time"],
+    unknown: ["同周期", "same-period"] }[cycle];
   const planChoiceSummary = getPlanChoiceSummary(locale, product);
 
   if (locale === "zh") {
@@ -110,8 +115,8 @@ export function getProductOverviewSearchFaqs({
       {
         q: `${product.name} 哪个套餐和地区最便宜？`,
         a: lowest
-          ? `按当前已核验的月付套餐比较，${lowest.country}的 ${lowest.planName} 最低，折合约 ${lowest.price}。GeoSub 共比较 ${planCount} 个已发布套餐和 ${regionCount} 个地区；价格、税费和可购买性仍以结账页为准。`
-          : `GeoSub 当前比较 ${planCount} 个已发布套餐和 ${regionCount} 个地区。最低价格会在取得可核验的月付价格后显示。`,
+          ? `按当前已核验的${period[0]}套餐比较，${lowest.country}的 ${lowest.planName} 最低，折合约 ${lowest.price}。GeoSub 共比较 ${planCount} 个已发布套餐和 ${regionCount} 个地区；价格、税费和可购买性仍以结账页为准。`
+          : `GeoSub 当前比较 ${planCount} 个已发布套餐和 ${regionCount} 个地区。不同计费周期的标价需分别比较。`,
       },
       {
         q: `${product.name} 不同套餐应该怎么选？`,
@@ -133,8 +138,8 @@ export function getProductOverviewSearchFaqs({
     {
       q: `Which ${product.name} plan and country are cheapest?`,
       a: lowest
-        ? `Among the currently reviewed monthly plans, ${lowest.planName} is lowest in ${lowest.country} at about ${lowest.price}. GeoSub compares ${planCount} published plans across ${regionCount} regions; checkout price, tax and availability remain authoritative.`
-        : `GeoSub currently compares ${planCount} published plans across ${regionCount} regions. The lowest price will appear when a reviewed monthly price is available.`,
+        ? `Among the currently reviewed ${period[1]} plans, ${lowest.planName} is lowest in ${lowest.country} at about ${lowest.price}. GeoSub compares ${planCount} published plans across ${regionCount} regions; checkout price, tax and availability remain authoritative.`
+        : `GeoSub currently compares ${planCount} published plans across ${regionCount} regions. Compare prices within each billing period separately.`,
     },
     {
       q: `Which ${product.name} plan should I choose?`,

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getLatestUsdExchangeRates } from "../../../../lib/exchange-rates";
+import { conversionDeadline } from "../../../../lib/price-fx";
 import { getPricingDetailProduct } from "../../../../lib/pricing-detail-adapter";
 import { buildPricingReportDataset } from "../../../../lib/pricing-report";
 import { renderPricingReportPdf } from "../../../../lib/pricing-report-pdf";
@@ -34,17 +35,28 @@ export async function GET(
     plan.regions.map((region) => region.currencyCode || "USD"),
   );
   const exchangeRates = await getLatestUsdExchangeRates(currencies);
-  const dataset = buildPricingReportDataset({ product, exchangeRates, locale });
+  const generatedAt = new Date();
+  const dataset = buildPricingReportDataset({ product, exchangeRates, locale, generatedAt });
   if (dataset.rows.length === 0) {
     return new NextResponse("Report not found", { status: 404 });
   }
   const pdf = await renderPricingReportPdf(dataset);
 
+  // Rendering and font loading take time. Never ship a file whose first
+  // contributing quote expired mid-render, or cache past that instant.
+  const deadline = Math.min(conversionDeadline(exchangeRates, generatedAt), ...product.plans.flatMap(plan =>
+    plan.regions.map(region => region.validThroughMs ?? Number.MAX_SAFE_INTEGER)));
+  const ttl = Math.min(300, Math.floor((deadline - Date.now()) / 1000));
+  if (ttl < 0) {
+    return new NextResponse("Report expired", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  const cdnCache = ttl ? `public, max-age=${ttl}, must-revalidate` : "no-store";
+
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Cache-Control": "no-cache, max-age=0, must-revalidate",
-      "CDN-Cache-Control": "public, max-age=300, must-revalidate",
-      "Cloudflare-CDN-Cache-Control": "public, max-age=300, must-revalidate",
+      "CDN-Cache-Control": cdnCache,
+      "Cloudflare-CDN-Cache-Control": cdnCache,
       "Content-Disposition": `inline; filename="${productSlug}-${locale}-global-pricing.pdf"`,
       "Content-Type": "application/pdf",
       "Content-Language": locale,

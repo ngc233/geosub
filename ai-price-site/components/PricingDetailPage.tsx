@@ -1,3 +1,5 @@
+import { ReferencePlanLinks, ReferencePrices } from "./ReferencePrices";
+import { referencePriceCopy } from "../lib/reference-price-copy";
 import { taiwanPlanPaths } from "../lib/seo-indexing-policy";
 import { taiwanPlanCopy } from "../lib/taiwan-plan-copy";
 import { getEffectivePlanSitemapProductSlugs } from "../lib/seo-plan-promotion-data";
@@ -286,9 +288,9 @@ const getOverviewSnapshot = cache(async (product: SubscriptionProduct, locale: S
   const publishedPlans = product.plans.filter(plan => plan.regions.length > 0);
   const hasOverviewEditorial = publishedPlans.some(plan =>
     Boolean(getProductEditorialContent(locale, product.slug, plan.slug)),
-  );
+  ) || product.plans.some(plan => plan.referencePrices?.length);
   const billingChannel = getProductOverviewChannel(product);
-  const overviewCopy = getPricingProductOverviewCopy({
+  const generated = getPricingProductOverviewCopy({
     locale,
     productName: product.name,
     planCount: getProductOverviewDecisionPlans(overview).length,
@@ -296,6 +298,10 @@ const getOverviewSnapshot = cache(async (product: SubscriptionProduct, locale: S
     lowest: getProductOverviewPriceFact(overview),
     billingChannel,
   });
+  const onlyReferences = !publishedPlans.length && product.plans.some(plan => plan.referencePrices?.length);
+  const overviewCopy = onlyReferences
+    ? { ...generated, metadataTitle: generated.pageTitle, description: referencePriceCopy(locale, product.plans).summary }
+    : generated;
   return { overview, rates, fxNow, overviewCopy, publishedPlans, hasOverviewEditorial, billingChannel };
 });
 
@@ -939,6 +945,7 @@ export async function getPricingDetailMetadata({
     locale,
     productName: product.name,
     planName: activePlan.name,
+    referenceOnly: !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length),
     stats,
     billing: contentPlan.billing,
     billingChannel: getPricingChannelLabel(contentPlan),
@@ -956,7 +963,7 @@ export async function getPricingDetailMetadata({
     product.slug,
     activePlan.slug,
   );
-  const searchIntentCopy = getPlanSearchIntentCopy({
+  const searchIntentCopy = !contentPlan.regions.length && contentPlan.referencePrices?.length ? null : getPlanSearchIntentCopy({
     locale,
     canonicalPath,
     displayName: getPlanDisplayName(product.name, activePlan.name),
@@ -985,18 +992,19 @@ export async function getPricingDetailMetadata({
     product.plans.filter((plan) => plan.regions.length > 0).length === 1 &&
     !editorialContent;
 
-  const title =
+  const referenceOnly = !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length);
+  const title = referenceOnly ? getPlanDisplayName(product.name, activePlan.name) :
     taiwan?.title ||
     metadataExperiment?.title ||
-    (locale === "zh" && configuredTitle && allowProductSeoFallback
+    (locale === "zh" && configuredTitle && allowProductSeoFallback && !contentPlan.referencePrices?.length
       ? configuredTitle
       : seoCopy.title);
-  const description =
+  const description = referenceOnly ? referencePriceCopy(locale, [contentPlan]).summary :
     taiwan?.description ||
     metadataExperiment?.description ||
     (locale === "zh" &&
     hasChineseText(seoMeta?.description) &&
-    allowProductSeoFallback
+    allowProductSeoFallback && !contentPlan.referencePrices?.length
       ? seoMeta?.description || pageCopy.description
       : searchIntentCopy?.description || seoCopy.description);
   const planEditorialStatus = getPlanEditorialIndexingStatus(product.slug, activePlan.slug);
@@ -1301,6 +1309,7 @@ export default async function PricingDetailPage({
         officialLabel={pageCopy.visitOfficial}
         navigation={<><ProductSidebar products={sidebarProducts} currentSlug={product.slug} basePath={detailBasePath} locale={locale}/>
           <MobileProductSwitcher products={sidebarProducts} currentSlug={product.slug} basePath={detailBasePath} locale={locale}/></>}>
+        <ReferencePlanLinks locale={locale} product={product} />
         {managed ? <OverviewEditorialSections content={managed} locale={locale}/> : null}
         {overviewComparisonModule ? (
           <ProductPlanComparisonMatrix
@@ -1396,6 +1405,7 @@ export default async function PricingDetailPage({
           </section>
 
           <ProductPlanOverview product={product} locale={locale} />
+          <ReferencePlanLinks locale={locale} product={product} />
           {managed ? <OverviewEditorialSections content={managed} locale={locale} /> : null}
 
           <CountryAnalysisLinks
@@ -1437,7 +1447,11 @@ export default async function PricingDetailPage({
       : null,
     getPlanSnapshot(product.plans, activePlan, locale, canonicalDetailPath),
   ]);
-  const affordability = result && "summary" in result ? result : {
+  // The stored aggregate describes the original full set. Do not display it
+  // after a region has become reference-only or while the denominator differs.
+  const affordability = result && "summary" in result && !contentPlan.referencePrices?.length &&
+    result.quality.publishedRegions === contentPlan.regions.length &&
+    result.rows.every(row => contentPlan.regions.some(region => region.code === row.countryCode)) ? result : {
     summary: null, rows: [], bigMacBenchmarks: [], quality: emptyAffordabilityQuality,
   };
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
@@ -1445,6 +1459,7 @@ export default async function PricingDetailPage({
     locale,
     productName: product.name,
     planName: activePlan.name,
+    referenceOnly: !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length),
     stats,
     billing: contentPlan.billing,
     billingChannel: getPricingChannelLabel(contentPlan),
@@ -1474,16 +1489,16 @@ export default async function PricingDetailPage({
   const pageTitle =
     locale === "zh" &&
     hasChineseText(seoMeta?.h1) &&
-    allowProductSeoFallback
+    allowProductSeoFallback && !contentPlan.referencePrices?.length
       ? seoMeta?.h1 || pageCopy.pageTitle
       : pageCopy.pageTitle;
   const pageDescription =
     locale === "zh" &&
     hasChineseText(seoMeta?.description) &&
-    allowProductSeoFallback
+    allowProductSeoFallback && !contentPlan.referencePrices?.length
       ? seoMeta?.description || pageCopy.description
       : pageCopy.description;
-  const searchIntentCopy = getPlanSearchIntentCopy({
+  const searchIntentCopy = !contentPlan.regions.length && contentPlan.referencePrices?.length ? null : getPlanSearchIntentCopy({
     locale,
     canonicalPath: canonicalDetailPath,
     displayName: getPlanDisplayName(product.name, activePlan.name),
@@ -1504,7 +1519,8 @@ export default async function PricingDetailPage({
     stats,
     regionCount: contentPlan.regions.length,
   });
-  const heroDescription =
+  const referenceOnly = !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length);
+  const heroDescription = referenceOnly ? referencePriceCopy(locale, [contentPlan]).summary :
     taiwan?.description ||
     metadataExperiment?.heroDescription ||
     searchIntentCopy?.description ||
@@ -1541,11 +1557,11 @@ export default async function PricingDetailPage({
         : "zh";
     return <PlanCanvasPage locale={canvasLocale} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
       availability={planAvailability}
-      rates={rates} fxNow={fxNow} incomes={result?.rows ?? []} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
+      rates={rates} fxNow={fxNow} incomes={result?.rows.filter(row => contentPlan.regions.some(region => region.code === row.countryCode)) ?? []} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
       schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
       eligibility={eligibility ? <PurchaseEligibilityNote locale={locale} productSlug={product.slug} plans={[contentPlan]}/> : null}
       reference={<>{product.officialUrl && <TrackedLink href={product.officialUrl} eventKey="click_official" eventName="Open official website" buttonKey={product.slug} placement="product_hero" target="_blank" rel="noreferrer">{pageCopy.visitOfficial}</TrackedLink>}
-        <TrackedLink href={`/reports/${locale}/${product.slug}-global-pricing.pdf`} eventKey="download_price_report" eventName="Download global pricing report" buttonKey={product.slug} placement="product_hero" download={`${product.slug}-${locale}-global-pricing.pdf`}>{reportDownloadLabel[locale]}</TrackedLink></>}
+        {contentPlan.regions.length > 0 && <TrackedLink href={`/reports/${locale}/${product.slug}-global-pricing.pdf`} eventKey="download_price_report" eventName="Download global pricing report" buttonKey={product.slug} placement="product_hero" download={`${product.slug}-${locale}-global-pricing.pdf`}>{reportDownloadLabel[locale]}</TrackedLink>}</>}
       editorial={editorialContent ? { content: editorialContent, billing: billingContent } : null}
       pilots={<CountryAnalysisLinks locale={locale} productSlug={product.slug} category={product.category} canvas/>}
       faq={effectiveFaqs.length > 0 ? <FaqSection title={pageCopy.faqTitle} faqs={effectiveFaqs} canvas defaultOpenIndex={editorialContent && !taiwan ? Math.min(searchIntentCopy?.faqs.length ?? 0, effectiveFaqs.length - 1) : 0}/> : null}
@@ -1658,7 +1674,7 @@ export default async function PricingDetailPage({
                 ) : null}
               </div>
             </div>
-            <TrackedLink
+            {contentPlan.regions.length > 0 && <TrackedLink
               href={`/reports/${locale}/${product.slug}-global-pricing.pdf`}
               eventKey="download_price_report"
               eventName="Download global pricing report"
@@ -1669,7 +1685,7 @@ export default async function PricingDetailPage({
             >
               <Download aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.8} />
               {reportDownloadLabel[locale]}
-            </TrackedLink>
+            </TrackedLink>}
           </div>
 
           <div className="mt-4 flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
@@ -1689,6 +1705,7 @@ export default async function PricingDetailPage({
           </div>
         </section>
 
+        <ReferencePrices locale={locale} plan={contentPlan} />
         {stats ? (
           <>
             <PricingPlatformView
@@ -1764,7 +1781,7 @@ export default async function PricingDetailPage({
           </>
         ) : (
           <>
-            <NoPublishedPricesSection copy={pageCopy.empty} />
+            {!referenceOnly && <NoPublishedPricesSection copy={pageCopy.empty} />}
             {editorialContent ? (
               <ProductEditorialSection
                 productSlug={product.slug}

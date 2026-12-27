@@ -36,6 +36,7 @@ export type DbPricingProduct = {
   logoUrl?: string;
   updatedAt: string;
   totalPlans?: number;
+  validThroughMs?: number;
   plans: DbPricingPlan[];
 };
 

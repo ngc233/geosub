@@ -1,5 +1,7 @@
 ﻿import { ProductCategory } from "@prisma/client";
 import { prisma } from "./prisma";
+import { getCurrentPlanName } from "./current-plan-names.ts";
+import { listingPriceDisposition, priceValidThrough, publicPriceMaxAge, paidAppScopeValid, priceDisposition } from "./current-price-eligibility.ts";
 import { selectDefaultPlanPrices } from "./public-pricing-model.ts";
 import type {
   DbPricingCategory,
@@ -26,10 +28,9 @@ type TaxProfileRow = {
   frontend_note_en: string | null;
 };
 type HomepagePricingEvidenceRow = {
-  products: number;
-  regions: number;
-  prices: number;
-  updated_at: Date | null;
+  product: string; plan: string; country: string; billing: string; platform: string;
+  amount: number; currency: string; usd: number; checked: Date | null;
+  quality: string; priceType: string; confidence: number;
 };
 function getProductDescription({
   name,
@@ -450,6 +451,7 @@ export async function getDbAiPricingProducts({
                 priceType: true,
                 taxNote: true,
                 dataQuality: true,
+                confidenceScore: true,
                 lastCheckedAt: true,
                 updatedAt: true,
                 country: {
@@ -486,6 +488,7 @@ export async function getDbAiPricingProducts({
     taxProfileRows.map((row) => [row.country_code.toUpperCase(), row])
   );
 
+  const now = Date.now();
   const localizedProducts = products
     .map<DbPricingProduct | null>((product) => {
       const category = mapCategory(product.category);
@@ -496,12 +499,16 @@ export async function getDbAiPricingProducts({
 
       const displayName = product.name;
 
+      const maxAgeMs = publicPriceMaxAge(product.slug);
       const pricedPlans = product.plans
+        .filter(plan => getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current")
         .map(plan => ({
           ...plan,
-          regionPrices: selectDefaultPlanPrices(plan.regionPrices, price => price.country.code),
+          regionPrices: selectDefaultPlanPrices(plan.regionPrices, price => price.country.code)
+            .filter(price => listingPriceDisposition(product.slug, plan, price, now, maxAgeMs) === "current"),
         }))
-        .filter(plan => plan.regionPrices.length > 0);
+        .filter(plan => plan.regionPrices.length > 0 && (product.slug !== "shadowrocket"
+          || paidAppScopeValid(plan.slug, plan.billingCycle.toLowerCase(), plan.regionPrices.map(row => row.country.code))));
       if (pricedPlans.length === 0) return null;
       const defaultPlan = pricedPlans.find(plan =>
         getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
@@ -573,7 +580,7 @@ export async function getDbAiPricingProducts({
 
           return {
             slug: plan.slug,
-            name: plan.name,
+            name: getCurrentPlanName(product.slug, plan.slug, plan.name),
             billingCycle: String(plan.billingCycle),
             indexingStatus: getPlanEditorialIndexingStatus(
               product.slug,
@@ -610,6 +617,10 @@ export async function getDbAiPricingProducts({
         logoUrl: product.logoUrl || undefined,
         updatedAt: formatDate(latestDate),
         totalPlans,
+        // Include rows removed by compact projection. A hidden expiry can also
+        // invalidate the total or change the default plan.
+        validThroughMs: Math.min(...pricedPlans.flatMap(plan => plan.regionPrices.map(price =>
+          priceValidThrough(product.slug, price.lastCheckedAt!.getTime(), maxAgeMs)))),
         plans,
       };
     })
@@ -621,26 +632,43 @@ export async function getDbAiPricingProducts({
 }
 
 export async function getDbHomepagePricingEvidence() {
-  const [row] = await prisma.$queryRaw<Array<HomepagePricingEvidenceRow>>`
-    SELECT
-      COUNT(DISTINCT p.id)::int AS products,
-      COUNT(DISTINCT rp.country_id)::int AS regions,
-      COUNT(*)::int AS prices,
-      MAX(COALESCE(rp.last_checked_at, rp.updated_at)) AS updated_at
+  const rows = await prisma.$queryRaw<Array<HomepagePricingEvidenceRow>>`
+    SELECT p.slug AS product, pl.slug AS plan, c.code AS country,
+      pl.billing_cycle::text AS billing, rp.billing_platform::text AS platform,
+      rp.local_price::float8 AS amount, rp.currency, rp.price_usd::float8 AS usd,
+      rp.last_checked_at AS checked, rp.data_quality::text AS quality,
+      rp.price_type::text AS "priceType", rp.confidence_score AS confidence
     FROM region_prices rp
     JOIN products p ON p.id = rp.product_id
-    JOIN plans pl ON pl.id = rp.plan_id
+    JOIN plans pl ON pl.id = rp.plan_id AND pl.product_id = p.id
+    JOIN countries c ON c.id = rp.country_id
     WHERE rp.status = 'published'::publish_status
       AND p.status = 'published'::publish_status
       AND pl.status = 'published'::publish_status
       AND p.category IN ('ai'::product_category, 'streaming'::product_category)
-      AND rp.price_usd > 0
+      AND rp.price_usd > 0 AND rp.data_quality = 'verified' AND rp.price_type = 'list_price'
   `;
 
+  // Evidence counts all eligible channels, just as the original total did.
+  // The featured map above it still has a separate default-plan scope.
+  const now = Date.now();
+  const maxAgeMs = publicPriceMaxAge("");
+  const products = new Set<string>();
+  const regions = new Set<string>();
+  let prices = 0;
+  let updated = 0;
+  let validThroughMs = Number.MAX_SAFE_INTEGER;
+  for (const row of rows) {
+    const checked = row.checked?.getTime() ?? NaN;
+    if (priceDisposition({ ...row, checked }, now, maxAgeMs) !== "current") continue;
+    products.add(row.product);
+    regions.add(row.country);
+    prices++;
+    updated = Math.max(updated, checked);
+    validThroughMs = Math.min(validThroughMs, priceValidThrough(row.product, checked, maxAgeMs));
+  }
   return {
-    products: Number(row?.products || 0),
-    regions: Number(row?.regions || 0),
-    prices: Number(row?.prices || 0),
-    updatedAt: formatDate(row?.updated_at || new Date()),
+    products: products.size, regions: regions.size, prices, validThroughMs,
+    updatedAt: prices ? formatDate(new Date(updated)) : "",
   };
 }
