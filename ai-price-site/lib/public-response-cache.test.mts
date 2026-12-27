@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   PUBLIC_PRICING_SHARED_CACHE_CONTROL,
   shouldCachePublicPricingResponse,
+  isRootDocumentNavigation,
 } from "./public-response-cache.ts";
 
 function request(method: string, pathname: string, search = "") {
@@ -75,4 +76,21 @@ test("managed content RSC and prefetch requests never share the HTML cache key",
   }
   assert.equal(shouldCachePublicPricingResponse(request("GET","/en/ai-pricing/chatgpt")),true);
   assert.equal(shouldCachePublicPricingResponse(request("GET","/en/ai-pricing/chatgpt","?_rsc=test")),false);
+});
+
+test("only a root HTML document gets the fast path after Next normalizes Flight headers", () => {
+  const navigation = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", accept: "text/html,*/*" };
+  const check = (headers: Record<string, string>, pathname = "/", search = "", method = "GET") =>
+    isRootDocumentNavigation({ headers: new Headers(headers), nextUrl: { pathname, search }, method } as never);
+  assert.ok(check(navigation));
+  assert.ok(!check({}, "/"));
+  assert.ok(!check(navigation, "/admin"));
+  assert.ok(!check(navigation, "/", "?utm_source=test"));
+  assert.ok(!check(navigation, "/", "", "POST"));
+  assert.ok(!check(navigation, "/", "", "HEAD"));
+  assert.ok(!check({ ...navigation, purpose: "prefetch" }));
+  assert.ok(!check({ ...navigation, "sec-purpose": "prefetch" }));
+  assert.ok(!check({ ...navigation, "sec-fetch-dest": "empty" }));
+  assert.ok(!check({ ...navigation, accept: "text/x-component" }));
+  assert.ok(!check({ "sec-fetch-mode": "cors", "sec-fetch-dest": "empty", accept: "*/*" }));
 });

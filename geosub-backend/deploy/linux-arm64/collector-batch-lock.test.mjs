@@ -211,7 +211,25 @@ async function releaseFlow(t, {
     if ((name === failAt && name !== 'gate') || (recoveryFails && name === 'recovery')) throw Error(`fixture failure: ${name}`);
   };
   let elapsed = 0;
+  const holdFile = path.join(dir, 'schedule-hold.json');
+  let stopped = false, held = false;
   const context = {
+    holdFile, schedule: undefined, activeTimers: () => [],
+    pauseWriters() {
+      stopped = held = true;
+      boundary('freeze-writers');
+      context.schedule = {
+        gateBudget: () => 15000,
+        stop() { stopped = true; boundary('hold-writers'); },
+        restore() { stopped = false; boundary('restore-timers'); }
+      };
+    },
+    verifyWriters(expected) {
+      if (context.schedule) {
+        assert.equal(stopped, expected);
+        assert.equal(held, true);
+      }
+    },
     drain: undefined,
     verifyProxyRoute: async (cfg, text) => {
       if (failAt === 'route-hidden') throw Error('Proxy route visibility timed out');
@@ -234,7 +252,8 @@ async function releaseFlow(t, {
     structuredClone, timers: [], state: undefined, attempt: undefined, old: undefined, beforeState: undefined,
     switched: false, paused: false, lock: false, collectorAdmission: undefined,
     fs: {
-      existsSync: p => p.endsWith('collector-state.json') ? independent : true,
+      existsSync: p => p === holdFile ? held : (p.endsWith('collector-state.json') || p.endsWith('collector.env')) ? independent : true,
+      unlinkSync(p) { assert.equal(p, holdFile); held = false; boundary('release-hold'); },
       statfsSync: () => ({ bavail: 4 * 1024 ** 3, bsize: 1 }),
       mkdirSync() {}, rmdirSync: () => boundary('release-operation-lock'),
       readFileSync: (p, ...args) => p === routeFile ? fs.readFileSync(routeFile, ...args) : p.endsWith('VERSION') ? 'new' : 'build',
@@ -354,6 +373,15 @@ async function releaseFlow(t, {
     assert.ok(fs.existsSync(file + '.held'), 'fixture must replace the held lock');
     assert.equal(available(file + '.held'), true, 'original inode is unlocked as well');
   }
+  if (events.includes('freeze-writers')) {
+    assert.equal(held, context.process.exitCode !== 0);
+    assert.equal(stopped, held);
+    if (held) {
+      assert.equal(context.attempt.manualHold, true);
+      assert.match(context.attempt.detail, /recovery=incomplete$/);
+      assert.ok(!events.slice(events.indexOf('hold-writers')).includes('restore-timers'));
+    }
+  }
   return { events, exitCode: context.process.exitCode, runtime, switches, disabled, attempt: context.attempt, routeText: readRoute() };
 }
 
@@ -363,7 +391,10 @@ test('actual upgrade holds admission before starting candidate through gates and
   for (const [a,b] of [['build','acquire'],['migration_skipped','acquire'],['acquire','candidate-start'],['candidate-start','switch'],['switch','gate'],['gate','record'],['record','unlock'],['unlock','release-operation-lock']]) {
     assert.ok(events.indexOf(a) >= 0 && events.indexOf(a) < events.indexOf(b), `${a} before ${b}: ${events}`);
   }
-  assert.ok(!events.includes('pause'));
+  assert.ok(!events.includes('pause')); // no migration pause
+  assert.ok(events.indexOf('freeze-writers') > events.indexOf('build'));
+  assert.ok(events.indexOf('freeze-writers') < events.indexOf('acquire'));
+  assert.ok(events.indexOf('release-hold') > events.indexOf('record'));
 });
 
 test('actual upgrade admission timeout prevents candidate start, traffic switch and gate', async t => {
@@ -392,6 +423,14 @@ test('migration pause/drain remains before admission, and legacy timer behavior 
   assert.ok(!legacy.events.includes('acquire'));
 });
 
+test('legacy reverse switch still requires a verified recovery and restores its own timers', async t => {
+  const x = await releaseFlow(t, { independent: false, failAt: 'gate' });
+  assert.deepEqual(x.switches, [3002, 3001]);
+  assert.match(x.attempt.detail, /recovery=verified$/);
+  assert.ok(x.events.includes('restore-timers'));
+  assert.ok(!x.events.includes('freeze-writers'));
+});
+
 test('actual retained rollback and finalize also hold admission through their complete checks', async t => {
   for (const operation of ['rollback', 'finalize']) {
     const { events, exitCode } = await releaseFlow(t, { operation });
@@ -411,7 +450,9 @@ test('manual rollback and automatic recovery check prices on the retained origin
     assert.equal(attempt.priceCheck.slot, switches[0]);
     if (options.failAt) {
       assert.equal(attempt.recoveryPriceCheck.slot, 3001);
-      assert.match(attempt.detail, /recovery=verified$/);
+      assert.equal(attempt.routeRecovery, 'verified');
+      assert.equal(attempt.manualHold, true);
+      assert.match(attempt.detail, /recovery=incomplete$/);
     } else assert.equal(attempt.status, 'succeeded');
   }
 });
@@ -619,7 +660,9 @@ test('lost reload result never stops a slot against an inconsistent route file',
 test('successful reverse switch waits for workers before restoring state or disabling a service', async t => {
   for (const operation of ['upgrade','rollback']) {
     const x = await releaseFlow(t, {operation, failAt: 'gate'});
-    assert.match(x.attempt.detail, /recovery=verified$/);
+    assert.equal(x.attempt.routeRecovery, 'verified');
+    assert.equal(x.attempt.manualHold, true);
+    assert.match(x.attempt.detail, /recovery=incomplete$/);
     assert.equal(x.attempt.switchDrain.previousWorkers, 1);
     assert.equal(x.attempt.recoveryDrain.previousWorkers, 1);
     assert.equal(x.attempt.beforeRecoveryStop.probes, 3);

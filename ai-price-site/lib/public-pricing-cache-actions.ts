@@ -1,3 +1,4 @@
+import { invalidatePriceFlights } from "./verified-price-flight";
 import { revalidateTag, updateTag } from "next/cache";
 import { invalidateAdminPricingReadModels } from "./admin-read-model-cache";
 import {
@@ -8,6 +9,7 @@ import {
 } from "./public-pricing-cache";
 
 export function invalidatePublicPricing(productSlug?: string | null) {
+  invalidatePriceFlights();
   invalidateAdminPricingReadModels();
   updateTag(PUBLIC_PRICING_LIST_CACHE_TAG);
   updateTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG);
@@ -22,6 +24,7 @@ export function invalidatePublicPricing(productSlug?: string | null) {
 export function invalidatePublicPricingFromRoute(
   productSlug?: string | null,
 ) {
+  invalidatePriceFlights();
   invalidateAdminPricingReadModels();
   revalidateTag(PUBLIC_PRICING_LIST_CACHE_TAG, { expire: 0 });
   revalidateTag(PUBLIC_PRICING_NAVIGATION_CACHE_TAG, { expire: 0 });

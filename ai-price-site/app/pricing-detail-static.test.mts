@@ -34,7 +34,8 @@ function readSharePriceModalSource() {
   return [
     "SharePriceModal.tsx",
     "SharePriceCopy.ts",
-    "SharePriceMap.tsx",
+    "share-price-card.ts",
+    "draw-price-card.ts",
   ]
     .map((fileName) => readAppFile("..", "components", fileName))
     .join("\n");
@@ -173,7 +174,7 @@ test("price publishing actions invalidate public pricing caches", () => {
   assert.match(reviewActions, /invalidatePublicPricing\(\)/);
   assert.match(collectionRunner, /invalidatePublicPricingFromRoute\(productSlug \|\| null\)/);
   assert.match(productActions, /invalidatePublicPricing\((?:data\.)?product\.slug\)/);
-  assert.match(exchangeRoute, /revalidateTag\(PUBLIC_EXCHANGE_RATE_CACHE_TAG, "max"\)/);
+  assert.match(exchangeRoute, /revalidateTag\(PUBLIC_EXCHANGE_RATE_CACHE_TAG, \{ expire: 0 \}\)/);
 });
 
 test("database-only streaming products keep their real category on detail pages", () => {
