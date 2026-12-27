@@ -49,7 +49,7 @@ export function assertAutomaticWebSource(source) {
 
 // Time-separated observations measure local price stability; neither retries
 // nor exchange-rate movement are evidence of a subscription-price change.
-export function decideOfficialWebReview(samples, baseline, now = new Date(), market = {country_code:'US',currency:'USD',url:'https://www.spotify.com/us/premium/'}, expectedRule = ruleId) {
+export function decideOfficialWebReview(samples, baseline, now = new Date(), market = {country_code:'US',currency:'USD',url:'https://www.spotify.com/us/premium/'}, expectedRule = ruleId, planSlug) {
   const distinct = [...new Map(samples.map(sample => [sample.observed_at.toISOString(), sample])).values()]
     .sort((a, b) => b.observed_at - a.observed_at);
   const latest = distinct[0];
@@ -68,6 +68,7 @@ export function decideOfficialWebReview(samples, baseline, now = new Date(), mar
   if (window.some(row => row.anomaly_flag || row.status === 'rejected' || !row.evidence_ok || row.source_level !== 'A'
     || Number(row.confidence_score) < 80 || row.currency !== market.currency
     || !Number.isFinite(Number(row.raw_price)) || Number(row.raw_price) <= 0 || Number(row.raw_price) >= 1_000_000
+    || (expectedRule === ruleId && planSlug === 'family' && row.raw_payload?.included_accounts !== 6)
     || row.raw_payload?.billing_cycle !== 'monthly'
     || row.raw_payload?.publication_eligible !== true
     || row.raw_payload?.automatic_rule !== expectedRule || row.raw_payload?.requested_country !== market.country_code
@@ -159,7 +160,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
           AND o.parser_version=$6 AND o.raw_payload->>'automatic_rule'=$7
         ORDER BY o.observed_at DESC,o.created_at DESC LIMIT 40`,
         [product.id,plan.id,country.id,sourceId,market.evidence_url ?? market.url,source.parser_version,ruleId,market.country_code,source.product_slug==='claude',claudeProHelpUrl]);
-      const result = decideOfficialWebReview(samples.rows, prices.rows[0],new Date(),market,ruleId);
+      const result = decideOfficialWebReview(samples.rows, prices.rows[0],new Date(),market,ruleId,slug);
       decisions.push({ ...result, planSlug: slug, planId: plan.id });
     }
     // A partly parsed/unstable market cannot make a new product public.

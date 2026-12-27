@@ -571,8 +571,7 @@
           "currency": "USD",
           "url": "https://www.spotify.com/ec/premium/",
           "required_plan_slugs": [
-            "individual",
-            "family"
+            "individual"
           ]
         },
         {
@@ -831,8 +830,7 @@
           "currency": "ILS",
           "url": "https://www.spotify.com/il-en/premium/",
           "required_plan_slugs": [
-            "individual",
-            "family"
+            "individual"
           ]
         },
         {
@@ -1259,8 +1257,7 @@
           "currency": "MYR",
           "url": "https://www.spotify.com/my-en/premium/",
           "required_plan_slugs": [
-            "individual",
-            "family"
+            "individual"
           ]
         },
         {
@@ -1379,8 +1376,7 @@
           "currency": "PEN",
           "url": "https://www.spotify.com/pe/premium/",
           "required_plan_slugs": [
-            "individual",
-            "family"
+            "individual"
           ]
         },
         {
@@ -1479,8 +1475,7 @@
           "currency": "RON",
           "url": "https://www.spotify.com/ro-en/premium/",
           "required_plan_slugs": [
-            "individual",
-            "family"
+            "individual"
           ]
         },
         {

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchAppleMusicOfficialSnapshot } from './lib/apple-music-official-web.mjs';
-import { fetchSpotifyOfficialSnapshot } from './lib/spotify-official-web.mjs';
+import { fetchSpotifyOfficialSnapshot, spotifyMarkets } from './lib/spotify-official-web.mjs';
 import { assertAutomaticWebSource, reviewOfficialWebMarket } from './lib/official-web-auto-review.mjs';
 
 import {
@@ -152,6 +152,10 @@ export function validateSnapshot(source, market, snapshot) {
     issues.push("parser_version_mismatch");
   }
   const candidates = parserResult.candidates ?? [];
+  if (source.parser_key === 'spotify_official_web'
+    && candidates.some(row => row.plan_slug === 'family' && row.included_accounts !== 6)) {
+    issues.push('spotify_family_capacity_mismatch');
+  }
   const actualPlans = [...new Set(candidates.map((candidate) => candidate.plan_slug))].sort();
   const expectedPlans = [...(market.required_plan_slugs ?? source.required_plan_slugs)].sort();
   if (JSON.stringify(actualPlans) !== JSON.stringify(expectedPlans)) {
@@ -295,6 +299,12 @@ export async function insertMarketObservations({
         billing_cycle: candidate.billing_cycle,
         availability_note: candidate.availability_note ?? null
       };
+      if (source.parser_key === 'spotify_official_web' && candidate.plan_slug === 'family') {
+        if (candidate.included_accounts !== 6 || !spotifyMarkets[market.country_code]?.plan_slugs.includes('family')) {
+          throw Error('spotify_family_capacity_mismatch');
+        }
+        rawPayload.included_accounts = candidate.included_accounts;
+      }
       if(snapshot.request_context)rawPayload.request_context=snapshot.request_context;
       if (source.parser_key === "claude_us_pro") {
         if (source.review_admission_policy) rawPayload.review_admission_policy=source.review_admission_policy;

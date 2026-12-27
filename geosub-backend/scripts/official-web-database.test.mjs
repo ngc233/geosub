@@ -107,7 +107,13 @@ test('real PostgreSQL official Web pipeline publishes, isolates and recovers wit
       content_hash:createHash('sha256').update(`fixture-${hours}-${price}`).digest('hex'),captured_at:new Date(now-hours*3_600_000).toISOString(),
       parser_result:{parser_key:source.parser_key,parser_version:source.parser_version,complete:true,issues:[],candidates:[
         {plan_slug:'individual',raw_price:price,currency:'USD',billing_cycle:'monthly',observed_price_text:`$${price} / month`,evidence_text:'canonical individual monthly price',price_type:'list_price'},
-        {plan_slug:'family',raw_price:21.99,currency:'USD',billing_cycle:'monthly',observed_price_text:'$21.99 / month',evidence_text:'canonical family monthly price',price_type:'list_price'}]}});
+        {plan_slug:'family',included_accounts:6,raw_price:21.99,currency:'USD',billing_cycle:'monthly',observed_price_text:'$21.99 / month',evidence_text:'canonical family monthly price',price_type:'list_price'}]}});
+    const wrongSeats=snapshot(94);
+    wrongSeats.parser_result.candidates[1].included_accounts=4;
+    await assert.rejects(insertMarketObservations({client,source,market,database,sourceId,snapshot:wrongSeats,force:true}),
+      /spotify_family_capacity_mismatch/);
+    assert.equal((await client.query('SELECT COUNT(*)::int n FROM price_observations WHERE country_id=$1',[country.id])).rows[0].n,0,
+      'invalid Family rolls back the whole market transaction');
     const collect=async(hours)=>insertMarketObservations({client,source,market,database,sourceId,snapshot:snapshot(hours),force:true});
     const review=()=>reviewOfficialWebMarket({client,source,market,database,sourceId});
     await collect(84);await collect(60);
@@ -121,7 +127,7 @@ test('real PostgreSQL official Web pipeline publishes, isolates and recovers wit
       content_hash:createHash('sha256').update(`ng-${hours}`).digest('hex'),captured_at:new Date(now-hours*3_600_000).toISOString(),
       parser_result:{parser_key:source.parser_key,parser_version:source.parser_version,complete:true,issues:[],candidates:[
         {plan_slug:'individual',raw_price:1600,currency:'NGN',billing_cycle:'monthly',observed_price_text:'₦1,600/month',evidence_text:'canonical NG individual monthly price',price_type:'list_price'},
-        {plan_slug:'family',raw_price:2500,currency:'NGN',billing_cycle:'monthly',observed_price_text:'₦2,500/month',evidence_text:'canonical NG family monthly price',price_type:'list_price'}]}});
+        {plan_slug:'family',included_accounts:6,raw_price:2500,currency:'NGN',billing_cycle:'monthly',observed_price_text:'₦2,500/month',evidence_text:'canonical NG family monthly price',price_type:'list_price'}]}});
     for(const hours of [24,12,0]) await insertMarketObservations({client,source,market:nigeria,database,sourceId,snapshot:nigeriaSnapshot(hours),force:true});
     const noFx=await reviewOfficialWebMarket({client,source,market:nigeria,database,sourceId});
     assert.equal(noFx.published,0);
@@ -148,7 +154,7 @@ test('real PostgreSQL official Web pipeline publishes, isolates and recovers wit
     assert.ok(audit.every(x=>x.audit.observation_ids.length===3));
     // Actual source currency is independent of the country's default. Angola
     // charges USD; Korea has no Family card and must publish Individual alone.
-    for(const [code,currency,prices] of [['AO','USD',[3.29,5.79]],['KR','KRW',[11990]]]) {
+    for(const [code,currency,prices] of [['AO','USD',[3.29,5.79]],['KR','KRW',[11990]],['EC','USD',[5.99]]]) {
       const regional=source.markets.find(m=>m.country_code===code);
       for(const hours of [24,12,0]) {
         const sample=snapshot(hours);sample.final_url=regional.url;sample.content_hash=createHash('sha256').update(`${code}-${hours}`).digest('hex');
