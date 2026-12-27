@@ -4,7 +4,7 @@ import { getTaxTreatment } from "./pricing-detail-tax.ts";
 import { getBillingCycleLabel } from "./billing-cycle-label.ts";
 import type { ProductPlan, RegionPrice } from "./public-pricing-model";
 import { readFileSync } from "node:fs";
-import { layoutCopy, reportMetadata } from "./pricing-report-layout-copy.ts";
+import { incompleteConversion, layoutCopy, reportMetadata } from "./pricing-report-layout-copy.ts";
 import { getApprovedLocalBrandAsset } from "./product-brand-assets.ts";
 import path from "node:path";
 import { getPricingReportFontFiles } from "./pricing-report-fonts.ts";
@@ -241,14 +241,16 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
   const plans = [...groups.values()].map(list => {
     // The dataset already sorts on unrounded quotes, with missing quotes last.
     const first = list[0], us = list.find(r=>r.regionCode==="US");
-    const priced = list.filter(r=>r.usdEquivalent!==null);
-    const lo = priced[0], hi = priced.at(-1);
+    // Like the plan page, compare the entire scope or show no extrema at all.
+    const pending = list.filter(r => r.usdEquivalent === null).length;
+    const lo = pending ? undefined : first;
+    const hi = pending ? undefined : list.at(-1);
     const ratio = lo?.usdEquivalent && hi?.usdEquivalent ? (hi.usdEquivalent/lo.usdEquivalent).toFixed(2)+"×" : "—";
     const platform = platformNames[first.billingPlatform] ?? first.billingPlatform;
     const cycle = reportBilling(first.billingCycle,locale);
-    const unit = first.billingCycle==="monthly" ? "/"+t.month : "";
+    const unit = first.billingCycle==="monthly" ? (rtl ? " " : "/")+t.month : "";
     const name = first.planName.replace(dataset.productName+" ","");
-    return {list,first,lo,hi,us,ratio,platform,cycle,unit,name};
+    return {list,first,lo,hi,us,ratio,platform,cycle,unit,name,pending};
   });
   type Row = PricingReportRow;
   const usd = (r?: Row) => !r ? "—" : r.usdEquivalent===null ? copy.fxPending : formatPublicPrice(r.usdEquivalent,"USD",locale);
@@ -258,9 +260,11 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     : r.taxTreatment==="varies_by_region" ? t.varies : formatTaxTreatment(r.taxTreatment,locale);
   const meta = reportMetadata[locale];
   const rep = plans.find(p=>p.first.planSlug===dataset.defaultPlan) ?? plans[0];
-  const best = plans.filter(p=>p.lo && p.platform===rep.platform && p.first.billingCycle===rep.first.billingCycle)
-    .sort((a,b)=>a.lo.usdEquivalent!-b.lo.usdEquivalent!)[0];
+  const cohort = plans.filter(p => p.platform === rep.platform && p.first.billingCycle === rep.first.billingCycle);
+  const pending = cohort.reduce((sum, p) => sum + p.pending, 0);
+  const best = pending ? undefined : cohort.sort((a,b) => a.first.usdEquivalent! - b.first.usdEquivalent!)[0];
   const second = best === rep ? plans[plans.indexOf(rep)+1] : rep;
+  const unavailable = incompleteConversion[locale];
   const range = f.earliest ? f.earliest+" – "+f.latest : copy.unavailable;
   const rates = f.rates.map(r=>[r.name,r.date+" · "+r.count]);
   for (const r of f.unrecorded) rates.push([meta.unknownFx,r.date+" · "+r.count]);
@@ -285,28 +289,39 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     text(a,x+9,185,w-18,8.3);
     text(b,x+9,197,w-18,8.3,true,primary?green:sub);
   }
-  if (rep) {
-    const low = best?.lo;
+  if (rep && !best) {
+    card(0,358,[copy.usd,rep.cycle,rep.platform].join(" · "),unavailable,
+      copy.fxPending+" · "+pending+" / "+cohort.reduce((sum,p)=>sum+p.list.length,0),
+      "");
+  }
+  if (best) {
+    const low = best.first;
     const comparison = (r: Row, us?: Row) => us?.usdEquivalent
       ? copy.versusUs+" "+diff(r)+" ("+usd(us)+")" : meta.noUs;
-    card(0,second ? 202 : 358,[t.low,best?.cycle??rep.cycle,rep.platform].join(" · "),usd(low)+(best?.unit??""),
-      low ? [low.region,best.name,formatLocal(low,locale)].join(" · ") : copy.fxPending,
-      low ? comparison(low,best.us) : "",true);
-    if (second) card(208,150,second.name+" · "+t.low,second.lo?.region??"—",
-      second.lo ? usd(second.lo)+" · "+formatLocal(second.lo,locale) : copy.fxPending,
-      second.lo ? comparison(second.lo,second.us) : "");
+    const other = second?.lo ? second : undefined;
+    card(0,other ? 202 : 358,[t.low,best.cycle,rep.platform].join(" · "),usd(low)+best.unit,
+      [low.region,best.name,formatLocal(low,locale)].join(" · "),comparison(low,best.us),true);
+    if (other) card(208,150,other.name+" · "+t.low,other.first.region,
+      usd(other.first)+" · "+formatLocal(other.first,locale),comparison(other.first,other.us));
+  }
+  if (rep) {
     const shortRange = f.earliest && f.latest && f.earliest.slice(0,4)===f.latest.slice(0,4)
       ? f.earliest.slice(5)+" – "+f.latest.slice(5) : range;
     card(364,W-364,dates.range,shortRange,copy.exchangeRates+" · "+new Set(f.rates.map(r=>r.name)).size,
       f.stale ? dates.stale(f.maxDays)+" · "+f.stale : copy.generated+" "+dataset.generatedAt.slice(0,10));
   }
-  function grid(y:number,widths:number[],labels:string[]) {
-    box(0,y,W,18,gray);
+  function grid(y:number,widths:number[],labels:string[],multiline=false) {
+    const cells = labels.map((label,i) => !multiline ? [label] : strong.layout(label,widths[i]-8,8).lines
+      .map(line => line.runs.map(run => run.text).join("")));
+    const height = 8+10*Math.max(...cells.map(cell=>cell.length));
+    box(0,y,W,height,gray);
     let x=0;
-    labels.forEach((label,i)=>{
-      text(label,x+4,y+5,widths[i]-8,8,true,sub);
+    cells.forEach((cell,i)=>{
+      const top = y+(height-10*cell.length)/2+1;
+      cell.forEach((line,j)=>text(line,x+4,top+j*10,widths[i]-8,8,true,sub));
       x+=widths[i];
     });
+    return height;
   }
   // Paginate exceptional catalogues in blocks; the five-plan reference fits one cover.
   const common = ["US","JP","GB","DE","KR","SG","TR","IN","BR","PH"].filter(c=>regions.has(c));
@@ -316,25 +331,31 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     let y = offset ? 70 : 229;
     section(t.overview,y);
     y+=18;
-    grid(y,[92,44,125,125,77,52],[locale==="zh"?"套餐":copy.plans,meta.us,t.low,t.high,ratioLabel,copy.region]);
-    y+=18;
+    const hasRange = batch.some(p=>!p.pending);
+    const usHeader = locale === "es" ? meta.us.replace("EE. UU.", "EE.\u00a0UU.") : meta.us;
+    y+=grid(y,[92,62,116,116,77,52],[locale==="zh"?"套餐":copy.plans,usHeader,
+      ...(hasRange ? [t.low,t.high,ratioLabel] : [copy.usd,"",""]),copy.region],true);
     for (const p of batch) {
       text(p.name,4,y+4,84,9,true);
       text(p.cycle+" · "+p.platform,4,y+16,84,8,false,muted);
-      text(usd(p.us),96,y+10,36,8.5);
-      [p.lo,p.hi].forEach((r,i)=>{
-        const x=140+i*125;
-        text(usd(r)+" "+(r?.region??""),x,y+4,117,8.6,true,i?orange:green);
-        if(r) text(formatLocal(r,locale)+" · "+diff(r),x,y+16,117,8,false,sub);
-      });
-      text(p.ratio,390,y+10,69,9,true);
+      text(usd(p.us),96,y+10,54,8.5);
+      if (p.pending) {
+        text(unavailable,158,y+10,301,8.6,false,sub);
+      } else {
+        [p.lo,p.hi].forEach((r,i)=>{
+          const x=158+i*116;
+          text(usd(r)+" "+(r?.region??""),x,y+4,108,8.6,true,i?orange:green);
+          if(r) text(formatLocal(r,locale)+" · "+diff(r),x,y+16,108,8,false,sub);
+        });
+        text(p.ratio,390,y+10,69,9,true);
+      }
       text(String(p.list.length),467,y+10,44,9);
       rule(y+=29);
     }
     y+=9;
     const details = [dates.range+" "+range,dates.stale(f.maxDays)+" · "+f.stale,dates.missing+" · "+f.missing,
       ...rates.map(a=>a.join(" · "))];
-    const guide = t.guide.split(/(?<=[。.!?])\s*/u).filter(Boolean)
+    const guide = t.guide
       .flatMap(sentence=>wrap("• "+sentence,226));
     const h = 32+Math.max(13*guide.length,11*Math.max(6,Math.min(details.length,8)));
     box(0,y,254,h,"#FFFFFF",7);
@@ -424,7 +445,10 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     const highStat={label:t.high,value:usd(p.hi),region:p.hi?.region,color:orange,fill:"#FFFFFF"};
     const stats=[
       ...(hasUs?[{label:meta.us,value:usd(p.us),region:undefined,color:ink,fill:"#FFFFFF"}]:[]),
-      lowStat,highStat,{label:ratioLabel,value:p.ratio,region:undefined,color:ink,fill:"#FFFFFF"},
+      ...(p.pending ? [{
+        label:unavailable,value:copy.fxPending+" · "+p.pending+" / "+p.list.length,
+        region:undefined,color:ink,fill:"#FFFFFF",
+      }] : [lowStat,highStat,{label:ratioLabel,value:p.ratio,region:undefined,color:ink,fill:"#FFFFFF"}]),
     ];
     let y=start;
     function tableStart(continued:boolean) {
@@ -434,7 +458,9 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       }
       icon(0,y,22.5);
       const inset=artwork?29:0;
-      const description=[p.platform,copy.billing(p.cycle,p.list.length),continued?copy.continued:t.order];
+      const description=[p.platform,copy.billing(p.cycle,p.list.length)];
+      if (continued) description.push(copy.continued);
+      else if (!p.pending) description.push(t.order);
       text(p.first.planName,inset,y+3,(hasUs?219:W)-inset,17,true);
       if (hasUs) {
         text(description.join(" · "),223,y+8,W-223,9,false,sub);
@@ -468,7 +494,7 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       const us=hasUs && r===p.us, low=r===p.lo, high=r===p.hi;
       if(us||low||high) box(0,y,W,h,us?gray:low?lime:peach);
       const top=y+(h-size)/2;
-      text(String(i+1),3,top,15,size,false,sub);
+      text(r.usdEquivalent===null ? "—" : String(i+1),3,top,15,size,false,sub);
       country.forEach((l,n)=>text(l,22,top+(n-(country.length-1)/2)*10,regionWidth-6,size,us));
       const target = reportLink(r.sourceUrl);
       if (target) doc.link(left(22,regionWidth-6),y+1,regionWidth-6,h-2,target);
@@ -477,7 +503,8 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
         const bar=barWidth*r.usdEquivalent/p.hi.usdEquivalent;
         box(dollarX+4,top+2.3,bar,3.5,us?sub:high?orange:"#84CC16",Math.min(bar/2,1.75));
       }
-      text(usd(r),dollarX+barWidth+7,top,37,size,true);
+      if (r.usdEquivalent===null) text(copy.fxPending,dollarX+4,top,dollarWidth-8,size,false,muted);
+      else text(usd(r),dollarX+barWidth+7,top,37,size,true);
       if (hasUs) text(diff(r),270,top,46,size,us,tone(r),true);
       const label=tag(r), pill=Math.min(83,doc.font(regularFont).fontSize(8).widthOfString(label)+9);
       box(322,top-2,pill,12,r.taxTreatment==="varies_by_region"?peach:gray,5);
@@ -486,9 +513,10 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       text(r.lastVerified??copy.unavailable,464,top,48,size,false,sub);
       rule(y+=h);
     });
-    const legend: [string,string][] = [[t.low,lime]];
+    const legend: [string,string][] = [];
+    if (p.lo) legend.push([t.low,lime]);
     if (hasUs) legend.push([meta.us,gray]);
-    legend.push([t.high,peach]);
+    if (p.hi) legend.push([t.high,peach]);
     legend.forEach(([label,fill],i)=>{
       box(i*112,y+6,8,8,fill);
       text(label,i*112+12,y+6,98,7.5,false,sub);
@@ -561,7 +589,8 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
       continue;
     }
     const apple = new URL(url).hostname==="apps.apple.com";
-    const token = apple ? meta.code : (locale==="zh" ? "地区路径" : meta.code);
+    // Keep the entire URL in one writing direction; localize the key outside it.
+    const token = rtl ? "CC" : !apple && locale==="zh" ? "地区路径" : meta.code;
     const template=url.replace("/"+part+"/","/{"+token+"}/");
     const pattern = apple ? template.replace(/\?uo=4$/,"") : template;
     const k=JSON.stringify([label,pattern]);
@@ -572,7 +601,8 @@ export async function renderPricingReportPdf(dataset: PricingReportDataset) {
     const [label,pattern]=JSON.parse(k);
     detail(copy.source,label);
     const count=locale==="zh" ? "（共 "+codes.size+" 个地区）" : " ("+copy.region+" · "+codes.size+")";
-    detail(meta.rule,pattern+count);
+    if (rtl) detail(meta.rule,pattern+"\nCC = "+meta.code+" · "+copy.region+" "+codes.size);
+    else detail(meta.rule,pattern+count);
   }
   if (dataset.pricingSources.length) detail(meta.method,meta.collection);
   y+=8;
