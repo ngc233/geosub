@@ -50,3 +50,16 @@ sponsored by the products and companies it covers unless explicitly stated.
 Rights holders may request attribution corrections, replacement, or removal
 through the contact page on https://geosub.org/. Requests should identify the
 asset, the relevant right, and a reliable reply address.
+
+## PDF report fonts
+
+GeoSubReport static derivatives (SIL Open Font License 1.1)
+NotoSansArabic-VF.ttf -> GeoSubReportArabic Regular and Bold
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+NotoSansKR-VF.ttf -> GeoSubReportKR Regular and Bold
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+NotoSansSC-VF.ttf -> GeoSubReportSC Regular and Bold
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Derived offline using scripts/derive-report-fonts.py at weights 400 and 700. Original copyright and license apply.
+
+See `ai-price-site/assets/fonts/OFL-Noto-CJK.txt` for the full license.
