@@ -1440,10 +1440,13 @@ function Measure-AppStoreRepairResolution {
 function Get-AppStoreReviewOutcome {
   param(
     [object]$Job,
-    [datetime]$StartedAt
+    [datetime]$StartedAt,
+    [AllowNull()][object]$CollectedAt
   )
 
   $startedAtSql = Quote-SqlString ($StartedAt.ToUniversalTime().ToString("o"))
+  $end = if ($CollectedAt) { [datetime]$CollectedAt } else { [datetime]::UtcNow }
+  $collectedAtSql = Quote-SqlString ($end.ToUniversalTime().ToString("o"))
   return Invoke-PsqlJson @"
 SELECT row_to_json(outcome)
 FROM (
@@ -1482,6 +1485,26 @@ FROM (
         AND price.updated_at >= $startedAtSql::timestamptz
         AND price.updated_at <= NOW() + INTERVAL '1 minute'
     ) AS published_price_count,
+    -- Updated-at alone also changes on derived US benchmarks and tax refresh.
+    -- Count a storefront only if a price and a clean capture from this request
+    -- match on product, country, plan, source, platform, type, time and amount.
+    (
+      SELECT COALESCE(json_agg(DISTINCT c.code ORDER BY c.code), '[]'::json)
+      FROM region_prices rp
+      JOIN countries c ON c.id=rp.country_id
+      JOIN price_observations o ON o.product_id=rp.product_id
+        AND o.plan_id=rp.plan_id AND o.country_id=rp.country_id
+        AND o.source_id=rp.primary_source_id AND o.billing_platform=rp.billing_platform
+        AND o.price_type=rp.price_type AND o.observed_at=rp.last_checked_at
+        AND o.currency=rp.currency AND o.raw_price=rp.local_price
+      WHERE rp.product_id=$(Quote-SqlString $Job.product_id)::uuid
+        AND rp.billing_platform='ios' AND rp.price_type='list_price'
+        AND rp.status='published' AND rp.data_quality='verified'
+        AND o.observed_at BETWEEN $startedAtSql::timestamptz AND LEAST($collectedAtSql::timestamptz,NOW())
+        AND NOT COALESCE(o.anomaly_flag,FALSE)
+        AND (o.status IN ('approved','pending') OR
+          (o.status='ignored' AND o.raw_payload->>'auto_review_reason_code'='superseded_by_published_price'))
+    ) AS verified_country_codes,
     (
       SELECT COUNT(DISTINCT availability.country_id)::int
       FROM app_store_availability_checks availability
@@ -1527,7 +1550,7 @@ function Add-AppStoreRunEvidence {
     [datetime]$StartedAt
   )
 
-  $outcome = Get-AppStoreReviewOutcome -Job $Job -StartedAt $StartedAt
+  $outcome = Get-AppStoreReviewOutcome -Job $Job -StartedAt $StartedAt -CollectedAt $Result.RawPayload.collection_finished_at
   $payload = @{}
 
   if ($Result.RawPayload -is [System.Collections.IDictionary]) {
@@ -1690,6 +1713,7 @@ ORDER BY started_at DESC LIMIT 1;
         Error = $null; RawPayload = @{}
       }
       foreach ($property in $previous.PSObject.Properties) { $result.RawPayload[$property.Name] = $property.Value }
+      $result.RawPayload["review_only_retry"] = $true
       $pendingAppStoreCompletions += [pscustomobject]@{
         Job = $job; Result = $result; StartedAt = $startedAt; RunId = $jobRunId
       }
@@ -1737,6 +1761,7 @@ ORDER BY started_at DESC LIMIT 1;
       $result.CollectorKind -eq "app_store"
     ) {
       $result.RawPayload["collection_started_at"] = $startedAt.ToUniversalTime().ToString("o")
+      $result.RawPayload["collection_finished_at"] = [datetime]::UtcNow.ToString("o")
       Set-JobRunAwaitingReview -RunId $jobRunId -Result $result
       $pendingAppStoreCompletions += [pscustomobject]@{
         Job = $job

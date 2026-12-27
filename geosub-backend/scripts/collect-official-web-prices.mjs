@@ -531,6 +531,7 @@ async function main() {
     parser_key: source.parser_key,
     parser_version: source.parser_version,
     requested_market_count: markets.length,
+    requested_country_codes: markets.map(m => m.country_code),
     complete_market_count: 0,
     failed_market_count: 0,
     inserted_observation_count: 0,
@@ -588,7 +589,7 @@ async function main() {
         }
 
         const review = client && source.auto_review && !skipAutoReview
-          ? await reviewOfficialWebMarket({ client, source, market, database, sourceId }) : null;
+          ? await reviewOfficialWebMarket({ client, source, market, database, sourceId, capturedAt: snapshot.captured_at }) : null;
         summary.published_price_count += review?.published ?? 0;
         summary.complete_market_count += 1;
         summary.markets.push({
@@ -599,6 +600,7 @@ async function main() {
           content_hash: snapshot.content_hash,
           inserted: writeResult.inserted,
           skipped: writeResult.skipped,
+          verified_this_run: review?.verifiedThisRun ?? 0,
           auto_review: review,
           observations
         });
