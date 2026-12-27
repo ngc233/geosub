@@ -115,10 +115,12 @@ test('real PostgreSQL official Web pipeline publishes, isolates and recovers wit
     assert.equal((await client.query('SELECT COUNT(*)::int n FROM price_observations WHERE country_id=$1',[country.id])).rows[0].n,0,
       'invalid Family rolls back the whole market transaction');
     const collect=async(hours)=>insertMarketObservations({client,source,market,database,sourceId,snapshot:snapshot(hours),force:true});
-    const review=()=>reviewOfficialWebMarket({client,source,market,database,sourceId});
+    const review=capturedAt=>reviewOfficialWebMarket({client,source,market,database,sourceId,capturedAt});
     await collect(84);await collect(60);
     assert.equal((await review()).published,0,'two independent samples cannot publish');
-    await collect(36);const approved=await review();assert.equal(approved.published,2);
+    await collect(36);const approved=await review(snapshot(36).captured_at);assert.equal(approved.published,2);
+    assert.equal(approved.verifiedThisRun,2);
+    assert.equal((await review(snapshot(36).captured_at)).verifiedThisRun,0,'replay cannot claim new verification');
     let prices=(await client.query("SELECT * FROM region_prices WHERE billing_platform='web' AND country_id=$1 ORDER BY local_price",[country.id])).rows;
     assert.deepEqual(prices.map(r=>[Number(r.local_price),r.data_quality,r.status]),[[12.99,'verified','published'],[21.99,'verified','published']]);
     assert.equal((await client.query('SELECT status FROM products WHERE id=$1',[product.id])).rows[0].status,'published');

@@ -96,7 +96,7 @@ export function decideOfficialWebReview(samples, baseline, now = new Date(), mar
     confidenceScore: Math.min(...window.map(row => Number(row.confidence_score))) };
 }
 
-export async function reviewOfficialWebMarket({ client, source, market, database, sourceId }) {
+export async function reviewOfficialWebMarket({ client, source, market, database, sourceId, capturedAt }) {
   assertAutomaticWebSource(source);
   if (source.product_slug === "claude") {
     if (source.review_admission_policy) {
@@ -209,7 +209,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
         }
       }
     }
-    let published = 0;
+    let published = 0, verifiedThisRun = 0;
     for (const result of decisions) {
       const row = result.observation;
       if (row.status === 'approved') continue;
@@ -240,6 +240,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
             OR ($8::boolean AND parser_version='apple-music-official-web-v1'))`,
         [product.id,result.planId,country.id,sourceId,row.observed_at,row.id,ruleId,source.product_slug==='apple-music']);
       published++;
+      if (+row.observed_at === Date.parse(capturedAt)) verifiedThisRun++;
     }
     if (market.country_code === 'US' && published > 0) {
       await client.query(`UPDATE region_prices regional SET
@@ -261,7 +262,7 @@ export async function reviewOfficialWebMarket({ client, source, market, database
         WHERE id=$1 AND status IN ('draft','review')`, [product.id,source.public_description ?? null]);
     }
     await client.query('COMMIT');
-    return { published, decisions: decisions.map(({observation,...result}) => result) };
+    return { published, verifiedThisRun, decisions: decisions.map(({observation,...result}) => result) };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     throw error;
