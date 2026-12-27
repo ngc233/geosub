@@ -1,3 +1,4 @@
+import { entitlement, entitlementText } from "./entitlement-facts.ts";
 import type { ProductEditorialContent } from './product-editorial-content';
 
 const sourceUrl = 'https://www.spotify.com/premium/';
@@ -16,9 +17,9 @@ export const spotifyEditorial: Record<'zh' | 'en', ProductEditorialContent> = {
       individual: { bestFor: '主要由自己使用一个独立 Premium 账号听音乐，并希望按个人需求选择订阅的用户。',
         difference: 'Individual 对应一个 Premium 账号；Family 则供符合条件的同住家庭成员分别使用各自账号。',
         availabilityNote: '本页显示各地区官网的后续月付正价，试用资格、税费与最终金额以 Spotify 结账页为准。', sourceUrl },
-      family: { bestFor: '成员居住在同一地址、最多六人分别需要自己的 Premium 账号，并符合 Spotify 家庭资格规则的家庭。',
-        difference: 'Family 最多支持六个 Premium 账号；成员需居住在同一地址，不能把套餐月费误解为每位成员的费用。',
-        availabilityNote: '这是各地区官网的整组家庭月费；同住和账号资格以 Spotify 官方规则及结账核验为准。', sourceUrl },
+      family: { bestFor: '居住在同一地址，希望每位成员都有独立账号，并准备按当地基础席位数安排订阅的家庭。',
+        difference: 'Family 收取整组月费，基础人数按地区区分。本站六人报价与四人基础价和付费增购席位分开核对。',
+        get availabilityNote() { return entitlementText("spotify-seats", "zh"); }, sourceUrl: entitlement("spotify-seats").sources[0] },
     },
   },
   en: {
@@ -35,9 +36,9 @@ export const spotifyEditorial: Record<'zh' | 'en', ProductEditorialContent> = {
       individual: { bestFor: 'One person using a single Premium account for music.',
         difference: 'Individual includes one Premium account. Family supports separate accounts for eligible household members.',
         availabilityNote: 'The listed regional Web price is the regular monthly amount after an introductory offer. Trial eligibility, taxes and final charges are determined at Spotify checkout.', sourceUrl },
-      family: { bestFor: 'A household with up to six members who need their own Premium accounts.',
-        difference: 'Family covers up to six Premium accounts for members residing at the same address. The displayed price is the whole monthly plan, not a per-member fee.',
-        availabilityNote: 'This is the regional Web household plan. Household and account eligibility are determined by Spotify rules and checkout.', sourceUrl },
+      family: { bestFor: 'People living at one address who need separate accounts and want to compare local household offers.',
+        difference: 'The monthly fee covers the group. Check how many accounts are included locally. Four-member base plans and paid seats are separate from six-member prices.',
+        get availabilityNote() { return entitlementText("spotify-seats", "en"); }, sourceUrl: entitlement("spotify-seats").sources[0] },
     },
   },
 };

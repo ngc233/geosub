@@ -1,3 +1,4 @@
+import { entitlement, entitlementText } from "./entitlement-facts.ts";
 import { xPremiumBilling } from "./x-premium-editorial.ts";
 import type { ProductPlan } from "./public-pricing-model";
 import type { PricingFaq } from "./pricing-seo";
@@ -52,16 +53,14 @@ const claudeProBilling: Record<"zh" | "en", PlanBillingContent> = {
   },
 };
 
-// Official plan and X benefit descriptions reviewed on 2026-09-13.
-// This date is separate from the live price collection timestamp.
 const grokHeavyBilling: Record<"zh" | "en", PlanBillingContent> = {
   "zh": {
     "title": "比较 Heavy 前，先核对套餐名称",
-    "body": "官方比较列表包含 SuperGrok Lite、SuperGrok、SuperGrok Plus 和 SuperGrok Heavy。本站这张价格表对应 Heavy；其他层级的价格和权益不能直接套用到这里。比较时请同时核对套餐、计费周期和付款平台。",
+    get body() { return entitlementText("grok-channel", "zh"); },
     "faqs": [
       {
         "q": "SuperGrok Plus 和 SuperGrok Heavy 是同一个套餐吗？",
-        "a": "官方将 Plus 与 Heavy 分列。不要把 Plus 的报价当成 Heavy 的价格；请在官方订阅页面核对所选层级。"
+        "a": "原 SuperGrok 的 Plus 和 Heavy 是不同档位。官网新目录中的 Plus 也不能直接替代原 Heavy 报价。"
       },
       {
         "q": "X Premium+ 附带的 SuperGrok 是否就是 Heavy？",
@@ -71,7 +70,7 @@ const grokHeavyBilling: Record<"zh" | "en", PlanBillingContent> = {
     "sources": [
       {
         "label": "Grok 官方套餐比较",
-        "href": "https://x.ai/pricing"
+        "href": entitlement("grok-channel").sources[0]
       },
       {
         "label": "X Premium 官方权益说明",
@@ -81,11 +80,11 @@ const grokHeavyBilling: Record<"zh" | "en", PlanBillingContent> = {
   },
   "en": {
     "title": "Check the tier before comparing Heavy",
-    "body": "The official comparison lists SuperGrok Lite, SuperGrok, SuperGrok Plus and SuperGrok Heavy. This price table is for Heavy. Match the tier, billing period and payment platform before comparing another offer.",
+    get body() { return entitlementText("grok-channel", "en"); },
     "faqs": [
       {
         "q": "Are SuperGrok Plus and SuperGrok Heavy the same plan?",
-        "a": "The official comparison lists them separately. A Plus quote is not a Heavy price; check the selected tier on the official subscription page."
+        "a": "The older SuperGrok Plus and Heavy offers were distinct. The new website Plus tier also has separate terms and pricing."
       },
       {
         "q": "Does the SuperGrok benefit in X Premium+ mean Heavy?",
@@ -95,7 +94,7 @@ const grokHeavyBilling: Record<"zh" | "en", PlanBillingContent> = {
     "sources": [
       {
         "label": "Official Grok plan comparison",
-        "href": "https://x.ai/pricing"
+        "href": entitlement("grok-channel").sources[0]
       },
       {
         "label": "Official X Premium benefits",
@@ -107,12 +106,12 @@ const grokHeavyBilling: Record<"zh" | "en", PlanBillingContent> = {
 
 const openaiPricingSource = "https://openai.com/chatgpt/pricing/";
 const openaiProTiersSource = "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers";
-const openaiApiBillingSource = "https://help.openai.com/en/articles/7039783-how-can-i-access-the-chatgpt-api";
+const openaiApiBillingSource = entitlement("chatgpt-api").sources[0];
 
 const chatgptAppStoreBilling: Record<"zh" | "en", PlanBillingContent> = {
   zh: {
     title: "订阅渠道、套餐命名与 OpenAI API 计费边界",
-    body: "本页主表比较的是已核验的 ChatGPT App Store 月付公开标价，不与 OpenAI 官网 Web 美元或本地币种报价混排。App Store 与官网在税费展示方式、结算币种和调价节奏上可能存在差异；Pro 100（路径 pro-5x）、Pro 200（路径 pro）与 Pro 500 均按独立个人月付档位区分。此外，ChatGPT 个人订阅不包含 OpenAI API 开发者调用额度。",
+    body: "本页比较 ChatGPT 的 App Store 月费。官网与 App Store 的结算币种和税费可能不同。API 单独计费，赠额资格与申领条件请看下方说明。",
     faqs: [
       {
         q: "ChatGPT 官网 Web 订阅和 App Store 订阅价格为什么会有差异？",
@@ -120,22 +119,22 @@ const chatgptAppStoreBilling: Record<"zh" | "en", PlanBillingContent> = {
       },
       {
         q: "订阅 ChatGPT Go、Plus 或 Pro 是否包含 OpenAI API 费用？",
-        a: "不包含。ChatGPT 消费者订阅与 OpenAI Platform API 属于两套独立账单系统。在程序或第三方工具中调用 OpenAI API 需要单独开通 API 账户并按实际 token 用量付费。",
+        get a() { return entitlementText("chatgpt-api", "zh"); },
       },
       {
         q: "ChatGPT Pro 100、Pro 200 和 Pro 500 与历史 5x/20x 命名是什么关系？",
-        a: "OpenAI 现行官方命名将个人高阶档位区分为 Pro 100、Pro 200 与 Pro 500（含 Ultrafast）。为保证历史链接与搜索收录稳定，GeoSub 继续保留 pro-5x（对应 Pro 100）和 pro（对应 Pro 200）规范路径；历史倍数标签不代表固定额度倍率，实际包含用量以官方套餐说明为准。",
+        get a() { return "旧链接中的 5x、20x 分别用于识别 Pro 100 和 Pro 200 的历史名称，无法用它们推算当前额度。Pro 500 是另一个月付档。" + entitlementText("chatgpt-ultrafast", "zh"); },
       },
     ],
     sources: [
       { label: "OpenAI ChatGPT 官方定价", href: openaiPricingSource },
       { label: "ChatGPT Pro 档位官方说明", href: openaiProTiersSource },
-      { label: "ChatGPT 订阅与 API 计费区别", href: openaiApiBillingSource },
+      { label: "API 赠额与领取资格", href: openaiApiBillingSource },
     ],
   },
   en: {
     title: "Billing channel, tier naming, and OpenAI API boundaries",
-    body: "This table compares reviewed monthly ChatGPT App Store list prices and keeps OpenAI website quotes out of the same ranking scope. App Store and website checkouts can differ in billing currency, tax display, and exchange-rate updates. Pro 100 (pro-5x URL), Pro 200 (pro URL), and Pro 500 are separate personal monthly tiers, and none of the consumer ChatGPT subscriptions include OpenAI API usage credits.",
+    body: "This table compares monthly App Store prices. Currency and tax treatment may differ on the website. API billing is separate. Check the eligibility rules for API credits below.",
     faqs: [
       {
         q: "Why do ChatGPT App Store prices differ from OpenAI website prices?",
@@ -143,17 +142,17 @@ const chatgptAppStoreBilling: Record<"zh" | "en", PlanBillingContent> = {
       },
       {
         q: "Does a ChatGPT Go, Plus, or Pro subscription include OpenAI API usage?",
-        a: "No. ChatGPT personal subscriptions and OpenAI Platform API access are billed separately. Running applications or developer integrations through the API requires separate API billing based on token usage.",
+        get a() { return entitlementText("chatgpt-api", "en"); },
       },
       {
         q: "How do ChatGPT Pro 100, Pro 200, and Pro 500 relate to legacy 5x and 20x labels?",
-        a: "OpenAI now names its higher personal tiers Pro 100, Pro 200, and Pro 500 (including Ultrafast). GeoSub preserves the stable pro-5x (Pro 100) and pro (Pro 200) URLs for link continuity; legacy multiplier names do not represent fixed usage ratios, and current limits follow OpenAI's official tier guide.",
+        get a() { return "The old 5x and 20x labels identify Pro 100 and Pro 200 respectively. They do not guarantee fixed multipliers. " + entitlementText("chatgpt-ultrafast", "en"); },
       },
     ],
     sources: [
       { label: "Official ChatGPT pricing", href: openaiPricingSource },
       { label: "About ChatGPT Pro tiers", href: openaiProTiersSource },
-      { label: "ChatGPT subscription vs API billing", href: openaiApiBillingSource },
+      { label: "API credit eligibility and activation", href: openaiApiBillingSource },
     ],
   },
 };

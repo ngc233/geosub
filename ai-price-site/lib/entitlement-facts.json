@@ -1,0 +1,511 @@
+[
+  {
+    "id": "kimi-legacy",
+    "productSlug": "kimi",
+    "planSlugs": ["allegretto", "allegro", "moderato", "vivace"],
+    "platform": "ios",
+    "markets": ["*"],
+    "audience": "existing",
+    "field": "legacy",
+    "sources": [
+      "https://www.kimi.com/help/membership/membership-pricing",
+      "https://apps.apple.com/cn/app/kimi/id6474233312"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "中国大陆官网将 Moderato、Allegretto 和 Allegro 列为旧档，新档为 Go、Plus、Pro、Max 和 Ultra。Vivace 的对应关系未获确认。原地区标价仅供核对历史账单，能否续订请查看 Apple 账户。",
+    "en": "Kimi lists Moderato, Allegretto and Allegro as legacy plans in mainland China. Its new lineup there is Go, Plus, Pro, Max and Ultra. No successor to Vivace is confirmed. Use previous listings to check past bills and verify renewals in your Apple account."
+  },
+  {
+    "id": "reelshort-cycle",
+    "productSlug": "reelshort",
+    "planSlugs": ["subscription"],
+    "platform": "ios",
+    "markets": ["ES", "IT", "SE", "ID"],
+    "audience": "all",
+    "field": "cycle",
+    "sources": [
+      "https://apps.apple.com/es/app/reelshort-miniseries-ya/id1636235979",
+      "https://apps.apple.com/it/app/reelshort-stream-drama-tv/id1636235979",
+      "https://apps.apple.com/se/app/reelshort-stream-drama-tv/id1636235979",
+      "https://apps.apple.com/id/app/reelshort-stream-drama-tv/id1636235979"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "西班牙、意大利和瑞典商店都列有周订阅。印尼商店还存在同价的不同条目。遇到仅写 Subscription 的报价，先核对扣款周期和是否含广告。",
+    "en": "The Spanish, Italian and Swedish stores list weekly subscriptions. In Indonesia different offers can share a price. Check the billing period and ads in checkout before comparing a listing labeled only Subscription."
+  },
+  {
+    "id": "goodnotes-addon",
+    "productSlug": "goodnotes",
+    "planSlugs": ["ai-pass"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "eligible-paid",
+    "field": "addon",
+    "sources": [
+      "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "AI Pass 按月加购，可搭配当地支持的 Special Edition、Essential 或 Pro，免费版无法单独购买。计算总成本时需另计基础方案费用。",
+    "en": "AI Pass is a monthly add-on for Special Edition, Essential or Pro where available. Free users need a qualifying paid plan first. Include the base plan in your total cost."
+  },
+  {
+    "id": "goodnotes-sharing",
+    "productSlug": "goodnotes",
+    "planSlugs": ["ai-pass", "pro-yearly"],
+    "platform": "ios",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "sharing",
+    "sources": [
+      "https://support.goodnotes.com/hc/en-us/articles/13808767840015-Compare-Goodnotes-Plans-and-Features"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "Goodnotes Pro 和 AI Pass 都不支持 Apple 家庭共享。",
+    "en": "Apple Family Sharing is unavailable for both Goodnotes Pro and AI Pass."
+  },
+  {
+    "id": "you-com-renewal",
+    "productSlug": "you-com",
+    "planSlugs": ["pro", "pro-yearly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "existing",
+    "field": "renewal",
+    "sources": [
+      "https://support.you.com/kb/s/article/Changes-to-You-Chat-Subscriptions"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "effectiveFrom": "2026-08-04",
+    "zh": "You.com 已于 2026 年 8 月 4 日停止接受新的聊天付费订阅。原订户取消后无法重新订阅聊天服务。商店条目仅供核对续费。",
+    "en": "You.com closed new paid chat subscriptions on August 4, 2026. Existing subscribers who cancel cannot resubscribe to chat. Store listings are for renewal reference only."
+  },
+  {
+    "id": "spotify-seats",
+    "productSlug": "spotify",
+    "planSlugs": ["family"],
+    "platform": "web",
+    "markets": ["MY", "IL", "RO", "EC", "PE"],
+    "audience": "new",
+    "field": "seats",
+    "sources": [
+      "https://support.spotify.com/my-en/article/family-plan/",
+      "https://www.spotify.com/my-en/family/",
+      "https://www.spotify.com/il-en/premium/",
+      "https://www.spotify.com/ro-en/premium/",
+      "https://www.spotify.com/ec/family/",
+      "https://www.spotify.com/pe/family/"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "马来西亚、以色列、罗马尼亚、厄瓜多尔和秘鲁的家庭版基础月费只含 4 个账号。马来西亚符合条件的家庭可另付费加 1–2 人，2024 年 11 月 12 日前开通的旧六人方案可保留。",
+    "en": "Family includes four accounts in Malaysia, Israel, Romania, Ecuador and Peru. Eligible Malaysian households can pay for one or two extra accounts. Malaysian six-member plans started before November 12, 2024 can remain unchanged."
+  },
+  {
+    "id": "claude-max",
+    "productSlug": "claude",
+    "planSlugs": ["max-5x"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "max",
+    "sources": [
+      "https://support.claude.com/en/articles/11049741-what-is-the-max-plan",
+      "https://claude.com/pricing"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "原 Max 5x 现称 Max，每五小时和每周的用量上限分别为 Pro 同期的 5 倍。",
+    "en": "Max, formerly Max 5x, offers five times the Pro allowance in each five-hour window and each week."
+  },
+  {
+    "id": "claude-ultra",
+    "productSlug": "claude",
+    "planSlugs": ["max-20x"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "ultra",
+    "sources": [
+      "https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan",
+      "https://claude.com/pricing"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "原 Max 20x 已按原价自动转为 Ultra。每周用量为 Pro 的 10 倍，只有已验证账户免五小时限制。",
+    "en": "Former Max 20x subscribers moved automatically to Ultra at the same price. Ultra offers ten times the weekly Pro allowance. Only verified accounts have no five-hour limit."
+  },
+  {
+    "id": "claude-api",
+    "productSlug": "claude",
+    "planSlugs": ["max-5x", "max-20x"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "eligible-paid",
+    "field": "api",
+    "sources": [
+      "https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "符合条件的 Max、Ultra 订户满 7 天后可在 claude.ai 网页关联 Console 组织，分别领取每月 100、200 美元 API 额度。Pro 不享有该赠额。",
+    "en": "After seven days, eligible Max and Ultra subscribers can link a Console organization on the claude.ai website to claim $100 and $200 in monthly API credits respectively. Pro is ineligible."
+  },
+  {
+    "id": "chatgpt-api",
+    "productSlug": "chatgpt",
+    "planSlugs": ["go", "plus", "pro", "pro-500", "pro-5x"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "eligible-paid",
+    "field": "api",
+    "sources": [
+      "https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "API 单独计费。符合条件的 Pro 100、200、500 付费满 7 天后，可关联一个 API 组织申领每月 100、200、500 美元额度，首期按剩余时间折算。Go、Plus 不含这项赠额。",
+    "en": "API usage is billed separately. After seven paid days, eligible Pro 100, 200 and 500 users can link one API organization and claim $100, $200 and $500 per month respectively. The first grant is prorated. Go and Plus do not qualify."
+  },
+  {
+    "id": "chatgpt-ultrafast",
+    "productSlug": "chatgpt",
+    "planSlugs": ["pro-5x", "pro", "pro-500"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "ultrafast",
+    "sources": [
+      "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "每档 Pro 的 ChatGPT 与 Codex 共用周额度。Pro 200 的 Ultrafast 仅限指定模型，Pro 500 支持的模型更多。",
+    "en": "Each Pro tier shares its weekly allowance across ChatGPT and Codex. Pro 200 includes Ultrafast on selected models. Pro 500 supports it on more models."
+  },
+  {
+    "id": "microsoft-365-pool",
+    "productSlug": "microsoft-365",
+    "planSlugs": ["family", "premium"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "new-or-repurchased",
+    "field": "pool",
+    "sources": [
+      "https://support.microsoft.com/en-us/onedrive/microsoft-storage-quotas",
+      "https://support.microsoft.com/en-us/onedrive/changes-to-microsoft-365-storage"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "effectiveFrom": "2026-10-08",
+    "zh": "2026 年 10 月 8 日起新订或到期重购的 Family 和 Premium 均由最多 6 人共享 2 TB。同期新订的 Pro 共享 5 TB。",
+    "en": "Family and Premium subscriptions started or repurchased after expiry from October 8, 2026 share 2 TB among up to six people. New Pro plans share 5 TB."
+  },
+  {
+    "id": "microsoft-365-renewal",
+    "productSlug": "microsoft-365",
+    "planSlugs": ["family", "premium"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "existing",
+    "field": "renewal",
+    "sources": [
+      "https://support.microsoft.com/en-us/onedrive/changes-to-microsoft-365-storage",
+      "https://support.microsoft.com/en-us/onedrive/microsoft-storage-quotas"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "nextMilestone": "2027-05-02",
+    "zh": "此前订户通常在 2027 年 5 月 2 日或之后首次续费时，从每人 1 TB 改为共享 2 TB，提前换档可能更早。",
+    "en": "Earlier Family and Premium subscriptions generally switch from 1 TB per person to 2 TB shared at their first renewal on or after May 2, 2027. Changing plans may trigger an earlier switch."
+  },
+  {
+    "id": "boomplay-promo",
+    "productSlug": "boomplay",
+    "planSlugs": ["premium"],
+    "platform": "ios",
+    "markets": ["KE"],
+    "audience": "all",
+    "field": "promo",
+    "sources": [
+      "https://apps.apple.com/ke/app/boomplay-music-live-stream/id1437251983"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "肯尼亚商店标有五折的月订阅需单独核对优惠资格、持续时间与下一期实际费用。请与普通月费分开比较。",
+    "en": "The Kenyan store lists a half-price subscription alongside the regular monthly offer. Check eligibility, duration and renewal cost separately."
+  },
+  {
+    "id": "gemini-storage",
+    "productSlug": "gemini",
+    "planSlugs": ["plus"],
+    "platform": "ios",
+    "markets": ["CA"],
+    "audience": "all",
+    "field": "storage",
+    "sources": [
+      "https://apps.apple.com/ca/app/google-gemini/id6477489729",
+      "https://support.google.com/googleone/answer/9004013?hl=en"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "加拿大商店的 Plus 条目写有 200 GB，Google One 当前说明列有 400 GB 或 2 TB 版本。请在账户中核对实际容量后再比较。",
+    "en": "A Canadian Plus listing says 200 GB, while Google One describes 400 GB and 2 TB variants. Check the storage shown in your account before comparing offers."
+  },
+  {
+    "id": "grok-channel",
+    "productSlug": "grok",
+    "planSlugs": ["super", "super-heavy", "super-lite"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "channel",
+    "sources": [
+      "https://docs.grok.com/x-subscription/pricing",
+      "https://grok.com/pricing",
+      "https://apps.apple.com/us/app/grok/id6670324846"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "官网新订采用 The X Subscription 的 Plus、Premium、Super 和 Ultra。旧 SuperGrok 订户可保留原方案。App Store 的 Heavy 标价无法证明与官网 Ultra 权益相同。",
+    "en": "New website subscriptions use The X Subscription tiers Plus, Premium, Super and Ultra. Existing SuperGrok subscribers can keep their plans. An App Store Heavy listing does not establish equivalent Ultra benefits."
+  },
+  {
+    "id": "x-premium-channel",
+    "productSlug": "x-premium",
+    "planSlugs": ["basic", "premium", "premium-plus"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "channel",
+    "sources": [
+      "https://help.x.com/en/using-x/x-premium",
+      "https://grok.com/news/x-subscription",
+      "https://docs.grok.com/x-subscription/pricing"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "X Premium 已并入 The X Subscription，官网新套餐的权益绑定关联的 X 账号。旧订户可保留原方案，换档前请检查原订阅与关联账号，避免重复付费。",
+    "en": "X Premium is now part of The X Subscription. Benefits apply to the linked X account. Existing subscribers can keep their old plans. Check linked accounts and active subscriptions before switching to avoid paying twice."
+  },
+  {
+    "id": "suno-quota",
+    "productSlug": "suno",
+    "planSlugs": ["pro", "premier-plan"],
+    "platform": "web",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "quota",
+    "sources": [
+      "https://suno.com/pricing",
+      "https://help.suno.com/en/articles/14617153"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "Suno 官网 Pro、Premier、Platinum 每月分别含 2,500、10,000、15,000 歌曲积分和 20、60、120 次歌曲下载。Premier 和 Platinum 还可使用 Studio。",
+    "en": "On the Suno website, Pro, Premier and Platinum include 2,500, 10,000 and 15,000 song credits and 20, 60 and 120 song downloads per month respectively. Premier and Platinum also include Studio."
+  },
+  {
+    "id": "crunchyroll-offline",
+    "productSlug": "crunchyroll",
+    "planSlugs": ["fan"],
+    "platform": "all",
+    "markets": ["US"],
+    "audience": "all",
+    "field": "offline",
+    "sources": [
+      "https://www.crunchyroll.com/ko/news/announcements/2026/2/2/crunchyroll-updates-membership-pricing-to-give-fans-more-of-what-they-love"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "美国 Fan 会员可在一台设备上下载内容用于离线观看。其他市场的下载权益需查看当地方案。",
+    "en": "In the United States, Fan allows offline viewing on one device. Check the local offer for download rights elsewhere."
+  },
+  {
+    "id": "crunchyroll-eligibility",
+    "productSlug": "crunchyroll",
+    "planSlugs": ["ultimate-fan"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "new",
+    "field": "eligibility",
+    "sources": [
+      "https://help.crunchyroll.com/article/what-are-the-available-membership-options",
+      "https://apps.apple.com/cl/app/crunchyroll/id329913454"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "Ultimate Fan 官方支持名单仅列 13 个国家。智利等名单外市场也可能显示内购价格，新用户需先在当地订阅页确认资格。",
+    "en": "Crunchyroll lists only 13 countries for Ultimate Fan. Stores elsewhere, including Chile, may still display a price. New subscribers should check eligibility locally."
+  },
+  {
+    "id": "heygen-identity",
+    "productSlug": "heygen",
+    "planSlugs": ["pro-1000", "pro-1500"],
+    "platform": "ios",
+    "markets": ["US"],
+    "audience": "all",
+    "field": "identity",
+    "sources": [
+      "https://apps.apple.com/us/app/ai-avatar-generator-heygen/id6711356409",
+      "https://help.heygen.com/en/articles/15125761-heygen-credit-based-pricing-plans-subscriptions-explained"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "美国商店另列 Pro 2000 月付。核对 Pro 档位时请同时看积分和续订周期，Creator 的相似名称也可能对应不同内购。",
+    "en": "The US store also lists a separate Pro 2000 monthly purchase. Match both the credit allowance and billing period. Similar Creator names can identify different purchases as well."
+  },
+  {
+    "id": "udio-downloads",
+    "productSlug": "udio",
+    "planSlugs": ["pro", "pro-yearly", "standard", "standard-yearly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "downloads",
+    "sources": [
+      "https://help.udio.com/en/articles/12683565-changes-associated-with-the-universal-music-group-umg-partnership",
+      "https://help.udio.com/en/articles/10739134-credits-and-credit-limits"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "Udio 的合作变更公告已暂停音频、视频及分轨下载。Standard 和 Pro 每月点数上限分别为 2,400 和 6,000。需要交付文件时，请先在账户中确认导出功能。",
+    "en": "Udio’s partnership notice suspended audio, video and stem downloads. Monthly credit limits are 2,400 for Standard and 6,000 for Pro. Check export availability in your account before committing to file delivery."
+  },
+  {
+    "id": "runwayml-migration",
+    "productSlug": "runwayml",
+    "planSlugs": ["pro", "standard", "unlimited"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "existing",
+    "field": "migration",
+    "sources": [
+      "https://help.runwayml.com/hc/en-us/articles/52068047744019-Unlimited-plan-is-switching-to-Max",
+      "https://help.runwayml.com/hc/en-us/articles/15124877443219-How-do-credits-work"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "effectiveFrom": "2026-12-01",
+    "zh": "Runway 自 2026 年 12 月 1 日起分批将旧 Unlimited 订户转至 Max。Max 每月有 9,500 积分，不再提供 Explore 模式。",
+    "en": "Runway began moving legacy Unlimited subscribers to Max in stages on December 1, 2026. Max includes 9,500 monthly credits and no Explore Mode."
+  },
+  {
+    "id": "duolingo-rollout",
+    "productSlug": "duolingo",
+    "planSlugs": ["super"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "rollout",
+    "sources": [
+      "https://investors.duolingo.com/static-files/e1ee336e-b024-486f-875c-afd722653067#page=5",
+      "https://blog.duolingo.com/duolingo-101-how-to-learn-a-language-on-duolingo/"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "Duolingo 已公布计划，将不限次数的 Video Call 纳入 Super，停止新售 Max，并把个人 Max 转至 Super 家庭版。旧家庭版另行处理，实际开放进度请按语言、地区和账号核对。",
+    "en": "Duolingo announced plans to add unlimited Video Call to Super, end new Max sales and move individual Max subscribers to Super Family. Legacy family plans are handled separately. Check rollout for your course, region and account."
+  },
+  {
+    "id": "dramabox-cycle",
+    "productSlug": "dramabox",
+    "planSlugs": ["membership"],
+    "platform": "ios",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "cycle",
+    "sources": [
+      "https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219",
+      "https://apps.apple.com/ph/app/dramabox-stream-drama-shorts/id6445905219"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-01-26",
+    "zh": "美国商店有多个价格不同的 Membership 条目。名称没有注明计费周期，比较前请从 Apple 订阅确认页核对扣款间隔。",
+    "en": "The US store lists several differently priced Membership purchases. The name alone gives no billing interval. Check the renewal period in Apple’s purchase confirmation."
+  },
+  {
+    "id": "1password-individual",
+    "productSlug": "1password",
+    "planSlugs": ["individual-yearly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "individual",
+    "sources": [
+      "https://1password.com/pricing/personal"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-03-27",
+    "zh": "个人年付为一人提供跨设备登录资料管理、密码保存和自动填充，按整年续费。",
+    "en": "The individual annual option covers one person with password storage, autofill and access across devices. It renews for a full year."
+  },
+  {
+    "id": "1password-family",
+    "productSlug": "1password",
+    "planSlugs": ["family-monthly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "family",
+    "sources": [
+      "https://1password.com/pricing/personal"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-03-27",
+    "zh": "家庭月付提供成员各自的私人保险库和共同使用的共享保险库，由管理者分配访问权限，按整组逐月续费。",
+    "en": "Families renews monthly for the group. Each member has a private vault, and organizers manage access to shared vaults."
+  },
+  {
+    "id": "dropbox-professional",
+    "productSlug": "dropbox",
+    "planSlugs": ["professional-monthly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "professional",
+    "sources": [
+      "https://help.dropbox.com/plans/dropbox-professional"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-03-27",
+    "zh": "Professional 月付为单人提供 3 TB 空间和 180 天文件版本记录，适合长期管理客户项目。",
+    "en": "Monthly Professional gives one user 3 TB of storage and a 180-day file history for longer-running client projects."
+  },
+  {
+    "id": "dropbox-family",
+    "productSlug": "dropbox",
+    "planSlugs": ["family-monthly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "family",
+    "sources": [
+      "https://help.dropbox.com/plans/dropbox-family-plan"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-03-27",
+    "zh": "Family 月付由最多 6 名成员共享 2 TB 总空间。每人有自己的账号，家庭成员可以互相共享选定的文件。",
+    "en": "Monthly Family shares 2 TB of total storage among up to six members. Each person has a separate account and chooses which files to share."
+  },
+  {
+    "id": "vsco-pro",
+    "productSlug": "vsco",
+    "planSlugs": ["pro-monthly"],
+    "platform": "all",
+    "markets": ["*"],
+    "audience": "all",
+    "field": "pro",
+    "sources": [
+      "https://support.vsco.co/en/articles/12698420-vsco-pro-membership"
+    ],
+    "reviewedAt": "2026-12-27",
+    "reviewDueAt": "2027-03-27",
+    "zh": "Pro 月付提供 Pro 专属预设、桌面编辑和 VSCO Galleries 客户画廊，适合按项目安排订阅周期的创作者。",
+    "en": "Monthly Pro includes Pro presets, desktop editing and VSCO Galleries for client work, with a monthly renewal schedule."
+  }
+]

@@ -1,3 +1,4 @@
+import { entitlement, entitlementText } from "./entitlement-facts.ts";
 import type { SiteLocale } from "./site-locale.ts";
 
 export function hasChatGPTPro100Decision(locale: SiteLocale, productSlug: string, planSlug: string) {
@@ -31,13 +32,17 @@ export const chatgptPro100Evidence = {
     },
   },
   purchaseTitle: "Check the tier, billing channel and regional price",
-  paragraphs: [
-    "This page keeps its historical URL while displaying the published plan identity. Older 5x and 20x labels are not guarantees of today's usage multipliers. OpenAI's Pro lineup also includes a higher tier outside this focused comparison. Check the current official plan and your usage dashboard for included allowances, feature access and reset times.",
-    "Choose the subscription offered to your account on the platform where you intend to pay. If you already subscribe, check your existing billing channel and renewal before making another purchase. A public App Store country listing does not prove that your account, payment method or region can buy it; a USD conversion does not change those conditions.",
-    "For Canada, use the Canada row and its local currency in the regional table above. The currency selector changes the comparison currency, not the storefront or billing channel. A Canadian price converted to USD is different from the US App Store's USD list price in this comparison. Use each row's collection and exchange-rate dates and confirm any tax at checkout.",
-    "ChatGPT Work and Codex usage share an allowance; model and task choices affect how much you use, and weekly limits may apply. Extra credits can be an alternative to upgrading for occasional peaks. API usage is billed separately from the subscription. Check the official guidance rather than inferring fixed message counts from a plan name.",
-  ],
+  get paragraphs() {
+    return [
+      "This page keeps its historical URL while displaying the published plan identity. Older 5x and 20x labels are not guarantees of today's usage multipliers. OpenAI's Pro lineup also includes a higher tier outside this focused comparison. Check the current official plan and your usage dashboard for included allowances, feature access and reset times.",
+      "Choose the subscription offered to your account on the platform where you intend to pay. If you already subscribe, check your existing billing channel and renewal before making another purchase. A public App Store country listing does not prove that your account, payment method or region can buy it; a USD conversion does not change those conditions.",
+      "For Canada, use the Canada row and its local currency in the regional table above. The currency selector changes the comparison currency, not the storefront or billing channel. A Canadian price converted to USD is different from the US App Store's USD list price in this comparison. Use each row's collection and exchange-rate dates and confirm any tax at checkout.",
+      entitlementText("chatgpt-ultrafast", "en"),
+      entitlementText("chatgpt-api", "en"),
+    ];
+  },
   sources: [
+    { label: "API credit eligibility", href: entitlement("chatgpt-api").sources[0] },
     { label: "Current OpenAI plans, usage limits and billing scope", href: "https://learn.chatgpt.com/docs/pricing" },
   ],
 } as const;
