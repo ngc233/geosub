@@ -136,3 +136,50 @@ test("the platform is part of the pricing snapshot even when amounts and sources
   assert.equal(web.rows[0].billingPlatform, "web");
   assert.notEqual(web.snapshotId, buildPricingReportDataset({ product, exchangeRates: {} }).snapshotId);
 });
+
+test("report dates, stale rows and attribution count actual conversions without changing snapshot fields", () => {
+  const generatedAt = new Date("2026-08-23T10:00:00Z");
+  const plan = product.plans[0];
+  const row = (code: string, currencyCode: string, lastCheckedAt?: string) =>
+    ({ ...plan.regions[1], code, currencyCode, lastCheckedAt });
+  const regions = [row("US","USD","2026-08-23"), row("JP","JPY","2026-08-08"),
+    row("GB","GBP","2026-08-09"), row("DE","EUR","2026-08-22"), row("CA","CAD")];
+  const exchangeRates = { JPY: jpy, GBP: {...jpy,quoteCurrency:"GBP"},
+    EUR: {...jpy,quoteCurrency:"EUR",source:"Second",rateDate:"2026-08-22"} };
+  const report = buildPricingReportDataset({ product:{...product,plans:[{...plan,regions}]}, exchangeRates, generatedAt });
+  const f = report.freshness;
+  assert.equal(f.earliest, "2026-08-08");
+  assert.equal(f.latest, "2026-08-23");
+  assert.equal(f.missing, 1);
+  assert.equal(f.stale, 1);
+  assert.equal(f.usd, 1);
+  assert.equal(f.noRate, 1);
+  assert.deepEqual(f.rates, [{name:"Second",date:"2026-08-22",count:1},{name:"Test FX",date:"2026-08-23",count:2}]);
+  const later = buildPricingReportDataset({ product:{...product,plans:[{...plan,regions}]}, exchangeRates, generatedAt:new Date("2026-08-24T00:00:00Z") });
+  assert.equal(later.freshness.stale, 2);
+  assert.equal(later.snapshotId, report.snapshotId);
+  assert.equal(later.datasetVersion, report.datasetVersion);
+});
+
+test("USD-only rows without dates require neither exchange rates nor a fabricated verification date", () => {
+  const plan = product.plans[0];
+  const data = buildPricingReportDataset({product:{...product,plans:[{...plan,regions:[
+    {...plan.regions[0],lastCheckedAt:undefined}]}]},exchangeRates:{JPY:jpy}});
+  assert.equal(data.freshness.earliest,null);
+  assert.equal(data.freshness.latest,null);
+  assert.equal(data.freshness.missing,1);
+  assert.equal(data.freshness.stale,0);
+  assert.equal(data.freshness.usd,1);
+  assert.equal(data.freshness.noRate,0);
+  assert.deepEqual(data.freshness.rates,[]);
+});
+
+test("a provider with more than one rate date is counted separately for each day", () => {
+  const plan = product.plans[0];
+  const rows = [plan.regions[1], {...plan.regions[1], code:"KR", currencyCode:"KRW"}];
+  const data = buildPricingReportDataset({
+    product:{...product,plans:[{...plan,regions:rows}]}, generatedAt:new Date("2026-08-23T10:00:00Z"),
+    exchangeRates:{JPY:jpy, KRW:{...jpy,quoteCurrency:"KRW",rateDate:"2026-08-22"}},
+  });
+  assert.deepEqual(data.freshness.rates.map(({date,count}) => [date,count]), [["2026-08-22",1],["2026-08-23",1]]);
+});

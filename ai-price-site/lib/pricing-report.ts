@@ -42,6 +42,7 @@ export type PricingReportDataset = {
   canonicalReportUrl: string;
   generatedAt: string;
   lastUpdated: string | null;
+  freshness: ReturnType<typeof reportFreshness>;
   exchangeRateUpdatedAt: string | null;
   snapshotId: string;
   datasetVersion: string;
@@ -63,6 +64,40 @@ function latestDate(values: Array<string | null | undefined>) {
     .filter((value): value is string => Boolean(value))
     .sort()
     .at(-1) || null;
+}
+
+// Same published-price policy as scripts/check-price-quality.cjs. Report inputs
+// have calendar dates only, so compare UTC days, never an assumed check time.
+function reportFreshness(rows: PricingReportRow[], exchangeRates: Record<string, ExchangeRateSnapshot>, now: Date) {
+  const maxDays = Number(process.env.GEOSUB_MAX_PUBLISHED_PRICE_AGE_DAYS || 14);
+  const today = Date.parse(now.toISOString().slice(0, 10));
+  const dates: string[] = [];
+  const groups = new Map<string, { name: string; date: string; count: number }>();
+  let stale = 0, usd = 0, noRate = 0;
+  for (const row of rows) {
+    if (row.lastVerified && Number.isFinite(Date.parse(row.lastVerified))) {
+      dates.push(row.lastVerified);
+      if (today - Date.parse(row.lastVerified) > maxDays * 86400000) stale++;
+    }
+    if (row.localCurrency === "USD") {
+      usd++;
+      continue;
+    }
+    const rate = row.localCurrency ? exchangeRates[row.localCurrency] : undefined;
+    const date = row.exchangeRateDate;
+    if (!date || !rate?.source || row.usdEquivalent === null) {
+      noRate++;
+      continue;
+    }
+    const key = JSON.stringify([rate.source, date]);
+    const group = groups.get(key) ?? { name: rate.source, date, count: 0 };
+    group.count++;
+    groups.set(key, group);
+  }
+  dates.sort();
+  const rates = [...groups.values()].sort((a,b) => a.name.localeCompare(b.name) || a.date.localeCompare(b.date));
+  return { earliest: dates.at(0) ?? null, latest: dates.at(-1) ?? null,
+    missing: rows.length - dates.length, stale, maxDays, rates, usd, noRate };
 }
 
 function sourceStatus(region: RegionPrice): PricingReportSourceStatus {
@@ -216,6 +251,7 @@ export function buildPricingReportDataset({
     canonicalReportUrl,
     generatedAt: generatedIso,
     lastUpdated,
+    freshness: reportFreshness(rows, exchangeRates, generatedAt),
     exchangeRateUpdatedAt,
     snapshotId,
     datasetVersion,
