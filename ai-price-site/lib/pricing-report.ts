@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ExchangeRateSnapshot } from "./exchange-rates";
 import { convertLocalToUsd } from "./price-fx.ts";
-import { getDefaultPlanRegions, type RegionPrice, type SubscriptionProduct } from "./public-pricing-model.ts";
+import { getProductPlan, getDefaultPlanRegions, type RegionPrice, type SubscriptionProduct } from "./public-pricing-model.ts";
 import type { SiteLocale } from "./site-locale";
 
 export type PricingReportSourceStatus =
@@ -36,6 +36,8 @@ export type PricingReportDataset = {
   locale: SiteLocale;
   productSlug: string;
   productName: string;
+  brand?: string;
+  defaultPlan?: string;
   productCategory: string;
   reportTitle: string;
   canonicalPageUrl: string;
@@ -73,6 +75,7 @@ function reportFreshness(rows: PricingReportRow[], exchangeRates: Record<string,
   const today = Date.parse(now.toISOString().slice(0, 10));
   const dates: string[] = [];
   const groups = new Map<string, { name: string; date: string; count: number }>();
+  const unrecorded = new Map<string, number>();
   let stale = 0, usd = 0, noRate = 0;
   for (const row of rows) {
     if (row.lastVerified && Number.isFinite(Date.parse(row.lastVerified))) {
@@ -85,8 +88,12 @@ function reportFreshness(rows: PricingReportRow[], exchangeRates: Record<string,
     }
     const rate = row.localCurrency ? exchangeRates[row.localCurrency] : undefined;
     const date = row.exchangeRateDate;
-    if (!date || !rate?.source || row.usdEquivalent === null) {
+    if (!date || row.usdEquivalent === null) {
       noRate++;
+      continue;
+    }
+    if (!rate?.source?.trim()) {
+      unrecorded.set(date, (unrecorded.get(date) ?? 0) + 1);
       continue;
     }
     const key = JSON.stringify([rate.source, date]);
@@ -97,7 +104,8 @@ function reportFreshness(rows: PricingReportRow[], exchangeRates: Record<string,
   dates.sort();
   const rates = [...groups.values()].sort((a,b) => a.name.localeCompare(b.name) || a.date.localeCompare(b.date));
   return { earliest: dates.at(0) ?? null, latest: dates.at(-1) ?? null,
-    missing: rows.length - dates.length, stale, maxDays, rates, usd, noRate };
+    missing: rows.length - dates.length, stale, maxDays, rates, usd, noRate,
+    unrecorded: [...unrecorded].sort(([a],[b])=>a.localeCompare(b)).map(([date,count])=>({date,count})) };
 }
 
 function sourceStatus(region: RegionPrice): PricingReportSourceStatus {
@@ -245,6 +253,8 @@ export function buildPricingReportDataset({
     locale,
     productSlug: product.slug,
     productName: product.name,
+    brand: product.brand,
+    defaultPlan: getProductPlan(product)?.slug,
     productCategory: product.category,
     reportTitle: localizedReportTitle[locale](product.name),
     canonicalPageUrl,
