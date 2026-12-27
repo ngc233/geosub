@@ -84,7 +84,7 @@ test("storefront scope holds cannot be cleared by a new observation with the sam
     ["you-com", "pro", "GB", "renewal"], ["you-com", "pro-yearly", "US", "renewal"],
     ["dramabox", "membership", "US", "cycle"], ["reelshort", "subscription", "ES", "cycle"],
     ["boomplay", "premium", "KE", "promo"], ["gemini", "plus", "CA", "capacity"],
-    ["goodnotes", "ai-pass", "SE", "addon"],
+    ["goodnotes", "ai-pass", "SE", "addon"], ["crunchyroll", "ultimate-fan", "CL", "eligibility"],
   ]) {
     const current = projectCurrentPricing(fixture(product, plan(slug, [region(country, 1)])), now);
     assert.equal(current.plans[0].slug, slug);
@@ -93,6 +93,10 @@ test("storefront scope holds cannot be cleared by a new observation with the sam
     assert.equal(comparisonHold(product, slug, "web", country, "monthly"), undefined);
     assert.deepEqual(getProductOverviewDecisionPlans(current), []);
   }
+  for (const code of "AU BD BT CA IN IE MV NP NZ PK LK GB US".split(" ")) {
+    assert.equal(comparisonHold("crunchyroll", "ultimate-fan", "ios", code, "monthly"), undefined);
+  }
+  assert.equal(comparisonHold("crunchyroll", "fan", "ios", "CL", "monthly"), undefined);
   for (const code of ["IL", "MY", "EC", "PE", "RO"]) {
     assert.equal(comparisonHold("spotify", "family", "web", code, "monthly"), "capacity");
     assert.equal(comparisonHold("spotify", "individual", "web", code, "monthly"), undefined);

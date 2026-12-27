@@ -3,7 +3,7 @@ import { paidApp, purchaseStorefronts } from "./software-purchase-scope.ts";
 // A storefront listing can be genuine without being a current, comparable new purchase.
 // These scope holds need a new identity/eligibility review; another same-price sample
 // cannot clear them. See docs/current-price-scope-2026-12-27.md for sources and expiry.
-export type ReferenceReason = "renewal" | "unavailable" | "addon" | "cycle" | "promo" | "capacity" | "expired";
+export type ReferenceReason = "renewal" | "unavailable" | "addon" | "cycle" | "promo" | "capacity" | "expired" | "eligibility";
 export const PRICE_MAX_AGE_MS = 14 * 86_400_000;
 const paidAppMaxAge = 8 * 86_400_000;
 const fourMemberFamily = new Set(["MY", "IL", "RO", "EC", "PE"]);
@@ -14,6 +14,8 @@ const unavailableKimiMarkets = new Set(
 // registry. Do not import the full editorial graph into country and price clients.
 export const renewalOnlyPlans = ["manus/basic", "manus/plus", "netflix/basic", "runwayml/unlimited", "suno/basic"] as const;
 const renewalKeys = new Set<string>(renewalOnlyPlans);
+// Ultimate Fan storefront visibility alone does not establish a new account can subscribe.
+const ultimateFanMarkets = new Set("AU BD BT CA IN IE MV NP NZ PK LK GB US".split(" "));
 const oldKimiPlans = new Set(["moderato", "allegretto", "allegro", "vivace"]);
 
 export function comparisonHold(
@@ -22,6 +24,7 @@ export function comparisonHold(
   if (renewalKeys.has(`${product}/${plan}`)) return "renewal";
   if (platform === "web" && product === "spotify" && plan === "family" && fourMemberFamily.has(country)) return "capacity";
   if (platform !== "ios") return;
+  if (product === "crunchyroll" && plan === "ultimate-fan" && !ultimateFanMarkets.has(country)) return "eligibility";
   if (product === "kimi" && oldKimiPlans.has(plan) && unavailableKimiMarkets.has(country)) return "unavailable";
   if (product === "you-com" && (plan === "pro" || plan === "pro-yearly")) return "renewal";
   if (product === "goodnotes" && plan === "ai-pass") return "addon";

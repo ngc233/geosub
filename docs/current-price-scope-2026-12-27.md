@@ -28,6 +28,7 @@
 |ReelShort Subscription 和 DramaBox Membership 的 iOS 月付记录|[ReelShort 西班牙](https://apps.apple.com/es/app/reelshort-miniseries-ya/id1636235979)存在周付冲突，[DramaBox 美国](https://apps.apple.com/us/app/dramabox-stream-drama-shorts/id6445905219)有泛称多价。逐地区确认实际周期，禁止直接改算周价|
 |Boomplay Premium 肯尼亚 iOS|[商店](https://apps.apple.com/ke/app/boomplay-music-live-stream/id1437251983)有优惠及正价。优惠条件和续费价待核|
 |Gemini Plus 加拿大 iOS|[商店](https://apps.apple.com/ca/app/google-gemini/id6477489729)内购标题的容量与对照地区不同，需核实际权益|
+|Crunchyroll Ultimate Fan iOS|[官方支持名单](https://help.crunchyroll.com/article/what-are-the-available-membership-options)只列 13 国。其余市场的内购标价供查阅，智利等地区先确认当地新购条件，其他档不受影响|
 |Spotify Family 官网 IL、MY、RO、EC、PE|依据当日逐市场复核，四人基础价退出六人组。参见[当地套餐说明](https://www.spotify.com/my-en/family/)及[帮助页](https://support.spotify.com/my-en/article/family-plan/)。HU、PT、SK、CR、DO 的六人条目继续按原口径核查|
 |Manus Basic、Plus，Netflix Basic，Runway Unlimited，Suno Basic|以现有 editorial 的 legacy 记录为准，双语目录一致性由测试约束。当前价格为空也不能让历史档补位|
 
