@@ -1,3 +1,4 @@
+import { ReferencePrices } from "./ReferencePrices";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getDefaultPlanRegions, type SubscriptionProduct, type ProductPlan } from "../lib/public-pricing-model";
@@ -112,7 +113,7 @@ export default function PlanCanvasPage({
     const defaultRegions = getDefaultPlanRegions(option);
     const converted = comparablePlan({ ...option, regions: defaultRegions }, rates, fxNow);
     const price = planKeycapPrice(converted.regions.length === defaultRegions.length ? converted.regions : []);
-    if (!defaultRegions.length) {
+    if (!defaultRegions.length && !option.referencePrices?.length) {
       return {
         slug: option.slug,
         label,
@@ -223,7 +224,7 @@ export default function PlanCanvasPage({
                 ) : null
               }
             />
-          ) : (
+          ) : plan.referencePrices?.length ? null : (
             <section
               className="gs-plan-panel gs-plan-refresh-notice"
               aria-labelledby="plan-refresh-notice-title"
@@ -290,6 +291,8 @@ export default function PlanCanvasPage({
               </div>
             </section>
           )}
+
+          <ReferencePrices locale={locale} plan={plan} />
 
           {editorial && (
             <section className="gs-plan-panel gs-canvas-editorial" aria-labelledby="plan-editorial-title">

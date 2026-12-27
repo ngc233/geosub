@@ -1,3 +1,5 @@
+import { conversionDeadline } from "../../../lib/price-fx";
+import { getCurrentPlanName } from "../../../lib/current-plan-names";
 import { getChinesePlanDisplayName } from "../../../lib/pricing-labels";
 import { type CanvasLocale } from "../../../lib/canvas-ui-copy";
 import { isUnifiedPublicLocale } from "../../../lib/public-style-rollout";
@@ -259,6 +261,7 @@ function formatCountryFromPlanSubtitle(locale: CanvasLocale, planText: string) {
 
 async function buildChromeSearchIndexUncached(
   locale: CanvasLocale,
+  bound?: (validThrough: number) => void,
 ): Promise<ChromeSearchIndexPayload> {
   const normalizedLocale = normalizeSiteLocale(locale);
   const lowestTag = searchLowestTagByLocale[locale];
@@ -293,9 +296,19 @@ async function buildChromeSearchIndexUncached(
       pricingProducts.push(result.value);
     }
   }
+  // The search index may survive multiple SWR cycles. A stale entry must not
+  // outlive the earliest formal verification represented by its prices.
+  for (const { detail } of pricingProducts) {
+    for (const plan of detail?.plans ?? []) {
+      for (const region of plan.regions) {
+        if (region.validThroughMs !== undefined) bound?.(region.validThroughMs);
+      }
+    }
+  }
   const currencies = getPlanExchangeCurrencies(pricingProducts.flatMap(({ detail }) => detail?.plans ?? []));
   const rates = await getLatestUsdExchangeRates(currencies);
   const fxNow = new Date();
+  bound?.(conversionDeadline(rates, fxNow));
   const planLabel = (productName: string, plan: string) =>
     locale === "zh" ? getChinesePlanDisplayName(productName, plan) : plan;
 
@@ -329,7 +342,7 @@ async function buildChromeSearchIndexUncached(
     for (const plan of searchablePlans) {
       const planMin = minimumSearchPrice(detail, plan.slug, pricingLocale, rates, fxNow);
       if (!planMin) continue;
-      const resultTitle = getPlanResultTitle(product.name, plan.name);
+      const resultTitle = getPlanResultTitle(product.name, planMin.plan);
       const title = planLabel(detail.name, planMin.plan);
       const planNames = [title, plan.name];
       if (locale === "zh" && /\bpersonal\b/i.test(plan.name)) planNames.push("个人版");
@@ -488,7 +501,7 @@ async function buildChromeSearchIndexUncached(
 
 const FRESH_MS = 300_000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-type Snapshot = { payload: ChromeSearchIndexPayload; freshUntil: number; generation: string };
+type Snapshot = { payload: ChromeSearchIndexPayload; freshUntil: number; generation: string; validThrough?: number };
 type IndexSlot = Omit<Snapshot, "payload"> & { payload?: ChromeSearchIndexPayload; refreshing?: Promise<ChromeSearchIndexPayload> };
 const indexSlots = new Map<CanvasLocale, IndexSlot>();
 const builds = new Map<string, Promise<Snapshot>>();
@@ -507,11 +520,11 @@ function rebuild(locale: CanvasLocale, generation: string): Promise<Snapshot> {
   const key = locale + ":" + generation;
   const existing = builds.get(key);
   if (existing) return existing;
-  const build = buildQueue.then(async () => ({
-    generation,
-    payload: await buildChromeSearchIndexUncached(locale),
-    freshUntil: Date.now() + FRESH_MS,
-  })).finally(() => builds.delete(key));
+  const build = buildQueue.then(async () => {
+    let validThrough = Number.MAX_SAFE_INTEGER;
+    const payload = await buildChromeSearchIndexUncached(locale, until => { validThrough = Math.min(validThrough, until); });
+    return { generation, payload, validThrough, freshUntil: Date.now() + FRESH_MS };
+  }).finally(() => builds.delete(key));
   builds.set(key, build);
   buildQueue = build.then(() => {}, () => {});
   return build;
@@ -521,7 +534,7 @@ function getCachedChromeSearchIndex(locale: CanvasLocale, generation: string) {
   // Keep one disk entry per locale. The reader checks its generation before reuse.
   return unstable_cache(
     () => rebuild(locale, generation),
-    ["public-chrome-search-index-v3", "snapshot-v3", locale],
+    ["public-chrome-search-index-v3", "snapshot-eligible-v1", locale],
     { revalidate: 300, tags: searchIndexTags },
   )();
 }
@@ -536,25 +549,26 @@ async function loadChromeSearchIndex(locale: CanvasLocale): Promise<ChromeSearch
   const previous = indexSlots.get(locale);
   const slot: IndexSlot = previous?.generation === generation ? previous : { generation, freshUntil: 0 };
   const now = Date.now();
-  if (slot.payload && now < slot.freshUntil) return slot.payload;
+  if (slot.payload && now <= (slot.validThrough ?? 0) && now < slot.freshUntil) return slot.payload;
   indexSlots.set(locale, slot);
   if (!slot.refreshing) {
     slot.refreshing = getCachedChromeSearchIndex(locale, generation)
       // Next can return a stale disk entry while starting rebuild() in the background.
-      .then(snapshot => snapshot.generation === generation && snapshot.freshUntil > Date.now()
+      .then(snapshot => snapshot.generation === generation && snapshot.freshUntil > Date.now() && (snapshot.validThrough ?? 0) >= Date.now()
         ? snapshot : rebuild(locale, generation))
       .then(snapshot => {
+        if ((snapshot.validThrough ?? 0) < Date.now()) throw new Error("Search data expired during rebuild");
         Object.assign(slot, snapshot);
         return snapshot.payload;
       }).finally(() => { delete slot.refreshing; });
     void slot.refreshing.catch(() => console.warn("[public-search] index refresh failed"));
   }
-  if (slot.payload && now < slot.freshUntil - FRESH_MS + MAX_AGE_MS) return slot.payload;
+  if (slot.payload && now <= (slot.validThrough ?? 0) && now < slot.freshUntil - FRESH_MS + MAX_AGE_MS) return slot.payload;
   return slot.refreshing;
 }
 
-function json(data: unknown, status = 200) {
-  const cache = status === 200 && !isHomepageFixtureEnabled()
+function json(data: unknown, status = 200, validThrough = Number.MAX_SAFE_INTEGER) {
+  const cache = status === 200 && !isHomepageFixtureEnabled() && validThrough - Date.now() > 360_000
     ? "public, max-age=0, s-maxage=60, stale-while-revalidate=300" : "private, no-store";
   return NextResponse.json(data, {
     status,
@@ -596,7 +610,7 @@ export async function GET(request: NextRequest) {
   if (chrome && isUnifiedPublicLocale(locale) && request.nextUrl.searchParams.get("index") === "1") {
     try {
       const index = await loadChromeSearchIndex(locale);
-      return json(index);
+      return json(index, 200, indexSlots.get(locale)?.validThrough);
     } catch (error) {
       console.warn(
         `[public-search] chrome index unavailable: ${error instanceof Error ? error.message : "unknown_error"}`,
@@ -618,7 +632,7 @@ export async function GET(request: NextRequest) {
         query,
         results: matchChromeSearchCatalog(index.entries, query),
         ...(request.nextUrl.searchParams.get("includeIndex") === "1" && { entries: index.entries }),
-      });
+      }, 200, indexSlots.get(locale)?.validThrough);
     } catch (error) {
       console.warn(
         `[public-search] chrome query unavailable: ${error instanceof Error ? error.message : "unknown_error"}`,
@@ -681,9 +695,11 @@ export async function GET(request: NextRequest) {
         getPlanEditorialIndexingStatus(product.slug, plan.slug) === "current",
       );
       for (const plan of searchablePlans) {
+        const displayName = getCurrentPlanName(product.slug, plan.slug, plan.name);
         const planScore = scoreSearchText(
           query,
           [
+            displayName,
             plan.name,
             plan.slug,
             `${product.name} ${plan.name}`,
@@ -695,7 +711,7 @@ export async function GET(request: NextRequest) {
 
         if (planScore <= 0) continue;
 
-        const resultTitle = getPlanResultTitle(product.name, plan.name);
+        const resultTitle = getPlanResultTitle(product.name, displayName);
 
         results.push({
           id: `plan:${plan.id}`,

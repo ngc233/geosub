@@ -32,7 +32,7 @@ function getCachedPricingListProducts(
       categories: [dbCategoryByPublicCategory[category]],
       compactForListing: true,
     }),
-    ["public-pricing-list-v2", locale, category],
+    ["public-pricing-list-v3", locale, category],
     {
       revalidate: PUBLIC_PRICING_REVALIDATE_SECONDS,
       tags: [PUBLIC_PRICING_CACHE_TAG, PUBLIC_PRICING_LIST_CACHE_TAG],
@@ -47,12 +47,27 @@ function getCachedUnifiedPricingListProducts(locale: SiteLocale) {
       categories: [ProductCategory.AI, ProductCategory.STREAMING, ProductCategory.SOFTWARE],
       compactForListing: true,
     }),
-    ["public-pricing-list-unified-v4", locale],
+    ["public-pricing-list-unified-v5", locale],
     {
       revalidate: PUBLIC_PRICING_REVALIDATE_SECONDS,
       tags: [PUBLIC_PRICING_CACHE_TAG, PUBLIC_PRICING_LIST_CACHE_TAG],
     },
   )();
+}
+
+async function loadCurrentList(locale: SiteLocale, category: PublicProductCategory, unifiedCanvas: boolean) {
+  const cached = unifiedCanvas
+    ? await getCachedUnifiedPricingListProducts(locale)
+    : await getCachedPricingListProducts(locale, category);
+  const now = Date.now();
+  return cached.some(product => (product.validThroughMs ?? 0) < now)
+    ? await getDbAiPricingProducts({
+        locale, compactForListing: true,
+        categories: unifiedCanvas
+          ? [ProductCategory.AI, ProductCategory.STREAMING, ProductCategory.SOFTWARE]
+          : [dbCategoryByPublicCategory[category]],
+      })
+    : cached;
 }
 
 export default async function PricingListPage({
@@ -64,9 +79,7 @@ export default async function PricingListPage({
 }) {
   const canvas = locale === "zh" || locale === "en";
   const unifiedCanvas = canvas;
-  const products = unifiedCanvas
-    ? await getCachedUnifiedPricingListProducts(locale)
-    : await getCachedPricingListProducts(locale, category);
+  const products = await loadCurrentList(locale, category, unifiedCanvas);
   const copy = getPricingListCopy(locale).pages[category];
   const ui = (name: string, legacy: string) => canvas ? name : legacy;
 

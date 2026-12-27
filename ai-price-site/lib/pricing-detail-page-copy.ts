@@ -511,6 +511,7 @@ export function getPricingDetailPageCopy({
   planName,
   stats,
   billing = "unknown",
+  referenceOnly = false,
   billingChannel = 'App Store',
   oneTimeOnly = false,
 }: {
@@ -520,6 +521,7 @@ export function getPricingDetailPageCopy({
   planName: string;
   stats: PlanStats | null;
   billing?: ProductPlan["billing"];
+  referenceOnly?: boolean;
   billingChannel?: string;
   oneTimeOnly?: boolean;
 }) {
@@ -559,6 +561,6 @@ export function getPricingDetailPageCopy({
     },
     pageTitle: getPageTitle(locale, productName, planName),
     description: getBillingSourceText(getDescription(locale, productName), billingChannel),
-    faqs: getBillingSourceFaqs(getFaqs(locale, productName, planName, stats, billing), billingChannel),
+    faqs: referenceOnly ? [] : getBillingSourceFaqs(getFaqs(locale, productName, planName, stats, billing), billingChannel),
   };
 }

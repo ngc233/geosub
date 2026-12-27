@@ -1,3 +1,5 @@
+import { comparisonHold, PRICE_MAX_AGE_MS, publicPriceMaxAge } from "./current-price-eligibility.ts";
+import { getCurrentPlanName } from "./current-plan-names.ts";
 import { getAppStoreSourceUrl, isObservationId } from "./price-records.ts";
 import type { CanvasLocale } from "./canvas-ui-copy.ts";
 import { convertLocalToUsd, type HubRate } from "./price-fx.ts";
@@ -10,7 +12,7 @@ export const priorityCountries = [
   { slug: "japan", code: "JP", zh: "日本", en: "Japan" },
 ] as const;
 export type HubLocale = CanvasLocale;
-export const PRICE_MAX_AGE_MS = 14 * 86_400_000;
+export { PRICE_MAX_AGE_MS };
 export function getPriorityCountry(slug: string) { return priorityCountries.find(country => country.slug === slug); }
 export type CountryHubPrice = {
   productSlug: string; productName: string; category: "ai" | "streaming";
@@ -19,11 +21,13 @@ export type CountryHubPrice = {
   checkedAt: string | null; sourceUrl: string | null; observationId: string | null;
 };
 export function getVerifiedPriceRows(prices: CountryHubPrice[], rates: Record<string, HubRate>, now = new Date()) {
+  const maxAge = publicPriceMaxAge("");
   const valid = prices.filter(price => price.platform === "ios" && price.billingCycle === "monthly"
+    && !comparisonHold(price.productSlug, price.planSlug, price.platform, price.countryCode, price.billingCycle)
     && price.priceType === "list_price" && price.quality === "verified" && price.confidence >= 80
     && Number.isFinite(price.amount) && price.amount > 0 && /^[A-Z]{3}$/.test(price.currency)
     && Boolean(price.checkedAt) && now.getTime() - Date.parse(price.checkedAt!) >= 0
-    && now.getTime() - Date.parse(price.checkedAt!) <= PRICE_MAX_AGE_MS
+    && now.getTime() - Date.parse(price.checkedAt!) <= maxAge
     && Boolean(getAppStoreSourceUrl(price.sourceUrl, price.countryCode)));
   const convert = (price: CountryHubPrice) => convertLocalToUsd(price.amount, price.currency, rates, now);
   // JSON tuple keys avoid delimiter collisions. Keep the first valid US row,
@@ -41,7 +45,7 @@ export function getVerifiedPriceRows(prices: CountryHubPrice[], rates: Record<st
     const converted = convert(price);
     const us = usByPlan.get(identity(price));
     const reference = us ? convert(us) : null;
-    return { ...price, sourceUrl: getAppStoreSourceUrl(price.sourceUrl, price.countryCode)!,
+    return { ...price, planName: getCurrentPlanName(price.productSlug, price.planSlug, price.planName), sourceUrl: getAppStoreSourceUrl(price.sourceUrl, price.countryCode)!,
       observationId: price.observationId && isObservationId(price.observationId) ? price.observationId : null,
       usd: converted?.usd ?? null, fxDate: converted?.fxDate ?? null,
       usPrice: reference?.usd ?? null,

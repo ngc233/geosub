@@ -7,6 +7,8 @@ import { getPlanSpread, type DbPricingProduct } from "./db-pricing-types.ts";
 import { getPricingPagePlan } from "./pricing-page-facts.ts";
 import { buildPricingReportDataset } from "./pricing-report.ts";
 import { comparablePlan, planDistribution, planSaving } from "./plan-canvas.ts";
+import * as eligibility from "./current-price-eligibility.ts";
+import * as currentNames from "./current-plan-names.ts";
 import * as pricing from "./public-pricing-model.ts";
 import type { RegionPrice, SubscriptionProduct } from "./public-pricing-model.ts";
 
@@ -16,7 +18,7 @@ async function listing(regions: RegionPrice[]) {
   const regionPrices = regions.map(r => ({
     country: { code: r.code }, priceUsd: r.priceUsd, localPrice: r.priceUsd, currency: "USD",
     billingPlatform: r.billingPlatform?.toUpperCase(), priceType: "LIST_PRICE",
-    dataQuality: r.dataQuality?.toUpperCase(), updatedAt: new Date("2026-12-16"),
+    dataQuality: r.dataQuality?.toUpperCase(), confidenceScore: 95, lastCheckedAt: new Date(), updatedAt: new Date("2026-12-16"),
   }));
   const plan = { slug: "plus", name: "Plus", billingCycle: "MONTHLY", regionPrices };
   const product = { slug: "chatgpt", name: "ChatGPT", category: "AI", plans: [plan] };
@@ -28,6 +30,8 @@ async function listing(regions: RegionPrice[]) {
     "./traditional-chinese": {},
     "./product-editorial-content": { getPlanEditorialIndexingStatus: () => "current" },
     "./public-pricing-model.ts": pricing,
+    "./current-price-eligibility.ts": eligibility,
+    "./current-plan-names.ts": currentNames,
   };
   const source = readFileSync(new URL("./db-ai-pricing.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: {

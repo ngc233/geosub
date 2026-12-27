@@ -1,5 +1,4 @@
-// Historical renewal evidence remains usable when no current offer is available.
+// Keep historical URLs available without promoting renewal-only offers to current comparisons.
 export function selectCurrentOrLegacyPlans<T>(plans: T[], isCurrent: (plan: T) => boolean): T[] {
-  const current = plans.filter(isCurrent);
-  return current.length > 0 ? current : plans;
+  return plans.filter(isCurrent);
 }

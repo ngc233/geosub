@@ -168,7 +168,7 @@ export function buildProductOverviewStructuredData({
       description,
       url: pageUrl,
       inLanguage: language,
-      dateModified: product.updatedAt,
+      ...(product.updatedAt ? { dateModified: product.updatedAt } : {}),
       ...(oneTimeOnly && product.slug === "shadowrocket" && plans.length === 1
         ? { spatialCoverage: plans[0].regions.map(({ country, code }) => ({
             "@type": "Place", name: country, identifier: code,

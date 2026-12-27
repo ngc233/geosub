@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { getPricingPlanPath } from "../lib/pricing-routes";
+import { referencePriceCopy } from "../lib/reference-price-copy";
+import type { SiteLocale } from "../lib/site-locale";
+import type { ProductPlan, SubscriptionProduct } from "../lib/public-pricing-model";
+
+// These are intentionally separate from the ranked table, client sorting,
+// conversion, sharing, structured prices and report downloads.
+export function ReferencePrices({ locale, plan }: { locale: SiteLocale; plan: ProductPlan }) {
+  const prices = plan.referencePrices;
+  if (!prices?.length) return null;
+  const copy = referencePriceCopy(locale, [plan]);
+  return (
+    <section className="gs-plan-panel gs-plan-refresh-notice" data-price-reference="true">
+      <h2>{copy.heading}</h2>
+      <p>{copy.summary}</p>
+      <details>
+        <summary>{copy.heading} ({prices.length})</summary>
+        <ul>
+          {prices.map(row => (
+            <li key={row.code + row.platform}>
+              {row.country} · <bdi>{row.currency} {row.amount}</bdi> · {row.platform === "ios" ? "App Store" : row.platform}
+              {" · "}<time dateTime={row.date}>{row.date}</time> · {copy.reasons[row.reason]}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+export function ReferencePlanLinks({ locale, product }: { locale: SiteLocale; product: SubscriptionProduct }) {
+  const plans = product.plans.filter(plan => !plan.regions.length && plan.referencePrices?.length);
+  if (!plans.length) return null;
+  const copy = referencePriceCopy(locale, plans);
+  return (
+    <section className="gs-product-section" data-price-reference="true">
+      <h2>{copy.heading}</h2>
+      <ul>
+        {plans.map(plan => (
+          <li key={plan.slug}>
+            <Link href={getPricingPlanPath(locale, product.category, product.slug, plan.slug)}>{plan.name}</Link>
+            {" · "}{copy.reasons[plan.referencePrices![0].reason]}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

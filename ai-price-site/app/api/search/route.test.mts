@@ -8,7 +8,8 @@ import ts from "typescript";
 import * as search from "../../../lib/public-search.ts";
 import * as chrome from "../../../lib/public-chrome-search.ts";
 import * as pricingFx from "../../../lib/pricing-detail-fx.ts";
-import type { HubRate } from "../../../lib/price-fx.ts";
+import { conversionDeadline, type HubRate } from "../../../lib/price-fx.ts";
+import { getCurrentPlanName } from "../../../lib/current-plan-names.ts";
 import { PUBLIC_EXCHANGE_RATE_CACHE_TAG, PUBLIC_PRICING_NAVIGATION_CACHE_TAG } from "../../../lib/public-pricing-cache.ts";
 import * as labels from "../../../lib/pricing-labels.ts";
 import * as routes from "../../../lib/pricing-routes.ts";
@@ -32,7 +33,7 @@ function handler(production = false) {
   const state = {
     now: 0, fixture: false, fail: false, cacheReads: 0, builds: 0, active: 0, peak: 0,
     rates: {} as Record<string, HubRate>, batches: [] as string[][],
-    price: 12, gate: Promise.resolve(), generationGate: Promise.resolve(), locales: new Set<string>(),
+    validThroughMs: Number.MAX_SAFE_INTEGER, price: 12, gate: Promise.resolve(), generationGate: Promise.resolve(), locales: new Set<string>(),
     products: [product("microsoft-365", "Microsoft 365", ["Basic", "Personal", "Family"])],
     after: [] as (() => Promise<void>)[],
   };
@@ -84,7 +85,7 @@ function handler(production = false) {
   const imports: Record<string, unknown> = {
     server: { NextResponse: Response, after: (work: () => Promise<void>) => state.after.push(work) },
     "public-pricing-cache": { PUBLIC_PRICING_NAVIGATION_CACHE_TAG, PUBLIC_EXCHANGE_RATE_CACHE_TAG },
-    "pricing-detail-fx": pricingFx,
+    "pricing-detail-fx": pricingFx, "price-fx": { conversionDeadline }, "current-plan-names": { getCurrentPlanName },
     "exchange-rates": { getLatestUsdExchangeRates: async (codes: string[]) => {
       state.batches.push(codes);
       return state.rates;
@@ -106,7 +107,7 @@ function handler(production = false) {
         const product = state.products.find(row => row.slug === slug);
         return product && { ...product, plans: product.plans.map(plan => ({
           ...plan, billing: "monthly", regions: [
-            { code: "US", country: "US", billingPlatform: "ios", dataQuality: "verified", currencyCode: "USD", localPriceValue: usd, priceUsd: usd },
+            { code: "US", country: "US", validThroughMs: state.validThroughMs, billingPlatform: "ios", dataQuality: "verified", currencyCode: "USD", localPriceValue: usd, priceUsd: usd },
             { code: "NG", country: "NG", billingPlatform: "ios", dataQuality: "verified", currencyCode: "NGN", localPriceValue: 3000, priceUsd: 1 },
           ],
         })) };
@@ -309,4 +310,31 @@ test("only opted-in queries receive entries; fixture builds bypass the process c
   }
   assert.equal(state.cacheReads, 1);
   assert.equal(state.builds, 3);
+});
+
+
+test("a cached minimum cannot outlive the formal quote, including the stale-while-revalidate window", async () => {
+  const { state, get } = handler();
+  state.validThroughMs = 1_000;
+  const previous = await get();
+  headers(previous, "private, no-store");
+  assert.equal((await previous.json()).entries[0].minimumUsd, 12);
+  state.now = 1_001;
+  state.price = 25;
+  state.validThroughMs = 900_000;
+  const current = await get();
+  headers(current, shared);
+  assert.equal((await current.json()).entries[0].minimumUsd, 25);
+  assert.equal(state.builds, 2);
+});
+
+test("search re-evaluates an expiring FX quote before serving any stale index", async () => {
+  const { state, get } = handler();
+  state.price = 20;
+  state.rates = { NGN: { rate: 300, fetchedAt: new Date(0).toISOString(), rateDate: "1970-01-01", source: "test", isFallback: false } };
+  state.now = 18 * 3600_000;
+  const read = async () => ((await (await get()).json()) as Snapshot["payload"]).entries[0].minimumUsd;
+  assert.equal(await read(), 10);
+  state.now++;
+  assert.equal(await read(), 20);
 });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { projectCurrentPricing } from "./current-pricing-projection";
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { getPricingDetailProduct } from './pricing-detail-adapter';
@@ -14,7 +15,9 @@ export const getPublicPricingProduct = cache(async (slug:string,locale:SiteLocal
   try { assertContentTargetRuntime(`overview:${locale}:claude`);factScope=true; } catch { /* Production expansion stays closed. */ }
  }
  const product=await unstable_cache(()=>getPricingDetailProduct(slug,locale,factScope),
-  ['public-pricing-product',slug,locale,...(factScope?['claude-facts-v1']:[])],
+  ['public-pricing-product','eligible-v1',slug,locale,...(factScope?['claude-facts-v1']:[])],
   {revalidate:PUBLIC_PRICING_REVALIDATE_SECONDS,tags:[PUBLIC_PRICING_CACHE_TAG,getPublicPricingProductCacheTag(slug)]})();
- return product&&factScope?projectClaudeFactProduct(product):product;
+ if (!product) return null;
+ const current = projectCurrentPricing(product);
+ return factScope ? projectClaudeFactProduct(current) : current;
 });

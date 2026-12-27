@@ -92,6 +92,9 @@ export function getLowestOverviewPriceFact(
 ): ProductOverviewPriceFact | null {
   const pricedPlans = plans.filter((plan) => plan.regions.length > 0);
   const monthlyPlans = pricedPlans.filter((plan) => plan.billing === "monthly");
+  // A mixed weekly/yearly fallback has no single lowest comparable price.
+  if (!monthlyPlans.length && (pricedPlans.some(plan => plan.billing === "unknown") ||
+    new Set(pricedPlans.map(plan => plan.billing)).size > 1)) return null;
   const comparablePlans = monthlyPlans.length ? monthlyPlans : pricedPlans;
   const lowest = comparablePlans
     .map((plan) => ({
