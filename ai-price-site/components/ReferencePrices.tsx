@@ -12,11 +12,10 @@ export function ReferencePrices({ locale, plan }: { locale: SiteLocale; plan: Pr
   const copy = referencePriceCopy(locale, [plan]);
   return (
     <section className="gs-plan-panel gs-plan-refresh-notice" data-price-reference="true">
-      <h2>{copy.heading}</h2>
-      <p>{copy.summary}</p>
+      {plan.regions.length > 0 && <p>{copy.summary}</p>}
       <details>
-        <summary>{copy.heading} ({prices.length})</summary>
-        <ul>
+        <summary className="min-h-11 cursor-pointer py-2 font-medium">{copy.heading} ({prices.length})</summary>
+        <ul className="space-y-2 text-sm leading-6">
           {prices.map(row => (
             <li key={row.code + row.platform}>
               {row.country} · <bdi>{row.currency} {row.amount}</bdi> · {row.platform === "ios" ? "App Store" : row.platform}
@@ -39,7 +38,7 @@ export function ReferencePlanLinks({ locale, product }: { locale: SiteLocale; pr
       <ul>
         {plans.map(plan => (
           <li key={plan.slug}>
-            <Link href={getPricingPlanPath(locale, product.category, product.slug, plan.slug)}>{plan.name}</Link>
+            <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={getPricingPlanPath(locale, product.category, product.slug, plan.slug)}>{plan.name}</Link>
             {" · "}{copy.reasons[plan.referencePrices![0].reason]}
           </li>
         ))}

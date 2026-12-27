@@ -559,7 +559,7 @@ export function getPricingDetailPageCopy({
       ...staticCopy.empty,
       title: staticCopy.empty.title(productName, planName),
     },
-    pageTitle: getPageTitle(locale, productName, planName),
+    pageTitle: referenceOnly ? getPlanDisplayName(productName, planName) : getPageTitle(locale, productName, planName),
     description: getBillingSourceText(getDescription(locale, productName), billingChannel),
     faqs: referenceOnly ? [] : getBillingSourceFaqs(getFaqs(locale, productName, planName, stats, billing), billingChannel),
   };

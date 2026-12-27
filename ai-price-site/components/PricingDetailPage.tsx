@@ -300,7 +300,7 @@ const getOverviewSnapshot = cache(async (product: SubscriptionProduct, locale: S
   });
   const onlyReferences = !publishedPlans.length && product.plans.some(plan => plan.referencePrices?.length);
   const overviewCopy = onlyReferences
-    ? { ...generated, metadataTitle: generated.pageTitle, description: referencePriceCopy(locale, product.plans).summary }
+    ? { ...generated, metadataTitle: product.name, pageTitle: product.name, description: referencePriceCopy(locale, product.plans).summary }
     : generated;
   return { overview, rates, fxNow, overviewCopy, publishedPlans, hasOverviewEditorial, billingChannel };
 });
@@ -1404,7 +1404,7 @@ export default async function PricingDetailPage({
             </div>
           </section>
 
-          <ProductPlanOverview product={product} locale={locale} />
+          {publishedPlans.length > 0 && <ProductPlanOverview product={product} locale={locale} />}
           <ReferencePlanLinks locale={locale} product={product} />
           {managed ? <OverviewEditorialSections content={managed} locale={locale} /> : null}
 

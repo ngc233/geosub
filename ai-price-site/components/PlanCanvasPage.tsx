@@ -159,7 +159,7 @@ export default function PlanCanvasPage({
             <div className="gs-plan-title-row">
               <div className="gs-plan-title-block">
                 <h1>{title}</h1>
-                <p>
+                {(plan.regions.length > 0 || !plan.referencePrices?.length) && <p>
                   {copy.plan.metaLine(
                     channelLabel,
                     publicBillingLabel(plan.billing, intlLocale),
@@ -182,7 +182,7 @@ export default function PlanCanvasPage({
                       )}
                     </>
                   )}
-                </p>
+                </p>}
               </div>
               {product.plans.length > 1 && (
                 <PlanKeycapSwitcher
