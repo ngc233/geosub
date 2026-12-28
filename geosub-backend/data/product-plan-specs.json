@@ -415,6 +415,26 @@
   "kimi": {
     "name": "Kimi",
     "app_store_id": "6474233312",
+    "review_storefront": {
+      "app_store_id": "6826112518",
+      "developer_id": "6825736926",
+      "seller": "NOVASCENT PRIVATE LIMITED",
+      "country_codes": ["AE", "AR", "AU", "BR", "CA", "CH", "CL", "CO", "DE", "DK", "EG", "ES", "FR", "GB", "ID", "IL", "IN", "IT", "JP", "KE", "KR", "MX", "MY", "NG", "NL", "NO", "NZ", "PH", "PK", "PL", "SA", "SE", "SG", "TH", "TR", "TW", "US", "VN", "ZA"],
+      "evidence_url": "https://apps.apple.com/us/app/id6826112518",
+      "membership_url": "https://www.kimi.ai/help/membership/membership-pricing",
+      "checked_at": "2026-12-28",
+      "bundle_id": "com.moonshot.kimichat-oversea",
+      "plans": [
+        {"slug": "ios-plus", "name": "Kimi Plus (iOS)", "billing_cycle": "unknown", "aliases": ["Plus"], "sort_order": 100, "review_only": true},
+        {"slug": "ios-pro", "name": "Kimi Pro (iOS)", "billing_cycle": "unknown", "aliases": ["Pro"], "sort_order": 110, "review_only": true},
+        {"slug": "ios-max", "name": "Kimi Max (iOS)", "billing_cycle": "unknown", "aliases": ["Max"], "sort_order": 120, "review_only": true},
+        {"slug": "ios-ultra", "name": "Kimi Ultra (iOS)", "billing_cycle": "unknown", "aliases": ["Ultra"], "sort_order": 130, "review_only": true},
+        {"slug": "ios-plus-yearly", "name": "Kimi Plus Annual Plan (iOS)", "billing_cycle": "yearly", "aliases": ["Plus Annual Plan"], "sort_order": 140, "review_only": true},
+        {"slug": "ios-pro-yearly", "name": "Kimi Pro Annual Plan (iOS)", "billing_cycle": "yearly", "aliases": ["Pro Annual Plan"], "sort_order": 150, "review_only": true},
+        {"slug": "ios-max-yearly", "name": "Kimi Max Annual Plan (iOS)", "billing_cycle": "yearly", "aliases": ["Max Annual Plan"], "sort_order": 160, "review_only": true},
+        {"slug": "ios-ultra-yearly", "name": "Kimi Ultra Annual Plan (iOS)", "billing_cycle": "yearly", "aliases": ["Ultra Annual Plan"], "sort_order": 170, "review_only": true}
+      ]
+    },
     "excluded_aliases": [
       "send kimi a flower",
       "give kimi some snacks",
@@ -472,7 +492,22 @@
         "expected_monthly_usd_min": 130,
         "expected_monthly_usd_max": 360
       }
-    ]
+    ],
+    "review_web": {
+      "country_code": "CN",
+      "billing_cycle": "monthly",
+      "currency": "CNY",
+      "review_only": true,
+      "evidence_url": "https://www.kimi.com/resources/kimi-k3-2-flash-pricing",
+      "checked_at": "2026-12-28",
+      "plans": [
+        {"slug": "cn-web-go", "name": "Kimi Go", "amount": 49},
+        {"slug": "cn-web-plus", "name": "Kimi Plus", "amount": 99},
+        {"slug": "cn-web-pro", "name": "Kimi Pro", "amount": 199},
+        {"slug": "cn-web-max", "name": "Kimi Max", "amount": 699},
+        {"slug": "cn-web-ultra", "name": "Kimi Ultra", "amount": 1399}
+      ]
+    }
   },
   "perplexity": {
     "name": "Perplexity",

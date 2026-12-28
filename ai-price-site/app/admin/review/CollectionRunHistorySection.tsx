@@ -12,7 +12,7 @@ import { buildCollectionProgressState, type CollectionProgressState } from "./co
 import CollectorRunTimeline, { CollectorRunOutcomeSummary } from "./CollectorRunTimeline";
 import { formatDate } from "./review-display";
 import type { CollectorRunHistoryRow } from "./types";
-import { collectorStartupPhase, isCollectorReviewFailure } from "../collector-jobs/execution-status";
+import { collectorStartupPhase, isCollectorReviewFailure, kimiCollectionAssessment } from "../collector-jobs/execution-status";
 
 type Props = {
   pendingCount?:number;
@@ -26,6 +26,7 @@ type Props = {
 };
 
 function statusClassName(status: string) {
+  if (status === "review") return "bg-admin-surface-subtle text-admin-warning ring-admin-border";
   if (status === "succeeded") return "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-800";
   if (status === "failed") return "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950 dark:text-red-300 dark:ring-red-800";
   if (status === "skipped") return "bg-admin-surface-subtle text-admin-text-secondary ring-admin-border dark:bg-admin-surface dark:text-admin-text-secondary dark:ring-admin-border-strong";
@@ -256,6 +257,8 @@ export default function CollectionRunHistorySection({
     [visibleRows, collectionRun, collectionScope,runId],
   );
   const recentRows = visibleRows.slice(0, 6);
+  const selectedRun = visibleRows.find(row => row.id === progressState.runId);
+  const sourceReview = selectedRun && kimiCollectionAssessment(selectedRun);
   const needsDiagnosis = !["succeeded", "skipped"].includes(progressState.runStatus || "");
   const contextHref = (href: string) => returnTo ? withAdminReturnTo(href, returnTo) : href;
   const sourceHref = contextHref(productSlug
@@ -369,16 +372,16 @@ export default function CollectionRunHistorySection({
       </p> : null}
       {progressState.visible && !progressState.active && !refreshingResult ?
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-admin-border px-4 py-3">
-          <p className="text-sm text-admin-text-secondary">{needsDiagnosis
+          <p className="text-sm text-admin-text-secondary">{sourceReview ? sourceReview.next : needsDiagnosis
             ? "本轮未确认成功，请先核对来源与运行记录。" : pendingCount>0
             ? `当前有 ${pendingCount} 条待审记录，请继续处理异常。`
             : "本页无待审异常；可直接查看正式价格，无需重复发布。"}</p>
-          <AdminLink href={needsDiagnosis
+          <AdminLink href={sourceReview || needsDiagnosis
             ? sourceHref
             : pendingCount>0 ? reviewHref
               : priceHref}
             className={adminButtonClassName({variant:"primary",size:"sm"})}>
-            {needsDiagnosis ? "查看运行原因" : pendingCount>0 ? "继续处理异常" : "查看正式价格"}
+            {sourceReview ? "查看采集记录" : needsDiagnosis ? "查看运行原因" : pendingCount>0 ? "继续处理异常" : "查看正式价格"}
           </AdminLink>
         </div> : null}
       {unavailable ? <p role="status" className="px-4 py-3 text-sm text-admin-warning">状态暂时无法刷新，以下为上次读取的记录。请刷新核对，勿据此重复提交。</p> : null}
@@ -391,6 +394,7 @@ export default function CollectionRunHistorySection({
         <div className="divide-y divide-admin-border">
           {recentRows.map((row) => {
             const output = runOutput(row);
+            const assessment = kimiCollectionAssessment(row);
 
             return (
               <details key={row.id} className="group px-4 py-3 open:bg-admin-surface-subtle/70">
@@ -402,12 +406,12 @@ export default function CollectionRunHistorySection({
                         {row.product_name || row.product_slug || "未知产品"}
                       </span>
                       <span
-                        className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClassName(row.status)}`}
+                        className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClassName(assessment?.variant === "review" ? "review" : row.status)}`}
                       >
-                        {isCollectorReviewFailure(row) ? "采集成功，审核失败" : (row.status === "running" && collectorStartupPhase(row.runner_state, row.dispatch_mode)?.label) || statusLabel(row.status)}
+                        {assessment?.label ?? (isCollectorReviewFailure(row) ? "采集成功，审核失败" : (row.status === "running" && collectorStartupPhase(row.runner_state, row.dispatch_mode)?.label) || statusLabel(row.status))}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs leading-5 text-admin-text-muted dark:text-admin-text-muted">{runSummary(row)}</p>
+                    <p className="mt-1 text-xs leading-5 text-admin-text-muted dark:text-admin-text-muted">{assessment?.reason ?? runSummary(row)}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-4 text-xs text-admin-text-muted dark:text-admin-text-muted">
                     <span>{formatDate(row.started_at)}</span>

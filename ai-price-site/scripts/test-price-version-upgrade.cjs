@@ -34,7 +34,7 @@ const controllerChanges = {
 const v4ReaderChanges = {
   "ai-price-site/components/PricingDetailPage.tsx": {
     "retained": "fd53b89ef7fa6fbd5933c1d7088e37e61815f0309d46cd7b21c7a1791da11d15",
-    "candidate": "48384d811bcb37fb6da427e478d310f27481b3b816a4d84e3413fe787e0d77c3"
+    "candidate": "3f47858e924f98cdce84395003e7970c05a40ab8cb76ab6245026eced3148ed0"
   },
   "ai-price-site/lib/public-pricing-model.ts": {
     "retained": "1bb7f62199c09e8fff34610b8f9380be6a2b25f4e98ea389f83fa30c3f88bba0",
@@ -46,7 +46,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/ProductCanvasOverview.tsx": {
     "retained": null,
-    "candidate": "19eedaa787ee11a0f866ed8ddf7f9e249ef1b57d96782be4e7b253822277b28b"
+    "candidate": "5055b6c39ffb52b60fc3052e030c37c6d16ce7b9b1fdb6cf9ca00ff5d568073a"
   },
   "ai-price-site/components/ProductCanvasPricing.tsx": {
     "retained": null,
@@ -62,7 +62,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/PlanCanvasPage.tsx": {
     "retained": null,
-    "candidate": "1c2b3855676e270eb6d643b12166c2bc399a4e387a221c22a6a281a6b689b7ce"
+    "candidate": "5922526b3e4565f4a093975f4cd7cab2960d008ae2545ff40f5ede495462c50d"
   },
   "ai-price-site/components/PlanCanvasPricing.tsx": {
     "retained": null,
@@ -78,7 +78,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/ReferencePrices.tsx": {
     "retained": null,
-    "candidate": "16968858986e4ee98fce4e99fc177269fdd111982703aafdd4728a8fa16d4b22"
+    "candidate": "2bf6b889a71600d7f2bf79740bce5fbbc5604aa21b30b84a3538cf6e4b0657d4"
   },
   "ai-price-site/lib/current-price-eligibility.ts": {
     "retained": null,
@@ -94,7 +94,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/reference-price-copy.ts": {
     "retained": null,
-    "candidate": "01f35af8dd1230f21e537fe737df49c7f5bd068ae9099dd83a8b3cc94ced08c0"
+    "candidate": "ee96214690eace5489bceff92a8ae6decec1850eb330bbf11d86605b5785af22"
   },
   "ai-price-site/lib/entitlement-facts.ts": {
     "retained": null,
@@ -102,7 +102,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/lib/entitlement-facts.json": {
     "retained": null,
-    "candidate": "b01534e77d1286ed66f5f6d4e26a3d3b1b5179e4715eaae135ff405036a5f457"
+    "candidate": "cb1dee2860956663da1441ab9dde897fd2fbabec78619f07685739166a231e41"
   }
 };
 const url = new URL(process.env.GEOSUB_VERSION_UPGRADE_DATABASE_URL);
@@ -193,7 +193,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "c6a18ff3d874d44c742491935d38e4471d67ce4cf78ad958f16bd708091cd7d9", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "49fb7b69e43c5f431a7ceb8d40c65ea843ba5b727cef842f0a4f82d8256578b0", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {

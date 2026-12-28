@@ -12,6 +12,10 @@ export function collectorStartupPhase(runnerState?: string | null, dispatchMode?
 }
 
 export type CollectorExecutionFields = {
+  product_slug?: string | null;
+  collector_kind?: string | null;
+  matched_storefronts?: number | null;
+  matched_items?: number | null;
   failure_phase?: string | null;
   failure_stage?: string | null;
   collector_status?: string | null;
@@ -30,7 +34,6 @@ export type CollectorExecutionInput = CollectorExecutionFields & {
   runner_state?: string | null;
   dispatch_mode?: string | null;
   job_status?: string | null;
-  collector_kind?: string | null;
   next_run_at?: Date | string | null;
   is_due?: boolean;
   error_message?: string | null;
@@ -64,6 +67,25 @@ function failureReason(input: CollectorExecutionInput) {
   return '本轮执行失败，请结合下方运行摘要定位原因。';
 }
 
+export function kimiCollectionAssessment(input: CollectorExecutionInput): Assessment | null {
+  if (input.product_slug !== 'kimi' || input.collector_kind !== 'app_store') return null;
+  if (input.status === 'failed' && input.collection_outcome === 'no_matching_prices') {
+    return { label: '未匹配到价格', variant: 'danger',
+      reason: '本轮没有找到符合套餐规则的价格，正式价格未更新。',
+      next: input.job_status === 'active' && input.next_run_at
+        ? '按原计划复采，请核对应用链接、地区和套餐名称。' : '请核对应用链接、地区和套餐名称。' };
+  }
+  if (input.status === 'skipped' && input.collection_outcome === 'kimi_repair_skipped') {
+    return { label: '已跳过旧档修复', variant: 'neutral', reason: '新应用的候选价无法核验旧套餐。',
+      next: '旧档修复任务已暂停。' };
+  }
+  if (input.status !== 'succeeded' || input.collection_outcome !== 'kimi_review_only') return null;
+  const counts = input.matched_storefronts && input.matched_items
+    ? ` ${input.matched_storefronts} 个地区的 ${input.matched_items} 条` : '';
+  return { label: '候选待核', variant: 'review', reason: `已保存${counts}候选价，正式价格未更新。`,
+    next: '请核对新购资格、套餐和扣费周期。' };
+}
+
 export function assessCollectorExecution(input: CollectorExecutionInput): Assessment {
   if (input.status === 'running') {
     const startup = collectorStartupPhase(input.runner_state, input.dispatch_mode);
@@ -77,6 +99,8 @@ export function assessCollectorExecution(input: CollectorExecutionInput): Assess
         ? '系统将重试审核，复用已有证据。'
         : '查看审核错误；重复采集不能修复审核程序问题。' };
   }
+  const kimi = kimiCollectionAssessment(input);
+  if (kimi) return kimi;
   if (input.repair_state === 'unresolved' && input.status === 'skipped') {
     return { label: '需要处理规则', variant: 'review', reason: '本轮问题无法通过重复采集解决。',
       next: '在数据诊断中检查套餐映射、币种或价格范围。' };

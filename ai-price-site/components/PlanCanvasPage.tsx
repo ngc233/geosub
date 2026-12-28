@@ -1,4 +1,5 @@
 import { ReferencePrices } from "./ReferencePrices";
+import { isKimiLegacyReference } from "../lib/reference-price-copy";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getDefaultPlanRegions, type SubscriptionProduct, type ProductPlan } from "../lib/public-pricing-model";
@@ -69,6 +70,7 @@ export default function PlanCanvasPage({
   locale?: CanvasLocale;
 }) {
   const copy = canvasUiCopy[locale];
+  const legacyKimi = isKimiLegacyReference(product.slug, [plan]);
   const intlLocale = canvasIntlLocale(locale);
   const defaultGuides = (["payment-account", "price-guide", "methodology"] as const).map((slug) => ({
     ...getCoreGuideDefinition(locale, slug),
@@ -159,7 +161,7 @@ export default function PlanCanvasPage({
             <div className="gs-plan-title-row">
               <div className="gs-plan-title-block">
                 <h1>{title}</h1>
-                {(plan.regions.length > 0 || !plan.referencePrices?.length) && <p>
+                {!legacyKimi && (plan.regions.length > 0 || !plan.referencePrices?.length) && <p>
                   {copy.plan.metaLine(
                     channelLabel,
                     publicBillingLabel(plan.billing, intlLocale),
@@ -224,7 +226,7 @@ export default function PlanCanvasPage({
                 ) : null
               }
             />
-          ) : plan.referencePrices?.length ? null : (
+          ) : legacyKimi || plan.referencePrices?.length ? null : (
             <section
               className="gs-plan-panel gs-plan-refresh-notice"
               aria-labelledby="plan-refresh-notice-title"
@@ -394,7 +396,7 @@ export default function PlanCanvasPage({
 
           <PlanPriceChangeLog locale={locale} category={product.category} productSlug={product.slug} plan={plan} />
 
-          <div className="gs-plan-guidance" data-has-notes={Boolean(eligibility)}>
+          {!legacyKimi && <div className="gs-plan-guidance" data-has-notes={Boolean(eligibility)}>
             <section className="gs-plan-panel gs-plan-buy">
               <div className="gs-plan-buy-intro">
                 <div>
@@ -421,7 +423,7 @@ export default function PlanCanvasPage({
                 {eligibility}
               </section>
             )}
-          </div>
+          </div>}
           {internalLinks ? <ProductInternalLinksSection cluster={internalLinks} /> : null}
           {faq}
         </div>

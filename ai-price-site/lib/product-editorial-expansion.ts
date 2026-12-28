@@ -169,11 +169,11 @@ const zh: EditorialExpansion = {
     bestForLabel: "适合",
     differenceLabel: "与其他套餐的主要区别",
     availabilityLabel: "订阅前注意",
-    sourceLabel: "查看 Kimi 官方会员说明",
+    sourceLabel: "Kimi 国际版会员说明",
     plans: {
       moderato: {
         bestFor: "账单上仍有 Moderato 记录，需要核对原来日常对话、文档整理和轻量研究所用档位的订户。",
-        difference: "Moderato 属于中国大陆官网注明的旧订阅。若账户仍在续费，先核对原订阅包含的模型、文件工具和下次扣款日。",
+        difference: "想继续用 Moderato 处理文档，可以先在 Kimi 查看模型和文件工具的使用额度，再到 Apple 订阅中核对下次扣款。",
         get availabilityNote() { return entitlementText("kimi-legacy", "zh"); },
         sourceUrl: entitlement("kimi-legacy").sources[0],
       },
@@ -191,7 +191,7 @@ const zh: EditorialExpansion = {
       },
       vivace: {
         bestFor: "在原 Apple 账户中仍能看到 Vivace 并需要核对具体扣款日期、额度和续费状态的订户。",
-        difference: "现有官方对照表未列明 Vivace 的接替方案。请从原内购凭证确认商品名称，不能根据历史月费高低推断模型、服务等级或额度。",
+        difference: "Vivace 是 Kimi 国际版的旧套餐。换档前请核对原订阅的模型和用量限制，不能按历史月费推断对应的新套餐。",
         get availabilityNote() { return entitlementText("kimi-legacy", "zh"); },
         sourceUrl: entitlement("kimi-legacy").sources[0],
       },
@@ -2047,17 +2047,17 @@ const en: EditorialExpansion = {
     bestForLabel: "Best for",
     differenceLabel: "Main difference",
     availabilityLabel: "Before subscribing",
-    sourceLabel: "Kimi membership guide",
+    sourceLabel: "Kimi international membership guide",
     plans: {
       moderato: {
         bestFor: "Existing members checking the Moderato entry on prior bills for routine chat, document work and research.",
-        difference: "Moderato is listed as a legacy membership in mainland China. Check the models, document tools and next charge in your current subscription.",
+        difference: "If you rely on Moderato for document work, check which models and file tools your Kimi account includes. For an Apple purchase, look under Subscriptions for your next charge.",
         get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
         sourceUrl: entitlement("kimi-legacy").sources[0],
       },
       allegretto: {
         bestFor: "Members checking a previous Allegretto subscription used for coding, parallel research or document analysis.",
-        difference: "Allegretto identifies a prior renewal tier. Verify research and coding allowances in the original account. New mainland China tiers do not establish an equivalent.",
+        difference: "Before switching from Allegretto, compare the coding limits and research credits in your account with the options Kimi offers you. The names on the mainland China site do not establish a match.",
         get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
         sourceUrl: entitlement("kimi-legacy").sources[0],
       },
@@ -2069,7 +2069,7 @@ const en: EditorialExpansion = {
       },
       vivace: {
         bestFor: "Subscribers who can still see Vivace in their Apple account and need to confirm renewal status, limits or a past charge.",
-        difference: "No official replacement is confirmed for Vivace. Verify the original purchase in your account. Its previous price does not establish a model or usage allowance.",
+        difference: "Vivace is a legacy international plan. Check its model access and usage limits in your original account. Its old price cannot tell you which new plan to choose.",
         get availabilityNote() { return entitlementText("kimi-legacy", "en"); },
         sourceUrl: entitlement("kimi-legacy").sources[0],
       },
@@ -3792,7 +3792,7 @@ export const localizedEditorialContent: Record<
   "zh-tw": {
     kimi: kimiHistory(
       {
-        summary: "Kimi 中國大陸官網已將 Moderato、Allegretto 與 Allegro 列為舊方案，Vivace 的對應方案仍未確認。請用這些名稱核對歷史帳單，不要把舊價格當成目前可以新訂的報價。",
+        summary: "Kimi 國際版將 Moderato、Allegretto、Allegro 和 Vivace 列為舊方案。歷史標價僅供核對帳單，無法據此判定新方案的權益或價格。請在原帳號確認續訂條件。",
         sectionTitle: "這個方案適合誰",
         bestForLabel: "適合",
         differenceLabel: "與其他方案的主要差異",
@@ -3807,7 +3807,7 @@ export const localizedEditorialContent: Record<
   ja: {
     kimi: kimiHistory(
       {
-        summary: "中国本土の Kimi 公式サイトでは Moderato、Allegretto、Allegro が旧プランに分類されています。Vivace の後継プランは確認できません。過去の掲載価格は請求の確認用です。",
+        summary: "Kimi 国際版の Moderato、Allegretto、Allegro、Vivace は旧プランです。過去の掲載価格は請求の確認用です。新プランとの対応関係を価格から判断せず、更新条件は元のアカウントでご確認ください。",
         sectionTitle: "このプランが向いている人",
         bestForLabel: "おすすめの利用者",
         differenceLabel: "他のプランとの主な違い",
@@ -3822,7 +3822,7 @@ export const localizedEditorialContent: Record<
   ko: {
     kimi: kimiHistory(
       {
-        summary: "중국 본토 Kimi 공식 사이트에서는 Moderato, Allegretto, Allegro를 기존 요금제로 분류합니다. Vivace의 후속 요금제는 확인되지 않았습니다. 이전 가격은 청구 내역 확인용입니다.",
+        summary: "Kimi 국제 버전의 Moderato, Allegretto, Allegro, Vivace는 이전 요금제입니다. 과거 가격은 청구 내역 확인용입니다. 가격만으로 새 요금제의 혜택을 판단할 수 없으니 갱신 조건은 원래 계정에서 확인하세요.",
         sectionTitle: "이 요금제가 적합한 사용자",
         bestForLabel: "적합한 사용자",
         differenceLabel: "다른 요금제와의 주요 차이",
@@ -3837,7 +3837,7 @@ export const localizedEditorialContent: Record<
   es: {
     kimi: kimiHistory(
       {
-        summary: "Kimi considera Moderato, Allegretto y Allegro planes antiguos en China continental. No se ha confirmado un sucesor de Vivace. Los precios anteriores sirven para consultar facturas.",
+        summary: "Moderato, Allegretto, Allegro y Vivace son planes internacionales anteriores de Kimi. Los precios históricos permiten cotejar facturas, pero no indican qué plan nuevo ofrece las mismas prestaciones. Consulta la renovación en tu cuenta original.",
         sectionTitle: "Para quién es este plan",
         bestForLabel: "Recomendado para",
         differenceLabel: "Diferencia principal frente a otros planes",
@@ -3852,7 +3852,7 @@ export const localizedEditorialContent: Record<
   tr: {
     kimi: kimiHistory(
       {
-        summary: "Kimi, Çin ana karasında Moderato, Allegretto ve Allegro seçeneklerini eski planlar olarak listeliyor. Vivace için yeni bir karşılık doğrulanmadı. Eski fiyatlar fatura kontrolü içindir.",
+        summary: "Moderato, Allegretto, Allegro ve Vivace, Kimi’nin eski uluslararası planlarıdır. Eski fiyatlar faturalarınızı kontrol etmenize yardımcı olur. Yeni bir planın eşdeğer olduğunu varsaymadan önce yenileme koşullarını ilk hesabınızda kontrol edin.",
         sectionTitle: "Bu paket kimler için uygun",
         bestForLabel: "Uygun olduğu kullanıcılar",
         differenceLabel: "Diğer paketlerden temel farkı",
@@ -3867,7 +3867,7 @@ export const localizedEditorialContent: Record<
   ar: {
     kimi: kimiHistory(
       {
-        summary: "تدرج Kimi باقات Moderato وAllegretto وAllegro ضمن الباقات القديمة في البر الرئيسي للصين. لم يتأكد بديل Vivace. الأسعار السابقة لمراجعة الفواتير.",
+        summary: "تُعد Moderato وAllegretto وAllegro وVivace من باقات Kimi الدولية القديمة. الأسعار السابقة لمراجعة الفواتير، ولا تحدد أي باقة جديدة تعادل الباقة القديمة. راجع شروط التجديد في حسابك الأصلي.",
         sectionTitle: "لمن تناسب هذه الباقة",
         bestForLabel: "الأنسب لـ",
         differenceLabel: "الفرق الرئيسي عن الباقات الأخرى",
@@ -3882,7 +3882,7 @@ export const localizedEditorialContent: Record<
   fr: {
     kimi: kimiHistory(
       {
-        summary: "Kimi classe Moderato, Allegretto et Allegro parmi les anciennes offres en Chine continentale. Aucun successeur de Vivace n’est confirmé. Les anciens prix servent à contrôler vos factures.",
+        summary: "Moderato, Allegretto, Allegro et Vivace sont d’anciennes offres internationales de Kimi. Les anciens tarifs servent à vérifier vos factures et ne permettent pas de déduire une équivalence avec les nouvelles offres. Vérifiez le renouvellement sur votre compte d’origine.",
         sectionTitle: "À qui s'adresse cette offre",
         bestForLabel: "Recommandé pour",
         differenceLabel: "Principale différence avec les autres offres",
@@ -3897,7 +3897,7 @@ export const localizedEditorialContent: Record<
   it: {
     kimi: kimiHistory(
       {
-        summary: "Kimi indica Moderato, Allegretto e Allegro come piani precedenti in Cina continentale. Non è confermato un successore di Vivace. I vecchi prezzi servono a verificare le fatture.",
+        summary: "Moderato, Allegretto, Allegro e Vivace sono vecchi piani internazionali di Kimi. I prezzi precedenti servono a controllare le fatture e non indicano quale nuovo piano sia equivalente. Verifica le condizioni di rinnovo nel tuo account originale.",
         sectionTitle: "A chi è adatto questo piano",
         bestForLabel: "Ideale per",
         differenceLabel: "Differenza principale rispetto agli altri piani",
@@ -3912,7 +3912,7 @@ export const localizedEditorialContent: Record<
   de: {
     kimi: kimiHistory(
       {
-        summary: "In Festlandchina führt Kimi Moderato, Allegretto und Allegro als frühere Tarife. Für Vivace ist kein Nachfolgetarif bestätigt. Frühere Preise dienen der Rechnungskontrolle.",
+        summary: "Moderato, Allegretto, Allegro und Vivace sind frühere internationale Tarife von Kimi. Die damaligen Preise helfen beim Abgleich alter Rechnungen, belegen aber keine Gleichwertigkeit mit neuen Tarifen. Prüfen Sie die Verlängerung im ursprünglichen Konto.",
         sectionTitle: "Für wen dieser Tarif geeignet ist",
         bestForLabel: "Geeignet für",
         differenceLabel: "Wichtigster Unterschied zu anderen Tarifen",
@@ -3927,7 +3927,7 @@ export const localizedEditorialContent: Record<
   pt: {
     kimi: kimiHistory(
       {
-        summary: "A Kimi identifica Moderato, Allegretto e Allegro como planos antigos na China continental. Não há sucessor confirmado para o Vivace. Os preços anteriores servem para conferir faturas.",
+        summary: "Moderato, Allegretto, Allegro e Vivace são planos internacionais antigos da Kimi. Os preços anteriores servem para conferir faturas e não indicam qual plano novo é equivalente. Confira as condições de renovação na conta original.",
         sectionTitle: "A quem se destina este plano",
         bestForLabel: "Indicado para",
         differenceLabel: "Principal diferença face aos outros planos",

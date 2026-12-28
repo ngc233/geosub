@@ -2097,6 +2097,13 @@ Write-Host "Using App Store app id $AppId for $ProductSlug."
 $productPlanSpecs = Load-ProductPlanSpecs
 $productPlanSpec = Get-ProductPlanSpec -Specs $productPlanSpecs -ProductSlug $ProductSlug
 if ($null -ne $productPlanSpec) {
+  # The legacy job can only see its original plans. The replacement requires
+  # the mjs collector's independent seller and market checks.
+  if ($productPlanSpec.PSObject.Properties.Name -contains "review_storefront") {
+    if ($AppId -ne $productPlanSpec.app_store_id) {
+      throw "Collector identity mismatch. Use the reviewed mjs storefront configuration."
+    }
+  }
   Write-Host "Product plan spec loaded for $ProductSlug. Plans: $(@($productPlanSpec.plans).Count)."
 } else {
   if ([string]$context.product.category -eq "software") {
@@ -2138,6 +2145,7 @@ $summary = @{
   missing = 0
   availability = 0
   confirmedStorefronts = 0
+  matchedStorefronts = 0
   transientFailures = 0
   transientCountryCodes = @()
   unmatchedItems = @{}
@@ -2186,6 +2194,9 @@ foreach ($countryCode in $CountryCodes) {
     } catch {
       $message = $_.Exception.Message
       $status = Get-AvailabilityStatusFromError -Message $message
+      $unavailableHttpStatus = if ($ProductSlug -eq "kimi" -and $message -match '(?i)\bHTTP\s+(404|410)\b') {
+        [int]$Matches[1]
+      } else { $null }
       Write-Host "App Store availability check failed for ${code}: $message"
       Record-AppStoreAvailability `
         -ProductId $context.product.id `
@@ -2195,7 +2206,7 @@ foreach ($countryCode in $CountryCodes) {
         -Status $status `
         -SourceUrl (Get-AppStoreUrl -CountryCode $code -AppleAppId $AppId -ConfiguredUrl $AppStoreUrl) `
         -FinalUrl $null `
-        -HttpStatus $null `
+        -HttpStatus $unavailableHttpStatus `
         -ItemCount 0 `
         -SubscriptionItemCount 0 `
         -IgnoredItemCount 0 `
@@ -2378,6 +2389,7 @@ foreach ($countryCode in $CountryCodes) {
   }
 
   $subscriptionItemCount = $selectedItemsBySlug.Count
+  if ($subscriptionItemCount -gt 0) { $summary.matchedStorefronts += 1 }
   $availabilityStatus = "available_with_prices"
   $availabilityReason = "App Store page is available and subscription prices were parsed."
 
@@ -2529,7 +2541,12 @@ foreach ($countryCode in $CountryCodes) {
 }
 
 $summaryText = "Inserted: $($summary.inserted). Skipped: $($summary.skipped). Dry-run: $($summary.dryRun). Missing: $($summary.missing). Confirmed storefronts: $($summary.confirmedStorefronts). Transient failures: $($summary.transientFailures)."
-$collectionOutcome = if ($summary.transientFailures -eq 0) {
+# A confirmed 404 is evidence of availability only. Count matched prices
+# before observation deduplication so a healthy cooldown stays successful.
+$collectionOutcome = if ($ProductSlug -eq "kimi" -and $summary.transientFailures -eq 0 -and
+    $summary.matchedStorefronts -eq 0) {
+  "no_matching_prices"
+} elseif ($summary.transientFailures -eq 0) {
   "complete"
 } elseif ($summary.confirmedStorefronts -gt 0) {
   "partial_success"
@@ -2562,8 +2579,15 @@ $machineSummary = @{
   transient_failures = [int]$summary.transientFailures
   unmatched_plan_candidates = $unmatchedPlanCandidates
 }
+if ($ProductSlug -eq "kimi") {
+  $machineSummary.app_store_id = [string]$AppId
+  $machineSummary.matched_storefronts = [int]$summary.matchedStorefronts
+}
 $machineSummaryJson = $machineSummary | ConvertTo-Json -Depth 8 -Compress
 Write-Host "GEOSUB_COLLECTION_RESULT=$machineSummaryJson"
+if ($collectionOutcome -eq "no_matching_prices") {
+  throw "No matching App Store prices for Kimi. $summaryText`nGEOSUB_COLLECTION_RESULT=$machineSummaryJson"
+}
 if ($summary.transientFailures -gt 0) {
   throw "App Store collection incomplete. $summaryText Temporary storefront failures must be retried.`nGEOSUB_COLLECTION_RESULT=$machineSummaryJson"
 }

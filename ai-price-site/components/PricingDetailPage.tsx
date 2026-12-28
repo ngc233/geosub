@@ -1,5 +1,5 @@
 import { ReferencePlanLinks, ReferencePrices } from "./ReferencePrices";
-import { referencePriceCopy } from "../lib/reference-price-copy";
+import { referenceOnlySummary } from "../lib/reference-price-copy";
 import { taiwanPlanPaths } from "../lib/seo-indexing-policy";
 import { taiwanPlanCopy } from "../lib/taiwan-plan-copy";
 import { getEffectivePlanSitemapProductSlugs } from "../lib/seo-plan-promotion-data";
@@ -286,7 +286,8 @@ const getOverviewSnapshot = cache(async (product: SubscriptionProduct, locale: S
   const fxNow = new Date();
   const overview = canvas ? comparableOverview(product, rates, fxNow) : product;
   const publishedPlans = product.plans.filter(plan => plan.regions.length > 0);
-  const hasOverviewEditorial = publishedPlans.some(plan =>
+  const referenceSummary = referenceOnlySummary(locale, product.slug, product.plans);
+  const hasOverviewEditorial = Boolean(referenceSummary) || publishedPlans.some(plan =>
     Boolean(getProductEditorialContent(locale, product.slug, plan.slug)),
   ) || product.plans.some(plan => plan.referencePrices?.length);
   const billingChannel = getProductOverviewChannel(product);
@@ -298,9 +299,8 @@ const getOverviewSnapshot = cache(async (product: SubscriptionProduct, locale: S
     lowest: getProductOverviewPriceFact(overview),
     billingChannel,
   });
-  const onlyReferences = !publishedPlans.length && product.plans.some(plan => plan.referencePrices?.length);
-  const overviewCopy = onlyReferences
-    ? { ...generated, metadataTitle: product.name, pageTitle: product.name, description: referencePriceCopy(locale, product.plans).summary }
+  const overviewCopy = referenceSummary
+    ? { ...generated, metadataTitle: product.name, pageTitle: product.name, description: referenceSummary }
     : generated;
   return { overview, rates, fxNow, overviewCopy, publishedPlans, hasOverviewEditorial, billingChannel };
 });
@@ -941,11 +941,13 @@ export async function getPricingDetailMetadata({
   const canonicalPath = getPricingPlanPath(locale, product.category, product.slug, activePlan.slug);
   const { contentPlan, stats, taiwan, eligibleTaiwanPath } = await getPlanSnapshot(product.plans, activePlan, locale, canonicalPath);
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
+  const referenceSummary = referenceOnlySummary(locale, product.slug, [contentPlan]);
+  const referenceOnly = Boolean(referenceSummary);
   const pageCopy = getPricingDetailPageCopy({
     locale,
     productName: product.name,
     planName: activePlan.name,
-    referenceOnly: !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length),
+    referenceOnly,
     stats,
     billing: contentPlan.billing,
     billingChannel: getPricingChannelLabel(contentPlan),
@@ -963,7 +965,7 @@ export async function getPricingDetailMetadata({
     product.slug,
     activePlan.slug,
   );
-  const searchIntentCopy = !contentPlan.regions.length && contentPlan.referencePrices?.length ? null : getPlanSearchIntentCopy({
+  const searchIntentCopy = referenceOnly ? null : getPlanSearchIntentCopy({
     locale,
     canonicalPath,
     displayName: getPlanDisplayName(product.name, activePlan.name),
@@ -992,14 +994,13 @@ export async function getPricingDetailMetadata({
     product.plans.filter((plan) => plan.regions.length > 0).length === 1 &&
     !editorialContent;
 
-  const referenceOnly = !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length);
   const title = referenceOnly ? getPlanDisplayName(product.name, activePlan.name) :
     taiwan?.title ||
     metadataExperiment?.title ||
     (locale === "zh" && configuredTitle && allowProductSeoFallback && !contentPlan.referencePrices?.length
       ? configuredTitle
       : seoCopy.title);
-  const description = referenceOnly ? referencePriceCopy(locale, [contentPlan]).summary :
+  const description = referenceSummary ||
     taiwan?.description ||
     metadataExperiment?.description ||
     (locale === "zh" &&
@@ -1455,11 +1456,13 @@ export default async function PricingDetailPage({
     summary: null, rows: [], bigMacBenchmarks: [], quality: emptyAffordabilityQuality,
   };
   const eligibility = getPurchaseEligibility(locale, product.slug, [contentPlan]);
+  const referenceSummary = referenceOnlySummary(locale, product.slug, [contentPlan]);
+  const referenceOnly = Boolean(referenceSummary);
   const pageCopy = getPricingDetailPageCopy({
     locale,
     productName: product.name,
     planName: activePlan.name,
-    referenceOnly: !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length),
+    referenceOnly,
     stats,
     billing: contentPlan.billing,
     billingChannel: getPricingChannelLabel(contentPlan),
@@ -1498,7 +1501,7 @@ export default async function PricingDetailPage({
     allowProductSeoFallback && !contentPlan.referencePrices?.length
       ? seoMeta?.description || pageCopy.description
       : pageCopy.description;
-  const searchIntentCopy = !contentPlan.regions.length && contentPlan.referencePrices?.length ? null : getPlanSearchIntentCopy({
+  const searchIntentCopy = referenceOnly ? null : getPlanSearchIntentCopy({
     locale,
     canonicalPath: canonicalDetailPath,
     displayName: getPlanDisplayName(product.name, activePlan.name),
@@ -1519,8 +1522,7 @@ export default async function PricingDetailPage({
     stats,
     regionCount: contentPlan.regions.length,
   });
-  const referenceOnly = !contentPlan.regions.length && Boolean(contentPlan.referencePrices?.length);
-  const heroDescription = referenceOnly ? referencePriceCopy(locale, [contentPlan]).summary :
+  const heroDescription = referenceSummary ||
     taiwan?.description ||
     metadataExperiment?.heroDescription ||
     searchIntentCopy?.description ||

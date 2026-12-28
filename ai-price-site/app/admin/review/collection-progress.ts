@@ -1,5 +1,5 @@
 import type { CollectorRunHistoryRow } from "./types";
-import { collectorStartupPhase, isCollectorReviewFailure } from "../collector-jobs/execution-status.ts";
+import { collectorStartupPhase, isCollectorReviewFailure, kimiCollectionAssessment } from "../collector-jobs/execution-status.ts";
 
 export type CollectionProgressTone = "info" | "success" | "warning" | "danger" | "neutral";
 
@@ -116,6 +116,16 @@ export function buildCollectionProgressState({
       elapsedLabel,
       runStatus: run.status,
       runId: run.id,
+    };
+  }
+
+  const review = kimiCollectionAssessment(run);
+  if (review) {
+    return {
+      visible: true, active: false,
+      tone: review.variant === "review" ? "warning" : review.variant === "danger" ? "danger" : "neutral",
+      label: review.label, detail: review.reason,
+      progress: null, elapsedLabel, runStatus: run.status, runId: run.id,
     };
   }
 

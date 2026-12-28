@@ -7,6 +7,7 @@ import { entitlement, entitlementReviewDate, entitlementText } from "./entitleme
 import { getPlanBillingContent } from "./plan-billing-content.ts";
 import { getProductEditorialContent } from "./product-editorial-content.ts";
 import { getProductOverviewSpecificFaqs } from "./product-overview-modules.ts";
+import { isKimiLegacyReference, overviewOfficialLinks, referenceOnlySummary, referencePlanGuidance } from "./reference-price-copy.ts";
 import type { ProductPlan, SubscriptionProduct } from "./public-pricing-model.ts";
 
 const locales = ["zh", "en"] as const;
@@ -90,8 +91,78 @@ test("plan migration, household capacity and eligibility remain scoped", (t) => 
   assert.match(entitlement("spotify-seats").zh, /4 个账号.*马来西亚.*另付费.*旧六人/);
   assert.match(entitlement("crunchyroll-eligibility").zh, /智利.*新用户.*确认资格/);
   assert.match(entitlement("goodnotes-addon").zh, /月加购.*Special Edition、Essential 或 Pro.*免费版无法单独购买/);
-  assert.match(entitlement("kimi-legacy").zh, /旧档.*Vivace.*未获确认/);
   assert.match(entitlement("you-com-renewal").zh, /停止接受.*无法重新订阅/);
+});
+
+test("Kimi reference-only iOS plans explain both web lineups and legacy renewals without quoting prices", (t) => {
+  const fact = entitlement("kimi-legacy");
+  t.mock.timers.enable({ apis: ["Date"], now: reviewTime(fact.id) });
+  assert.deepEqual(fact.sources.slice(0, 2), [
+    "https://www.kimi.ai/help/membership/membership-pricing",
+    "https://www.kimi.com/help/membership/membership-pricing",
+  ]);
+  assert.deepEqual(fact.planSlugs.slice().sort(), ["allegretto", "allegro", "moderato", "vivace"]);
+  const plans: ProductPlan[] = fact.planSlugs.map(slug => ({
+    ...monthlyPlan(slug), regions: [],
+    referencePrices: [{ code: "US", country: "United States", currency: "USD", amount: 12,
+      date: "2026-12-16", platform: "ios", reason: "unavailable" }],
+  }));
+  assert.match(fact.zh, /国际.*Plus、Pro、Max.*Ultra.*中国大陆官网.*Go.*iOS.*待核/);
+  assert.match(fact.zh, /国际.*Moderato.*Allegretto.*Allegro.*Vivace.*旧档.*续订.*原账户/);
+  assert.match(fact.en, /international.*Plus, Pro, Max.*Ultra.*mainland China.*Go.*iOS.*unverified/i);
+  assert.match(fact.en, /international.*Moderato.*Allegretto.*Allegro.*Vivace.*legacy.*renew.*original account/i);
+  for (const locale of locales) {
+    assert.doesNotMatch(fact[locale], /[$¥]|USD|CNY|\d/);
+    assert.equal(referencePlanGuidance(locale, "kimi", plans), fact[locale]);
+    for (const plan of plans) {
+      const copy = getProductEditorialContent(locale, "kimi", plan.slug)!;
+      assert.equal(copy.plan.availabilityNote, fact[locale]);
+      assert.equal(copy.plan.sourceUrl, fact.sources[0]);
+    }
+    assert.equal(referencePlanGuidance(locale, "other", plans), null);
+    assert.equal(referencePlanGuidance(locale, "kimi", []), null);
+    assert.equal(referencePlanGuidance(locale, "kimi", [...plans, monthlyPlan("plus")]), null);
+    assert.equal(referencePlanGuidance(locale, "kimi", [{ ...plans[0], slug: "plus" }]), null);
+    assert.equal(referencePlanGuidance(locale, "kimi", [{ ...plans[0], billing: "yearly" }]), null);
+    assert.equal(referencePlanGuidance(locale, "kimi", [{ ...plans[0], referencePrices: [
+      { ...plans[0].referencePrices![0], platform: "web" },
+    ] }]), null);
+  }
+  t.mock.timers.setTime(Date.parse(fact.reviewDueAt + "T23:59:59.999+08:00") + 1);
+  for (const locale of locales) {
+    const pending = referencePlanGuidance(locale, "kimi", plans);
+    assert.match(pending ?? "", /待复核|under review/);
+    assert.doesNotMatch(pending ?? "", /Plus|可以续订|can renew/);
+    assert.equal(getProductEditorialContent(locale, "kimi", "vivace")!.plan.availabilityNote, pending);
+  }
+});
+
+test("Kimi keeps legacy guidance when all published prices move to review", (t) => {
+  const fact = entitlement("kimi-legacy");
+  t.mock.timers.enable({ apis: ["Date"], now: reviewTime(fact.id) });
+  const empty: ProductPlan[] = fact.planSlugs.map(slug => ({ ...monthlyPlan(slug), regions: [] }));
+  assert.ok(isKimiLegacyReference("kimi", empty));
+  assert.ok(empty.every(plan => isKimiLegacyReference("kimi", [plan])));
+  assert.equal(isKimiLegacyReference("kimi", []), false);
+  assert.equal(isKimiLegacyReference("kimi", [...empty, { ...empty[0], slug: "ios-plus" }]), false);
+  for (const locale of locales) {
+    for (const plans of [empty, ...empty.map(plan => [plan])]) {
+      assert.equal(referencePlanGuidance(locale, "kimi", plans), fact[locale]);
+      const summary = referenceOnlySummary(locale, "kimi", plans)!;
+      assert.match(summary, /旧订阅暂无|No regional App Store prices/);
+      assert.doesNotMatch(summary, /[$¥0-9]|排名|lowest|unavailable|失效/);
+    }
+    assert.equal(referenceOnlySummary(locale, "other", empty), null);
+    assert.equal(referenceOnlySummary(locale, "kimi", []), null);
+    assert.equal(referenceOnlySummary(locale, "kimi", [monthlyPlan("moderato")]), null);
+    const websites = overviewOfficialLinks(locale, "kimi", "https://www.kimi.com/", "Official");
+    assert.deepEqual(websites.map(site => site.href), ["https://www.kimi.ai/", "https://www.kimi.com/"]);
+    assert.match(websites[0].label, /国际官网|international site/);
+    assert.match(websites[1].label, /中国大陆官网|mainland China site/);
+    assert.deepEqual(overviewOfficialLinks(locale, "other", "https://example.com/", "Official"),
+      [{ href: "https://example.com/", label: "Official" }]);
+    assert.deepEqual(overviewOfficialLinks(locale, "other", undefined, "Official"), []);
+  }
 });
 
 test("running workers stop promising expired benefits at midnight in Singapore", (t) => {

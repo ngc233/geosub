@@ -76,7 +76,7 @@ test("pricing detail metadata uses the dedicated SEO copy", () => {
 });
 
 test("priority Chinese product overviews are not overridden by stale database SEO", () => {
-  assert.match(detailPage, /const hasOverviewEditorial = publishedPlans\.some/);
+  assert.match(detailPage, /const hasOverviewEditorial = Boolean\(referenceSummary\) \|\| publishedPlans\.some/);
   assert.match(detailPage, /configuredTitle && !hasOverviewEditorial/);
   assert.match(
     detailPage,

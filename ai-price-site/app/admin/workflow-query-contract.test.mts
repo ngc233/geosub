@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 import * as context from "../../lib/admin-workflow-context.ts";
 import * as summaryModel from "../../lib/admin-product-summary-model.ts";
 import * as claudeReuse from "./collector-jobs/claude-reuse-model.ts";
+import * as kimiRun from "./review/kimi-run-summary.ts";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"../..");
 const require=createRequire(resolve(root,"package.json"));
 const ts=require("typescript");
@@ -14,6 +15,7 @@ function load(file:string,stubs:Record<string,unknown>){const source=readFileSyn
 test("collector product/source predicates bind values before each SQL pagination limit",async()=>{
  const queries:Array<{sql:string;values:unknown[]}>=[];
  const loaded=load("app/admin/collector-jobs/queries.ts",{
+  "../review/kimi-run-summary":kimiRun,
   "@/lib/admin-workflow-context":context,
   "./claude-reuse-model":claudeReuse,
   "../../../lib/admin-performance":{measureAdminWorkload:(_name:string,fn:()=>unknown)=>fn()},
@@ -39,6 +41,7 @@ test("collector product/source predicates bind values before each SQL pagination
 test("live and quality histories request deterministic run order before limiting", async () => {
   const calls: unknown[] = [];
   const loaded = load("app/admin/review/collector-run-history-query.ts", {
+    "./kimi-run-summary": kimiRun,
     "server-only": {},
     "../../../lib/prisma": { adminPrisma: { collectorJobRun: {
       findMany: async ({ orderBy, take }: { orderBy: unknown; take: number }) => {

@@ -3,11 +3,25 @@ import { parseAdminProductFilter } from "@/lib/admin-workflow-context";
 import { measureAdminWorkload } from "../../../lib/admin-performance";
 import { parseRequestedSqlPage } from "../../../lib/admin-product-summary-model";
 import { adminPrisma } from "../../../lib/prisma";
+import { kimiRunSummary } from "../review/kimi-run-summary";
 import type { AvailabilityRow, JobRow, RunRow } from "./model";
 
 export const COLLECTOR_PRODUCT_PAGE_SIZE = 10;
 export const COLLECTOR_RUN_PAGE_SIZE = 25;
 export const COLLECTOR_CHECK_PAGE_SIZE = 25;
+
+// Reuse the review page's identity checks without returning nested purchase
+// details or the full run payload on the collector dashboard.
+const kimiFields = JSON.stringify(["app_store_id", "developer_id", "review_only", "publication_eligible",
+  "collection_outcome", "matched_items", "matched_storefronts", "inserted_observation_count", "published_price_count"]);
+
+function withKimiSummary<T extends JobRow | RunRow>(row: T & { kimi_evidence?: unknown }): T {
+  const evidence = row.kimi_evidence;
+  delete row.kimi_evidence;
+  if (!evidence) return row;
+  const status = "latest_run_status" in row ? row.latest_run_status : row.status;
+  return { ...row, collection_outcome: null, ...kimiRunSummary(row.product_slug, row.collector_kind, status ?? "", evidence) };
+}
 
 export async function getCollectorJobsPageData(
   raw: {
@@ -164,6 +178,11 @@ export async function getCollectorJobsPageData(
         job.job_config ->> 'operational_state' AS operational_state,
         job.job_config ->> 'repair_state' AS repair_state,
         latest_runs.raw_payload ->> 'collection_outcome' AS collection_outcome,
+        CASE WHEN job.product_slug = 'kimi' AND latest_runs.raw_payload ->> 'collection_outcome'
+          IN ('kimi_review_only','no_matching_prices','kimi_repair_skipped') THEN (
+            SELECT jsonb_object_agg(k, latest_runs.raw_payload -> k)
+            FROM jsonb_array_elements_text(${kimiFields}::jsonb) AS fields(k)
+          ) END AS kimi_evidence,
         (latest_runs.raw_payload ->> 'inserted_observation_count')::int AS collected_count,
         (latest_runs.raw_payload ->> 'skipped_observation_count')::int AS skipped_count,
         COALESCE(latest_runs.raw_payload ? 'review_outcome', FALSE)
@@ -255,7 +274,7 @@ export async function getCollectorJobsPageData(
         job.priority DESC,
         job.next_run_at NULLS FIRST,
         job.created_at DESC
-    `),
+    `.then(rows => rows.map(withKimiSummary<JobRow>))),
       // Count the full filtered history, but fetch payloads and compute the
       // two per-run outcome summaries only for the requested page.
       measureAdminWorkload("collector-jobs.runs", () => adminPrisma.$queryRaw<RunRow[]>`
@@ -289,6 +308,11 @@ export async function getCollectorJobsPageData(
         run.raw_payload ->> 'collector_status' AS collector_status,
         run.raw_payload ->> 'auto_review_status' AS auto_review_status,
         run.raw_payload ->> 'collection_outcome' AS collection_outcome,
+        CASE WHEN product.slug = 'kimi' AND run.raw_payload ->> 'collection_outcome'
+          IN ('kimi_review_only','no_matching_prices','kimi_repair_skipped') THEN (
+            SELECT jsonb_object_agg(k, run.raw_payload -> k)
+            FROM jsonb_array_elements_text(${kimiFields}::jsonb) AS fields(k)
+          ) END AS kimi_evidence,
         (run.raw_payload ->> 'inserted_observation_count')::int AS collected_count,
         (run.raw_payload ->> 'skipped_observation_count')::int AS skipped_count,
         run.raw_payload #>> '{repair_resolution,state}' AS repair_state,
@@ -379,7 +403,8 @@ export async function getCollectorJobsPageData(
             COALESCE(run.finished_at, NOW()) + INTERVAL '10 minutes',
             run.started_at + INTERVAL '2 hours'
           )
-      ) observation_outcome ON TRUE
+      ) observation_outcome ON NOT COALESCE(product.slug = 'kimi' AND run.collector_kind = 'app_store'
+        AND run.raw_payload ->> 'app_store_id' = '6826112518', FALSE)
       LEFT JOIN LATERAL (
         SELECT
           COUNT(price.id)::int AS published_price_count
@@ -397,9 +422,10 @@ export async function getCollectorJobsPageData(
             COALESCE(run.finished_at, NOW()) + INTERVAL '10 minutes',
             run.started_at + INTERVAL '2 hours'
           )
-      ) published_outcome ON TRUE
+      ) published_outcome ON NOT COALESCE(product.slug = 'kimi' AND run.collector_kind = 'app_store'
+        AND run.raw_payload ->> 'app_store_id' = '6826112518', FALSE)
       ORDER BY paged.started_at DESC, paged.created_at DESC, paged.id DESC
-    `),
+    `.then(rows => rows.map(withKimiSummary<RunRow>))),
       measureAdminWorkload("collector-jobs.availability", () => adminPrisma.$queryRaw<AvailabilityRow[]>`
       SELECT
         availability.id::text,

@@ -182,9 +182,12 @@ async function validateDatabase(specs, paidSlug) {
         [productSlugs],
       );
     const collectorResult = await client.query(`
-        SELECT DISTINCT product.slug
+        SELECT DISTINCT product.slug, job.job_config ->> 'app_store_id' AS app_id,
+          job.job_config ->> 'collector_runtime' AS runtime, job.status AS job_status,
+          source.source_key, source.status AS source_status
         FROM products product
         JOIN collector_jobs job ON job.product_id = product.id
+        LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE product.status <> 'archived'::publish_status
           AND job.status <> 'archived'
           AND job.job_config ->> 'collector_kind' = 'app_store'
@@ -213,6 +216,19 @@ async function validateDatabase(specs, paidSlug) {
 
       const actualPlans = rowsByProduct.get(productSlug) || [];
       const actualBySlug = new Map(actualPlans.map((plan) => [plan.plan_slug, plan]));
+      // The replacement app is still under review. Its offers live in the run
+      // evidence, never in the active catalog used by automatic gap checks.
+      const scope = product.review_storefront;
+      const jobs = collectorResult.rows.filter(row => row.slug === productSlug);
+      const useReview = scope && jobs.some(job => job.app_id === scope.app_store_id);
+      // The collector checks every non-archived binding, including paused
+      // recovery jobs. A null or discovery source fails the same check at run time.
+      if (useReview && (!jobs.some(job => job.job_status === "active") || jobs.some(job =>
+        job.app_id !== scope.app_store_id || job.runtime !== "mjs" ||
+        job.source_key !== "apple-app-store" || job.source_status !== "active"
+      ))) {
+        failures.push(`${productSlug} has conflicting App Store job identities.`);
+      }
       const expectedSlugs = new Set(product.plans.map((plan) => plan.slug));
 
       for (const plan of product.plans) {

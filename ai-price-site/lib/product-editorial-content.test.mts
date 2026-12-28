@@ -104,7 +104,7 @@ const officialSourceHosts: Record<string, string[]> = {
   poe: ["help.poe.com"],
   viki: ["support.viki.com"],
   "youtube-premium": ["support.google.com"],
-  kimi: ["www.kimi.com", "apps.apple.com"],
+  kimi: ["www.kimi.ai", "www.kimi.com", "apps.apple.com"],
   canva: ["www.canva.com"],
   notion: ["www.notion.com"],
   capcut: ["www.capcut.com"],
@@ -280,7 +280,7 @@ test("Kimi keeps App Store channel differences explicit", () => {
     assert.ok(vivace?.plan.availabilityNote);
     assert.equal(
       new URL(vivace.plan.sourceUrl).hostname,
-      "www.kimi.com",
+      "www.kimi.ai",
     );
   }
 });

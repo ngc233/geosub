@@ -37,6 +37,14 @@ test("canonical plan gate protects active products and App Store collectors", ()
   assert.match(source, /active App Store collector but no canonical product plan spec/);
 });
 
+test("a replacement App Store binding requires the active Apple source even for paused jobs", () => {
+  const source = readProjectFile("scripts/check-product-plan-specs.cjs");
+  assert.match(source, /LEFT JOIN price_sources source ON source\.id = job\.source_id/);
+  assert.match(source, /job\.status <> 'archived'/);
+  assert.match(source, /!jobs\.some\(job => job\.job_status === "active"\)/);
+  assert.match(source, /job\.source_key !== "apple-app-store" \|\| job\.source_status !== "active"/);
+});
+
 test("price quality gate fails published App Store sub-dollar prices", () => {
   const source = readProjectFile("scripts/check-price-quality.cjs");
 

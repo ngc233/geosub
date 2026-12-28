@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { overviewOfficialLinks } from "../lib/reference-price-copy";
 import type { ReactNode } from "react";
 import type { SubscriptionProduct } from "../lib/public-pricing-model";
 import { productCanvasModel } from "../lib/product-canvas";
@@ -127,9 +128,10 @@ export default function ProductCanvasOverview({
                 </div>
                 <p className="gs-product-description">{heroDescription}</p>
                 {eligibility}
-                {product.officialUrl && (
+                {overviewOfficialLinks(locale, product.slug, product.officialUrl, officialLabel).map(({ href, label }) => (
                   <TrackedLink
-                    href={product.officialUrl}
+                    key={href}
+                    href={href}
                     eventKey="click_official"
                     eventName="Open official website"
                     buttonKey={product.slug}
@@ -138,10 +140,10 @@ export default function ProductCanvasOverview({
                     rel="noreferrer"
                     data-gs-ui="button"
                   >
-                    {officialLabel}
+                    {label}
                     <PublicIcon name="ExternalLink" size={16} />
                   </TrackedLink>
-                )}
+                ))}
               </div>
             }
           />
