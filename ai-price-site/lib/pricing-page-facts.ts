@@ -12,6 +12,13 @@ export function getPricingPagePlan(plan: ProductPlan, canonicalPath: string): Pr
   return { ...plan, regions, freshness: getPlanFreshness(regions) };
 }
 
+// SEO_POLICY: 2026-12-28, lowest-card date only. Active locks take precedence.
+const quoteDateExceptions = new Set([
+  "/zh/ai-pricing/gemini/ultra",
+  "/en/ai-pricing/gemini/ultra",
+  "/zh/ai-pricing/claude/pro",
+]);
+
 // Only the lowest-price card describes one quote. The plan header and
 // Dataset continue to describe the freshness of the full selected platform.
 export function getLowestPriceCollectedAt(
@@ -19,9 +26,21 @@ export function getLowestPriceCollectedAt(
   plan: ProductPlan,
   lowest: RegionPrice | undefined,
 ) {
-  return isPlanSummaryProtected(canonicalPath)
-    ? plan.freshness?.priceCollectedAt
-    : lowest?.lastCheckedAt;
+  const path = canonicalPath.split(/[?#]/, 1)[0].replace(/\/+$/, "");
+  if (!isPlanSummaryProtected(path)) return lowest?.lastCheckedAt;
+  if (getActiveSeoExperimentLock(path) || !quoteDateExceptions.has(path)) {
+    return plan.freshness?.priceCollectedAt;
+  }
+
+  // Compare the winning row with its UTC instant, never the local review day.
+  const ms = lowest?.priceCheckedMs;
+  if (!plan.regions.length || !lowest?.lastCheckedAt || ms === undefined || !Number.isSafeInteger(ms) || ms <= 0) {
+    return undefined;
+  }
+  const checked = new Date(ms);
+  return Number.isFinite(checked.getTime()) && checked.toISOString().slice(0, 10) === lowest.lastCheckedAt
+    ? lowest.lastCheckedAt
+    : undefined;
 }
 
 // The price-position chart must use the table's platform, including on pages

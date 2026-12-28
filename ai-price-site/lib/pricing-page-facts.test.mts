@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { activeSeoExperimentLocks } from "./seo-experiment-locks.ts";
 import { planDistribution, planKeycapPrice, planTable } from "./plan-canvas.ts";
 import { buildPricingStructuredData } from "./pricing-seo.ts";
 import { getPlanBillingContent } from "./plan-billing-content.ts";
@@ -161,7 +162,10 @@ test("the lowest quote keeps its own collection date across ties, sorting and fi
   assert.equal(getLowestPriceCollectedAt(path, view, { ...lowest, lastCheckedAt: undefined }), undefined);
   assert.equal(getLowestPriceCollectedAt(path, view, undefined), undefined);
   assert.equal(view.freshness?.priceCollectedAt, "2026-12-18");
-  assert.equal(getLowestPriceCollectedAt("/zh/ai-pricing/claude/pro/", view, lowest), "2026-12-18");
+  withTestLock("/zh/ai-pricing/claude/pro", () => {
+    assert.equal(getLowestPriceCollectedAt("/zh/ai-pricing/claude/pro/", view, lowest), "2026-12-18");
+  });
+  assert.equal(getLowestPriceCollectedAt("/zh/ai-pricing/claude/pro/", view, lowest), undefined);
   assert.equal(getLowestPriceCollectedAt("/zh/ai-pricing/claude/max-20x", view, lowest), "2026-12-14");
 });
 
@@ -171,4 +175,74 @@ test("regional rank is recalculated after platform filtering", () => {
   assert.equal(regional.region!.rank, 2);
   assert.equal(regional.regions.length, 2);
   assert.deepEqual(getPricingPagePlan(source, "/en/ai-pricing/chatgpt/plus").regions.map((r) => r.rank), [1, 2]);
+});
+
+const dateExceptions = [
+  "/zh/ai-pricing/gemini/ultra",
+  "/en/ai-pricing/gemini/ultra",
+  "/zh/ai-pricing/claude/pro",
+];
+
+// The test process has its own module instance. Restore even on assertion failure.
+function withTestLock(canonicalPath: string, check: () => void) {
+  const originalLength = activeSeoExperimentLocks.length;
+  activeSeoExperimentLocks.push({
+    canonicalPath, experimentId: "test-only", engine: "bing", status: "active",
+    earliestSettledThrough: "2026-12-28", minimumCompleteObservationDays: 7,
+    automaticRelease: false, lockedFields: ["core_content"],
+  });
+  try {
+    check();
+  } finally {
+    activeSeoExperimentLocks.splice(originalLength);
+  }
+}
+
+test("SEO-01 limits the collection-day exception to three exact unlocked plan paths", () => {
+  const winner = { ...row("ID", "ios", 10), lastCheckedAt: "2026-12-14",
+    priceCheckedMs: 1797267037753, reviewedAt: "2026-12-15" };
+  const other = { ...row("PH", "ios", 10), lastCheckedAt: "2026-12-28",
+    priceCheckedMs: Date.parse("2026-12-28T01:00:00Z") };
+  const view = getPricingPagePlan(plan([other, winner]), dateExceptions[0]);
+  const { lowest } = planTable(view, [], true, "all", "PH", "desc").distribution;
+  assert.equal(lowest.code, "ID");
+  assert.equal(view.freshness?.priceCollectedAt, "2026-12-28");
+  for (const path of dateExceptions) {
+    for (const suffix of ["", "/", "?lang=en", "#rows", "/?x=1#rows"]) {
+      assert.equal(getLowestPriceCollectedAt(path + suffix, view, lowest), "2026-12-14");
+    }
+    assert.equal(getLowestPriceCollectedAt(path, view, undefined), undefined);
+    assert.equal(getLowestPriceCollectedAt(path, plan([]), lowest), undefined);
+    for (const lastCheckedAt of [undefined, "", "2026-12-15", "2026-12-28", "2026-02-30"]) {
+      assert.equal(getLowestPriceCollectedAt(path, view, { ...lowest, lastCheckedAt }), undefined);
+    }
+    for (const priceCheckedMs of [undefined, 0, -1, NaN, Infinity, 1797267037753.5, 8640000000000001]) {
+      assert.equal(getLowestPriceCollectedAt(path, view, { ...lowest, priceCheckedMs }), undefined);
+    }
+    const next = plan([other]);
+    assert.equal(getLowestPriceCollectedAt(path, next, planDistribution(next).lowest), "2026-12-28");
+  }
+  // These ordinary paths do not need a timestamp, even when the query mentions an exception.
+  for (const path of ["/ja/ai-pricing/gemini/ultra", "/zh/ai-pricing/gemini/ultra-20tb",
+    "/en/ai-pricing/claude/pro", "/zh/ai-pricing/kling-ai/standard?path=/zh/ai-pricing/claude/pro"]) {
+    assert.equal(getLowestPriceCollectedAt(path, view, { ...lowest, priceCheckedMs: undefined }), "2026-12-14");
+  }
+  assert.equal(view.freshness?.priceCollectedAt, "2026-12-28");
+});
+
+test("an active lock always wins and other protected summaries keep the plan date", () => {
+  const first = { ...row("ID", "ios", 10), lastCheckedAt: "2026-12-14", priceCheckedMs: 1797267037753 };
+  const view = getPricingPagePlan(plan([first, { ...row("US"), lastCheckedAt: "2026-12-28" }]), dateExceptions[0]);
+  const otherProtected = ["/en/ai-pricing/gemini/pro", "/zh/ai-pricing/claude/max-5x", "/zh/ai-pricing/chatgpt/plus"];
+  for (const path of otherProtected) {
+    assert.equal(getLowestPriceCollectedAt(path, view, first), "2026-12-28");
+  }
+  for (const path of [...dateExceptions, ...otherProtected, "/zh/ai-pricing/kling-ai/standard"]) {
+    withTestLock(path, () => {
+      for (const suffix of ["", "/", "?x=1", "#rows", "/?x=1#rows"]) {
+        assert.equal(getLowestPriceCollectedAt(path + suffix, view, first), "2026-12-28");
+        assert.equal(getLowestPriceCollectedAt(path + suffix, view, { ...first, priceCheckedMs: undefined }), "2026-12-28");
+      }
+    });
+  }
 });
