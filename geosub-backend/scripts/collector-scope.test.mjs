@@ -242,3 +242,20 @@ test('price expiry and FX age are independent of the job clock; archived items s
   assert.equal(result.review.groups[0].reason,'archived_plan');
   assert.equal(result.review.groups[1].latest_evidence,ago(1));
 });
+
+test("a Kimi proposal supersedes only its own outage without announcing price recovery", () => {
+  const old = {...run(3,0,["US","CA"]),product:"kimi",status:"failed",
+    stores:["US","CA"].map(country_code=>({country_code,status:"not_available"}))};
+  const probe = {...run(2,0,["US","CA"]),product:"kimi",review_candidates:true,
+    stores:[{country_code:"US",status:"available_with_prices"},{country_code:"CA",status:"not_available"}]};
+  const snapshot={at:now,runs:[old,probe],jobs:[],prices:[],plans:[]};
+  const result=report(snapshot);
+  assert.equal(result.coverage[0].effective,0);
+  assert.equal(result.incidents.find(i=>i.key==="kimi/ios/CA").event,"all_unavailable");
+  assert.equal(result.incidents.find(i=>i.key==="kimi/ios/US").event,"pending_review");
+  assert.equal(result.incidents.some(i=>i.event==="recovered"),false);
+  const again=report({...snapshot,runs:[old,probe,{...probe,started_at:ago(1)}]});
+  assert.equal(again.incidents.find(i=>i.key==="kimi/ios/US").changed,false);
+  const untrusted=report({...snapshot,runs:[old,{...probe,review_candidates:false,verified:null}]});
+  assert(untrusted.incidents.every(i=>i.event==="all_unavailable"));
+});

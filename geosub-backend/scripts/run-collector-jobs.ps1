@@ -727,6 +727,75 @@ function Invoke-GenericWebSnapshot {
   }
 }
 
+function ConvertTo-KimiReviewResult {
+  param([object]$Job, [hashtable]$Payload, [int]$ExitCode, [string[]]$ExpectedCodes)
+
+  # The replacement listing writes only the evidence on this run. Never
+  # infer a price update from concurrent activity on the legacy product.
+  . (Join-Path $PSScriptRoot "app-store-plan-specs.ps1")
+  $scope = (Read-AppStorePlanSpecs).kimi.review_storefront
+  if (!$scope -or $Job.job_config.app_store_id -ne $scope.app_store_id -or
+      $Payload.app_store_id -isnot [string] -or $Payload.app_store_id -ne $scope.app_store_id -or
+      $Payload.developer_id -isnot [string] -or $Payload.developer_id -ne $scope.developer_id -or
+      $Payload.review_only -isnot [bool] -or !$Payload.review_only -or
+      $Payload.publication_eligible -isnot [bool] -or $Payload.publication_eligible -or
+      $Payload.inserted -ne 0 -or $Payload.ContainsKey("review_outcome")) {
+    throw "Collector identity mismatch. Kimi requires a review-only storefront result."
+  }
+
+  $stores = @($Payload.review_storefronts)
+  $matched = @($stores | Where-Object { $_.items.Count -gt 0 })
+  $itemCount = [int](($matched | ForEach-Object { $_.items.Count } | Measure-Object -Sum).Sum)
+  $transient = @($Payload.transient_country_codes)
+  $requested = @($Payload.requested_country_codes)
+  $reported = @($stores | ForEach-Object { $_.country_code }) + $transient
+  if ($ExpectedCodes.Count -eq 1 -and $ExpectedCodes[0] -in @("DEFAULT", "ALL", "*")) {
+    $ExpectedCodes = $scope.country_codes
+  }
+  if ((($ExpectedCodes | Sort-Object) -join ",") -ne (($requested | Sort-Object) -join ",")) {
+    throw "Collector identity mismatch. Kimi storefront scope differs from the dispatched countries."
+  }
+  if (!$requested.Count -or $requested.Count -ne $reported.Count -or
+      @($reported | Select-Object -Unique).Count -ne $requested.Count -or
+      @($requested | Where-Object { $_ -notin $scope.country_codes -or $_ -notin $reported }).Count -or
+      $Payload.transient_failures -ne $transient.Count -or
+      $Payload.matched_storefronts -ne $matched.Count -or $Payload.matched_items -ne $itemCount) {
+    throw "Kimi storefront evidence is incomplete or inconsistent."
+  }
+  $status = "failed"
+  if ($transient.Count -gt 0 -and $Payload.collection_outcome -in @("partial_success", "transient_failure")) {
+    $reason = "Temporary Kimi storefront failures: $($transient -join ',')."
+  } elseif (!$transient.Count -and !$itemCount -and $Payload.collection_outcome -eq "no_matching_prices") {
+    $reason = "No matching App Store prices for Kimi."
+  } elseif ($ExitCode -eq 0 -and !$transient.Count -and $itemCount -gt 0 -and
+      $Payload.review_state -eq "pending_review" -and $Payload.collection_outcome -eq "complete") {
+    $Payload.collection_outcome = "kimi_review_only"
+    $status = "succeeded"
+    $reason = $null
+  } else {
+    throw "Kimi review collector did not return a valid result."
+  }
+  $Payload.inserted_observation_count = 0
+  $Payload.published_price_count = 0
+  $Payload.collection_evidence = @{
+    verified_country_codes = @()
+    observed_count = 0
+    published_price_count = 0
+    pending_stability_count = 0
+    storefront_count = $stores.Count
+    storefront_evidence = @($stores | ForEach-Object {
+      @{ country_code = $_.country_code; status = $_.status; http_status = $_.http_status; checked_at = $_.captured_at }
+    })
+  }
+  return [pscustomobject]@{
+    Status = $status
+    CollectorKind = "app_store"
+    Output = "Kimi review only. Matched storefronts: $($matched.Count). Candidate items: $itemCount. Verified prices: 0."
+    Error = $reason
+    RawPayload = $Payload
+  }
+}
+
 function Invoke-CollectorScript {
   param([object]$Job)
 
@@ -883,15 +952,17 @@ WHERE b.job_id = $(Quote-SqlString $Job.id)::uuid AND t.product_id = $(Quote-Sql
   $exitCode = if ($?) { 0 } else { 1 }
   $text = ($output | ForEach-Object { [string]$_ }) -join "`n"
 
-  if ($exitCode -ne 0) {
+  $kimiReview = $kind -eq "app_store" -and $productSlug -eq "kimi" -and $null -ne $nodeArguments
+  $collectionResult = Get-CollectionResultFromText -Text $text
+  if ($exitCode -ne 0 -and !($kimiReview -and $null -ne $collectionResult)) {
     throw "Collector script failed with exit code $exitCode. $text"
   }
 
   if ($expectedIdentity -and $text -notlike "*$expectedIdentity*") {
+    if ($kimiReview) { throw "Collector identity mismatch. Expected '$expectedIdentity'" }
     throw "Collector identity mismatch. Expected '$expectedIdentity' Output: $text"
   }
 
-  $collectionResult = Get-CollectionResultFromText -Text $text
   $rawPayload = @{
     collector_kind = $kind
     script = [IO.Path]::GetFileName($scriptPath)
@@ -900,6 +971,9 @@ WHERE b.job_id = $(Quote-SqlString $Job.id)::uuid AND t.product_id = $(Quote-Sql
     foreach ($property in $collectionResult.PSObject.Properties) {
       $rawPayload[$property.Name] = $property.Value
     }
+  }
+  if ($kimiReview) {
+    return ConvertTo-KimiReviewResult -Job $Job -Payload $rawPayload -ExitCode $exitCode -ExpectedCodes @($countryCodes)
   }
 
   return [pscustomobject]@{
@@ -1050,6 +1124,11 @@ function Complete-JobRun {
   $reviewFailed = $Result.RawPayload -and $Result.RawPayload.auto_review_status -eq "failed" -and
     $Result.RawPayload.collector_status -eq "succeeded"
   $collectionOutcome = if ($Result.RawPayload) { [string]$Result.RawPayload.collection_outcome } else { "" }
+  $kimiAppStore = $Job.product_slug -eq "kimi" -and $Result.CollectorKind -eq "app_store"
+  $noMatches = $kimiAppStore -and $status -eq "failed" -and !$permanentFailure -and
+    $collectionOutcome -eq "no_matching_prices" -and $Result.RawPayload.transient_failures -eq 0 -and
+    $Result.RawPayload.matched_storefronts -eq 0 -and $Result.RawPayload.app_store_id -eq $Job.job_config.app_store_id -and
+    $Result.RawPayload.app_store_id -in @("6474233312", "6826112518")
   $retryCountryCodes = if ($Result.RawPayload -and $Result.RawPayload.transient_country_codes) {
     @($Result.RawPayload.transient_country_codes | ForEach-Object { [string]$_ } | Select-Object -Unique)
   } else {
@@ -1071,15 +1150,24 @@ function Complete-JobRun {
     (Get-ConfigValue -Config $Job.job_config -Name "official_web_source_key") -in @("spotify", "apple-music", "claude-us-pro", "playstation-store", "xbox-store")
   )
 
-  if ($status -eq "succeeded") {
-    $errorCountSql = "0"
-    $lastErrorSql = "NULL"
+  # An unavailable catalog needs no transport retry. After three short
+  # retries, restore the full configured scope as well as its interval.
+  # Keep the failure streak until a successful check, so a persistent
+  # outage cannot start another short retry cycle on every normal run.
+  $restoreKimiScope = $kimiAppStore -and $retryableAppStoreFailure -and $failureAttempt -gt 3
+  if ($status -eq "succeeded" -or $noMatches -or $restoreKimiScope) {
+    $errorCountSql = if ($restoreKimiScope) { "error_count + 1" } else { "0" }
+    $lastErrorSql = if ($status -eq "failed") { Quote-SqlString $errorMessage } else { "NULL" }
+    if ($status -eq "failed") { $nextRunSql = Get-NextRunSql -Job $Job -Status "succeeded" }
     $jobConfigSql = "COALESCE(job_config, '{}'::jsonb) - 'operational_state' - 'operational_note'" +
       " - 'retry_attempt' - 'retry_country_codes' - 'last_failure_at' - 'last_recovered_at' - 'recovery_failure_count'" +
       " - 'review_retry' - 'review_retry_attempt'"
+    if ($restoreKimiScope) {
+      $jobConfigSql = "($jobConfigSql) || jsonb_build_object('last_failure_at', NOW())"
+    }
   }
 
-  if ($failedAttempt) {
+  if ($failedAttempt -and !$noMatches -and !$restoreKimiScope) {
     $errorCountSql = "error_count + 1"
     $jobLastError = if ($errorMessage) { $errorMessage } else { [string]$output }
     $lastErrorSql = Quote-SqlString $jobLastError
@@ -1121,7 +1209,10 @@ function Complete-JobRun {
       $jobStatusSql = "'active'"
     }
 
-    $retryCountryCodesSql = if ($retryableAppStoreFailure) {
+    $retryCountryCodesSql = if ($retryableAppStoreFailure -and $kimiAppStore) {
+      # Preserve the array when a single storefront needs another attempt.
+      ",`n    'retry_country_codes', $(Quote-SqlString (ConvertTo-Json -InputObject @($retryCountryCodes) -Compress))::jsonb"
+    } elseif ($retryableAppStoreFailure) {
       ",`n    'retry_country_codes', $(Quote-SqlJson $retryCountryCodes)"
     } else {
       ""
@@ -1134,6 +1225,12 @@ COALESCE(job_config, '{}'::jsonb) || jsonb_build_object(
     'last_failure_at', NOW()$retryCountryCodesSql
   )
 "@
+  }
+
+  if ($kimiAppStore -and ($noMatches -or $collectionOutcome -eq "kimi_repair_skipped") -and
+      $Job.schedule -in @("stale_refresh", "coverage_refresh", "anomaly_watch")) {
+    $nextRunSql = "NULL"
+    $jobStatusSql = "'paused'"
   }
 
   if ($Job.schedule -eq "stale_refresh" -and $status -eq "succeeded") {
@@ -1692,7 +1789,24 @@ foreach ($job in $jobs) {
 
   try {
     $repairPlan = $null
-    if (!$DryRun -and !$SkipAutoReview -and
+    $kimiReplacementJob = $job.product_slug -eq "kimi" -and $job.job_config.collector_kind -eq "app_store" -and
+      $job.job_config.app_store_id -eq "6826112518"
+    # The replacement's proposals cannot repair or revalidate the legacy
+    # catalog. Do not run its repair policy, consume attempts or replay review.
+    if (!$DryRun -and $kimiReplacementJob -and $job.schedule -in @("stale_refresh", "coverage_refresh", "anomaly_watch")) {
+      $result = [pscustomobject]@{
+        Status = "skipped"; CollectorKind = "app_store"; Error = $null
+        Output = "Kimi review only. Skipped legacy catalog repair."
+        RawPayload = @{
+          collector_kind = "app_store"; collection_outcome = "kimi_repair_skipped"
+          app_store_id = [string]$job.job_config.app_store_id; review_only = $true; publication_eligible = $false
+        }
+      }
+      Complete-JobRun -Job $job -Result $result -StartedAt $startedAt -RunId $jobRunId
+      $summary.skipped += 1
+      continue
+    }
+    if (!$DryRun -and !$SkipAutoReview -and !$kimiReplacementJob -and
         (Get-ConfigValue -Config $job.job_config -Name "review_retry") -eq "true") {
       $previous = Invoke-PsqlJson @"
 SELECT (raw_payload -> 'collector_payload') || jsonb_build_object(
@@ -1752,11 +1866,12 @@ ORDER BY started_at DESC LIMIT 1;
     if ($result.Status -eq "succeeded") { $summary.succeeded += 1 }
     elseif ($result.Status -eq "skipped") { $summary.skipped += 1 }
     else { $summary.failed += 1 }
-    if ($result.Status -eq "succeeded" -and $result.CollectorKind -eq "app_store") {
+    if ($result.Status -eq "succeeded" -and $result.CollectorKind -eq "app_store" -and !$kimiReplacementJob) {
       $summary.appStoreSucceeded += 1
     }
     if (
       !$SkipAutoReview -and
+      !$kimiReplacementJob -and
       $result.Status -eq "succeeded" -and
       $result.CollectorKind -eq "app_store"
     ) {
@@ -1776,6 +1891,9 @@ ORDER BY started_at DESC LIMIT 1;
     $summary.failed += 1
     $failureText = $_.Exception.Message
     $collectionResult = Get-CollectionResultFromText -Text $failureText
+    $kimiNoMatches = $job.product_slug -eq "kimi" -and $job.job_config.collector_kind -eq "app_store" -and
+      $collectionResult.collection_outcome -eq "no_matching_prices"
+    if ($kimiNoMatches) { $failureText = "No matching App Store prices for Kimi." }
     $failurePayload = @{
       error = $failureText
       collector_kind = Get-ConfigValue -Config $job.job_config -Name "collector_kind" -Fallback "unknown"
@@ -1792,6 +1910,11 @@ ORDER BY started_at DESC LIMIT 1;
         $failurePayload[$property.Name] = $property.Value
       }
     }
+    if ($kimiReplacementJob) {
+      $failurePayload.app_store_id = [string]$job.job_config.app_store_id
+      $failurePayload.inserted_observation_count = 0
+      $failurePayload.published_price_count = 0
+    }
     $failedResult = [pscustomobject]@{
       Status = "failed"
       CollectorKind = Get-ConfigValue -Config $job.job_config -Name "collector_kind" -Fallback "unknown"
@@ -1799,8 +1922,15 @@ ORDER BY started_at DESC LIMIT 1;
       Error = $failureText
       RawPayload = $failurePayload
     }
-    if ($failedResult.CollectorKind -eq "app_store") {
+    if ($failedResult.CollectorKind -eq "app_store" -and !$kimiReplacementJob) {
       $failedResult = Add-AppStoreRunEvidence -Job $job -Result $failedResult -StartedAt $startedAt
+      if ($kimiNoMatches) {
+        $failedResult.RawPayload.inserted_observation_count = 0
+        $failedResult.RawPayload.published_price_count = 0
+        $failedResult.RawPayload.collection_evidence.verified_country_codes = @()
+        $failedResult.RawPayload.collection_evidence.published_price_count = 0
+        $failedResult.RawPayload.collection_evidence.observed_count = 0
+      }
     }
     Complete-JobRun -Job $job -Result $failedResult -StartedAt $startedAt -RunId $jobRunId
     Write-Host "Failed: $failureText"

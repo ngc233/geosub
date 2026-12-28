@@ -56,6 +56,9 @@ export type CollectorStatusRow = {
 };
 
 export type CollectorRunHistoryRow = {
+  collection_outcome?: string | null;
+  matched_items?: number;
+  matched_storefronts?: number;
   failure_phase?: string | null;
   failure_stage?: string | null;
   collector_status?: string | null;

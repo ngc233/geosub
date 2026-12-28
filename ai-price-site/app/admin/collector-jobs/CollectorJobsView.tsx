@@ -1,5 +1,5 @@
 import AdminProductLogo from "@/components/admin/AdminProductLogo";
-import { collectorStartupPhase } from "./execution-status";
+import { collectorStartupPhase, kimiCollectionAssessment } from "./execution-status";
 import CollectorExecutionStatus from "./CollectorExecutionStatus";
 import { productWorkflowHref } from "@/lib/admin-product-next-action";
 import { withAdminReturnTo, adminListLocation, parseAdminProductFilter } from "@/lib/admin-workflow-context";
@@ -434,11 +434,11 @@ export default function CollectorJobsView({
                     <td className="px-4 py-3.5">
                       {group.latestJob?.latest_run_status ? (
                         <>
-                          <span
+                          {!kimiCollectionAssessment(jobExecutionInput(group.latestJob)) && <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${statusClassName(group.latestJob.latest_run_status)}`}
                           >
                             {(group.latestJob.latest_run_status === "running" && collectorStartupPhase(group.latestJob.latest_runner_state, group.latestJob.latest_dispatch_mode)?.label) || statusLabel(group.latestJob.latest_run_status)}
-                          </span>
+                          </span>}
                           <div className="mt-1 text-xs tabular-nums text-admin-text-faint">
                             {formatDate(group.latestJob.latest_run_started_at)}
                           </div>

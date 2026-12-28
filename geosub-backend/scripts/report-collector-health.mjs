@@ -57,7 +57,9 @@ export function scoreRun(run) {
   if (allUnavailable || (!failed.length && !parsed)) known = true;
   if (!known || !count) effective = null;
   const isolated = run.anomalies || (web && targets.some(code=>evidence.get(code)?.decisions?.includes('isolated')));
-  const pending = run.waiting || (web && targets.some(code=>evidence.get(code)?.decisions?.includes('waiting')));
+  const candidates = run.product === 'kimi' && run.platform === 'ios' && run.status === 'succeeded' &&
+    run.review_candidates === true && parsed > 0;
+  const pending = run.waiting || candidates || (web && targets.some(code=>evidence.get(code)?.decisions?.includes('waiting')));
   const cooldown = !run.inserted && parsed > 0 && run.skipped >= parsed && !isolated && !pending;
   let event = 'ok';
   if (!count) event = 'unknown_scope';
@@ -76,6 +78,8 @@ export function scoreRun(run) {
     started_at:run.started_at, status:run.status, event, targets, completed, parsed, effective,
     rate:effective === null ? null : effective/count, failed, unavailable,
     affected: known ? unverified : failed,
+    ...(candidates && {review_markets:targets.filter(code=>
+      evidence.get(code)?.status==='available_with_prices' && !failed.includes(code))}),
   };
 }
 
@@ -131,7 +135,12 @@ export function incidentChanges(coverage) {
     for (const country of item.targets) {
       const key=[item.product,item.platform,country].join('/');
       const previous=latest.get(key);
-      if (!affected.has(country) && item.effective!=null) {
+      // A new listing can resolve a storefront outage without verifying any
+      // price. Preserve the incident for regions still returning 404.
+      if (item.event==='pending_review' && item.review_markets?.includes(country) &&
+          ['all_unavailable','failed','partial_failure','pending_review'].includes(previous?.event)) {
+        latest.set(key,{key,event:'pending_review',severity:'info',changed:previous.event!=='pending_review',checked_at:item.started_at});
+      } else if (!affected.has(country) && item.effective!=null) {
         if (previous && previous.event!=='recovered') {
           latest.set(key,{key,event:'recovered',severity:'info',changed:true,checked_at:item.started_at});
         } else latest.delete(key);
@@ -242,6 +251,9 @@ const runSql = `
     payload#>'{collection_evidence,observed_count}' AS observed,
     payload#>'{collection_evidence,anomaly_count}' AS anomalies,
     payload#>'{collection_evidence,pending_stability_count}' AS waiting,
+    payload @> '{"app_store_id":"6826112518","developer_id":"6825736926","review_only":true,
+      "publication_eligible":false,"collection_outcome":"kimi_review_only","review_state":"pending_review"}'::jsonb
+      AS review_candidates,
     COALESCE(payload->'inserted',payload->'inserted_observation_count') AS inserted,
     COALESCE(payload->'skipped',payload->'skipped_observation_count') AS skipped,
     (SELECT json_agg(json_build_object('country_code',e->>'country_code','status',e->>'status','http_status',e->'http_status'))

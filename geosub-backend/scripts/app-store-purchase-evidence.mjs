@@ -25,11 +25,11 @@ function readAnnotation(annotation) {
   return items.length ? { items } : { invalid: true };
 }
 
-export function readEmbeddedPurchaseEvidence(html, countryCode, appId) {
+export function readEmbeddedPurchaseEvidence(html, countryCode, appId, expectedDeveloper) {
   let result = null;
   function visit(node) {
     if (result?.invalid || !node || typeof node !== "object") return;
-    if (node.title === "In-App Purchases") {
+    if (!expectedDeveloper && node.title === "In-App Purchases") {
       const annotation = readAnnotation(node);
       // A repeated serialization of the same page is not an additional vote.
       if (annotation.invalid || !result?.items?.length) result = annotation;
@@ -41,6 +41,23 @@ export function readEmbeddedPurchaseEvidence(html, countryCode, appId) {
         return;
       }
       const info = node.shelfMapping?.information;
+      if (expectedDeveloper) {
+        // Require the publisher, bundle and purchase list on the same complete
+        // product page. Other apps and unrelated annotations are not evidence.
+        const developer = node.developerAction;
+        const target = developer?.destination;
+        const iaps = info?.items?.filter(item => item?.title === "In-App Purchases");
+        if (result || node.isIncomplete !== false || info?.id !== "information" || info.itemCount?.type !== "all"
+          || String(node.lockup?.adamId) !== appId || appId !== expectedDeveloper.app_store_id
+          || node.lockup?.bundleId !== expectedDeveloper.bundle_id || developer?.title !== expectedDeveloper.seller
+          || target?.$kind !== "DeveloperPageIntent" || target.id !== expectedDeveloper.developer_id
+          || target.storefront !== countryCode.toLowerCase() || iaps?.length !== 1) {
+          result = { invalid: true };
+          return;
+        }
+        result = readAnnotation(iaps[0]);
+        return;
+      }
       if (node.isIncomplete === false && info?.id === "information" && info.itemCount?.type === "all"
         && Array.isArray(info.items)) {
         const titles = new Set(info.items.map(item => item?.title));

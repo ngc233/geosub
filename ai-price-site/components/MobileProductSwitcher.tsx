@@ -45,8 +45,8 @@ export default function MobileProductSwitcher({
   const copy = getProductNavigationCopy(locale);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
-  const currentProduct =
-    products.find((product) => product.slug === selectedSlug) || products[0];
+  // A reference-only page can still be live after its last published price leaves navigation.
+  const currentProduct = products.find((product) => product.slug === selectedSlug);
 
   useEffect(() => {
     function handleOutside(event: Event) {
@@ -78,7 +78,7 @@ export default function MobileProductSwitcher({
     };
   }, []);
 
-  if (!currentProduct) {
+  if (!products.length) {
     return null;
   }
 
@@ -102,14 +102,14 @@ export default function MobileProductSwitcher({
         aria-haspopup="menu"
       >
         <span className="flex min-w-0 items-center gap-3">
-          <BrandIcon product={currentProduct} size="sm" />
+          {currentProduct && <BrandIcon product={currentProduct} size="sm" />}
 
           <span className="min-w-0">
-            <span className="block text-xs font-black text-zinc-400 dark:text-zinc-500">
+            {currentProduct && <span className="block text-xs font-black text-zinc-400 dark:text-zinc-500">
               {copy.currentProduct}
-            </span>
+            </span>}
             <span className="block truncate text-sm font-black text-zinc-950 dark:text-white">
-              {currentProduct.name}
+              {currentProduct?.name ?? copy.products}
             </span>
           </span>
         </span>

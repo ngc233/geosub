@@ -173,3 +173,21 @@ test("a finished run uses recorded duration instead of growing wall-clock age",(
  const state=buildCollectionProgressState({rows:[row({status:"succeeded",duration_ms:24000,run_age_seconds:900})],collectionRun:"queued",collectionScope:"chatgpt",collectionRunId:"run-1"});
  assert.equal(state.elapsedLabel,"24 秒");
 });
+
+test("Kimi discovery, unmatched and skipped repairs do not imply formal price updates", () => {
+  for (const [status, outcome, tone, label] of [
+    ["succeeded","kimi_review_only","warning","候选待核"],
+    ["failed","no_matching_prices","danger","未匹配到价格"],
+    ["skipped","kimi_repair_skipped","neutral","已跳过旧档修复"],
+  ] as const) {
+    const state=buildCollectionProgressState({
+      rows:[row({status,product_slug:"kimi",collector_kind:"app_store",collection_outcome:outcome,
+        matched_storefronts:39,matched_items:312})],
+      collectionScope:"kimi",collectionRun:"queued",collectionRunId:"run-1",
+    });
+    assert.equal(state.tone,tone);
+    assert.equal(state.label,label);
+    assert.equal(state.active,false);
+    if(status==="succeeded")assert.match(state.detail,/39.*312.*未更新/);
+  }
+});

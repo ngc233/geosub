@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { adminPrisma as prisma } from "../../../lib/prisma";
 import type { CollectorRunHistoryRow } from "./types";
+import { kimiRunSummary } from "./kimi-run-summary";
 
 function getPayloadText(rawPayload: Prisma.JsonValue, key: string) {
   if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) {
@@ -197,7 +198,8 @@ export async function getCollectorRunHistoryRows(productQuery: string, limit = 1
 
   return rows.map(
     (row): CollectorRunHistoryRow => {
-      const outcome = outcomeSummary.get(row.id) ?? emptyOutcomeSummary;
+      const review = kimiRunSummary(row.product?.slug ?? null, row.collectorKind, row.status, row.rawPayload);
+      const outcome = review ? emptyOutcomeSummary : outcomeSummary.get(row.id) ?? emptyOutcomeSummary;
 
       return {
         id: row.id,
@@ -221,6 +223,7 @@ export async function getCollectorRunHistoryRows(productQuery: string, limit = 1
         dispatch_mode: getPayloadText(row.rawPayload, "dispatch_mode"),
         run_age_seconds: runAgeSeconds(row.startedAt, row.finishedAt),
         ...outcome,
+        ...review,
       };
     }
   );

@@ -1,4 +1,4 @@
-import { collectorStartupPhase, isCollectorReviewFailure, type CollectorExecutionFields } from "./execution-status.ts";
+import { collectorStartupPhase, isCollectorReviewFailure, kimiCollectionAssessment, type CollectorExecutionFields } from "./execution-status.ts";
 
 export type CollectorJobStateInput = {
   source_type: string | null;
@@ -92,6 +92,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
   const isSkipped = run.status === "skipped";
   const isFailed = run.status === "failed";
   const reviewFailed = isCollectorReviewFailure(run);
+  const kimi = reviewFailed ? null : kimiCollectionAssessment(run);
   const processStarted = hasProcessStarted(run);
   const startup = collectorStartupPhase(run.runner_state, run.dispatch_mode);
   const awaitingReview = isRunning && run.runner_state === "collected_waiting_review";
@@ -131,7 +132,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
     {
       key: "collect",
       label: "采集结果",
-      detail: isSucceeded || awaitingReview || reviewFailed
+      detail: kimi?.reason ?? (isSucceeded || awaitingReview || reviewFailed
         ? "采集结果已写回，页面可查看输出摘要。"
         : isSkipped
           ? "脚本判断本轮无需采集或该来源暂不支持。"
@@ -139,7 +140,7 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
             ? run.error_message || "采集失败，需要查看输出摘要或任务日志。"
             : isRunning && processStarted
               ? `等待采集结果写回${elapsedText ? `，已运行 ${elapsedText}` : ""}。`
-              : "等待采集结果。",
+              : "等待采集结果。"),
       state:
         isSucceeded || awaitingReview || reviewFailed
           ? "done"
@@ -154,12 +155,14 @@ export function buildCollectorRunTimeline(run: CollectorRunTimelineInput): Colle
       label: "审核入库",
       detail: reviewFailed
         ? "采集已完成，自动审核失败；正式价格更新尚未确认。"
+        : kimi
+          ? `本轮未进入自动审核。${kimi.next}`
         : isSucceeded
         ? "结果已进入后续自动审核；稳定样本会进入正式价格库，异常会留在审核中心。"
         : awaitingReview
           ? "本产品已采集完成，正在等待本轮统一自动审核和正式价格更新。"
         : "采集成功后才会进入自动审核和正式价格入库。",
-      state: reviewFailed ? "failed" : isSucceeded ? "done" : awaitingReview ? "active" : "waiting",
+      state: reviewFailed ? "failed" : kimi ? "skipped" : isSucceeded ? "done" : awaitingReview ? "active" : "waiting",
     },
   ];
 }

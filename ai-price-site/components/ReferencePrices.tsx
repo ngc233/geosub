@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getPricingPlanPath } from "../lib/pricing-routes";
-import { referencePriceCopy } from "../lib/reference-price-copy";
+import { referencePlanGuidance, referencePriceCopy } from "../lib/reference-price-copy";
 import type { SiteLocale } from "../lib/site-locale";
 import type { ProductPlan, SubscriptionProduct } from "../lib/public-pricing-model";
 
@@ -31,11 +31,13 @@ export function ReferencePrices({ locale, plan }: { locale: SiteLocale; plan: Pr
 
 export function ReferencePlanLinks({ locale, product }: { locale: SiteLocale; product: SubscriptionProduct }) {
   const plans = product.plans.filter(plan => !plan.regions.length && plan.referencePrices?.length);
-  if (!plans.length) return null;
+  const guidance = referencePlanGuidance(locale, product.slug, product.plans);
+  if (!plans.length) return guidance ? <p className="gs-product-description">{guidance}</p> : null;
   const copy = referencePriceCopy(locale, plans);
   return (
     <section className="gs-product-section" data-price-reference="true">
       <h2>{copy.heading}</h2>
+      {guidance && <p className="gs-product-description">{guidance}</p>}
       <ul>
         {plans.map(plan => (
           <li key={plan.slug}>

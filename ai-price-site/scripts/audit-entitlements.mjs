@@ -12,7 +12,7 @@ const digest = (s) => createHash("sha256").update(s).digest("hex");
 const sgDate = (t) => new Date(t + 8 * 3_600_000).toISOString().slice(0, 10);
 const epoch = (s) => Date.parse(s + "T00:00:00Z");
 const hosts = new Set([
-  "www.kimi.com", "apps.apple.com", "support.goodnotes.com", "support.you.com",
+  "www.kimi.ai", "www.kimi.com", "apps.apple.com", "support.goodnotes.com", "support.you.com",
   "www.spotify.com", "support.spotify.com", "support.claude.com", "claude.com",
   "help.openai.com", "support.microsoft.com", "support.google.com", "docs.grok.com",
   "grok.com", "help.x.com", "help.suno.com", "suno.com", "help.crunchyroll.com",

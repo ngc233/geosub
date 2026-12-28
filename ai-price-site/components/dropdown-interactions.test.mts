@@ -84,6 +84,13 @@ test("mobile product switcher closes outside and uses current dropdown radius", 
   assert.match(source, /rounded-lg border border-zinc-200 bg-white/);
 });
 
+test("a product with no published prices never borrows the first product's identity", () => {
+  const source = readComponent("MobileProductSwitcher.tsx");
+  assert.match(source, /products\.find\(\(product\) => product\.slug === selectedSlug\)/);
+  assert.doesNotMatch(source, /products\[0\]/);
+  assert.match(source, /currentProduct\?\.name \?\? copy\.products/);
+});
+
 test("plan tabs use compact labels at every viewport width", () => {
   const planTabs = readComponent("PlanTabs.tsx");
   const segmentedControl = readComponent("ui/SegmentedControl.tsx");

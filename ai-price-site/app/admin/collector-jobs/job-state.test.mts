@@ -46,6 +46,19 @@ function run(overrides: Partial<CollectorRunTimelineInput> = {}): CollectorRunTi
   };
 }
 
+test("Kimi candidate-only and empty runs skip automatic review without hiding failures", () => {
+  const base = { product_slug: "kimi", collector_kind: "app_store", runner_state: null };
+  for (const [status, collection_outcome] of [["succeeded", "kimi_review_only"], ["failed", "no_matching_prices"]]) {
+    const steps = buildCollectorRunTimeline(run({ ...base, status, collection_outcome }));
+    assert.equal(steps[2].state, status === "failed" ? "failed" : "done");
+    assert.match(steps[2].detail, /正式价格未更新/);
+    assert.equal(steps[3].state, "skipped");
+    assert.match(steps[3].detail, /未进入自动审核/);
+  }
+  const other = run({ ...base, product_slug: "other", status: "succeeded", collection_outcome: "kimi_review_only" });
+  assert.equal(buildCollectorRunTimeline(other)[3].state, "done");
+});
+
 test("app store due priority job is treated as manually queued", () => {
   assert.equal(isAppStoreCollectorJob(job()), true);
   assert.equal(isManuallyQueuedAppStoreJob(job()), true);

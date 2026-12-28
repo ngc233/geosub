@@ -5,6 +5,25 @@ import { assessCollectorExecution, type CollectorExecutionInput } from "./execut
 
 const successful: CollectorExecutionInput = { status: 'succeeded', collector_kind: 'pricing_page' };
 
+test('Kimi replacement candidates and an empty price check stay distinct from verified updates and retries', () => {
+  const candidate = { product_slug: 'kimi', collector_kind: 'app_store', status: 'succeeded',
+    collection_outcome: 'kimi_review_only', matched_storefronts: 39, matched_items: 312 };
+  const status = assessCollectorExecution(candidate);
+  assert.equal(status.label, '候选待核');
+  assert.match(status.reason, /39 个地区的 312 条候选价，正式价格未更新/);
+  assert.equal(assessCollectorExecution({ ...candidate, product_slug: 'other' }).label, '执行完成');
+  assert.equal(assessCollectorExecution({ ...candidate, collector_kind: 'pricing_page' }).label, '执行完成');
+  const empty = assessCollectorExecution({ ...candidate, status: 'failed', job_status: 'active',
+    next_run_at: '2026-12-29', collection_outcome: 'no_matching_prices' });
+  assert.equal(empty.label, '未匹配到价格');
+  assert.equal(empty.variant, 'danger');
+  assert.match(empty.next, /原计划复采/);
+  assert.equal(assessCollectorExecution({ ...candidate, status: 'failed',
+    collection_outcome: 'partial_success' }).label, '本轮失败');
+  assert.equal(assessCollectorExecution({ ...candidate, status: 'skipped', job_status: 'paused',
+    collection_outcome: 'kimi_repair_skipped' }).label, '已跳过旧档修复');
+});
+
 test('website monitoring success cannot imply price collection or publication', () => {
   const status = assessCollectorExecution({ ...successful, collection_outcome: 'source_monitoring_only', published_count: 99 });
   assert.equal(status.label, '巡检完成');
