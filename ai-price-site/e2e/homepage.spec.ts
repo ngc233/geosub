@@ -149,10 +149,27 @@ test("canvas review: exact desktop metrics, +N, semantic bubbles, clamp and moti
 });
 
 for(const colorScheme of ['light','dark'] as const)test(`mobile canvas ${colorScheme}: map, every price and saving, touch alternative`,async({page})=>{
- test.skip(!local,"Local fixture only");await page.setViewportSize({width:390,height:844});await page.emulateMedia({colorScheme,reducedMotion:'reduce'});await page.goto('/zh');
+ test.skip(!local,"Local fixture only");await page.setViewportSize({width:390,height:844});await page.emulateMedia({colorScheme,reducedMotion:'reduce'});
+ // Capture the first post-hydration resize, even if it happens before goto resolves.
+ await page.addInitScript(() => {
+   const firstDiameter = new Promise<number>((resolve) => {
+     const observer = new MutationObserver(records => {
+       const changes = records.filter(({ target }) =>
+         target instanceof SVGCircleElement && target.matches(".gs-home-map-stage .gs-home-land"));
+       if (!changes.length) return;
+       observer.disconnect();
+       const dot = changes[0].target as SVGCircleElement;
+       const radius = changes.length > 1 ? changes[1].oldValue : dot.getAttribute("r");
+       resolve(Number(radius) * 2 * dot.ownerSVGElement!.getBoundingClientRect().width / 600);
+     });
+     observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["r"], attributeOldValue: true });
+   });
+   Object.assign(window, { firstDiameter });
+ });
+ await page.goto('/zh');
  await expect(page.locator('.gs-home-map-stage > svg')).toBeVisible();
- // ResizeObserver scales the map pattern only after hydration.
- await expect.poll(()=>page.locator('.gs-home-map-stage circle').evaluate(e=>{const svg=e.closest('svg')!;return Number(e.getAttribute('r'))*2*svg.getBoundingClientRect().width/600;})).toBeCloseTo(3,3);const stage=await page.locator('.gs-home-map-stage').boundingBox();expect(stage!.width/stage!.height).toBeCloseTo(60/22,3);await expect(page.locator('.gs-home-us')).toBeVisible();
+ expect(await page.evaluate(() => (window as typeof window & { firstDiameter: Promise<number> }).firstDiameter)).toBeCloseTo(3, 3);
+ expect(await page.locator('.gs-home-map-stage circle').evaluate(e=>{const svg=e.closest('svg')!;return Number(e.getAttribute('r'))*2*svg.getBoundingClientRect().width/600;})).toBeCloseTo(3,3);const stage=await page.locator('.gs-home-map-stage').boundingBox();expect(stage!.width/stage!.height).toBeCloseTo(60/22,3);await expect(page.locator('.gs-home-us')).toBeVisible();
  await page.getByLabel('地图查看地区').selectOption('AU');await expect(page.locator('.gs-home-bubble > small')).toContainText('澳大利亚');await expect(page.locator('.gs-home-bubble-values > span')).toHaveText('+19%');
  await page.getByRole('button',{name:/加载更多/}).click();
  const rows=page.getByRole('list',{name:'订阅省钱排名'}).getByRole('listitem');await expect(rows).toHaveCount(8);

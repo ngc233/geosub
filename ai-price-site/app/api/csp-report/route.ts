@@ -7,20 +7,33 @@ function result(status: number) {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+function requestOrigin(request: Request) {
+  const url = new URL(request.url);
+  const host = request.headers.get("host") || url.host;
+  const protocol = request.headers.get("x-forwarded-proto") || url.protocol.slice(0, -1);
+  return protocol === "https" || protocol === "http" ? protocol + "://" + host : null;
+}
+
 function sameOrigin(request: Request) {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return false;
   // Browser-generated reports may omit Origin. Require Fetch Metadata in that case.
   const origin = request.headers.get("origin");
   if (!origin || origin === "null") return site === "same-origin";
-  const url = new URL(request.url);
-  const host = request.headers.get("host") || url.host;
-  const protocol = request.headers.get("x-forwarded-proto") || url.protocol.slice(0, -1);
-  return (protocol === "https" || protocol === "http") && origin === protocol + "://" + host;
+  return origin === requestOrigin(request);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+// WebKit can send one Reporting API object with the legacy CSP media type.
+function isWebKitReport(report: Record<string, unknown>, request: Request) {
+  if (report.type !== "csp-violation" || typeof report.url !== "string" || !isRecord(report.body)) return false;
+  const url = URL.parse(report.url);
+  return url !== null && (url.protocol === "https:" || url.protocol === "http:") &&
+    url.origin === requestOrigin(request) &&
+    typeof report.body.effectiveDirective === "string" && report.body.effectiveDirective.trim() !== "";
 }
 
 export async function POST(request: Request) {
@@ -55,7 +68,9 @@ export async function POST(request: Request) {
   }
 
   if (type === "application/csp-report") {
-    if (!isRecord(payload) || !isRecord(payload["csp-report"])) return result(400);
+    if (!isRecord(payload) || (!isRecord(payload["csp-report"]) && !isWebKitReport(payload, request))) {
+      return result(400);
+    }
     counts.publish(1);
   } else {
     if (!Array.isArray(payload) || !payload.length || !payload.every(
