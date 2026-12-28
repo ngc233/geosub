@@ -23,7 +23,8 @@ test("initial prices avoid per-cell style reads; currency changes still animate 
   await page.getByRole("button", {name:/折合为/}).click();
   await page.getByRole("option", {name:/^USD ·/}).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as {priceStyleReads:number}).priceStyleReads)).toBeGreaterThan(0);
-  await expect(page.locator(".gs-product-conclusion [data-gs-price] > span[aria-hidden]").first()).toHaveText("$ 4.74");
+  // Public price symbols directly precede the amount. Only ISO codes take a space.
+  await expect(page.locator(".gs-product-conclusion [data-gs-price] > span[aria-hidden]").first()).toHaveText("$4.74");
   await page.getByRole("button", {name:/折合为/}).click();
   await page.getByRole("option", {name:/^HKD ·/}).click();
   const heroPrice = page.locator(".gs-product-conclusion [data-gs-price]").first();
@@ -31,7 +32,7 @@ test("initial prices avoid per-cell style reads; currency changes still animate 
   expect(await heroPrice.evaluate(element=>getComputedStyle(element).fontFamily)).not.toContain("GeoSub Price Numerals");
   await page.getByRole("button", {name:/折合为/}).click();
   await page.getByRole("option", {name:/^CNY ·/}).click();
-  await expect(heroPrice.locator('span[aria-hidden="true"]')).toHaveText("¥ 33.18");
+  await expect(heroPrice.locator('span[aria-hidden="true"]')).toHaveText("¥33.18");
   expect(await heroPrice.evaluate(element=>getComputedStyle(element).fontFamily)).toContain("GeoSub Price Numerals");
 });
 

@@ -70,12 +70,13 @@ test("currency prices settle exactly, keyboard filters preserve rows and evidenc
   await page.goto("/zh/countries/turkey");
   const first = page.locator(".gs-country-item:visible").first();
   await first.hover();
+  // Keep the space after the ISO code, but never between the symbol and amount.
   await expect(first.locator(".gs-country-local")).toHaveText("TRY 576.00");
-  await expect(first.locator(".gs-country-price [data-gs-price] > [aria-hidden]").first()).toHaveText("¥ 134.40");
+  await expect(first.locator(".gs-country-price [data-gs-price] > [aria-hidden]").first()).toHaveText("¥134.40");
   const trigger = page.getByRole("button", { name: /折合为/ });await trigger.click();
   await page.getByRole("option", { name: /^USD ·/ }).click();
-  await expect(first.locator(".gs-country-price [data-gs-price] > [aria-hidden]").first()).toHaveText("$ 19.20");
-  await expect(first.locator(".gs-country-us [data-gs-price] > [aria-hidden]").first()).toHaveText("$ 24.00");
+  await expect(first.locator(".gs-country-price [data-gs-price] > [aria-hidden]").first()).toHaveText("$19.20");
+  await expect(first.locator(".gs-country-us [data-gs-price] > [aria-hidden]").first()).toHaveText("$24.00");
   await page.waitForLoadState("networkidle");
   expect(planRequests).toEqual([]);
   const originalLinks = await page.locator("main a").evaluateAll(nodes => nodes.map(x => x.getAttribute("href")));

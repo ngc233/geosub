@@ -9,7 +9,8 @@ export type CardTheme = "light" | "dark";
 async function image(path: string) {
   if (new URL(path, location.href).origin !== location.origin) throw new Error("Expected local artwork");
   const img = new Image();
-  img.crossOrigin = "anonymous";
+  // Match the same-origin page image so preloading a card cannot evict its decoded flag.
+  if (!path.startsWith("/flags/")) img.crossOrigin = "anonymous";
   img.fetchPriority = "low";
   img.src = path;
   await img.decode();
