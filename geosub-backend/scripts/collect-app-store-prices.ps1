@@ -1576,6 +1576,7 @@ function Get-AppStoreObservationAnomaly {
   )
 
   $reasons = @()
+  $identitySignal = $null
   if ((Get-PlanPublishStatus -PlanSpec $PlanSpec) -eq "review") {
     $reasons += "This new plan requires manual identity and regional price review before publication."
   }
@@ -1640,12 +1641,14 @@ function Get-AppStoreObservationAnomaly {
       $selectedCount -le $runnerUpCount -and
       ($null -eq $PlanSpec -or $selectedPenalty -ge $runnerUpPenalty)
     ) {
+      $identitySignal = "same_page_price_ambiguity"
       $reasons += "Multiple App Store prices matched this plan without a clear consensus. This may indicate monthly/yearly or tier parsing ambiguity."
     }
   }
 
   return [pscustomobject]@{
     Flag = $reasons.Count -gt 0
+    IdentitySignal = $identitySignal
     Reason = if ($reasons.Count -gt 0) { $reasons -join " " } else { $null }
   }
 }
@@ -1749,7 +1752,8 @@ function Insert-Observation {
     [bool]$AnomalyFlag = $false,
     [AllowNull()][string]$AnomalyReason,
     [string]$ParserVersion = "app-store-html-iap-v1",
-    [string]$CollectorName = "collect-app-store-prices.ps1"
+    [string]$CollectorName = "collect-app-store-prices.ps1",
+    [AllowNull()][string]$IdentitySignal
   )
 
   $observedAt = Get-AppStoreObservationTime -RawSnapshot $RawSnapshot
@@ -1827,6 +1831,10 @@ WHERE parser_version IS NOT DISTINCT FROM $(Quote-SqlString $ParserVersion)
   if ($AnomalyFlag) {
     $payload.anomaly_reason = $AnomalyReason
     $payload.review_note = $AnomalyReason
+    if ($IdentitySignal) { $payload.app_store_identity_signal = $IdentitySignal }
+  }
+  if ($env:GEOSUB_FOCUSED_RUN_ID -cmatch '\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z') {
+    $payload.focused_run_id = $env:GEOSUB_FOCUSED_RUN_ID
   }
 
   $anomalyFlagSql = if ($AnomalyFlag) { "TRUE" } else { "FALSE" }
@@ -2531,6 +2539,7 @@ foreach ($countryCode in $CountryCodes) {
       -RawSnapshot $rawSnapshot `
       -AnomalyFlag $anomaly.Flag `
       -AnomalyReason $anomaly.Reason `
+      -IdentitySignal $anomaly.IdentitySignal `
       -ParserVersion $parserVersion `
       -CollectorName $collectorName
 

@@ -52,6 +52,14 @@ $skuOnly = @{identity_key='sku-only';country_code='US';product_slug='invideo-ai'
   anomaly_reason='Multiple App Store prices matched this plan without a clear consensus.'
   price_identity_evidence='app_store_display_name_only'}
 Expect ((Get-AppStoreRepairAction $skuOnly) -eq 'verify_sku_entitlements') 'display-only ambiguity requires SKU entitlement evidence'
+$nodeSku = $skuOnly.Clone()
+$nodeSku.anomaly_reason = 'Ambiguous App Store prices: different prices have tied counts for this plan on the same page.'
+Expect ((Get-AppStoreRepairAction $nodeSku) -eq 'verify_sku_entitlements') 'historical Node ties also require SKU evidence'
+$nodeSku.anomaly_reason = 'other unrecognized message'
+Expect ((Get-AppStoreRepairAction $nodeSku) -eq 'collect_independent_evidence') 'unrelated text is not a tie'
+$nodeSku.app_store_identity_signal = 'same_page_price_ambiguity'
+Expect ((Get-AppStoreRepairAction $nodeSku) -eq 'verify_sku_entitlements') 'explicit signal works independently of wording'
+Expect ((New-AppStoreRepairPlan @($nodeSku)).country_codes.Count -eq 0) 'an unresolved tie cannot trigger blind collection'
 $skuPlan = New-AppStoreRepairPlan @($skuOnly)
 Expect ($skuPlan.country_codes.Count -eq 0) 'SKU evidence task does not request another identical collection'
 $skuMixed = New-AppStoreRepairPlan @($skuOnly,$waiting)

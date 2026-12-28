@@ -74,6 +74,9 @@ test("collector review and queue SQL matches both migration registries and Prism
   const cases = [
     ["schema:065", "065_app_store_plan_order_guard", "20261211101500_app_store_plan_order_guard"],
     ["schema:066", "066_collector_queue_stage_timeouts", "20261211110000_collector_queue_stage_timeouts"],
+    ["schema:067", "067_app_store_approval_order", "20261228100000_app_store_approval_order"],
+    ["schema:068", "068_app_store_identity_signals", "20261228101000_app_store_identity_signals"],
+    ["schema:069", "069_app_store_focused_rechecks", "20261228102000_app_store_focused_rechecks"],
   ];
   const rolling = JSON.parse(readFileSync(resolve(repoDir, "geosub-backend/deploy/linux-arm64/rolling-migrations.json"), "utf8"));
   for (const [id, backendName, prismaName] of cases) {
@@ -96,16 +99,16 @@ test("one migration layout classifies every schema, backfill and Prisma migratio
   assert.equal(summary.retired, manifest.retiredFiles.size);
   assert.equal(summary.legacy, 100);
   assert.equal(summary.prisma, manifest.prismaMigrations.length);
-  assert.equal(summary.schema, 66);
-  assert.equal(summary.activeSchema, 62);
+  assert.equal(summary.schema, 69);
+  assert.equal(summary.activeSchema, 65);
   assert.equal(summary.postCutoverSchema, 4);
   assert.equal(summary.backfill, 53);
   assert.equal(manifest.baselineCutoverFile, "sql/063_system_task_runs.sql");
   assert.ok(manifest.legacyBaselineFiles.includes("sql/062_app_store_coverage_gap_rechecks.sql"));
   assert.ok(!manifest.legacyBaselineFiles.includes(manifest.baselineCutoverFile));
-  assert.equal(summary.prisma, 24);
-  assert.equal(manifest.entriesForMode("schema").length, 62);
-  assert.equal(manifest.entriesForMode("complete-schema").length, 66);
+  assert.equal(summary.prisma, 27);
+  assert.equal(manifest.entriesForMode("schema").length, 65);
+  assert.equal(manifest.entriesForMode("complete-schema").length, 69);
   assert.deepEqual(
     manifest.entriesForMode("post-cutover").map((entry: { file: string }) => entry.file),
     [

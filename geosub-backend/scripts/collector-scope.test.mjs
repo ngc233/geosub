@@ -77,6 +77,8 @@ test('price clock is per row, with stricter paid-app and FX deadlines and indepe
     {...row('CA',1),currency:'CAD',fx_at:ago(19)}, {...row('JP',192.01),product:'shadowrocket'},
     {...row('UK',337),checked:null}, {...row('VN',337),identity_due:true},
     {...row('PL',337),queued:true,plan_state:'confirmed_absent',plan_at:ago(360)},
+    {...row('FI',337),queued:true,plan_state:'confirmed_absent',plan_at:ago(-1)},
+    {...row('IL',337),queued:true,app_state:'not_available',app_at:ago(-1)},
   ],now,limits);
   const status=country=>summary.attention.find(a=>a.country===country);
   assert.equal(status('US').state,'due_48h');
@@ -84,6 +86,8 @@ test('price clock is per row, with stricter paid-app and FX deadlines and indepe
   assert.equal(status('TH').reason,'isolation_due');
   assert.equal(status('VN').reason,'identity_isolation_due');
   assert.equal(status('PL').reason,'awaiting_focused_rechecks');
+  assert.equal(status('FI').reason,'awaiting_focused_rechecks');
+  assert.equal(status('IL').reason,'awaiting_focused_rechecks');
   assert.equal(status('UK').state,'invalid_clock');
   assert.equal(status('JP').state,'expired');
   assert.equal(status('JP').reason,'paid_app_manual_review');
@@ -163,6 +167,25 @@ test('read-only diagnostic matches the real 056 lifecycle and runner SQL exclude
     assert.equal(await quarantine(),0);
     await db.query("UPDATE collector_jobs SET job_config=jsonb_set(job_config,'{stale_success_count}','3') WHERE schedule='stale_refresh'");
     assert.equal(ca(report(await readSnapshot(db))).reason,'isolation_due');
+    // Emulate the 069 view contract separately from the retained 056 function.
+    // The product total above stays at 3 for every assertion here.
+    for (const n of [2,0,3]) {
+      await db.query(`CREATE OR REPLACE VIEW app_store_focused_recheck_counts AS
+        SELECT id AS region_price_id, ${n}::int AS successful_rechecks, now() AS last_rechecked_at
+        FROM region_prices WHERE currency='CAD' AND ${n}>0`);
+      const focused=ca(report(await readSnapshot(db)));
+      assert.equal(focused.successes,n);
+      assert.equal(focused.reason,n===3?'isolation_due':'awaiting_focused_rechecks');
+    }
+    await db.query("UPDATE collector_jobs SET job_config=jsonb_set(job_config,'{country_codes}','[\"GB\"]') WHERE schedule='stale_refresh'");
+    const rotated=ca(report(await readSnapshot(db)));
+    assert.equal(rotated.queued,false);
+    assert.equal(rotated.reason,'isolation_due');
+    await db.query("UPDATE collector_jobs SET job_config=jsonb_set(job_config,'{country_codes}','true') WHERE schedule='stale_refresh'");
+    assert.equal(ca(report(await readSnapshot(db))).queued,false);
+    await db.query("DROP VIEW app_store_focused_recheck_counts");
+    assert.equal(ca(report(await readSnapshot(db))).reason,'missing_focused_scope');
+    await db.query("UPDATE collector_jobs SET job_config=jsonb_set(job_config,'{country_codes}','[\"CA\"]') WHERE schedule='stale_refresh'");
     assert.equal(await quarantine(),1);
     assert.equal(await quarantine(),0);
     assert.equal(report(await readSnapshot(db)).review.total,1);

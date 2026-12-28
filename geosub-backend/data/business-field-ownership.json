@@ -1804,6 +1804,22 @@
         "collector_job_runs",
         "collector_jobs"
       ]
+    },
+    {
+      "path": "geosub-backend/sql/schema/067_app_store_approval_order.sql",
+      "classification": "schema_or_function_definition",
+      "tables": [
+        "price_observations",
+        "region_prices"
+      ]
+    },
+    {
+      "path": "geosub-backend/sql/schema/069_app_store_focused_rechecks.sql",
+      "classification": "schema_or_function_definition",
+      "tables": [
+        "collector_jobs",
+        "region_prices"
+      ]
     }
   ],
   "resolvedConflicts": [

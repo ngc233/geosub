@@ -97,8 +97,13 @@ export async function getProductQualityRows() {
           WHERE price.billing_platform = 'ios'
             AND (price.last_checked_at IS NULL OR price.last_checked_at < NOW() - INTERVAL '14 days')
         )::int AS stale_published_count,
+        MIN(COALESCE(focused.successful_rechecks, 0)) FILTER (
+          WHERE price.billing_platform = 'ios'
+            AND (price.last_checked_at IS NULL OR price.last_checked_at < NOW() - INTERVAL '14 days')
+        )::int AS stale_refresh_success_count,
         MAX(price.last_checked_at) FILTER (WHERE price.billing_platform = 'ios') AS latest_price_checked_at
       FROM region_prices price
+      LEFT JOIN app_store_focused_recheck_counts focused ON focused.region_price_id = price.id
       WHERE price.status = 'published' AND price.billing_platform IN ('ios', 'web')
       GROUP BY price.product_id
     ),
@@ -433,10 +438,6 @@ export async function getProductQualityRows() {
           WHERE job.schedule = 'stale_refresh'
             AND job.status <> 'archived'
         )::int AS stale_refresh_retry_count,
-        MAX(COALESCE((job.job_config ->> 'stale_success_count')::int, 0)) FILTER (
-          WHERE job.schedule = 'stale_refresh'
-            AND job.status <> 'archived'
-        )::int AS stale_refresh_success_count,
         MAX(job.status) FILTER (
           WHERE job.schedule = 'coverage_refresh'
             AND job.status <> 'archived'
@@ -568,7 +569,7 @@ export async function getProductQualityRows() {
       job_state.latest_queued_at,
       job_state.stale_refresh_status,
       COALESCE(job_state.stale_refresh_retry_count, 0)::int AS stale_refresh_retry_count,
-      COALESCE(job_state.stale_refresh_success_count, 0)::int AS stale_refresh_success_count,
+      COALESCE(price_state.stale_refresh_success_count, 0)::int AS stale_refresh_success_count,
       job_state.coverage_refresh_status,
       COALESCE(job_state.coverage_refresh_retry_count, 0)::int AS coverage_refresh_retry_count,
       COALESCE(job_state.coverage_refresh_success_count, 0)::int AS coverage_refresh_success_count,

@@ -238,8 +238,8 @@ export function DataQualityOverview({
                       {isAppStoreCollection && row.stale_queue_count > 0 && unconsumedQueue
                         ? ` · 未消费 ${row.stale_queue_count}`
                         : ""}
-                      {isAppStoreCollection && row.stale_refresh_retry_count > 0
-                        ? ` · 已执行复采 ${row.stale_refresh_success_count}/3`
+                      {isAppStoreCollection && row.stale_published_count > 0
+                        ? ` · 过期价格最少复核 ${row.stale_refresh_success_count} 次`
                         : ""}
                       {isAppStoreCollection && row.coverage_refresh_retry_count > 0
                         ? ` · 已执行补采 ${Math.min(row.coverage_refresh_success_count, 3)}/3`

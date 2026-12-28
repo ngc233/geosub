@@ -769,6 +769,33 @@
       "legacyChecksums": [
         "778375a333ebb9dd1520ea3cbdb9bb55e8947c6db13e0886a484cbb77a6b18d4"
       ]
+    },
+    {
+      "id": "schema:067",
+      "file": "sql/schema/067_app_store_approval_order.sql",
+      "legacyBaseline": false,
+      "legacyFile": "sql/schema/067_app_store_approval_order.sql",
+      "legacyChecksums": [
+        "39bebeee28b260b4555af92f5e6d65affc89fe1d9a5d8560bd42d0c8890e0507"
+      ]
+    },
+    {
+      "id": "schema:068",
+      "file": "sql/schema/068_app_store_identity_signals.sql",
+      "legacyBaseline": false,
+      "legacyFile": "sql/schema/068_app_store_identity_signals.sql",
+      "legacyChecksums": [
+        "71f8468b3a181337df710fb3b14d8cc632ff7d3da6dfe799bb3678961ffd6c6a"
+      ]
+    },
+    {
+      "id": "schema:069",
+      "file": "sql/schema/069_app_store_focused_rechecks.sql",
+      "legacyBaseline": false,
+      "legacyFile": "sql/schema/069_app_store_focused_rechecks.sql",
+      "legacyChecksums": [
+        "e94b28916e1cd297a33bcf57c3d44e4bbb869974e90d8e8a538bfac3b5f9f692"
+      ]
     }
   ],
   "backfill": [

@@ -15,5 +15,11 @@
   "geosub-backend/sql/schema/065_app_store_plan_order_guard.sql": "e1b8f86576e4d3c31a2cf6e1cbb16033285936f3e61cd7dedc09dc1738e779f5",
   "ai-price-site/prisma/migrations/20261211101500_app_store_plan_order_guard/migration.sql": "e1b8f86576e4d3c31a2cf6e1cbb16033285936f3e61cd7dedc09dc1738e779f5",
   "geosub-backend/sql/schema/066_collector_queue_stage_timeouts.sql": "778375a333ebb9dd1520ea3cbdb9bb55e8947c6db13e0886a484cbb77a6b18d4",
-  "ai-price-site/prisma/migrations/20261211110000_collector_queue_stage_timeouts/migration.sql": "778375a333ebb9dd1520ea3cbdb9bb55e8947c6db13e0886a484cbb77a6b18d4"
+  "ai-price-site/prisma/migrations/20261211110000_collector_queue_stage_timeouts/migration.sql": "778375a333ebb9dd1520ea3cbdb9bb55e8947c6db13e0886a484cbb77a6b18d4",
+  "geosub-backend/sql/schema/067_app_store_approval_order.sql": "39bebeee28b260b4555af92f5e6d65affc89fe1d9a5d8560bd42d0c8890e0507",
+  "ai-price-site/prisma/migrations/20261228100000_app_store_approval_order/migration.sql": "39bebeee28b260b4555af92f5e6d65affc89fe1d9a5d8560bd42d0c8890e0507",
+  "geosub-backend/sql/schema/068_app_store_identity_signals.sql": "71f8468b3a181337df710fb3b14d8cc632ff7d3da6dfe799bb3678961ffd6c6a",
+  "ai-price-site/prisma/migrations/20261228101000_app_store_identity_signals/migration.sql": "71f8468b3a181337df710fb3b14d8cc632ff7d3da6dfe799bb3678961ffd6c6a",
+  "geosub-backend/sql/schema/069_app_store_focused_rechecks.sql": "e94b28916e1cd297a33bcf57c3d44e4bbb869974e90d8e8a538bfac3b5f9f692",
+  "ai-price-site/prisma/migrations/20261228102000_app_store_focused_rechecks/migration.sql": "e94b28916e1cd297a33bcf57c3d44e4bbb869974e90d8e8a538bfac3b5f9f692"
 }

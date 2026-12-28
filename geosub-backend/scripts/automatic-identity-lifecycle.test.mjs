@@ -1,4 +1,7 @@
 import "./collector-scope.test.mjs";
+import "./app-store-approval-order.test.mjs";
+import "./app-store-identity-signals.test.mjs";
+import "./app-store-focused-rechecks.test.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -203,7 +203,8 @@ export function evaluateObservationAnomaly({
   priceSelection,
 }) {
   const reasons = [];
-  if (priceSelection?.variantCount > 1 && priceSelection.selectedCount === priceSelection.runnerUpCount) {
+  const ambiguous = priceSelection?.variantCount > 1 && priceSelection.selectedCount === priceSelection.runnerUpCount;
+  if (ambiguous) {
     reasons.push("Ambiguous App Store prices: different prices have tied counts for this plan on the same page.");
   }
   if (planSpec?.review_only === true) {
@@ -236,7 +237,11 @@ export function evaluateObservationAnomaly({
       reasons.push(`Converted App Store price is above the expected range for ${planSpec.slug}.`);
     }
   }
-  return { flag: reasons.length > 0, reason: reasons.length > 0 ? reasons.join(" ") : null };
+  return {
+    flag: reasons.length > 0,
+    reason: reasons.length > 0 ? reasons.join(" ") : null,
+    identitySignal: ambiguous ? "same_page_price_ambiguity" : undefined,
+  };
 }
 
 export function extractIapItemsFromHtml(html) {
@@ -788,9 +793,14 @@ async function main() {
           },
           collector: "collect-app-store-prices.mjs",
           parser: page.parserVersion,
+          app_store_identity_signal: anomaly.identitySignal,
           anomaly_reason: anomaly.reason,
           review_note: anomaly.reason,
         };
+        const focusedRunId = process.env.GEOSUB_FOCUSED_RUN_ID;
+        if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(focusedRunId)) {
+          payload.focused_run_id = focusedRunId;
+        }
 
         await client.query(
           `INSERT INTO price_observations (

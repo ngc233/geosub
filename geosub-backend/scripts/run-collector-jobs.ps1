@@ -796,6 +796,27 @@ function ConvertTo-KimiReviewResult {
   }
 }
 
+function Invoke-ScopedCollectorScript {
+  param([object]$Job, [AllowNull()][string]$RunId)
+
+  # Bind only new samples from this invocation. An admin-queued run may
+  # have started long before collection, so record the narrower time range.
+  $previousRunId = $env:GEOSUB_FOCUSED_RUN_ID
+  try {
+    $focused = $Job.schedule -eq "stale_refresh" -and !$DryRun -and $RunId
+    $env:GEOSUB_FOCUSED_RUN_ID = if ($focused) { ([guid]$RunId).ToString() } else { $null }
+    $startedMs = [datetimeoffset]::UtcNow.ToUnixTimeMilliseconds()
+    $result = Invoke-CollectorScript -Job $Job
+    if ($focused -and $result.RawPayload) {
+      $result.RawPayload["focused_started_ms"] = $startedMs
+      $result.RawPayload["focused_finished_ms"] = [datetimeoffset]::UtcNow.ToUnixTimeMilliseconds()
+    }
+    return $result
+  } finally {
+    $env:GEOSUB_FOCUSED_RUN_ID = $previousRunId
+  }
+}
+
 function Invoke-CollectorScript {
   param([object]$Job)
 
@@ -1201,6 +1222,11 @@ function Complete-JobRun {
     if ($permanentFailure -or (!$retryableAppStoreFailure -and !$retryableOfficialWebFailure -and $failureAttempt -gt 3)) {
       $nextRunSql = "NULL"
       $jobStatusSql = "'failed'"
+    } elseif ($retryableAppStoreFailure -and $Job.schedule -eq "stale_refresh" -and $failureAttempt -gt 3) {
+      # Yield after the normal short retries. Otherwise one broken storefront
+      # can pin this job to retry_country_codes and starve every later batch.
+      $nextRunSql = "NULL"
+      $jobStatusSql = "'paused'"
     } elseif (($retryableAppStoreFailure -or $retryableOfficialWebFailure) -and $failureAttempt -gt 3) {
       $nextRunSql = Get-NextRunSql -Job $Job -Status "succeeded"
       $jobStatusSql = "'active'"
@@ -1236,14 +1262,8 @@ COALESCE(job_config, '{}'::jsonb) || jsonb_build_object(
   if ($Job.schedule -eq "stale_refresh" -and $status -eq "succeeded") {
     $nextRunSql = "NULL"
     $jobStatusSql = "'paused'"
-    $jobConfigSql = @"
-jsonb_set(
-    $jobConfigSql,
-    '{stale_success_count}',
-    TO_JSONB(COALESCE((job_config ->> 'stale_success_count')::INTEGER, 0) + 1),
-    TRUE
-  )
-"@
+    # Per-price progress is derived from the run journal and its observations.
+    $jobConfigSql = "($jobConfigSql) - 'stale_success_count'"
   }
 
   if ($Job.schedule -eq "coverage_refresh" -and $status -eq "succeeded") {
@@ -1421,7 +1441,9 @@ function Get-AppStoreRepairAction {
   if ([string]$Issue.reason_code -in @(
     "app_store_currency_mismatch", "app_store_local_dollar_parsed_as_usd"
   )) { return "repair_currency_parser" }
-  if ([string]$Issue.anomaly_reason -like "*Multiple App Store prices matched this plan*") {
+  if ([string]$Issue.app_store_identity_signal -ceq "same_page_price_ambiguity" -or
+      [string]$Issue.anomaly_reason -like "*Multiple App Store prices matched this plan*" -or
+      [string]$Issue.anomaly_reason -clike "*Ambiguous App Store prices: different prices have tied counts for this plan on the same page.*") {
     if ([string]$Issue.price_identity_evidence -eq "app_store_display_name_only") {
       return "verify_sku_entitlements"
     }
@@ -1465,6 +1487,7 @@ FROM (
       ELSE COALESCE(latest.raw_payload ->> 'auto_review_reason_code', '')
     END AS reason_code,
     latest.anomaly_reason,
+    latest.raw_payload ->> 'app_store_identity_signal' AS app_store_identity_signal,
     COALESCE(latest.raw_payload #>> '{raw_snapshot,priceSelection,identityEvidence}', '') AS price_identity_evidence,
     COALESCE(
       plan_availability.status IN ('pending_absence', 'confirmed_absent')
@@ -1854,7 +1877,7 @@ ORDER BY started_at DESC LIMIT 1;
         # Narrow this one execution; the persisted configured country scope is retained.
         $job.job_config.country_codes = @($repairPlan.country_codes)
       }
-      $result = Invoke-CollectorScript -Job $job
+      $result = Invoke-ScopedCollectorScript -Job $job -RunId $jobRunId
       if ($null -ne $repairPlan) { $result.RawPayload["repair_plan"] = $repairPlan }
     }
     if (!$SkipAutoReview -and $result.CollectorKind -eq "pricing_page" -and $result.RawPayload -and

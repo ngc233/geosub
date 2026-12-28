@@ -62,6 +62,9 @@ const prismaMigrations = Object.freeze([
   "20261211093000_price_review_platform_isolation",
   "20261211101500_app_store_plan_order_guard",
   "20261211110000_collector_queue_stage_timeouts",
+  "20261228100000_app_store_approval_order",
+  "20261228101000_app_store_identity_signals",
+  "20261228102000_app_store_focused_rechecks",
 ]);
 const prismaBaselineMigrations = Object.freeze(prismaMigrations.slice(0, 2));
 
