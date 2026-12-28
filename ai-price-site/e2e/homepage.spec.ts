@@ -13,7 +13,15 @@ test("homepage uses approved V3.1 hero copy and source contains no retired guide
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("heading",{level:1})).toHaveText("同一个订阅，换个地区能省多少");
   await expect(page.getByText("比较 AI 与流媒体订阅在全球各地区的真实价格，每天自动核验。",{exact:true})).toBeVisible();
-  await expect(page.getByRole("heading",{name:"最近变价"})).toHaveCount(0);
+  // The fictional history fixture supplies exactly six changes. The empty seed supplies none.
+  const recent = page.getByRole("heading",{name:"最近变价"});
+  await expect(recent).toHaveCount(local ? 1 : 0);
+  if (local) {
+    const section = page.getByRole("region",{name:"最近变价",exact:true});
+    await expect(section.getByRole("heading",{level:2})).toBeVisible();
+    await expect(section.getByRole("listitem")).toHaveCount(6);
+    await expect(section.locator('a[href="/zh/price-history"]')).toHaveCount(1);
+  }
 });
 for(const width of [1280,390])for(const colorScheme of ["light","dark"] as const){
  test(`fictional homepage ${width} ${colorScheme}: data, keyboard, currency and overflow`,async({page})=>{
@@ -108,13 +116,18 @@ test("canvas controls: outer focus ring, flat row hover, selected segment and ex
  await page.setViewportSize({width:1280,height:720});await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});await page.goto("/zh");
  const field=page.locator(".gs-home-search-field"), input=page.getByLabel("首页搜索产品或国家");
  await input.focus();await expect(input).toHaveCSS("outline-style","none");await expect(field).toHaveCSS("border-top-color","rgb(77, 124, 15)");await expect(field).toHaveCSS("box-shadow","rgb(77, 124, 15) 0px 0px 0px 1px");
- const row=page.getByRole("list",{name:"订阅省钱排名"}).getByRole("listitem").first();await row.scrollIntoViewIfNeeded();const before=await row.boundingBox();await row.hover();await expect(row).toHaveCSS("background-color","rgb(248, 251, 239)");await expect(row).toHaveCSS("transform","none");await expect(row).toHaveCSS("box-shadow","none");expect(await row.boundingBox()).toEqual(before);
+ const row=page.getByRole("list",{name:"订阅省钱排名"}).getByRole("listitem").first();await row.scrollIntoViewIfNeeded();const before=await row.boundingBox();await row.hover();await expect(row).toHaveCSS("background-color","rgb(244, 244, 240)");await expect(row).toHaveCSS("transform","none");await expect(row).toHaveCSS("box-shadow","none");expect(await row.boundingBox()).toEqual(before);
  const segments=page.getByRole("tablist",{name:"排行榜分类"});await expect(segments).toHaveCSS("background-color","rgb(255, 255, 255)");await expect(segments).toHaveCSS("border-top-width","1px");await expect(segments.getByRole("tab",{name:"全部",exact:true})).toHaveCSS("font-weight","700");
  await expect(page.locator(".gs-home-intro h1")).toHaveCSS("font-size","48px");await expect(page.locator(".gs-home-intro h1")).toHaveCSS("line-height","57.6px");
  expect((await page.locator(".gs-home-search").boundingBox())?.width).toBe(620);expect((await field.boundingBox())?.height).toBe(52);expect(before?.height).toBe(56);
  const map=await page.locator(".gs-home-map-stage").boundingBox();expect(map!.width/map!.height).toBeCloseTo(60/22,3);
  await page.evaluate(()=>window.scrollTo(0,360));
- await page.getByRole("button",{name:"搜索产品或国家",exact:true}).click();const modal=page.getByRole("combobox",{name:"搜索产品或国家",exact:true});await expect(modal).toBeFocused();await expect(modal).toHaveCSS("outline-style","none");await expect(modal.locator("..")).toHaveCSS("box-shadow","rgb(77, 124, 15) 0px 0px 0px 1px");await page.keyboard.press("Escape");
+ await page.getByRole("button",{name:"搜索产品或国家",exact:true}).click();const modal=page.getByRole("combobox",{name:"搜索产品或国家",exact:true});await expect(modal).toBeFocused();await expect(modal).toHaveCSS("outline-style","none");
+ const modalField=modal.locator("..");
+ await expect(modalField).toHaveCSS("border","1px solid rgb(61, 68, 80)");
+ await expect(modalField).toHaveCSS("background-color","rgb(255, 255, 255)");
+ await expect(modalField).toHaveCSS("box-shadow","none");
+ await page.keyboard.press("Escape");
 });
 
 test("canvas review: exact desktop metrics, +N, semantic bubbles, clamp and motion tokens",async({page})=>{
@@ -122,7 +135,9 @@ test("canvas review: exact desktop metrics, +N, semantic bubbles, clamp and moti
  const field=page.locator('.gs-home-search-field');await expect(field).toHaveCSS('border-radius','14px');await expect(field).toHaveCSS('border-top-color','rgb(217, 217, 211)');await expect(page.locator('.gs-home-search button')).toHaveCSS('background-color','rgb(21, 23, 26)');
  const normal=page.locator('.gs-home-point > span').first(),lowest=page.locator('.gs-home-low-marker > [data-lowest]');
  expect((await normal.boundingBox())?.width).toBe(12);expect((await lowest.boundingBox())?.width).toBe(18);
- const tab=page.getByRole('navigation',{name:'地图产品'}).getByRole('link').first();expect((await tab.boundingBox())?.height).toBe(44);await expect(tab).toHaveCSS('background-color','rgba(0, 0, 0, 0)');const jelly=page.locator('.gs-home-product-jelly');await expect(jelly).toHaveCSS('background-color','rgb(236, 252, 203)');await expect(jelly).toHaveCSS('border-top-color','rgb(163, 230, 53)');
+ const tab=page.getByRole('navigation',{name:'地图产品'}).getByRole('link').first();expect((await tab.boundingBox())?.height).toBe(44);await expect(tab).toHaveCSS('background-color','rgba(0, 0, 0, 0)');const jelly=page.locator('.gs-home-product-jelly');await expect(jelly).toBeVisible();
+ await expect(jelly).toHaveCSS('background-color','rgb(240, 240, 236)');
+ await expect(jelly).toHaveCSS('border','0px none rgb(21, 23, 26)');
  const segment=page.getByRole('tablist',{name:'排行榜分类'}).getByRole('tab').first();const box=await segment.boundingBox();expect(box?.width).toBe(96);expect(box?.height).toBe(44);
  const category=page.locator('.gs-home-categories .gs-home-card').first();await expect(category).toHaveCSS('border-radius','18px');await expect(category).toHaveCSS('padding','22px');expect((await category.locator('.gs-home-product-mark').first().boundingBox())?.width).toBe(34);
  await expect(page.locator('.gs-home-brand-more')).toHaveCount(2);await expect(category.locator('.gs-home-brand-more')).toHaveText('+1');await expect(category.locator('.gs-home-brand-more')).toHaveCSS('font-size','11px');await expect(category.locator('.gs-home-brand-more')).toHaveCSS('font-weight','700');await expect(category.locator('.gs-home-brand-more')).toHaveCSS('color','rgb(61, 68, 80)');
@@ -134,8 +149,27 @@ test("canvas review: exact desktop metrics, +N, semantic bubbles, clamp and moti
 });
 
 for(const colorScheme of ['light','dark'] as const)test(`mobile canvas ${colorScheme}: map, every price and saving, touch alternative`,async({page})=>{
- test.skip(!local,"Local fixture only");await page.setViewportSize({width:390,height:844});await page.emulateMedia({colorScheme,reducedMotion:'reduce'});await page.goto('/zh');
- await expect(page.locator('.gs-home-map-stage > svg')).toBeVisible();expect(await page.locator('.gs-home-map-stage circle').evaluate(e=>{const svg=e.closest('svg')!;return Number(e.getAttribute('r'))*2*svg.getBoundingClientRect().width/600;})).toBeCloseTo(3,3);const stage=await page.locator('.gs-home-map-stage').boundingBox();expect(stage!.width/stage!.height).toBeCloseTo(60/22,3);await expect(page.locator('.gs-home-us')).toBeVisible();
+ test.skip(!local,"Local fixture only");await page.setViewportSize({width:390,height:844});await page.emulateMedia({colorScheme,reducedMotion:'reduce'});
+ // Capture the first post-hydration resize, even if it happens before goto resolves.
+ await page.addInitScript(() => {
+   const firstDiameter = new Promise<number>((resolve) => {
+     const observer = new MutationObserver(records => {
+       const changes = records.filter(({ target }) =>
+         target instanceof SVGCircleElement && target.matches(".gs-home-map-stage .gs-home-land"));
+       if (!changes.length) return;
+       observer.disconnect();
+       const dot = changes[0].target as SVGCircleElement;
+       const radius = changes.length > 1 ? changes[1].oldValue : dot.getAttribute("r");
+       resolve(Number(radius) * 2 * dot.ownerSVGElement!.getBoundingClientRect().width / 600);
+     });
+     observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["r"], attributeOldValue: true });
+   });
+   Object.assign(window, { firstDiameter });
+ });
+ await page.goto('/zh');
+ await expect(page.locator('.gs-home-map-stage > svg')).toBeVisible();
+ expect(await page.evaluate(() => (window as typeof window & { firstDiameter: Promise<number> }).firstDiameter)).toBeCloseTo(3, 3);
+ expect(await page.locator('.gs-home-map-stage circle').evaluate(e=>{const svg=e.closest('svg')!;return Number(e.getAttribute('r'))*2*svg.getBoundingClientRect().width/600;})).toBeCloseTo(3,3);const stage=await page.locator('.gs-home-map-stage').boundingBox();expect(stage!.width/stage!.height).toBeCloseTo(60/22,3);await expect(page.locator('.gs-home-us')).toBeVisible();
  await page.getByLabel('地图查看地区').selectOption('AU');await expect(page.locator('.gs-home-bubble > small')).toContainText('澳大利亚');await expect(page.locator('.gs-home-bubble-values > span')).toHaveText('+19%');
  await page.getByRole('button',{name:/加载更多/}).click();
  const rows=page.getByRole('list',{name:'订阅省钱排名'}).getByRole('listitem');await expect(rows).toHaveCount(8);
@@ -150,15 +184,21 @@ for(const width of [1280,390])for(const colorScheme of ['light','dark'] as const
  await page.setViewportSize({width,height:844});await page.emulateMedia({colorScheme,reducedMotion:'reduce'});await page.goto('/zh',{waitUntil:'networkidle'});
  await page.getByRole('button',{name:/加载更多/}).click();
  // Force off-screen local assets to decode, so lazy loading cannot hide broken logos.
- const images=page.locator('.gs-home img');expect(await images.count()).toBe(38);
+ const images=page.locator('.gs-home img');
+ await expect(page.locator('.gs-home img:not(.gs-home-recent img)')).toHaveCount(38);
+ await expect(page.locator('.gs-home-recent img')).toHaveCount(6);
+ await expect(images).toHaveCount(44);
  await images.evaluateAll(async elements=>{await Promise.all(elements.map(async e=>{const img=e as HTMLImageElement;img.loading='eager';await img.decode();}));});
- expect(await images.evaluateAll(elements=>elements.every(e=>{const img=e as HTMLImageElement;return img.complete&&img.naturalWidth>0&&img.alt===''&&img.getAttribute('aria-hidden')==='true'&&new URL(img.src).origin===location.origin&&['/brand-assets/thumbs/','/flags/'].some(prefix=>new URL(img.src).pathname.startsWith(prefix));}))).toBe(true);
+ expect(await images.evaluateAll(elements=>elements.every(e=>{const img=e as HTMLImageElement;return img.complete&&img.naturalWidth>0&&img.naturalHeight>0&&img.alt===''&&img.getAttribute('aria-hidden')==='true'&&new URL(img.src).origin===location.origin&&['/brand-assets/thumbs/','/flags/'].some(prefix=>new URL(img.src).pathname.startsWith(prefix));}))).toBe(true);
  expect(externalImages).toEqual([]);
- for(const [selector,count,size] of [['.gs-home-product-pill-mark',8,20],['.gs-home-ranking-mark',8,28],['.gs-home-category-avatars .gs-home-product-mark',6,34],['.gs-home-country-code',6,28]] as const){
+ for(const [selector,count,size] of [['.gs-home-product-pill-mark',8,20],['.gs-home-ranking-mark',8,28],['.gs-home-change-mark',6,28],['.gs-home-category-avatars .gs-home-product-mark',6,34],['.gs-home-country-code',6,28]] as const){
   const marks=page.locator(selector);await expect(marks).toHaveCount(count);
   for(const mark of await marks.all()){await expect(mark).toHaveAttribute('aria-hidden','true');await expect(mark).toHaveText('');const box=await mark.boundingBox();expect(box!.width).toBe(size);expect(box!.height).toBe(size);await expect(mark.locator('img')).toHaveCount(1);}
  }
  for(const slug of ['chatgpt','claude','gemini','netflix','youtube-premium','mubi','suno','deezer'])await expect(page.locator(`.gs-home-ranking-mark img[src^="/brand-assets/thumbs/${slug}.webp"]`)).toHaveCount(1);
+ for(const slug of ['netflix','youtube-premium','claude','suno','chatgpt','deezer']) {
+  await expect(page.locator(`.gs-home-change-row[href="/zh/price-history/${slug}"] .gs-home-change-mark img[src^="/brand-assets/thumbs/${slug}.webp"]`)).toHaveCount(1);
+ }
  for(const code of ['ph','tr','ca','jp','in','br'])await expect(page.locator(`.gs-home-country-code img[src$="/flags/${code}.svg"]`)).toHaveCount(1);
  await expect(page.locator('.gs-home-us img')).toHaveAttribute('src',/\/flags\/us\.svg$/);await expect(page.locator('.gs-home-bubble > small img')).toHaveAttribute('src',/\/flags\/ph\.svg$/);
  await expect(page.locator('.gs-home-region-price .gs-home-flag img')).toHaveCount(8);

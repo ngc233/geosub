@@ -82,15 +82,15 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
-      {
-        source: "/brand-assets/:path*",
+      ...["/brand-assets/:path*", "/flags/:path*", "/country-flags/:path*"].map(source => ({
+        source,
         headers: [
           {
             key: "Cache-Control",
             value: "public, max-age=31536000, immutable",
           },
         ],
-      },
+      })),
     ];
   },
 };

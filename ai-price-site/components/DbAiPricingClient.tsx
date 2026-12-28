@@ -165,6 +165,7 @@ export default function DbAiPricingClient({
     () => groupPricingProductsByCycle(filteredProducts),
     [filteredProducts],
   );
+  const firstCards = cycleGroups.flatMap(group => group.products).slice(0, 4);
 
   return (
     <>
@@ -251,7 +252,7 @@ export default function DbAiPricingClient({
                       className={zhCanvas ? "gs-listing-card-slot" : undefined}
                       style={zhCanvas && switchCycle !== null ? ({ "--gs-stagger": `${Math.min(index, 5) * 35}ms` } as CSSProperties) : undefined}
                     >
-                      <DbPricingCard product={product} locale={locale} canvas={canvas} />
+                      <DbPricingCard product={product} locale={locale} canvas={canvas} deferFlags={!firstCards.includes(product)} />
                     </div>
                   ))}
                 </div>

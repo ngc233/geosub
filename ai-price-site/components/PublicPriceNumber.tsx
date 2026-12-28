@@ -4,6 +4,22 @@ import { formatPublicPrice, publicBillingLabel } from "../lib/public-price-forma
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { countInStartValue, numberMotionProgress, parseNumberMotion } from "../lib/public-number-motion";
 
+// Count-ins in the same commit inherit the same motion tokens. Read their
+// shared scope once, then discard the snapshot before the next interaction.
+const initialMotion = new WeakMap<Element, ReturnType<typeof parseNumberMotion>>();
+
+function numberMotion(container: Element, initial: boolean) {
+  const scope = initial ? container.closest(".gs-public-unified") : null;
+  if (scope && initialMotion.has(scope)) return initialMotion.get(scope);
+  const style = getComputedStyle(scope ?? container);
+  const motion = parseNumberMotion(style.getPropertyValue("--gs-motion-slow").trim(), style.getPropertyValue("--gs-motion-ease").trim());
+  if (scope) {
+    initialMotion.set(scope, motion);
+    queueMicrotask(() => initialMotion.delete(scope));
+  }
+  return motion;
+}
+
 /** Display only: callers supply the already-converted value. No rates or fallback data.
  * Hero/KPI numbers gently count in on mount; dense row cells stay static until changeKey updates. */
 export default function PublicPriceNumber({ value, changeKey, prefix = "", suffix = "",
@@ -44,9 +60,8 @@ export default function PublicPriceNumber({ value, changeKey, prefix = "", suffi
       return;
     }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const style = getComputedStyle(container);
-    const motion = parseNumberMotion(style.getPropertyValue("--gs-motion-slow").trim(), style.getPropertyValue("--gs-motion-ease").trim());
-    if (reduced.matches || !motion) {
+    const motion = reduced.matches ? null : numberMotion(container, isInitialMount);
+    if (!motion) {
       mounted.current = true;
       element.textContent = finalText;
       return;

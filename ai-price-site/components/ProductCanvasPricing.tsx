@@ -375,7 +375,7 @@ export default function ProductCanvasPricing({
                           data-gs-motion-row
                         >
                           <div role="cell" className="gs-product-country">
-                            <HomepageCountryFlag code={row.code} defer={false} />
+                            <HomepageCountryFlag code={row.code} defer />
                             <strong>{row.country}</strong>
                             {row.code === "US" && (
                               <small className="gs-product-us-badge">{copy.product.usBadge}</small>
