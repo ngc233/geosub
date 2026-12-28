@@ -105,9 +105,10 @@ export function proxy(request: NextRequest) {
     },
   });
 
+  response.headers.set("Reporting-Endpoints", 'csp="/api/csp-report"');
   response.headers.set(
     "Content-Security-Policy-Report-Only",
-    contentSecurityPolicy,
+    contentSecurityPolicy + "; report-to csp; report-uri /api/csp-report",
   );
 
   if (isAdminRoutePath(pathname) || hostDecision.isDedicatedAdminHost) {

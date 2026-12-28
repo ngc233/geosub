@@ -50,7 +50,7 @@ const v4ReaderChanges = {
   },
   "ai-price-site/components/ProductCanvasPricing.tsx": {
     "retained": null,
-    "candidate": "b7c93c9b6b77f83425d3513044f94e62f20b389d37e1db1f2b4f390539ca004a"
+    "candidate": "45028aeba8426cbc92c474a9d18f9adc7dbd9fe74aa7f1d87cbceaf14831ceab"
   },
   "ai-price-site/lib/product-canvas.ts": {
     "retained": null,
@@ -193,7 +193,7 @@ async function main() {
     const contract = require(path.join(root, "geosub-backend/deploy/linux-arm64/content-release-contract.cjs"));
     const plan = contract.rollbackPlan(root, old, policy);
     assert.equal(plan.mode, "audited-compatible-readers");
-    assert.equal(plan.pair.from, "49fb7b69e43c5f431a7ceb8d40c65ea843ba5b727cef842f0a4f82d8256578b0", "Unexpected candidate rendering fingerprint");
+    assert.equal(plan.pair.from, "91774d6e2a06cafd6b7175437184e3624109d6815586d043b61f021f89d7321c", "Unexpected candidate rendering fingerprint");
     assert.deepEqual(plan.targets, [{ id: "overview:en:chatgpt", facts: false }]);
     for (const file of Object.keys({ ...controllerChanges, ...v4ReaderChanges })) assert(policy.files.includes(file));
     for (const file of policy.files.filter(file => !["VERSION", "ai-price-site/prisma/schema.prisma"].includes(file))) {

@@ -25,6 +25,7 @@ type DbPricingCardProps = {
   product: DbPricingProduct;
   locale: PreparedSiteLocale;
   canvas?: boolean;
+  deferFlags?: boolean;
 };
 
 type CardCopy = PricingListCopy["card"];
@@ -62,7 +63,7 @@ function formatCompactLocalPrice(localPrice: string) {
   return trimmed.replace(/\s*\/(?:月|年|周|mo|yr|wk)\b/i, "").trim();
 }
 
-export default function DbPricingCard({ product, locale, canvas = false }: DbPricingCardProps) {
+export default function DbPricingCard({ product, locale, canvas = false, deferFlags = true }: DbPricingCardProps) {
   const ui = (name: string, legacy: string) => canvas ? name : legacy;
   const normalizedLocale = normalizeSiteLocale(locale);
   const zhCanvas = canvas && (normalizedLocale === "zh" || normalizedLocale === "en");
@@ -243,7 +244,7 @@ export default function DbPricingCard({ product, locale, canvas = false }: DbPri
                   <td className={ui("", "py-3.5")}>
                     <div className={ui("gs-listing-region", "flex items-center gap-2")}>
                       {zhCanvas ? (
-                        <HomepageCountryFlag code={region.code} defer />
+                        <HomepageCountryFlag code={region.code} defer={deferFlags} eager={!deferFlags} />
                       ) : (
                         <span className={ui("gs-listing-countrycode", "font-mono text-xs text-zinc-500 dark:text-zinc-400")}>
                           {region.code}

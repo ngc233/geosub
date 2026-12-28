@@ -163,7 +163,7 @@ export default function PublicCurrencySelect({
                   </span>
                   <span className="gs-currency-label">
                     <strong>
-                      {flag && <HomepageCountryFlag code={flag} defer />}
+                      {flag && <HomepageCountryFlag code={flag} eager />}
                       {code}
                     </strong>
                     <small>{names.of(code)}</small>
