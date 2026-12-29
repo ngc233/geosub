@@ -1,7 +1,11 @@
-import {
-  CHATGPT_PLUS_BING_METADATA_EXPERIMENT_ID,
-  CHATGPT_PRO_5X_METADATA_EXPERIMENT_ID,
-} from "./pricing-metadata-experiments.ts";
+export const EN_CHATGPT_PLUS_GOOGLE_EXPERIMENT_ID =
+  "en-chatgpt-plus-google-2026-12-29";
+export const EN_GROK_SUPER_GOOGLE_EXPERIMENT_ID =
+  "en-grok-super-google-2026-12-29";
+export const ZH_CHATGPT_PRO_BING_EXPERIMENT_ID =
+  "zh-chatgpt-pro-bing-2026-12-29";
+export const ZH_GEMINI_PRO_BING_EXPERIMENT_ID =
+  "zh-gemini-pro-bing-2026-12-29";
 
 const lifecycleLockedFields = [
   "url",
@@ -23,11 +27,26 @@ type SeoExperimentLock = {
   minimumCompleteObservationDays: number;
   automaticRelease: false;
   lockedFields: readonly string[];
-} & ({ status: "active" } | { status: "completed"; endedAt: string });
+} & (
+  | { status: "registered"; minimumNewImpressions: number }
+  | { status: "active" }
+  | { status: "completed"; endedAt: string }
+);
+
+// Active locks currently bypass default-platform selection in getPricingPagePlan.
+// Register the scope without changing price inputs or starting the observation clock.
+const ctrRegistration = {
+  status: "registered",
+  earliestSettledThrough: "2027-01-07",
+  minimumCompleteObservationDays: 7,
+  minimumNewImpressions: 200,
+  automaticRelease: false,
+  lockedFields: [...lifecycleLockedFields, "hreflang", "hero_description", "sitemap"],
+} as const;
 
 const seoExperimentLocks: readonly SeoExperimentLock[] = [
   {
-    experimentId: CHATGPT_PLUS_BING_METADATA_EXPERIMENT_ID,
+    experimentId: "zh-chatgpt-plus-bing-2026-08-25",
     engine: "bing",
     canonicalPath: "/zh/ai-pricing/chatgpt/plus",
     status: "completed",
@@ -37,7 +56,35 @@ const seoExperimentLocks: readonly SeoExperimentLock[] = [
     automaticRelease: false,
     lockedFields: lifecycleLockedFields,
   },
+  {
+    ...ctrRegistration,
+    experimentId: EN_CHATGPT_PLUS_GOOGLE_EXPERIMENT_ID,
+    engine: "google",
+    canonicalPath: "/en/ai-pricing/chatgpt/plus",
+  },
+  {
+    ...ctrRegistration,
+    experimentId: EN_GROK_SUPER_GOOGLE_EXPERIMENT_ID,
+    engine: "google",
+    canonicalPath: "/en/ai-pricing/grok/super",
+  },
+  {
+    ...ctrRegistration,
+    experimentId: ZH_CHATGPT_PRO_BING_EXPERIMENT_ID,
+    engine: "bing",
+    canonicalPath: "/zh/ai-pricing/chatgpt/pro",
+  },
+  {
+    ...ctrRegistration,
+    experimentId: ZH_GEMINI_PRO_BING_EXPERIMENT_ID,
+    engine: "bing",
+    canonicalPath: "/zh/ai-pricing/gemini/pro",
+  },
 ];
+
+export const registeredSeoExperimentLocks = seoExperimentLocks.filter(
+  (lock) => lock.status === "registered",
+);
 
 export const activeSeoExperimentLocks = seoExperimentLocks.filter(
   (lock) => lock.status === "active",
@@ -52,7 +99,7 @@ export function getActiveSeoExperimentLock(canonicalPath: string) {
 
 export const interruptedSeoExperiments = [
   {
-    experimentId: CHATGPT_PRO_5X_METADATA_EXPERIMENT_ID,
+    experimentId: "en-chatgpt-pro-5x-2026-08-25",
     engine: "google",
     canonicalPath: "/en/ai-pricing/chatgpt/pro-5x",
     status: "interrupted",

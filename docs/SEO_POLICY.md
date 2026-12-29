@@ -230,3 +230,32 @@ SEO 相关变更至少通过：
 - 仅适用于 `/zh/ai-pricing/gemini/ultra`、`/en/ai-pricing/gemini/ultra`、`/zh/ai-pricing/claude/pro`。按原规则去除查询、片段和尾斜线后精确匹配。任何活动实验锁优先，命中时仍保留原有展示。其他页面、保护名单、语言及分流不变。
 - 仅显示实际最低可比行的 `lastCheckedAt`，其值须与有效 `priceCheckedMs` 的 UTC 日一致。缺失或相互矛盾时使用现有日期缺失提示。无合格价时不推荐。换榜随当选行更新。不得用审核日、汇率日或套餐日填补。套餐更新日、价格、资格、排序、链接、结构化数据及其他内容不变。
 - 本项不解除 SEO-01 保护，不授权发布或生产数据操作。若另获批准部署，登记实际生效、首个可见和重抓时间，分别观察 Google 与 Bing，跨越该时间的变化不得仅归因于先前实验。若撤回该例外，恢复原展示规则，不修改价格记录。 [REQ]
+
+## 2026-12-29 四页 CTR 实验登记
+
+依据[当期批准记录](APPROVALS.md#2026-12-29-四页-ctr-实验登记)，本次仅覆盖以下四页的实验登记和后续 PR 2B 实现准备。仅 PR 2A 可在自测通过后提交、推送并建 PR。本次不启动 PR 2B，不授权其他推送、合并、生产部署、全站模板推广或 IndexNow 提交。 [BND]
+
+### 基线与假设
+
+基线来自产品负责人 2026-12-29 提供的报表，统计截至 2026-12-27。英文页仅使用 Google Search Console（GSC）近 28 天数据，中文页仅使用 Bing 近 30 天数据。每行是一个独立实验，按规范路径和指定引擎分别比较，不合并曝光或用另一引擎的结果代替。 [REQ]
+
+| 引擎 | 规范路径 | 实验 ID | 展现 | 点击 | CTR | 平均排名 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Google | `/en/ai-pricing/chatgpt/plus` | `en-chatgpt-plus-google-2026-12-29` | 4,897 | 52 | 1.1% | 8.9 |
+| Google | `/en/ai-pricing/grok/super` | `en-grok-super-google-2026-12-29` | 1,784 | 22 | 1.2% | 10.7 |
+| Bing | `/zh/ai-pricing/chatgpt/pro` | `zh-chatgpt-pro-bing-2026-12-29` | 9,100 | 425 | 4.67% | 5.60 |
+| Bing | `/zh/ai-pricing/gemini/pro` | `zh-gemini-pro-bing-2026-12-29` | 12,700 | 1,100 | 8.60% | 4.84 |
+
+Grok Super 近 3 个月在 GSC 有 8,383 次展现、CTR 1.1%，仅作背景。Gemini Pro 按表中计数反算约为 8.66%，保留报表所列 8.60%，结算前核对 Bing 原始导出和筛选条件。 [REQ]
+
+- **Google 英文页**　在 ChatGPT Plus 标题加入 `Cheapest Country` 和同源最低月费，描述补足美国基准价及覆盖地区数。假设能在排名不恶化的前提下显著提高 CTR。Grok Super 独立复验同一策略。
+- **Bing 中文页**　ChatGPT Pro 标题突出价格查询意图、覆盖地区数和年份，描述扩至 90–115 个汉字，说明最低价地区及月费、美国基准价、税费和汇率。假设能消除短描述告警并显著提高 CTR。Gemini Pro 独立复验同一策略，目标 CTR 超过 10%。
+
+### 变量、保护与结算
+
+- 唯一主要变量是同一组价格文案，仅涉及 `<title>`、`<meta name="description">` 和严格一致的首屏摘要。所有价格与地区数均取自页面同一规范数据集（canonical dataset）和默认计费平台。缺少 `stats.usRegion` 时省略美国基准及相关比较，其他缺数情况按第 6 节处理。 [REQ]
+- PR 2A 在 `seo-experiment-locks.ts` 以 `registered` 登记四项，保留 SEO-01 保护，不启动观察。现有活动锁会跳过默认平台筛选，启用前必须验证价格、地区数、排序和核验日期仍与页面一致。 [REQ]
+- 观察期间冻结实验文案，不改 URL、canonical、hreflang、robots、H1、核心正文、内链结构、结构化数据规则或 Sitemap。不得改动通用模板 `pricing-detail-seo-copy.ts` 或已解锁的 `/zh/ai-pricing/chatgpt/plus`。 [BND]
+- 实际部署日为第 0 天，逐页记录生效及目标引擎首次确认重抓的时间。部署日和重抓日均不计入完整日。首次判断不早于实际部署日加 8 天，且结算数据至少覆盖至 `2027-01-07`（`earliestSettledThrough`）。重抓后至少有 7 个完整结算日（`minimumCompleteObservationDays: 7`），每页在对应引擎新增展现至少 200 次。任一条件未满足则顺延，建议观察满 14 天再完整评估。 [REQ]
+- 主指标为单页 CTR，比较同口径的平均排名和日均展现。CTR 提升且排名与日均展现未恶化时建议保留；CTR 下降、排名或展现恶化时先排查查询构成、季节性与同期变更，确认负面影响后建议逐页回退。样本不足或干扰未排除时不判胜负。 [REQ]
+- `automaticRelease: false`。日期或样本达标均不自动解锁。逐页完成数据结算并获产品负责人明确批准后方可解冻。 [BND]
