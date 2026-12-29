@@ -220,6 +220,19 @@ async function vacatePreparedSlot(release) {
   await assertIdlePort(release.port);
 }
 
+function stoppedState(unit) {
+  const fields = 'LoadState,Job,ActiveState,MainPID,ExecMainStatus';
+  const values = Object.create(null);
+  for (const line of read('systemctl', ['show', unit, '--all', '--property=' + fields]).split('\n')) {
+    const i = line.indexOf('='), key = line.slice(0, i);
+    if (i < 1 || key in values) throw Error('Ambiguous retained instance status');
+    values[key] = line.slice(i + 1);
+  }
+  if (values.LoadState !== 'loaded' || values.Job !== '' || values.MainPID !== '0' ||
+      !/^\d+$/.test(values.ExecMainStatus)) throw Error('Retained instance did not stop');
+  return values;
+}
+
 async function switchWithPrices(from, to, recovery, switchTraffic) {
   const retained = recovery || operation === 'rollback';
   identity(to);
@@ -231,9 +244,14 @@ async function switchWithPrices(from, to, recovery, switchTraffic) {
     stop: async () => {
       attempt[recovery ? 'beforeRecoveryStop' : 'beforeRollbackStop'] = await confirmOffTraffic(from, to);
       run('systemctl', ['stop', to.unit]);
-      if (read('systemctl', ['show', to.unit, '--property=ActiveState', '--value']) !== 'inactive') {
-        throw Error('Retained instance did not stop');
+      let status = stoppedState(to.unit);
+      // The wrapper can exit 143 on SIGTERM after the last process has exited.
+      if (status.ActiveState === 'failed' && status.ExecMainStatus === '143') {
+        collectorAdmission?.assertHeld();
+        run('systemctl', ['reset-failed', to.unit]);
+        status = stoppedState(to.unit);
       }
+      if (status.ActiveState !== 'inactive') throw Error('Retained instance did not stop');
     },
     start: async () => {
       if (retained) run('systemctl', ['start', to.unit]);
@@ -504,6 +522,7 @@ try {
     const ref = opt['--attempt'];
     if (args.length !== 6 || Object.keys(opt).length !== 3 || !/^\d{8}T\d{6}Z(?:-\d{3})?$/.test(ref || '') || opt['--confirm'] !== ref) throw Error('Explicit attempt, confirmation and candidate commit required');
     const prior = json(path.join(root, 'attempts', ref, 'rolling.json'));
+    if (prior.id !== ref) throw Error('Mismatched original attempt');
     const currentState = json(stateFile);
     const target = prior.target;
     const latestAttempt = fs.readdirSync(path.join(root, 'attempts')).filter(x => /^\d{8}T\d{6}Z(?:-\d{3})?$/.test(x)).sort().at(-1);
@@ -512,6 +531,17 @@ try {
       routeMatches: fs.readFileSync(config.routeFile, 'utf8') === route(target.port, config.proxyAssets || assets),
       runtimeMatches: JSON.stringify(json(path.join(root, 'web-runtime.json'))) === JSON.stringify(webRuntime(target)),
     }, {
+      readSchedule: () => {
+        if (fs.existsSync(holdFile) || !fs.existsSync(path.join(root, 'collector-state.json'))) {
+          throw Error('Finalize requires resolved schedule and independent collector');
+        }
+        verifyWriterFiles();
+        // Read-only inventory. No pause, restore or baseline replacement.
+        return scheduleWindow({
+          list: activeTimers, enabled, load: () => json(path.join(root, 'timers.json')),
+          show: (unit, fields) => read('env', ['LC_ALL=C', 'TZ=UTC', 'systemctl', 'show', unit, '--all', '--property=' + fields]),
+        }).baseline;
+      },
       verify: async release => {
         waitForCollectorBatch();
         identity(release);
@@ -527,10 +557,13 @@ try {
         // service start/stop, task install, migration or content write is allowed.
         await drain.confirm(release.port);
         await verifyProxyRoute(config, route(release.port, config.proxyAssets || assets));
-        if (JSON.stringify(json(stateFile)) !== JSON.stringify(currentState) || fs.realpathSync(live) !== release.dir || fs.readFileSync(config.routeFile, 'utf8') !== route(release.port, config.proxyAssets || assets)) throw Error('Runtime changed during finalization');
+        if (JSON.stringify(json(stateFile)) !== JSON.stringify(currentState) || fs.realpathSync(live) !== release.dir ||
+            JSON.stringify(json(path.join(root, 'web-runtime.json'))) !== JSON.stringify(webRuntime(release)) ||
+            fs.readFileSync(config.routeFile, 'utf8') !== route(release.port, config.proxyAssets || assets)) throw Error('Runtime changed during finalization');
       },
       record: next => {
         collectorAdmission?.assertHeld();
+        if (fs.existsSync(holdFile)) throw Error('Unresolved schedule hold; manual review required');
         const id = new Date().toISOString().replace(/[-:]/g, '').replace(/\.(\d+)Z$/, 'Z-$1');
         attempt = { id, operation: 'finalize', previous: prior.previous, target, migration: prior.migration, originalAttempt: ref, createdAt: new Date().toISOString() };
         evidence('record');
@@ -800,6 +833,7 @@ try {
         env: envFor(attempt.target),
         ...(schedule ? { timeout: schedule.gateBudget() } : {})
       });
+      evidence('post_deploy_verified');
       state = {
         active: attempt.target,
         previous: old
@@ -825,6 +859,8 @@ try {
 } catch (error) {
   console.error(error.message);
   if (attempt) {
+    // Recovery writes its own steps into the same rolling.json.
+    attempt.failureStep = attempt.step;
     let recovered = !drain.blocked;
     try {
       // Re-close even partially restored timers before any automatic
