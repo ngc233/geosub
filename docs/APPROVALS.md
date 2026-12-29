@@ -194,3 +194,10 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - PR 2A 仅登记政策、批准范围与实验锁。自测通过后可提交、推送 `policy/seo-ctr-experiments-2027-01` 并创建 PR 2A，交 Gemini 独立终审，由产品负责人决定合并。 [BND]
 - 本次不启动 PR 2B，不改页面或价格口径。后续实验只允许将标题、描述和与之同口径的首屏摘要作为一个变量。保留中文 ChatGPT Plus 的已解锁状态。观察结束须逐页结算并由产品负责人明确批准解冻。 [REQ]
 - 除 PR 2A 外，不授权推送或建 PR。本次不授权合并任何 PR、生产部署、全站模板推广或 IndexNow 提交。 [BND]
+
+### 2026-12-29 四页 CTR 实验锁激活
+
+PR 2B（#265）已合并，默认计费平台筛选已与活动锁解耦。产品负责人批准 PR 2C 将[上表四项实验](#2026-12-29-四页-ctr-实验登记)从 `registered` 切换为 `active`（`APR-2026-12-29-CTR-LOCKS-ACTIVATION`）。实验 ID、引擎、规范路径、冻结字段及[观察和解冻条件](SEO_POLICY.md#变量保护与结算)均不变。 [REQ]
+
+- 仅修改 `ai-price-site/lib/seo-experiment-locks.ts`、`docs/SEO_POLICY.md` 和 `docs/APPROVALS.md`。自测通过后可提交、推送 `policy/activate-seo-ctr-locks-2027-01` 并创建 PR 2C，待 CI 通过后交 Gemini 独立终审，由产品负责人决定合并。 [BND]
+- 本次不授权合并、创建发布 PR、生产部署、全站推广或 IndexNow 提交。活动锁启用日不作观察起点，按实际部署和逐页重抓时间结算，解冻须另获产品负责人明确批准。 [BND]
