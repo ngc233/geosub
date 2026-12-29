@@ -179,3 +179,18 @@ Bing 首七日获得 2,271 次曝光，主窗口取得 271 次点击、6,155 次
 - 其余任何 `/zh-tw/` 页面均不在本次范围内，包括首页、分类列表、5 个产品概览、其余 12 个套餐、地区页、国家目录、指南和工具等。 [BND]
 - Sitemap 预算维持全站 `500` 条、产品概览与套餐合计 `300` 条。不修改数据库套餐名称或生产数据，不重构后台 SEO 面板 UI。 [BND]
 - 本次政策登记不自动授权推送 GitHub、合并 PR、生产部署或提交 IndexNow。 [BND]
+
+### 2026-12-29 四页 CTR 实验登记
+
+产品负责人在批次 2 任务单中批准四项[定点 CTR 实验登记](SEO_POLICY.md#2026-12-29-四页-ctr-实验登记)及后续 PR 2B 的实现准备（`APR-2026-12-29-CTR-EXPERIMENTS`）。每项独立结算，范围按引擎和规范路径精确匹配。 [REQ]
+
+| 引擎 | 规范路径 | 实验 ID |
+| --- | --- | --- |
+| Google | `/en/ai-pricing/chatgpt/plus` | `en-chatgpt-plus-google-2026-12-29` |
+| Google | `/en/ai-pricing/grok/super` | `en-grok-super-google-2026-12-29` |
+| Bing | `/zh/ai-pricing/chatgpt/pro` | `zh-chatgpt-pro-bing-2026-12-29` |
+| Bing | `/zh/ai-pricing/gemini/pro` | `zh-gemini-pro-bing-2026-12-29` |
+
+- PR 2A 仅登记政策、批准范围与实验锁。自测通过后可提交、推送 `policy/seo-ctr-experiments-2027-01` 并创建 PR 2A，交 Gemini 独立终审，由产品负责人决定合并。 [BND]
+- 本次不启动 PR 2B，不改页面或价格口径。后续实验只允许将标题、描述和与之同口径的首屏摘要作为一个变量。保留中文 ChatGPT Plus 的已解锁状态。观察结束须逐页结算并由产品负责人明确批准解冻。 [REQ]
+- 除 PR 2A 外，不授权推送或建 PR。本次不授权合并任何 PR、生产部署、全站模板推广或 IndexNow 提交。 [BND]
