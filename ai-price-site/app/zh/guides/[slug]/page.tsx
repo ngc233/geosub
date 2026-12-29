@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { GuideTranslation } from "../../../../components/ClientSiteChrome";
+import { getPublishedArticleBySlug } from "../../../../lib/cached-guide-article";
 import GuideArticle from "../../../../components/GuideArticle";
 import { notFound } from "next/navigation";
 import {
   articleTypeLabels,
   formatArticleDate,
-  getPublishedArticleBySlug,
   renderArticleMarkdown,
 } from "../../../../lib/articles";
 import { sanitizeArticleHtml } from "../../../../lib/content-safety";
@@ -84,7 +85,10 @@ export default async function GuideArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = await getPublishedArticleBySlug(slug, "ZH");
+  const [article, englishArticle] = await Promise.all([
+    getPublishedArticleBySlug(slug, "ZH"),
+    getPublishedArticleBySlug(slug, "EN"),
+  ]);
 
   if (!article) {
     notFound();
@@ -128,6 +132,7 @@ export default async function GuideArticlePage({
     return href ? [{ href, title: relation.title || relation.relatedArticle?.title || relation.product?.name || "", description: relation.description }] : [];
   });
   return <>
+    <GuideTranslation href={englishArticle ? `/en/guides/${englishArticle.slug}` : null} />
     {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}
     <GuideArticle eyebrow={article.category?.name || articleTypeLabels[article.articleType]} title={article.title} description={article.subtitle || article.excerpt} relatedLinks={relatedLinks} tocEnabled={article.tocEnabled} metadata={<><span>{articleTypeLabels[article.articleType]}</span><span>{formatArticleDate(article.publishedAt)}</span><span>{article.readingTime || 1} 分钟读完</span></>}>
       {article.coverImageUrl && <Image src={article.coverImageUrl} alt={article.title} width={1200} height={675} unoptimized className="gs-guide-cover"/>}

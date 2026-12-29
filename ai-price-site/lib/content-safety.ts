@@ -27,7 +27,7 @@ export function sanitizeArticleHtml(value: string | null | undefined, adminPrevi
       h2: ["id"],
       h3: ["id"],
       h4: ["id"],
-      img: ["src", "alt", "title", "width", "height", "loading", "decoding"],
+      img: ["src", "alt", "title", "width", "height", "loading", "decoding", { name: "aria-hidden", values: ["true"] }],
       td: ["colspan", "rowspan"],
       th: ["colspan", "rowspan", "scope"],
     },
@@ -53,6 +53,8 @@ export function sanitizeArticleHtml(value: string | null | undefined, adminPrevi
         tagName,
         attribs: {
           ...attributes,
+          // Legacy HTML can omit alt. An explicit empty alt is intentional.
+          alt: attributes.alt ?? (attributes["aria-hidden"] === "true" ? "" : attributes.title?.trim() ?? ""),
           src: adminPreview && attributes.src?.startsWith("/media/articles/")
             ? attributes.src.replace("/media/articles/", "/admin/articles/images/")
             : attributes.src || "",

@@ -21,7 +21,8 @@ test("standalone article image has accessible alt, caption, and authenticated pr
 
 test("article inline images work without creating images inside code or arbitrary HTML", () => {
   const inline = render("先看 ![设置](https://example.com/1.png) 再看 ![地区](/images/2.png)");
-  assert.equal(inline.match(/<img /g)?.length, 2);
+  const images = inline.match(/<img\b[^>]*>/g) ?? [];
+  assert.deepEqual(images.map(tag => tag.match(/\salt="([^"]*)"/)?.[1]), ["设置", "地区"]);
   assert.doesNotMatch(inline, /figure/);
   assert.match(render("在 `设置 页见 ![图标](/icon.png)"), /<img src="\/icon.png"/);
   for (const input of ["\`![文字](" + url + ")\`", "<img src=" + url + ">", "[链接](" + url + ")", "![ ](" + url + ")"]) {

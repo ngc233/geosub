@@ -16,3 +16,12 @@ test("CMS-backed core guides render their persisted content-cluster links", asyn
   assert.match(guideSource, /relatedLinks\.map/);
   assert.match(guideSource, /md:grid-cols-2/);
 });
+
+test("related guide cards keep URLs out of serialized React keys", async () => {
+  const source = await readFile(new URL("./GuideArticle.tsx", import.meta.url), "utf8");
+  const card = source.match(/relatedLinks\.map\([\s\S]*?<Link\b[^>]*>/)?.[0];
+  assert.ok(card);
+  assert.match(card, /href=\{link\.href\}/);
+  // Next serializes keys into the HTML payload, including URL-like strings such as /zh/ai-pricing/chatgpt-0.
+  assert.match(card, /key=\{i\}/);
+});

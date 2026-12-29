@@ -25,9 +25,22 @@ const chineseOnlyGuidePaths = new Set([
   "/guides/cross-region-ip",
 ]);
 
+export function getCmsGuideTranslationTarget(pathname: string) {
+  const match = /^\/(zh|en)\/guides\/([^/?#]+)\/?$/.exec(pathname.split(/[?#]/, 1)[0]);
+  if (!match) return null;
+  const [, locale, slug] = match;
+  const path = `/guides/${slug}`;
+  if (unifiedGuideSubpaths.has(path) || chineseOnlyGuidePaths.has(path) || isRetiredPublicPath(path)) {
+    return null;
+  }
+  const target = locale === "zh" ? "en" : "zh";
+  return { slug, locale: target, href: `/${target}${path}` };
+}
+
 export function getLanguageSwitchHref(
   pathname: string,
   nextLocale: SiteLocale,
+  publishedGuideTranslation?: string | null,
 ) {
   const relativePath = stripSiteLocale(pathname || "/").replace(/\/+$/, "") || "/";
 
@@ -72,8 +85,12 @@ export function getLanguageSwitchHref(
         ? replaceSiteLocaleInPath(pathname, nextLocale)
         : withSiteLocale("/guides", nextLocale);
     }
-    // Dynamic CMS article slugs remain published per indexable locale unless mirrored.
     if (!isSeoIndexableLocale(nextLocale)) {
+      return withSiteLocale("/guides", nextLocale);
+    }
+    // The shared header persists between pages. Never reuse a previous guide's translation.
+    const translation = getCmsGuideTranslationTarget(pathname);
+    if (translation?.locale === nextLocale && translation.href !== publishedGuideTranslation) {
       return withSiteLocale("/guides", nextLocale);
     }
   }
