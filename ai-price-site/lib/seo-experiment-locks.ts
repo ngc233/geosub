@@ -29,14 +29,14 @@ type SeoExperimentLock = {
   lockedFields: readonly string[];
 } & (
   | { status: "registered"; minimumNewImpressions: number }
-  | { status: "active" }
+  | { status: "active"; minimumNewImpressions?: number }
   | { status: "completed"; endedAt: string }
 );
 
-// Active locks currently bypass default-platform selection in getPricingPagePlan.
-// Register the scope without changing price inputs or starting the observation clock.
-const ctrRegistration = {
-  status: "registered",
+// Freeze the experiment fields independently of platform selection. The
+// observation window depends on deployment and a confirmed recrawl per page.
+const ctrLock = {
+  status: "active",
   earliestSettledThrough: "2027-01-07",
   minimumCompleteObservationDays: 7,
   minimumNewImpressions: 200,
@@ -57,25 +57,25 @@ const seoExperimentLocks: readonly SeoExperimentLock[] = [
     lockedFields: lifecycleLockedFields,
   },
   {
-    ...ctrRegistration,
+    ...ctrLock,
     experimentId: EN_CHATGPT_PLUS_GOOGLE_EXPERIMENT_ID,
     engine: "google",
     canonicalPath: "/en/ai-pricing/chatgpt/plus",
   },
   {
-    ...ctrRegistration,
+    ...ctrLock,
     experimentId: EN_GROK_SUPER_GOOGLE_EXPERIMENT_ID,
     engine: "google",
     canonicalPath: "/en/ai-pricing/grok/super",
   },
   {
-    ...ctrRegistration,
+    ...ctrLock,
     experimentId: ZH_CHATGPT_PRO_BING_EXPERIMENT_ID,
     engine: "bing",
     canonicalPath: "/zh/ai-pricing/chatgpt/pro",
   },
   {
-    ...ctrRegistration,
+    ...ctrLock,
     experimentId: ZH_GEMINI_PRO_BING_EXPERIMENT_ID,
     engine: "bing",
     canonicalPath: "/zh/ai-pricing/gemini/pro",

@@ -254,7 +254,8 @@ Grok Super 近 3 个月在 GSC 有 8,383 次展现、CTR 1.1%，仅作背景。G
 ### 变量、保护与结算
 
 - 唯一主要变量是同一组价格文案，仅涉及 `<title>`、`<meta name="description">` 和严格一致的首屏摘要。所有价格与地区数均取自页面同一规范数据集（canonical dataset）和默认计费平台。缺少 `stats.usRegion` 时省略美国基准及相关比较，其他缺数情况按第 6 节处理。 [REQ]
-- PR 2A 在 `seo-experiment-locks.ts` 以 `registered` 登记四项，保留 SEO-01 保护，不启动观察。现有活动锁会跳过默认平台筛选，启用前必须验证价格、地区数、排序和核验日期仍与页面一致。 [REQ]
+- PR 2A 以 `registered` 登记上表四项实验。PR 2B（#265）已将默认计费平台筛选与活动锁解耦。依据[PR 2C 激活批准](APPROVALS.md#2026-12-29-四页-ctr-实验锁激活)，仅将这四项实验锁切换为 `active`，保留 SEO-01 保护。锁状态不得改变默认平台、价格、地区数、排序或核验日期。 [REQ]
+- `active` 表示按规范路径冻结实验字段。启用锁不启动线上观察，不授权合并、创建发布 PR、生产部署、全站推广或 IndexNow 提交。 [BND]
 - 观察期间冻结实验文案，不改 URL、canonical、hreflang、robots、H1、核心正文、内链结构、结构化数据规则或 Sitemap。不得改动通用模板 `pricing-detail-seo-copy.ts` 或已解锁的 `/zh/ai-pricing/chatgpt/plus`。 [BND]
 - 实际部署日为第 0 天，逐页记录生效及目标引擎首次确认重抓的时间。部署日和重抓日均不计入完整日。首次判断不早于实际部署日加 8 天，且结算数据至少覆盖至 `2027-01-07`（`earliestSettledThrough`）。重抓后至少有 7 个完整结算日（`minimumCompleteObservationDays: 7`），每页在对应引擎新增展现至少 200 次。任一条件未满足则顺延，建议观察满 14 天再完整评估。 [REQ]
 - 主指标为单页 CTR，比较同口径的平均排名和日均展现。CTR 提升且排名与日均展现未恶化时建议保留；CTR 下降、排名或展现恶化时先排查查询构成、季节性与同期变更，确认负面影响后建议逐页回退。样本不足或干扰未排除时不判胜负。 [REQ]
