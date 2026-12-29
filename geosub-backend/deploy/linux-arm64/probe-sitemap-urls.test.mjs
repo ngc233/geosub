@@ -32,15 +32,29 @@ async function fixture(t, handle) {
 test('sitemap GET checks all 350 entries including repeats, reuses sockets and bounds concurrency', async t => {
   let active = 0, peak = 0;
   const sockets = new Set();
+  const waiting = [];
+  let firstBatchSize;
+  // Hold the first responses until all ten requests overlap, even on slow hosts.
+  function releaseFirstBatch() {
+    clearTimeout(deadline);
+    firstBatchSize = waiting.length;
+    for (const response of waiting.splice(0)) response.end('ok');
+  }
   const { run, calls } = await fixture(t, (req, res) => {
     assert.equal(req.method, 'GET');
     sockets.add(req.socket);
     peak = Math.max(peak, ++active);
     res.on('finish', () => active--);
-    setTimeout(() => res.end('ok'), 3);
+    if (firstBatchSize !== undefined) return res.end('ok');
+    waiting.push(res);
+    if (waiting.length === 10) releaseFirstBatch();
   });
   const paths = Array.from({ length: 350 }, (_, i) => '/en/guides/' + (i % 349));
+  // If too few requests arrive, drain the batch before the probe starts retrying.
+  const deadline = setTimeout(releaseFirstBatch, 5_000);
+  t.after(() => clearTimeout(deadline));
   const { results, concurrency } = await run(paths);
+  assert.equal(firstBatchSize, 10, 'timed out waiting for ten concurrent requests');
   assert.equal(concurrency, 10);
   assert.equal(peak, 10);
   assert.equal(sockets.size, 10);
