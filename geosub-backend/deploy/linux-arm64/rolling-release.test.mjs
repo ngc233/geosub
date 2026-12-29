@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import './release-candidate.test.mjs';
+import './probe-sitemap-urls.test.mjs';
 import './collector-batch-lock.test.mjs';
 import './rollback-price-gate.test.mjs';
 import './rolling-proxy-drain.test.mjs';
