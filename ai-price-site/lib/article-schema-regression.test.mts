@@ -20,7 +20,7 @@ const expectedTypes = {
 };
 
 // Execute the actual page component with an isolated article read, without a DB.
-function loadPage(locale: string, structuredDataType: string) {
+function loadPage(locale: string, structuredDataType: string, translated = false) {
   const article = {
     slug: "schema-regression",
     title: "Schema regression",
@@ -48,11 +48,18 @@ function loadPage(locale: string, structuredDataType: string) {
         if (id.endsWith("/GuideArticle")) return { default: ({ children }: { children: ReactNode }) => children };
         if (id === "next/image") return { default: "img" };
         if (id === "next/navigation") return { notFound: () => { throw new Error("Unexpected 404"); } };
-        if (id.endsWith("/articles")) return {
-          getPublishedArticleBySlug: async (_slug: string, requestedLocale: string) => {
-            assert.equal(requestedLocale, locale.toUpperCase());
-            return article;
+        if (id.endsWith("/ClientSiteChrome")) return {
+          GuideTranslation: ({ href }: { href: string | null }) => href,
+        };
+        if (id.endsWith("/cached-guide-article")) return {
+          getPublishedArticleBySlug: async (slug: string, requestedLocale: string) => {
+            assert.equal(slug, article.slug);
+            if (requestedLocale === locale.toUpperCase()) return article;
+            assert.equal(requestedLocale, locale === "zh" ? "EN" : "ZH");
+            return translated ? article : null;
           },
+        };
+        if (id.endsWith("/articles")) return {
           articleTypeLabels: { NEWS: "News" },
           getArticleTypeLabel: () => "News",
           formatArticleDate: () => "2026-10-29",
@@ -73,6 +80,15 @@ function loadPage(locale: string, structuredDataType: string) {
 }
 
 for (const locale of ["zh", "en"]) {
+  test(`${locale} page supplies a language switch target only for a published translation`, async () => {
+    for (const translated of [false, true]) {
+      const Page = loadPage(locale, "NONE", translated);
+      const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ slug: "schema-regression" }) }));
+      const other = locale === "zh" ? "en" : "zh";
+      assert.equal(html.includes(`/${other}/guides/schema-regression`), translated);
+    }
+  });
+
   for (const [storedType, schemaType] of Object.entries(expectedTypes)) {
     test(`${locale} article renders ${storedType} as ${schemaType ?? "no JSON-LD"}`, async () => {
       const Page = loadPage(locale, storedType);

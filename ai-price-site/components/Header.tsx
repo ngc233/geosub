@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { GuideTranslationContext } from "./ClientSiteChrome";
 import PublicHeader from "./PublicHeader";
 import { resolveCanvasLocale, type CanvasLocale } from "../lib/canvas-ui-copy";
 import { isUnifiedPublicLocale, usesUnifiedPublicStyle } from "../lib/public-style-rollout";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { getLanguageSwitchHref, isBilingualEvidencePath, isChineseOnlyGamePath } from "../lib/language-switch-route";
 import { shouldHideFromPublicNavigation } from "../lib/public-launch-routes";
+import { isSeoIndexableLocale } from "../lib/seo-indexing-policy";
 import {
   getSiteLocaleFromPath,
   siteLocaleDefinitions,
@@ -548,11 +550,15 @@ function MenuIcon({ open }: { open: boolean }) {
 export default function Header({
   initialNavItemsByLocale = {},
   showGameNavigation = false,
+  initialGuideTranslation = null,
 }: {
   initialNavItemsByLocale?: Partial<Record<SiteLocale, NavItem[]>>;
   showGameNavigation?: boolean;
+  initialGuideTranslation?: string | null;
 }) {
   const pathname = usePathname();
+  const translation = useContext(GuideTranslationContext);
+  const guideTranslation = translation === undefined ? initialGuideTranslation : translation;
   const navDropdownRef = useRef<HTMLDivElement | null>(null);
   const languageMenuRef = useRef<HTMLDivElement | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -779,7 +785,18 @@ export default function Header({
     };
   }, []);
 
-  if (unified) return <PublicHeader items={navItems} active={activeItemName} pathname={pathname} languages={availableLanguages} locale={unifiedCanvasLocale} />;
+  if (unified) {
+    return (
+      <PublicHeader
+        items={navItems}
+        active={activeItemName}
+        pathname={pathname}
+        languages={availableLanguages}
+        locale={unifiedCanvasLocale}
+        guideTranslation={guideTranslation}
+      />
+    );
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/85 shadow-sm shadow-zinc-950/[0.03] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/85">
@@ -943,7 +960,8 @@ export default function Header({
                   return (
                     <Link
                       key={language.code}
-                      href={getLanguageSwitchHref(pathname, language.code)}
+                      href={getLanguageSwitchHref(pathname, language.code, guideTranslation)}
+                      rel={isSeoIndexableLocale(language.code) ? undefined : "nofollow"}
                       onClick={() => setLanguageMenuOpen(false)}
                       className={[
                               "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-start text-sm transition-colors duration-200 ease-out",
@@ -1045,7 +1063,8 @@ export default function Header({
               return (
                 <Link
                   key={language.code}
-                  href={getLanguageSwitchHref(pathname, language.code)}
+                  href={getLanguageSwitchHref(pathname, language.code, guideTranslation)}
+                  rel={isSeoIndexableLocale(language.code) ? undefined : "nofollow"}
                   className={[
                     "rounded-lg px-3 py-2 text-center text-sm font-bold transition-all duration-200 ease-out",
                     active

@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { resolveCanvasLocale, type CanvasLocale } from "../lib/canvas-ui-copy";
 import { getLanguageSwitchHref } from "../lib/language-switch-route";
 import { unifiedPublicLocales } from "../lib/public-style-rollout";
+import { isSeoIndexableLocale } from "../lib/seo-indexing-policy";
 import { withSiteLocale, type SiteLocale } from "../lib/site-locale";
 import type { NavItem } from "./Header";
 import GeoSubLogo from "./GeoSubLogo";
@@ -84,12 +85,14 @@ export default function PublicHeader({
   active,
   pathname,
   languages,
+  guideTranslation,
   locale = "zh",
 }: {
   items: NavItem[];
   active: string;
   pathname: string;
   languages: { code: SiteLocale; name: string }[];
+  guideTranslation?: string | null;
   locale?: CanvasLocale;
 }) {
   const resolvedLocale = resolveCanvasLocale(locale);
@@ -282,9 +285,9 @@ export default function PublicHeader({
         {languages.map((lang) => (
           <Link
             key={lang.code}
-            href={getLanguageSwitchHref(pathname, lang.code)}
+            href={getLanguageSwitchHref(pathname, lang.code, guideTranslation)}
             hrefLang={lang.code}
-            rel={lang.code === "zh" || lang.code === "en" ? undefined : "nofollow"}
+            rel={isSeoIndexableLocale(lang.code) ? undefined : "nofollow"}
             aria-current={lang.code === resolvedLocale ? "true" : undefined}
             onClick={() => {
               setLanguageOpen(false);

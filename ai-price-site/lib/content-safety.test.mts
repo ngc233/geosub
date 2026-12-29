@@ -18,6 +18,24 @@ test("article HTML keeps editorial markup and removes executable content", () =>
   assert.doesNotMatch(html, /script|onclick|onerror|alert\(/i);
 });
 
+test("legacy guide HTML supplies alt without replacing editorial or decorative intent", () => {
+  const html = sanitizeArticleHtml(`
+    <img src="/original.png" alt="设置" title="说明">
+    <img src="/captioned.png" title="  账户 &amp; 地区  ">
+    <img src="/unknown.png">
+    <img src="/empty.png" alt="" title="分隔">
+    <img src="/decorative.png" alt="" aria-hidden="true">
+    <img src="/hidden.png" aria-hidden="true" title="背景">
+    <img src="javascript:bad" title="不可用">
+  `);
+  const images = html.match(/<img\b[^>]*>/g) ?? [];
+  assert.deepEqual(images.map(tag => tag.match(/\salt="([^"]*)"/)?.[1]),
+    ["设置", "账户 &amp; 地区", "", "", "", ""]);
+  assert.match(images[4], /aria-hidden="true"/);
+  assert.match(images[5], /aria-hidden="true"/);
+  assert.equal(sanitizeArticleHtml(html), html);
+});
+
 test("article HTML rejects unsafe links and hardens external links", () => {
   const html = sanitizeArticleHtml(`
     <a href="javascript:alert(1)">Bad</a>

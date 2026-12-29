@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { GuideTranslation } from "../../../../components/ClientSiteChrome";
+import { getPublishedArticleBySlug } from "../../../../lib/cached-guide-article";
 import { notFound } from "next/navigation";
 import GuideArticle from "../../../../components/GuideArticle";
 import {
   formatArticleDate,
   getArticleTypeLabel,
-  getPublishedArticleBySlug,
   renderArticleMarkdown,
 } from "../../../../lib/articles";
 import { sanitizeArticleHtml } from "../../../../lib/content-safety";
@@ -82,7 +83,10 @@ export default async function EnglishGuideArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = await getPublishedArticleBySlug(slug, "EN");
+  const [article, chineseArticle] = await Promise.all([
+    getPublishedArticleBySlug(slug, "EN"),
+    getPublishedArticleBySlug(slug, "ZH"),
+  ]);
 
   if (!article) notFound();
 
@@ -140,6 +144,7 @@ export default async function EnglishGuideArticlePage({
 
   return (
     <>
+      <GuideTranslation href={chineseArticle ? `/zh/guides/${chineseArticle.slug}` : null} />
       {structuredData ? (
         <script
           type="application/ld+json"
