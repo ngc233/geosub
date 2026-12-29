@@ -2,15 +2,17 @@ import { getDefaultPlanRegions, getPlanFreshness, type ProductPlan, type RegionP
 import { isPlanSummaryProtected } from "./plan-summary-protection.ts";
 import { getActiveSeoExperimentLock } from "./seo-experiment-locks.ts";
 
-export function getPricingPagePlan(plan: ProductPlan, canonicalPath: string): ProductPlan {
-  if (getActiveSeoExperimentLock(canonicalPath)) {
-    return plan;
-  }
+// The page and chart always use the same platform, even under an active SEO lock.
+function getDefaultPlatformPlan(plan: ProductPlan): ProductPlan {
   const regions = getDefaultPlanRegions(plan)
     .slice().sort((a, b) => a.priceUsd - b.priceUsd)
     .map((region, index) => ({ ...region, rank: index + 1 }));
   return { ...plan, regions, freshness: getPlanFreshness(regions) };
 }
+
+// Keep the page API compatible while separating route-specific presentation from price selection.
+export const getPricingPagePlan: (plan: ProductPlan, canonicalPath: string) => ProductPlan = getDefaultPlatformPlan;
+export const getPricePositionPlan = getDefaultPlatformPlan;
 
 // SEO_POLICY: 2026-12-28, lowest-card date only. Active locks take precedence.
 const quoteDateExceptions = new Set([
@@ -43,14 +45,6 @@ export function getLowestPriceCollectedAt(
     : undefined;
 }
 
-// The price-position chart must use the table's platform, including on pages
-// whose experiment copy intentionally retains its original input.
-export function getPricePositionPlan(plan: ProductPlan): ProductPlan {
-  const regions = getDefaultPlanRegions(plan).slice().sort((a, b) => a.priceUsd - b.priceUsd)
-    .map((region, index) => ({ ...region, rank: index + 1 }));
-  return { ...plan, regions, freshness: getPlanFreshness(regions) };
-}
-
 export function getCountryPricingPlans(plans: ProductPlan[], countryCode: string) {
   return plans
     .filter((plan) => plan.billing === "monthly")
@@ -67,7 +61,7 @@ export function getCountryPricingPlans(plans: ProductPlan[], countryCode: string
     .filter((plan) => Boolean(plan.region));
 }
 
-export function getPricingChannelLabel(plan: ProductPlan) {
+export function getPricingChannelLabel(plan: Pick<ProductPlan, "regions">) {
   const platforms = new Set(plan.regions.map((region) => region.billingPlatform?.toLowerCase()));
   if (platforms.size !== 1) return "available sources";
   if (platforms.has("ios")) return "App Store";

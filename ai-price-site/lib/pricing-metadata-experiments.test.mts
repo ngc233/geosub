@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { getPricingMetadataExperiment } from "./pricing-metadata-experiments.ts";
+import { getPlanFxStats } from "./pricing-detail-fx.ts";
+import { getPlanDisplayName } from "./pricing-labels.ts";
+import { activeSeoExperimentLocks, registeredSeoExperimentLocks } from "./seo-experiment-locks.ts";
 import { getPricingPagePlan, getPricingChannelLabel } from "./pricing-page-facts.ts";
 import { buildPricingStructuredData } from "./pricing-seo.ts";
 import { getProductEditorialContent } from "./product-editorial-content.ts";
@@ -47,9 +51,9 @@ test("does not apply the interrupted English Pro experiment", () => {
   assert.equal(
     getPricingMetadataExperiment({
       locale: "en",
-      productSlug: "chatgpt",
-      planSlug: "plus",
-      displayName: "ChatGPT Plus",
+      productSlug: "claude",
+      planSlug: "pro",
+      displayName: "Claude Pro",
       stats,
       regionCount: 39,
     }),
@@ -97,13 +101,127 @@ test("targets the Chinese ChatGPT Plus Bing experiment with live price facts", (
     getPricingMetadataExperiment({
       locale: "zh",
       productSlug: "chatgpt",
-      planSlug: "pro",
-      displayName: "ChatGPT Pro",
+      planSlug: "go",
+      displayName: "ChatGPT Go",
       stats,
       regionCount: 40,
     }),
     null,
   );
+});
+
+const ctrPages = [
+  ["en", "chatgpt", "plus", "ChatGPT Plus"],
+  ["en", "grok", "super", "Grok SuperGrok"],
+  ["zh", "chatgpt", "pro", "ChatGPT Pro 200"],
+  ["zh", "gemini", "pro", "Google AI Pro"],
+] as const;
+
+const catalog = JSON.parse(readFileSync(
+  new URL("../../geosub-backend/data/product-plan-specs.json", import.meta.url), "utf8",
+));
+
+for (const [locale, productSlug, planSlug, displayName] of ctrPages) {
+  const path = `/${locale}/ai-pricing/${productSlug}/${planSlug}`;
+  const english = locale === "en";
+  const target = { locale, productSlug, planSlug, displayName };
+
+  test(`${path} only overrides the registered monthly plan with complete price facts`, () => {
+    const product = catalog[productSlug];
+    const plan = product.plans.find((p: { slug: string }) => p.slug === planSlug);
+    assert.equal(getPlanDisplayName(product.name, plan.name), displayName);
+    assert.equal(plan.billing_cycle ?? "monthly", "monthly");
+    const input = { ...target, stats, regionCount: 3 };
+    assert.equal(getPricingMetadataExperiment({ ...input, stats: null }), null);
+    assert.equal(getPricingMetadataExperiment({
+      ...input, stats: { ...stats, usRegion: region("US", "US", 1, "web") },
+    }), null);
+    assert.equal(getPricingMetadataExperiment({ ...input, planSlug: planSlug + "-other" }), null);
+    assert.equal(getPricingMetadataExperiment({ ...input, locale: "zh-tw" }), null);
+  });
+
+  for (const scenario of ["ios", "ios-without-us", "web"] as const) {
+    test(`${path} shares ${scenario} prices, coverage and currency rounding across search, hero and Dataset`, () => {
+      const web = scenario === "web";
+      const hasUS = scenario !== "ios-without-us";
+      const platform = web ? "web" : "ios";
+      const country = english ? "Japan" : "日本";
+      const plan = getPricingPagePlan({
+        name: displayName, slug: planSlug, billing: "monthly",
+        regions: [
+          region("US", "US", 1, web ? "android" : "web"),
+          { ...region("JP", country, 999, platform), localPriceValue: 3004, currencyCode: "JPY" },
+          { ...region(hasUS ? "US" : "CA", hasUS ? "US" : "CA", 20, platform), localPriceValue: 20, currencyCode: "USD" },
+        ],
+      }, path);
+      const now = new Date("2026-12-29T00:00:00Z");
+      const rate = { rate: 160, rateDate: "2026-12-29", fetchedAt: now.toISOString(), source: "test", isFallback: false };
+      const input = {
+        ...target, stats: getPlanFxStats(plan, { JPY: rate }, now),
+        regionCount: plan.regions.length,
+      };
+      assert.equal(getPricingMetadataExperiment({ ...input, stats: getPlanFxStats(plan, {}, now) }), null);
+      const copy = getPricingMetadataExperiment(input);
+      assert.ok(copy?.heroDescription);
+      const lock = [...registeredSeoExperimentLocks, ...activeSeoExperimentLocks].find(l => l.canonicalPath === path);
+      assert.equal(lock?.engine, english ? "google" : "bing");
+      assert.equal(copy.id, lock?.experimentId);
+      const year = new Date().getFullYear();
+      assert.equal(copy.title, english
+        ? `${displayName} Cheapest Country (${year}): From $18.78/mo`
+        : `${displayName} 多少钱？2个地区价格对比（${year}）`);
+      assert.ok(`${copy.title} - GeoSub`.length <= (english ? 65 : 60));
+      assert.equal(copy.heroDescription, copy.description);
+      const { description } = copy;
+      assert.ok(description.length >= (english ? 140 : 90) && description.length <= (english ? 160 : 115));
+      assert.ok(description.includes(country) && description.includes("$18.78"));
+      assert.match(description, english ? /2 regions/ : /2 个地区/);
+      assert.match(description, english ? /taxes, exchange rates and purchasing power/ : /本地货币.*税费.*汇率.*购买力/);
+      assert.match(description, web ? /Web/ : /App Store/);
+      assert.doesNotMatch(description, web ? /App Store|Google Play/ : /Web/);
+      if (hasUS) assert.match(description, english ? /US.*\$20\.00/ : /美国基准.*\$20\.00/);
+      else assert.doesNotMatch(description, /\bUS\b|美国|\$20\.00/);
+
+      const [dataset] = buildPricingStructuredData({
+        locale, path, title: displayName, description: copy.heroDescription, plan, faqs: [],
+        product: {
+          slug: productSlug, name: productSlug, brand: productSlug, category: "ai", description: "",
+          defaultPlan: plan.slug, plans: [plan], updatedAt: "2026-12-29",
+        },
+      })["@graph"];
+      assert.equal(dataset.description, description);
+      assert.deepEqual(dataset.spatialCoverage, plan.regions.map(row => ({
+        "@type": "Place", identifier: row.code, name: row.country,
+      })));
+      assert.match(JSON.stringify(dataset.variableMeasured), web ? /Web/ : /App Store/);
+      assert.doesNotMatch(JSON.stringify(dataset), /\$1\.00|\$999\.00/);
+    });
+  }
+}
+
+test("one Web quote without a US baseline retains a full English summary", () => {
+  const plan = getPricingPagePlan({
+    ...plus, regions: [region("PE", "Peru", 8.78, "web"), region("US", "US", 1, "android")],
+  }, "/en/ai-pricing/chatgpt/plus");
+  const copy = getPricingMetadataExperiment({
+    locale: "en", productSlug: "chatgpt", planSlug: "plus", displayName: "ChatGPT Plus",
+    stats: getPlanStats(plan), regionCount: plan.regions.length,
+  });
+  assert.ok(copy && copy.description.length >= 140 && copy.description.length <= 160);
+  assert.match(copy.description, /\$8\.78.*Peru.*Web.*1 region\b.*taxes.*exchange rates.*purchasing power/);
+  assert.doesNotMatch(copy.description, /\bUS\b|\$1\.00|App Store/);
+});
+
+test("a long region name and a three-digit region count fit without cutting off price facts", () => {
+  const country = "St. Vincent & the Grenadines";
+  const copy = getPricingMetadataExperiment({
+    locale: "en", productSlug: "grok", planSlug: "super", displayName: "Grok SuperGrok",
+    stats: getPlanStats({ ...plus, regions: [region("VC", country, 25), region("US", "US", 30)] }),
+    regionCount: 105,
+  });
+  assert.ok(copy && copy.description.length >= 140 && copy.description.length <= 160);
+  assert.ok(copy.description.includes(country));
+  assert.match(copy.description, /\$25\.00.*US.*\$30\.00.*App Store.*purchasing power.*105 regions\./);
 });
 
 test("uses the same default billing-platform scope as the visible price table", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeSeoExperimentLocks } from "./seo-experiment-locks.ts";
+import { activeSeoExperimentLocks, getActiveSeoExperimentLock, registeredSeoExperimentLocks } from "./seo-experiment-locks.ts";
 import { planDistribution, planKeycapPrice, planTable } from "./plan-canvas.ts";
 import { buildPricingStructuredData } from "./pricing-seo.ts";
 import { getPlanBillingContent } from "./plan-billing-content.ts";
@@ -186,7 +186,8 @@ const dateExceptions = [
 // The test process has its own module instance. Restore even on assertion failure.
 function withTestLock(canonicalPath: string, check: () => void) {
   const originalLength = activeSeoExperimentLocks.length;
-  activeSeoExperimentLocks.push({
+  const registered = registeredSeoExperimentLocks.find(lock => lock.canonicalPath === canonicalPath);
+  activeSeoExperimentLocks.push(registered ? { ...registered, status: "active" } : {
     canonicalPath, experimentId: "test-only", engine: "bing", status: "active",
     earliestSettledThrough: "2026-12-28", minimumCompleteObservationDays: 7,
     automaticRelease: false, lockedFields: ["core_content"],
@@ -196,6 +197,32 @@ function withTestLock(canonicalPath: string, check: () => void) {
   } finally {
     activeSeoExperimentLocks.splice(originalLength);
   }
+}
+
+for (const path of [
+  "/en/ai-pricing/chatgpt/plus",
+  "/en/ai-pricing/grok/super",
+  "/zh/ai-pricing/chatgpt/pro",
+  "/zh/ai-pricing/gemini/pro",
+]) {
+  test(`an active CTR lock preserves the default billing platform, rank and freshness on ${path}`, () => {
+    const source = plan([
+      { ...row("US", "web", 1), lastCheckedAt: "2026-12-29", sourceName: "Website" },
+      { ...row("US", "ios", 20), rank: 3, lastCheckedAt: "2026-12-28", sourceName: "Apple" },
+      { ...row("JP", "ios", 10), rank: 2, lastCheckedAt: "2026-12-14", sourceName: "Apple" },
+    ]);
+    withTestLock(path, () => {
+      assert.ok(getActiveSeoExperimentLock(path));
+      const view = getPricingPagePlan(source, path);
+      assert.deepEqual(view.regions.map(r => [r.code, r.billingPlatform, r.priceUsd, r.rank]), [
+        ["JP", "ios", 10, 1], ["US", "ios", 20, 2],
+      ]);
+      assert.deepEqual(view, getPricePositionPlan(source));
+      assert.equal(view.freshness?.sourceLabel, "Apple");
+      assert.equal(view.freshness?.priceCollectedAt, "2026-12-28");
+      assert.equal(getLowestPriceCollectedAt(path, view, view.regions[0]), "2026-12-28");
+    });
+  });
 }
 
 test("SEO-01 limits the collection-day exception to three exact unlocked plan paths", () => {
