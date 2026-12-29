@@ -204,9 +204,19 @@ test("post-deploy gate verifies the public canonical host and sitemap budget", (
   assert.match(postDeployCheck, /public sitemap URL budget/);
   assert.match(postDeployCheck, /public sitemap excludes staged locale URLs/);
   assert.match(postDeployCheck, /public sitemap contains canonical path URLs only/);
-  assert.match(postDeployCheck, /every public sitemap URL returns direct HTTP 200/);
-  assert.match(postDeployCheck, /xargs -r -n 1 -P 4/);
-  assert.match(postDeployCheck, /status.*!=.*200/);
+  assert.match(postDeployCheck, /exec node .*\/probe-sitemap-urls\.mjs"/);
+  assert.ok(postDeployCheck.includes(
+    '"$CANONICAL_SITE_URL" "$PUBLIC_SITE_URL" "$sitemap_url_count" "$failures" "$warnings" <<< "$sitemap_urls"',
+  ));
+  assert.doesNotMatch(postDeployCheck, /xargs .*sh -c/);
+  const probe = readFileSync(
+    resolve(appDir, "../../geosub-backend/deploy/linux-arm64/probe-sitemap-urls.mjs"),
+    "utf8",
+  );
+  assert.match(probe, /every public sitemap URL returns direct HTTP 200/);
+  assert.match(probe, /status !== 200/);
+  assert.match(probe, /keepAlive: true/);
+  assert.match(probe, /process\.env\.POST_DEPLOY_SITEMAP_CONCURRENCY/);
   assert.match(postDeployCheck, /GEOSUB_MAX_SITEMAP_URLS:-500/);
   assert.match(
     postDeployCheck,

@@ -731,36 +731,16 @@ PYTHON
       fi
     fi
 
-    sitemap_urls="$(
-      printf '%s' "$sitemap_content" |
-        grep -oE '<loc>[^<]+</loc>' |
-        sed -e 's#<loc>##' -e 's#</loc>##' || true
-    )"
-    # Probe the candidate origin, never the production host embedded in its sitemap.
-    probe_urls=""
-    while IFS= read -r sitemap_url; do
-      [[ -z "$sitemap_url" ]] && continue
-      if [[ "$sitemap_url" != "$CANONICAL_SITE_URL/"* ]]; then
-        fail "sitemap URL is outside configured canonical origin"
-      else
-        probe_urls+="$PUBLIC_SITE_URL${sitemap_url#"$CANONICAL_SITE_URL"}"$'\n'
-      fi
-    done <<< "$sitemap_urls"
-    sitemap_route_failures="$(
-      printf '%s\n' "$probe_urls" |
-        sed '/^[[:space:]]*$/d' |
-        xargs -r -n 1 -P 4 sh -c '
-          status="$(curl -sS --retry 2 --retry-all-errors --retry-delay 1 --max-time 25 -o /dev/null -w "%{http_code}" "$1" || true)"
-          if [ "$status" != "200" ]; then
-            printf "%s %s\n" "${status:-000}" "$1"
-          fi
-        ' sh
-    )"
-    if [[ -z "$sitemap_route_failures" ]]; then
-      pass "every public sitemap URL returns direct HTTP 200"
-    else
-      fail "public sitemap contains non-200 or redirecting URLs: $(printf '%s' "$sitemap_route_failures" | head -n 5 | tr '\n' ';')"
-    fi
+    # Decode every <loc> without shell word splitting. The probe checks the
+    # extracted count against the release budget count before opening sockets.
+    sitemap_urls="$(python3 -c '
+import json, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.stdin.buffer)
+print(json.dumps([n.text for n in root.iter() if n.tag.split("}")[-1] == "loc"]))
+' <<< "$sitemap_content" || echo '[]')"
+    # Replace this shell so the controller timeout terminates the probe itself.
+    exec node "$(dirname "$0")/probe-sitemap-urls.mjs" \
+      "$CANONICAL_SITE_URL" "$PUBLIC_SITE_URL" "$sitemap_url_count" "$failures" "$warnings" <<< "$sitemap_urls"
   fi
 else
   warn "curl not available; skipped web health URL"
