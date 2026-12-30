@@ -201,3 +201,16 @@ PR 2B（#265）已合并，默认计费平台筛选已与活动锁解耦。产�
 
 - 仅修改 `ai-price-site/lib/seo-experiment-locks.ts`、`docs/SEO_POLICY.md` 和 `docs/APPROVALS.md`。自测通过后可提交、推送 `policy/activate-seo-ctr-locks-2027-01` 并创建 PR 2C，待 CI 通过后交 Gemini 独立终审，由产品负责人决定合并。 [BND]
 - 本次不授权合并、创建发布 PR、生产部署、全站推广或 IndexNow 提交。活动锁启用日不作观察起点，按实际部署和逐页重抓时间结算，解冻须另获产品负责人明确批准。 [BND]
+
+### 2026-12-30 批次 3 抓取减负与分批放行
+
+产品负责人在 PR 3A 任务单中批准[批次 3 政策及分组撤回方案](SEO_POLICY.md#2026-12-30-批次-3-抓取减负与分批放行)（`APR-2026-12-30-SEO-BATCH3`）。沿用 2026-10-31 分批扩量纪律，保持现有质量门槛和全部预算上限。 [REQ]
+
+- 仅为 `/reports/{locale}/{slug}-global-pricing.pdf` 成功响应增加 `X-Robots-Tag: noindex, nofollow`，保持下载、缓存和 `ETag` 不变。仅为 `PriceHistoryPage.tsx`、`PriceHistoryRadarClient.tsx`、`CountryCanvasPricing.tsx` 中可点击的 `/{locale}/price-records/{uuid}` 证据链接加 `rel="nofollow"`。不改变 V4/V5 回退指纹。 [REQ]
+- 两个产品盘点均为 100/100、双语完整度 2/2，无额外在售套餐。`seoPlanSitemapProductSlugs` 默认名单仅增加 `github-copilot`（Pro、Max、Pro Plus，+6）与 `spotify`（Individual、Standard、Family、Platinum，+8）。保留后台名单优先权，不含后台推广操作或其他套餐。 [REQ]
+- 先修正墨西哥中文 H1 中位数取整为 `0%` 时“贵 0% 以上”的歧义，保留真实数据口径，重新通过原质量门槛（盘点为 47 个产品、99 个组合、96 个美国可比组合）后，方可开放 `/zh/countries/mexico` 和 `/en/countries/mexico` 索引并入图。两页独立于原四国与目录。全量通过时预计全站 352 → 368 / 500，产品 244 → 258 / 300，国家 10 → 12 / 30。 [REQ]
+- 暂缓 `gamma`、`quillbot`、`viggle`、`capcut` 的套餐、价格历史目录及 ChatGPT、Gemini、Claude 详情页、Codex 与 Antigravity 两个重置工具页的扩量，需求与独立 SEO 质量达标后另行审批。 [BND]
+- 主动索引仍限 `zh`、`en` 和原 6 条 `zh-tw` 试点。[批次 2 四页](#2026-12-29-四页-ctr-实验登记)所有字段、HTML、内链、结构化数据、Sitemap 条目及 `active` 锁状态不变。套餐页共享组件链接与 `BreadcrumbList` 须等到 2027-01-14 且批次 2 完成结算、产品负责人明确解冻后再评估。 [BND]
+- 记录实际部署生效时间，在 GSC 与 Bing 分别观察 14–21 天，逐条追踪新增 16 条 URL（套餐 14、墨西哥有条件放行 2）的收录与点击，分别核对 PDF 和 UUID 证据页抓取降幅。若 canonical 错误、内容薄弱或数据证据异常，暂停并撤回受影响组的名单或恢复先前版本。 [REQ]
+- 本次仅可修改 `docs/SEO_POLICY.md` 与 `docs/APPROVALS.md`。自测通过后可提交、推送 `policy/seo-batch3-crawl-and-promotion` 并创建 PR 3A，待 CI 通过后交 Gemini 独立终审，由产品负责人决定合并。仅在 PR 3A 合并后可启动 PR 3B 的本地实现准备。 [BND]
+- 不授权 PR 3B 提交、推送或建 PR，不授权合并任何 PR、生产部署、生产数据写入或 IndexNow 提交。 [BND]
