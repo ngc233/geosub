@@ -199,8 +199,8 @@ async function confirmOffTraffic(serving, retiring) {
   collectorAdmission?.assertHeld();
   return proof;
 }
-// A prior pre-pause refusal may already have vacated this slot. Do not
-// cause another manager reload (and redraw all NEXT values) for a stopped unit.
+// An already disabled, stopped spare needs no manager reload. A stopped
+// but enabled spare still needs disabling before its port can be reused.
 async function vacatePreparedSlot(release) {
   if (state.previous?.port === release.port) {
     const spare = state.previous;
@@ -215,13 +215,27 @@ async function vacatePreparedSlot(release) {
       attempt.spareAlreadyStopped = true;
     } else if (fields.includes('ActiveState=active')) {
       run('systemctl', ['disable', '--now', spare.unit]);
+    } else if (fields.includes('UnitFileState=enabled') &&
+        (fields.includes('ActiveState=inactive') || fields.includes('ActiveState=failed'))) {
+      let status = stoppedState(spare.unit, 'enabled');
+      if (!fields.includes(`ActiveState=${status.ActiveState}`)) throw Error('Unexpected retained slot state');
+      if (status.ActiveState === 'failed') {
+        if (status.ExecMainStatus !== '143') throw Error('Unexpected retained slot state');
+        run('systemctl', ['reset-failed', spare.unit]);
+        status = stoppedState(spare.unit, 'enabled');
+      }
+      if (status.ActiveState !== 'inactive') throw Error('Unexpected retained slot state');
+      run('systemctl', ['disable', '--now', spare.unit]);
+      if (stoppedState(spare.unit, 'disabled').ActiveState !== 'inactive') {
+        throw Error('Unexpected retained slot state');
+      }
     } else throw Error('Unexpected retained slot state');
   }
   await assertIdlePort(release.port);
 }
 
-function stoppedState(unit) {
-  const fields = 'LoadState,Job,ActiveState,MainPID,ExecMainStatus';
+function stoppedState(unit, expectedUnitFileState) {
+  const fields = 'LoadState,Job,ActiveState,MainPID,ExecMainStatus' + (expectedUnitFileState ? ',UnitFileState' : '');
   const values = Object.create(null);
   for (const line of read('systemctl', ['show', unit, '--all', '--property=' + fields]).split('\n')) {
     const i = line.indexOf('='), key = line.slice(0, i);
@@ -230,6 +244,7 @@ function stoppedState(unit) {
   }
   if (values.LoadState !== 'loaded' || values.Job !== '' || values.MainPID !== '0' ||
       !/^\d+$/.test(values.ExecMainStatus)) throw Error('Retained instance did not stop');
+  if (expectedUnitFileState && values.UnitFileState !== expectedUnitFileState) throw Error('Unexpected retained slot state');
   return values;
 }
 

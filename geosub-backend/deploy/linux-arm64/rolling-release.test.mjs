@@ -492,6 +492,44 @@ test('missing files in another retained scope do not hide a later exact pair', a
   assert.equal(rollbackPlan(from,to,policy).mode,'code-default-required');
 });
 
+test('prepared spare refuses state drift, incomplete reset or disable, and an occupied port', async () => {
+  const source = readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('async function vacatePreparedSlot('), source.indexOf('async function switchWithPrices('));
+  const spare = { port: 3002, unit: 'spare.service' };
+  const reset = 'reset-failed spare.service', disable = 'disable --now spare.service';
+  for (const [changeAt, patch, expected] of [
+    [2, { ActiveState: 'active' }, []],
+    [2, { UnitFileState: 'disabled' }, []],
+    [3, { ActiveState: 'failed' }, [reset]],
+    [3, { Job: '42' }, [reset]],
+    [4, { MainPID: '77' }, [reset, disable]],
+    [4, { UnitFileState: 'enabled' }, [reset, disable]],
+    [4, { ActiveState: 'failed' }, [reset, disable]],
+    [0, {}, [reset, disable, 'port-busy']],
+  ]) {
+    let reads = 0;
+    const events = [];
+    const unit = { LoadState: 'loaded', Job: '', UnitFileState: 'enabled', ActiveState: 'failed', MainPID: '0', ExecMainStatus: '143' };
+    const context = {
+      state: { previous: spare }, attempt: {}, old: { port: 3001 }, release: { port: 3002 },
+      confirmOffTraffic: async () => { events.push('off-traffic'); },
+      read(bin, args) {
+        if (++reads === changeAt) Object.assign(unit, patch);
+        return args.at(-1).split('=')[1].split(',').map(k => k + '=' + unit[k]).join('\n');
+      },
+      run(bin, args) {
+        events.push(args.join(' '));
+        if (args[0] === 'reset-failed') unit.ActiveState = 'inactive';
+        if (args[0] === 'disable') unit.UnitFileState = 'disabled';
+      },
+      assertIdlePort: async () => { events.push('port-busy'); throw Error('Port occupied'); },
+    };
+    await assert.rejects(runInNewContext(body + '\nvacatePreparedSlot(release)', context),
+      changeAt ? /Unexpected retained slot state|Retained instance did not stop/ : /Port occupied/);
+    assert.deepEqual(events, ['off-traffic', ...expected]);
+  }
+});
+
 test('controller gates precede every switch and finalization uses all-target read-only verification', () => {
   const code=readFileSync(new URL('./rolling-release.mjs',import.meta.url),'utf8');
   assert.ok(code.includes("contentGate(old, ['upgrade'])"));

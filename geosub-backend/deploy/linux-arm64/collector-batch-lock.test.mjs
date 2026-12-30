@@ -13,6 +13,7 @@ import { createProxyDrain } from './rolling-proxy-drain.mjs';
 import { executeMigrationPlan } from './component-release-lib.mjs';
 import { atomic, route, timers, optionalGrowthTimers, writeTimers, scheduleWindow } from './rolling-release-lib.mjs';
 import { finalizeExistingCandidate } from './rolling-finalize-lib.mjs';
+import { preparedArgs } from './rolling-prepared.mjs';
 
 const cli = fs.readFileSync(new URL('./rolling-release.mjs', import.meta.url), 'utf8');
 const lockModule = new URL('./collector-batch-lock.mjs', import.meta.url).href;
@@ -189,7 +190,7 @@ const inactiveUnit = 'LoadState=loaded\nJob=\nActiveState=inactive\nMainPID=0\nE
 const terminatedUnit = inactiveUnit.replace('inactive', 'failed').replace('Status=0', 'Status=143');
 
 async function releaseFlow(t, {
-  stopStates, failedAttempt,
+  stopStates, failedAttempt, preparedSpare,
   failAt, recoveryFails = false, independent = true, migration = false,
   stuckAt, lostMasterAt, previousPort, failAfterSignal, cleanupDrift,
   operation = 'upgrade', stalePort, replaceLockOnPort, expireLeaseOnPort, ignoreReloadOnPort,
@@ -201,6 +202,9 @@ async function releaseFlow(t, {
   if (operation === 'finalize' && !failedAttempt) Object.assign(prior, { status: 'failed', detail: 'post-deploy-check.sh; recovery=incomplete' });
   const current = operation === 'rollback' ? { active: target, previous } : { active: previous };
   if (previousPort) current.previous = { id: 'prior', unit: 'prior.service', port: previousPort };
+  const spare = preparedSpare && { LoadState: 'loaded', Job: '', UnitFileState: 'enabled',
+    ActiveState: 'failed', MainPID: '0', ExecMainStatus: '143', ...preparedSpare };
+  const phase = spare ? ['--activate-prepared', '20261230T102800Z-339'] : [];
   const serving = operation === 'finalize' ? target : current.active;
   const runtime = { port: serving.port, live: serving.dir, tasks: serving.port, recorded: current.active.port };
   const switches = [], disabled = [];
@@ -255,13 +259,21 @@ async function releaseFlow(t, {
     createProxyDrain: options => createProxyDrain({
       ...options, now: () => elapsed, sleep: async ms => { elapsed += ms; }, timeoutMs: 1200
     }),
-    operation, args: operation === 'upgrade' ? ['--commit', target.commit] : ['--attempt', prior.id, '--confirm', prior.id, ...(operation === 'finalize' ? ['--commit', target.commit] : [])],
+    operation, args: operation === 'upgrade' ? ['--commit', target.commit, ...phase] : ['--attempt', prior.id, '--confirm', prior.id, ...(operation === 'finalize' ? ['--commit', target.commit] : [])],
+    preparedArgs, configFile: '/config', verifyController() {}, readPrepared: () => target,
+    writerWindow: () => ({ precheck: () => boundary('precheck') }),
+    consumePrepared: () => boundary('consume'),
+    assertIdlePort: async port => { assert.equal(port, target.port); boundary('idle-port'); },
     root: dir, repo: '/test/repo', here: '/test/controller', stateFile: 'state', live: '/live', config: { routeFile, origin: 'http://127.0.0.1' },
     assets, env: {}, envFile: '/env', path, process: { exitCode: 0 }, console: { log() {}, error(message) { events.push(`error:${message}`); } },
     structuredClone, timers: [], state: undefined, attempt: undefined, old: undefined, beforeState: undefined,
     switched: false, paused: false, lock: false, collectorAdmission: undefined,
     fs: {
-      existsSync: p => p === holdFile ? held : (p.endsWith('collector-state.json') || p.endsWith('collector.env')) ? independent : true,
+      existsSync(p) {
+        if (p === holdFile) return held;
+        if (spare && p.endsWith('/' + target.unit)) return events.includes('candidate-start');
+        return p.endsWith('collector-state.json') || p.endsWith('collector.env') ? independent : true;
+      },
       unlinkSync(p) { assert.equal(p, holdFile); held = false; boundary('release-hold'); },
       statfsSync: () => ({ bavail: 4 * 1024 ** 3, bsize: 1 }),
       mkdirSync() {}, rmdirSync: () => boundary('release-operation-lock'),
@@ -276,6 +288,11 @@ async function releaseFlow(t, {
     read: (bin, args) => {
       if (args.includes('rev-parse')) return target.commit;
       if (bin === 'systemctl') {
+        if (spare && args[1] === 'prior.service') {
+          assert.deepEqual([...args].slice(0, 3), ['show', 'prior.service', '--all']);
+          boundary('inspect-spare');
+          return args[3].split('=')[1].split(',').map(k => k + '=' + spare[k]).join('\n');
+        }
         const offTraffic = runtime.port === previous.port ? target : previous;
         assert.deepEqual([...args], ['show', offTraffic.unit, '--all', '--property=LoadState,Job,ActiveState,MainPID,ExecMainStatus']);
         boundary('inspect-' + offTraffic.id, true);
@@ -292,6 +309,10 @@ async function releaseFlow(t, {
       if (bin === 'systemctl') {
         if (args.includes('disable')) disabled.push(args.at(-1));
         boundary(args.join(' '));
+        if (spare && args.at(-1) === 'prior.service') {
+          if (args[0] === 'reset-failed') spare.ActiveState = 'inactive';
+          if (args[0] === 'disable') spare.UnitFileState = 'disabled';
+        }
       }
       if (args[0]?.endsWith('post-deploy-check.sh')) {
         boundary('gate', true);
@@ -420,6 +441,48 @@ test('actual upgrade holds admission before starting candidate through gates and
   assert.ok(events.indexOf('freeze-writers') > events.indexOf('build'));
   assert.ok(events.indexOf('freeze-writers') < events.indexOf('acquire'));
   assert.ok(events.indexOf('release-hold') > events.indexOf('record'));
+});
+
+test('prepared activation vacates a stopped enabled spare before freezing writers and taking admission', async t => {
+  for (const failed of [true, false]) {
+    const preparedSpare = failed ? {} : { ActiveState: 'inactive', ExecMainStatus: '0' };
+    const { exitCode, events, switches, attempt } = await releaseFlow(t, { previousPort: 3002, preparedSpare });
+    assert.equal(exitCode, 0, events.join('\n'));
+    assert.ok(attempt.beforeBuildStop);
+    assert.deepEqual(switches, [3002]);
+    const expected = ['precheck', 'consume', 'inspect-spare', 'inspect-spare',
+      ...(failed ? ['reset-failed prior.service', 'inspect-spare'] : []),
+      'disable --now prior.service', 'inspect-spare', 'idle-port', 'freeze-writers', 'acquire', 'candidate-start', 'gate'];
+    assert.deepEqual(events.filter(e => expected.includes(e) || e.endsWith(' prior.service')), expected);
+  }
+});
+
+test('prepared activation rejects unsafe spares before changing their state or pausing writers', async t => {
+  for (const preparedSpare of [
+    { ExecMainStatus: '1' }, { MainPID: '41' }, { ActiveState: 'inactive', MainPID: '41' },
+    { ActiveState: 'activating' }, { UnitFileState: 'masked' }, { Job: '42' }, { LoadState: 'not-found' },
+  ]) {
+    const { exitCode, events, switches, attempt } = await releaseFlow(t, { previousPort: 3002, preparedSpare });
+    assert.equal(exitCode, 1);
+    assert.ok(attempt.beforeBuildStop);
+    assert.match(attempt.detail, /Unexpected retained slot state|Unknown or busy retained slot|Retained instance did not stop/);
+    assert.deepEqual(switches, []);
+    assert.ok(!events.some(e => /^(disable |reset-failed |freeze-writers|candidate-start|gate$)/.test(e)));
+  }
+});
+
+test('prepared activation leaves disabled spares alone and still stops a running spare', async t => {
+  for (const preparedSpare of [
+    { UnitFileState: 'disabled', ActiveState: 'inactive', ExecMainStatus: '0' },
+    { UnitFileState: 'disabled' },
+    { ActiveState: 'active', MainPID: '41', ExecMainStatus: '0' },
+  ]) {
+    const { exitCode, events } = await releaseFlow(t, { previousPort: 3002, preparedSpare });
+    assert.equal(exitCode, 0, events.join('\n'));
+    assert.deepEqual(events.filter(e => e.endsWith(' prior.service')),
+      preparedSpare.ActiveState === 'active' ? ['disable --now prior.service'] : []);
+    assert.ok(events.includes('idle-port'));
+  }
 });
 
 test('actual upgrade admission timeout prevents candidate start, traffic switch and gate', async t => {
