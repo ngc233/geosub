@@ -260,3 +260,35 @@ Grok Super 近 3 个月在 GSC 有 8,383 次展现、CTR 1.1%，仅作背景。G
 - 实际部署日为第 0 天，逐页记录生效及目标引擎首次确认重抓的时间。部署日和重抓日均不计入完整日。首次判断不早于实际部署日加 8 天，且结算数据至少覆盖至 `2027-01-07`（`earliestSettledThrough`）。重抓后至少有 7 个完整结算日（`minimumCompleteObservationDays: 7`），每页在对应引擎新增展现至少 200 次。任一条件未满足则顺延，建议观察满 14 天再完整评估。 [REQ]
 - 主指标为单页 CTR，比较同口径的平均排名和日均展现。CTR 提升且排名与日均展现未恶化时建议保留；CTR 下降、排名或展现恶化时先排查查询构成、季节性与同期变更，确认负面影响后建议逐页回退。样本不足或干扰未排除时不判胜负。 [REQ]
 - `automaticRelease: false`。日期或样本达标均不自动解锁。逐页完成数据结算并获产品负责人明确批准后方可解冻。 [BND]
+
+## 2026-12-30 批次 3 抓取减负与分批放行
+
+依据[当期批准记录](APPROVALS.md#2026-12-30-批次-3-抓取减负与分批放行)，沿用 [2026-10-31 分批扩量规则](#2026-10-31-中英文索引扩量)。本批保留用户下载报告和核验价格的入口，减少重复抓取。只扩展有需求证据且整组套餐均已点名的产品，墨西哥按国家页条件独立判断。 [REQ]
+
+### 抓取范围与实验保护
+
+- 仅在 `/reports/{locale}/{slug}-global-pricing.pdf` 的成功响应中增加 `X-Robots-Tag: noindex, nofollow`。保留 PDF 内容、下载行为、缓存策略、`ETag`、规范链接和错误响应，不改页面 HTML。 [REQ]
+- 仅在 `PriceHistoryPage.tsx`、`PriceHistoryRadarClient.tsx`、`CountryCanvasPricing.tsx` 中给指向 `/{locale}/price-records/{uuid}` 的证据链接加 `rel="nofollow"`。保留原地址和点击核验能力，不改相邻链接或证据页的索引规则。两项减负措施均不得改变 V4/V5 回退指纹。 [BND]
+- 本批的 Sitemap 变更仅限下文列出的非实验路径。[批次 2 四页](#2026-12-29-四页-ctr-实验登记)的所有字段、HTML、内链、结构化数据、Sitemap 条目及 `active` 锁状态均冻结。套餐页共享组件链接及 `BreadcrumbList` 最早于 2027-01-14、且在批次 2 完成结算并由产品负责人明确解冻后再评估。到日不自动解锁。 [BND]
+
+### 套餐名单与墨西哥准入
+
+2026-12-30 盘点时，以下两个产品均为 100/100，双语 SEO 完整度均为 2/2，无未点名的在售套餐。两个概览已在图内，套餐均已 `index, follow`。仅将这两个产品加入 `seoPlanSitemapProductSlugs` 默认名单，`{locale}` 仅取 `zh`、`en`，不改套餐 robots。 [REQ]
+
+| 产品 | 路径前缀 | 套餐 slug | 新增 URL |
+| --- | --- | --- | ---: |
+| GitHub Copilot | `/{locale}/ai-pricing/github-copilot/` | `pro`、`max`、`pro-plus` | 6 |
+| Spotify | `/{locale}/streaming-pricing/spotify/` | `individual`、`standard`、`family`、`platinum` | 8 |
+
+- 维持 `enforce`、在售、公开报价、双语编辑质量和推广门槛。盘点时无后台覆盖，后台推荐仍为 `observe`。本次默认名单决策不改变后台推荐规则或操作权限。已有自定义名单仍优先，发布前复核生效名单和实际 URL 差集，不得覆盖原选择或夹带其他套餐。 [BND]
+- 墨西哥先修正中文 H1 的“贵 0% 以上”歧义。中位数取整显示为 `0%` 时采用中性表述，不改变原始中位数、计算或比较口径。沿用公开、有效的 App Store 月付证据及时效检查，去重后至少 5 个产品、10 个产品与套餐组合、5 个可与美国同档比较的组合。盘点值为 47 / 99 / 96，发布时重新核验。 [REQ]
+- 上述条件均满足后，才可同步将墨西哥纳入 `priorityCountries` 与 `approvedSlugs`，仅对 `/zh/countries/mexico` 和 `/en/countries/mexico` 解除 `noindex` 并入图。条件不足时两页保持 `noindex, follow` 且不入图。保留土耳其、印度、菲律宾、日本及原四国均达标时开放双语目录的规则，墨西哥未放行或撤回不得连带移除原有条目。 [REQ]
+- 主动索引仍限 `zh`、`en` 和现有 6 条 `zh-tw` 试点路径。以盘点为基线，两组套餐共 +14，产品概览与套餐 244 → 258 / 300，全站 352 → 366。墨西哥另加 2 条后，国家目录及详情 10 → 12 / 30，全站共 +16，预计 368 / 500。所有预算上限及产品地区页精确 6 条的要求均不变。 [BND]
+- 暂缓 `gamma`、`quillbot`、`viggle`、`capcut` 的套餐推广，暂缓 `/zh/price-history` 及其 `chatgpt`、`gemini`、`claude` 三个详情页和 `/zh/tools/codex-reset`、`/zh/tools/antigravity-reset` 的索引扩量。待各自需求证据和独立 SEO 质量满足条件后另行审批。 [BND]
+
+### 批次 3 验收、观察与撤回
+
+- PR 3A 仅登记政策与批准范围，自测通过后可提交、推送并建 PR。仅在 PR 3A 合并后可启动 PR 3B 本地实现准备，先补政策测试再改实现。无数据库迁移或回填。本次不授权 PR 3B 提交、推送或建 PR，不授权合并任何 PR、生产部署、生产数据写入或 IndexNow 提交。 [BND]
+- 发布前保留原版本、名单与 URL 集合，按当日数据运行 `check:country-pages`、`check:sitemap` 和 `check:seo`。预览及上线时逐页核对直返 200、robots、自引用 canonical、双语互指和正文，复查 PDF 响应、证据链接及 V4/V5 指纹。同一数据和时间基线下，四个实验页出现任何由本批引入的差异即阻断放行。 [REQ]
+- 记录实际部署生效时间，在 GSC 与 Bing 分别观察 14–21 天，逐条跟踪 14 条套餐和有条件放行的 2 条国家页的收录与点击。按爬虫分别比较部署前后等长窗口的 PDF、UUID 证据页抓取次数及降幅，缺少记录或基数为零时不推断降幅。 [REQ]
+- 错误 canonical、薄内容或价格等数据证据异常时暂停受影响组，撤回该组名单或恢复先前版本。套餐撤回只恢复原推广范围，墨西哥撤回同步恢复双语 `noindex, follow` 并移出 Sitemap。减负措施异常则恢复原响应头或链接属性，复核差集及实验页不变项。 [REQ]
