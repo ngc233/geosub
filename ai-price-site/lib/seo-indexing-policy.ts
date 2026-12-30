@@ -36,6 +36,8 @@ export const seoPlanSitemapProductSlugs = [
   "kimi",
   "leonardo-ai",
   "captions",
+  "github-copilot",
+  "spotify",
 ] as const;
 
 export function isPlanSitemapPromotedProduct(

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getProductEditorialCatalog } from "./product-editorial-content.ts";
+import { getProductPlanSitemapPromotion } from "./product-seo-indexing-policy.ts";
+import { parsePlanSitemapPromotionState } from "./seo-plan-promotion-state.ts";
 import {
   getLocaleRobotsPolicy,
   isPlanSitemapPromotedProduct,
@@ -7,17 +10,49 @@ import {
   seoIndexableLocaleBudget,
   seoIndexableLocales,
   seoLocalePromotionRequirements,
+  seoPlanSitemapProductSlugs,
   seoSitemapBudgets,
+  taiwanPlanPaths,
 } from "./seo-indexing-policy.ts";
 import { supportedSiteLocales } from "./site-locale.ts";
 
 test("plan sitemap promotion is explicit and independent from page access", () => {
-  assert.equal(isPlanSitemapPromotedProduct("chatgpt"), true);
-  assert.equal(isPlanSitemapPromotedProduct("youtube-premium"), true);
-  for (const product of ["crunchyroll", "viki", "poe", "kimi", "leonardo-ai", "captions"]) {
-    assert.equal(isPlanSitemapPromotedProduct(product), true, product);
+  const approved = [
+    "chatgpt", "claude", "netflix", "gemini", "grok", "manus", "disney",
+    "hbo-max", "perplexity", "suno", "youtube-premium", "crunchyroll",
+    "viki", "poe", "kimi", "leonardo-ai", "captions", "github-copilot", "spotify",
+  ];
+  assert.deepEqual(seoPlanSitemapProductSlugs, approved);
+  for (const slug of approved) assert.equal(isPlanSitemapPromotedProduct(slug), true, slug);
+  for (const slug of ["kling-ai", "gamma", "quillbot", "viggle", "capcut"]) {
+    assert.equal(isPlanSitemapPromotedProduct(slug), false, slug);
   }
-  assert.equal(isPlanSitemapPromotedProduct("kling-ai"), false);
+});
+
+test("batch 3 adds only six Copilot and eight Spotify plan URLs under the default policy", () => {
+  const defaults = parsePlanSitemapPromotionState(null);
+  const custom = parsePlanSitemapPromotionState(JSON.stringify({ version: 1, activeSlugs: ["chatgpt"] }));
+  assert.deepEqual(custom.activeSlugs, ["chatgpt"]);
+  for (const [productSlug, plans, added] of [
+    ["github-copilot", ["max", "pro", "pro-plus"], 6],
+    ["spotify", ["family", "individual", "platinum", "standard"], 8],
+  ] as const) {
+    for (const locale of seoIndexableLocales) {
+      const current = getProductEditorialCatalog(locale)
+        .filter(entry => entry.productSlug === productSlug && entry.content.plan.indexingStatus !== "legacy")
+        .map(entry => entry.planSlug).sort();
+      assert.deepEqual(current, plans, `${locale}/${productSlug}`);
+    }
+    const args = {
+      productSlug, currentPlanCount: plans.length, taiwanPaths: taiwanPlanPaths,
+      qualityStatus: "indexable", gateMode: "enforce", promotedProductSlugs: defaults.activeSlugs,
+    } as const;
+    const promoted = getProductPlanSitemapPromotion(args);
+    assert.equal(promoted.includedPlanPages, added);
+    assert.equal(promoted.productOverviewPages, 2);
+    assert.equal(getProductPlanSitemapPromotion({ ...args, qualityStatus: "hold" }).includedPlanPages, 0);
+    assert.equal(getProductPlanSitemapPromotion({ ...args, promotedProductSlugs: custom.activeSlugs }).includedPlanPages, 0);
+  }
 });
 
 test("only deliberately promoted locales are indexable", () => {
