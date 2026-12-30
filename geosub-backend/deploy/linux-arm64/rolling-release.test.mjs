@@ -404,6 +404,55 @@ test('finalization rejects stale, migrated, recovered or differently routed cand
   assert.equal(input.prior.status,'failed','original failure must remain intact');
 });
 
+test('legacy timed bash failure requires the prepared candidate and a complete pre-reversal schedule snapshot', async () => {
+  const { finalizeExistingCandidate } = await import('./rolling-finalize-lib.mjs');
+  const { writeTimers } = await import('./rolling-release-lib.mjs');
+  const normal = Object.fromEntries([...timers, ...optionalGrowthTimers].map(t => [t, { active: true, enabled: 'enabled' }]));
+  const preparedAttempt = '20261229T142604Z-359';
+  const previous = { id: 'old' };
+  const target = { id: 'aaaaaaaaaaaa-' + preparedAttempt, commit: 'a'.repeat(40), dir: '/candidate' };
+  // Synthetic receipt in the old controller's format. Recovery overwrote post_deploy.
+  const prior = {
+    id: '20261229T143327Z-184', operation: 'upgrade', status: 'failed', previous, target, preparedAttempt,
+    step: 'recovery_prices', recoveryFailure: 'recovery_prices', routeRecovery: 'incomplete', manualHold: true,
+    detail: 'spawnSync bash ETIMEDOUT; recovery=incomplete',
+    migration: { required: false, reason: 'database-inputs-unchanged', files: [] },
+    priceCheck: { plans: 4, pages: 8, prices: 276 }, switchDrain: { probes: 3 }, beforeRecoveryStop: { probes: 3 },
+    schedule: { previous: normal, normal, drift: [] },
+    timers: Object.fromEntries(writeTimers.map(t => [t, normal[t]])),
+  };
+  const input = { prior, state: { active: previous }, expectedCommit: target.commit, latestAttempt: prior.id,
+    liveDir: target.dir, routeMatches: true, runtimeMatches: true };
+  const calls = [];
+  const actions = {
+    readSchedule: () => { calls.push('inventory'); return normal; },
+    verify: () => calls.push('verify'), record: () => calls.push('record'),
+  };
+  for (const change of [
+    p => delete p.preparedAttempt, p => p.target.id = 'other', p => p.failureStep = 'switch',
+    p => p.step = 'content_fence', p => p.recoveryFailure = 'recovery_switch',
+    p => p.routeRecovery = 'verified', p => p.manualHold = false, p => p.recoveryPriceCheck = {},
+    p => p.recoveryDrain = {}, p => p.beforeCleanup = {}, p => delete p.switchDrain,
+    p => p.beforeRecoveryStop.probes = '3', p => p.priceCheck.prices = true,
+    p => p.detail = 'spawnSync node ETIMEDOUT; recovery=incomplete',
+    p => p.detail = 'other post-deploy-check.sh; recovery=incomplete',
+    p => p.detail = 'spawnSync bash ETIMEDOUT; recovery=verified',
+    p => p.migration.required = true, p => p.migration.files.push('schema.sql'), p => p.backup = '/dump',
+    p => delete p.schedule, p => p.schedule.drift.push(writeTimers[0]), p => delete p.schedule.previous[writeTimers[0]],
+    p => p.schedule.normal[writeTimers[1]].active = false, p => p.timers = {}, p => p.timers = null,
+    p => delete p.timers[writeTimers[0]], p => p.timers.extra = {}, p => p.timers[writeTimers[0]].enabled = 'disabled',
+    p => p.timers[writeTimers[0]].active = false, p => p.timers[writeTimers[0]].extra = true,
+  ]) {
+    const copy = JSON.parse(JSON.stringify(input));
+    change(copy.prior);
+    await assert.rejects(finalizeExistingCandidate(copy, actions), String(change));
+    assert.deepEqual(calls, [], String(change));
+  }
+  await finalizeExistingCandidate(input, actions);
+  assert.deepEqual(calls, ['inventory', 'verify', 'inventory', 'record']);
+  assert.equal(prior.status, 'failed');
+});
+
 test('v2 exact contracts bind both file scopes and per-target token capability', async t => {
   const {fingerprint,rollbackPlan}=await import('./content-release-contract.cjs').then(m=>m.default);
   const r=fixture(t),from=join(r,'next'),to=join(r,'old');
