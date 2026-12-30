@@ -45,6 +45,7 @@ const countryPageCopy: Record<
     introTail: string;
     metricsAria: string;
     medianMetricSub: (cheaper: boolean) => string;
+    medianZeroLabel?: string;
     cheaperMetricSub: string;
     bestMetricSub: (positive: boolean) => string;
     unavailableTitle: string;
@@ -55,7 +56,9 @@ const countryPageCopy: Record<
 > = {
   zh: {
     titleSummary: (country, pct, cheaper) =>
-      `在${country}订阅，一半比美国${cheaper ? "便宜" : "贵"} ${pct}% 以上`,
+      pct === 0
+        ? `在${country}订阅，与美国同套餐的价差中位数接近零`
+        : `在${country}订阅，一半比美国${cheaper ? "便宜" : "贵"} ${pct}% 以上`,
     titlePlain: (country) => `${country}订阅价格`,
     methodBody:
       "仅纳入最近 14 天内采集的已发布核验价格。样本数量只描述本站收录，不代表该国全部订阅或整体物价。每个可比套餐权重相同，使用原始美元值计算节省率并取中位数，负值保留。少于 5 个可比套餐时不显示中位数结论。",
@@ -81,6 +84,7 @@ const countryPageCopy: Record<
     introTail: "汇率变化会影响折算价。",
     metricsAria: "订阅价格统计",
     medianMetricSub: (cheaper) => `一半订阅至少${cheaper ? "低" : "高"}这么多`,
+    medianZeroLabel: "与美国的价差中位数",
     cheaperMetricSub: "个订阅比美国便宜",
     bestMetricSub: (positive) => (positive ? "最多能省" : "最小涨幅"),
     unavailableTitle: "价格数据暂时无法读取",
@@ -125,7 +129,9 @@ const countryPageCopy: Record<
   },
   en: {
     titleSummary: (country, pct, cheaper) =>
-      `Subscriptions in ${country}: median is ${pct}% ${cheaper ? "cheaper" : "higher"} than the US`,
+      pct === 0
+        ? `In ${country}, the median subscription price gap with the US is near zero`
+        : `Subscriptions in ${country}: median is ${pct}% ${cheaper ? "cheaper" : "higher"} than the US`,
     titlePlain: (country) => `${country} Subscription Prices`,
     methodBody:
       "Includes published, verified App Store prices collected within the last 14 days. Sample counts describe this catalogue rather than national inflation. Each comparable plan carries equal weight; median savings are computed from exact USD equivalents (retaining negative values) when at least 5 comparable plans exist.",
@@ -152,6 +158,7 @@ const countryPageCopy: Record<
     introTail: ". Exchange-rate movements affect converted totals.",
     metricsAria: "Subscription price metrics",
     medianMetricSub: (cheaper) => `Median plan is ${cheaper ? "lower" : "higher"}`,
+    medianZeroLabel: "Median gap vs. US",
     cheaperMetricSub: "plans cheaper than US",
     bestMetricSub: (positive) => (positive ? "max savings" : "smallest markup"),
     unavailableTitle: "Pricing data temporarily unavailable",
@@ -299,8 +306,10 @@ export default async function CountryCanvasPage({
         .slice(0, 6)
     : [];
 
+  const medianPercent = summary ? savingsPercent(summary.median) : 0;
+  const zeroLabel = medianPercent === 0 ? copy.medianZeroLabel : undefined;
   const title = summary
-    ? copy.titleSummary(countryLabel, savingsPercent(summary.median), summary.median >= 0)
+    ? copy.titleSummary(countryLabel, medianPercent, summary.median >= 0)
     : copy.titlePlain(countryLabel);
 
   const guide = getCoreGuideDefinition(
@@ -407,15 +416,15 @@ export default async function CountryCanvasPage({
               <div data-highlight={summary.median >= 0}>
                 <strong>
                   <PublicPriceNumber
-                    value={savingsPercent(summary.median)}
+                    value={medianPercent}
                     fractionDigits={0}
                     locale={intlLocale}
-                    prefix={summary.median >= 0 ? "−" : "+"}
+                    prefix={zeroLabel ? "" : summary.median >= 0 ? "−" : "+"}
                     suffix="%"
                     countIn
                   />
                 </strong>
-                <span>{copy.medianMetricSub(summary.median >= 0)}</span>
+                <span>{zeroLabel ?? copy.medianMetricSub(summary.median >= 0)}</span>
               </div>
               <div>
                 <strong>

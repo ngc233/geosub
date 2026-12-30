@@ -29,6 +29,10 @@ test('PDF response validator changes with rendered bytes even when the pricing s
   const original=pdf;
   pdf=Buffer.from('%PDF-1.7\nFixed representation with /Subtype /Link\n%%EOF');
   const fixed=await get();
+  assert.equal(fixed.status,200);
+  assert.equal(fixed.headers.get('X-Robots-Tag'),'noindex, nofollow');
+  assert.equal(fixed.headers.get('Content-Type'),'application/pdf');
+  assert.equal(fixed.headers.get('Content-Disposition'),'inline; filename="fixture-en-global-pricing.pdf"');
   assert.notEqual(first.headers.get('ETag'),fixed.headers.get('ETag'),'a renderer-only fix must invalidate the old representation');
   assert.equal(first.headers.get('X-GeoSub-Snapshot-Id'),fixed.headers.get('X-GeoSub-Snapshot-Id'));
   assert.deepEqual(Buffer.from(await first.arrayBuffer()),original);
@@ -38,13 +42,17 @@ test('PDF response validator changes with rendered bytes even when the pricing s
   assert.equal(fixed.headers.get('Link'),`<${dataset.canonicalReportUrl}>; rel="canonical"`);
   quote.validThroughMs=Date.now()+15000;
   const short=await get();
+  assert.equal(short.headers.get('X-Robots-Tag'),'noindex, nofollow');
   for (const name of ['CDN-Cache-Control','Cloudflare-CDN-Cache-Control']) {
     assert.match(short.headers.get(name)!,/^public, max-age=1[0-5], must-revalidate$/);
   }
   quote.validThroughMs=Date.now()-1;
   const expired=await get();
   assert.equal(expired.status,503);
+  assert.equal(expired.headers.has('X-Robots-Tag'),false);
   assert.equal(expired.headers.get('Cache-Control'),'no-store');
   dataset.rows.length=0;
-  assert.equal((await get()).status,404,'a product without comparable rows must not issue an empty PDF');
+  const missing=await get();
+  assert.equal(missing.status,404,'a product without comparable rows must not issue an empty PDF');
+  assert.equal(missing.headers.has('X-Robots-Tag'),false);
 });

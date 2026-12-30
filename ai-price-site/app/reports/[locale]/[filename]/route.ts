@@ -60,6 +60,7 @@ export async function GET(
       "Content-Disposition": `inline; filename="${productSlug}-${locale}-global-pricing.pdf"`,
       "Content-Type": "application/pdf",
       "Content-Language": locale,
+      "X-Robots-Tag": "noindex, nofollow",
       // Validate the rendered file, including renderer/font/link fixes that do
       // not change the canonical pricing snapshot.
       ETag: `"${createHash("sha256").update(pdf).digest("hex")}"`,

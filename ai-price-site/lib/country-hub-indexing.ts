@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { getPriorityCountry, priorityCountries, type HubLocale } from "./country-hubs.ts";
-import { getCountryDisplayName, resolvePublicCountryBySlug } from "./country-route-catalog.ts";
+import { priorityCountries as directoryCountries, type HubLocale } from "./country-hubs.ts";
+import { getCountryDisplayName, resolvePublicCountryBySlug, type PublicCountryEntry } from "./country-route-catalog.ts";
 import { isSeoIndexableLocale } from "./seo-indexing-policy.ts";
 
-const approvedSlugs: ReadonlySet<string> = new Set(["turkey", "india", "philippines", "japan"]);
+// Mexico is an independent index candidate, not a new dependency of the four featured cards.
+const approvedSlugs: ReadonlySet<string> = new Set(["turkey", "india", "philippines", "japan", "mexico"]);
+const priorityCountries = [...approvedSlugs].map(resolvePublicCountryBySlug).filter(country => country !== undefined);
 const hubLocales = (["zh", "en"] as const).filter(isSeoIndexableLocale);
 type CoverageRow = { productSlug: string; planSlug: string; difference: number | null };
 type ReadRows = (countryCode: string) => Promise<readonly CoverageRow[]>;
@@ -27,14 +29,18 @@ export function countryHubIsIndexable(slug: string, rows: readonly CoverageRow[]
   return products.size >= 5 && plans.size >= 10 && comparable.size >= 5;
 }
 
-export async function getIndexableCountryHubPaths(readRows: ReadRows, preview = isCountryHubIndexPreview()) {
-  if (preview) return [];
-  const candidates = priorityCountries.filter(country => approvedSlugs.has(country.slug));
+async function getEligibleSlugs(candidates: readonly PublicCountryEntry[], readRows: ReadRows) {
   const ready = await Promise.all(candidates.map(async country =>
     countryHubIsIndexable(country.slug, await readRows(country.code)),
   ));
-  const paths = candidates.filter((_, index) => ready[index]).map(country => `/countries/${country.slug}`);
-  if (paths.length === approvedSlugs.size) paths.unshift("/countries");
+  return candidates.filter((_, index) => ready[index]).map(country => country.slug);
+}
+
+export async function getIndexableCountryHubPaths(readRows: ReadRows, preview = isCountryHubIndexPreview()) {
+  if (preview) return [];
+  const eligible = await getEligibleSlugs(priorityCountries, readRows);
+  const paths = eligible.map(slug => `/countries/${slug}`);
+  if (directoryCountries.every(country => eligible.includes(country.slug))) paths.unshift("/countries");
   return hubLocales.flatMap(locale => paths.map(path => `/${locale}${path}`));
 }
 
@@ -91,15 +97,14 @@ export async function getCountryHubMetadata(
   readRows: ReadRows,
   preview = isCountryHubIndexPreview(),
 ): Promise<Metadata> {
-  const priorityCountry = slug === null ? undefined : getPriorityCountry(slug);
-  const country = slug === null ? undefined : (priorityCountry ?? resolvePublicCountryBySlug(slug));
+  const country = slug === null ? undefined : resolvePublicCountryBySlug(slug);
   const path = slug === null ? "/countries" : `/countries/${slug}`;
   const canonical = `/${locale}${path}`;
   let index = false;
   if (!preview && (hubLocales as readonly string[]).includes(locale)) {
     try {
-      if (priorityCountry) index = countryHubIsIndexable(priorityCountry.slug, await readRows(priorityCountry.code));
-      else if (slug === null) index = (await getIndexableCountryHubPaths(readRows, preview)).includes(canonical);
+      if (country && approvedSlugs.has(country.slug)) index = countryHubIsIndexable(country.slug, await readRows(country.code));
+      else if (slug === null) index = (await getEligibleSlugs(directoryCountries, readRows)).length === directoryCountries.length;
     } catch {
       // The public template renders its unavailable state when the same read fails.
     }

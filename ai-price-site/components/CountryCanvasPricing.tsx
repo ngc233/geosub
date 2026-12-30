@@ -353,7 +353,7 @@ export default function CountryCanvasPricing({
               <PublicIcon name="ArrowRight" size={16} />
             </Link>
             {row.observationId ? (
-              <Link href={`/${locale}/price-records/${row.observationId}`}>
+              <Link href={`/${locale}/price-records/${row.observationId}`} rel="nofollow">
                 {localCopy.originalSnapshot}
               </Link>
             ) : (

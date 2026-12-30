@@ -380,6 +380,7 @@ export async function HistoryPage(props: HistoryProps) {
               <Link
                 key={snapshot.id}
                 href={`/${locale}/price-records/${snapshot.id}`}
+                rel="nofollow"
                 className="flex min-h-11 items-center justify-between gap-4 px-5 py-4 hover:bg-[var(--color-bg-subtle)] md:px-6"
               >
                 <div className="min-w-0">

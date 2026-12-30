@@ -715,10 +715,10 @@ export default function PriceHistoryRadarClient({
                         </span>
                       </td>
                       <td className="gs-history-sources">
-                        <Link href={`/${locale}/price-records/${event.beforeId}`}>
+                        <Link href={`/${locale}/price-records/${event.beforeId}`} rel="nofollow">
                           {copy.beforeLink}
                         </Link>
-                        <Link href={`/${locale}/price-records/${event.id}`}>
+                        <Link href={`/${locale}/price-records/${event.id}`} rel="nofollow">
                           {copy.afterLink}
                           <ArrowRight size={14} aria-hidden="true" />
                         </Link>
