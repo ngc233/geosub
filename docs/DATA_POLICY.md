@@ -148,3 +148,24 @@ GeoSub 的公开数据必须可追溯到明确来源、计费平台、地区、�
 User explicitly authorized the existing five-market Apple Music pilot to collect, automatically review and publish, followed by deployment after verification. Rule `apple-music-monthly-stability-v1` covers only US/BR/TR/JP/DE Individual/Family/Student regular monthly official Web prices. Exact localized plan-tile IDs, headings, monthly currency/amount, final country URL and page locale must agree; trial, FAQ and Apple One prices are excluded. The new v2 parser's real independent samples must satisfy the same three-sample/24-hour, six-hour spacing, freshness, large-change five-sample/72-hour and FX/US-baseline gates as Spotify. All three plans must pass for a market. Legacy v1 pending samples remain evidence only and cannot qualify. Product publication, report refresh and cache invalidation use the existing canonical Web dataset. Failure isolates evidence and later stable samples recover automatically. No iOS, other-source or index-promotion policy changes. [APR-H-0006]
 
 Later the same day the user explicitly expanded coverage to every available Apple Music region and requested collection and publication throughout that scope. The reviewed `apple-music-official-markets.json` inventory accounts for all 172 markets on Apple's media-services availability page and 458 actual monthly plan-market combinations: Individual/Family everywhere, Student in 114 markets. This supersedes the five-market coverage limit and the assumption that every market offers all three plans. A market's actual offered plan group must pass atomically; missing Student offers are not invented. The original five markets retain their HTML evidence identity and sample history. Additional markets use Apple's anonymous Web renewal-offers response with exact reviewed storefront header, canonical product ID/type, renewal period P1M, regular renewal price, currency marker and response hash; the country-facing public URL and actual JSON evidence URL are distinct and retained. Explicit Web charge currency prevails over national/default or App Store currency (including Iceland's explicit US$ Web offer). No App Store observations are borrowed. All stability, freshness, FX and US-baseline requirements remain unchanged; production configuration retains the task, existing evidence and collection schedule. No additional authorization step is required for this already approved Apple Music expansion and its standard verified deployment. [APR-H-0007]
+
+## 2026-12-31 Kimi 美区 Plus iOS 准入条件
+
+产品负责人确认 [Kimi 海外 iOS 应用](https://apps.apple.com/us/app/kimi-your-personal-ai-agent/id6826112518)为官方来源。须同时核对 App ID `6826112518`、开发者 `NOVASCENT PRIVATE LIMITED`（`6825736926`）和 Bundle ID `com.moonshot.kimichat-oversea`。保留原应用 `6474233312` 的 Moderato、Allegretto、Allegro、Vivace 四档历史身份、价格和核验日期，不改名、不覆盖、不跨应用续鲜。 [REQ]
+
+本次只登记美国商店（`US`）、`ios` 平台的两个独立新套餐。下表金额是核验基线，不得硬编码为永久售价。年费按整年金额核验，不得除以 12 作为月付报价。 [REQ]
+
+| 套餐 slug | Apple 原始内购项 | 计费周期 | 美区核验基线 |
+| --- | --- | --- | --- |
+| `ios-plus` | `Plus` | `monthly` | USD 19.00 |
+| `ios-plus-yearly` | `Plus Annual Plan` | `yearly` | USD 180.99 |
+
+**分流与审核。** 阶段 D 须在写入 `price_observations` 前按应用身份、商店、平台、商品名、套餐和周期逐项核对白名单。39 区 312 条候选中，其余 310 条（其他 38 区全部 304 条及美区另 6 条）只留候选证据，严禁进入正式观测。不得把美区周期映射套用到其他商店。身份、周期或价格证据有冲突时保留待核。 [REQ]
+
+即使命中白名单，也须按第 2、5、12 节核实合理价格区间、真实采集样本和审核结果。产品负责人单独批准相应套餐的正式报价发布前，审核链路必须阻止发布，包括其他任务触发的全局自动审核。仅跳过 Kimi 当轮审核不足以隔离风险。不能保证隔离时，继续只保存候选，不写入可被自动批准的观测。 [BND]
+
+**标价与新购资格。** 2026-12-28 美区原生 App Store 核验仅作周期映射证据，禁止从截图或历史候选直接生成、回填正式报价。标价核实不代表可新购。阶段 B 按月付、年付分别补充 Apple 系统新购确认页证据。若发布前某档仍缺该证据，其新购资格保留为 `unknown`，须先另案批准、实施并验证参考标价隔离，方可作为参考标价发布。该档不得进入新购排名、极值或推荐，也不得通过报告、元数据或结构化数据作出可新购的承诺。 [BND]
+
+**索引与发布边界。** 本批不授权借新套餐自动扩大 Kimi Sitemap 路由。继续执行[索引政策](SEO_POLICY.md)的编辑质量、多地区覆盖及预算门禁。缺价门禁 `published App Store products missing published prices` 归零前继续暂缓重发 2.56.6，归零后仍须另行审批。 [BND]
+
+本次[阶段 C 批准登记](APPROVALS.md#2026-12-31-kimi-美区-plus-ios-准入条件)仅覆盖两份政策文件的编写、自测及通过后的提交、推送和建 PR。阶段 B 补证不阻塞本次登记。本次不授权合并、启动阶段 D、操作生产数据库、发布报价、部署或提交 IndexNow。 [BND]
