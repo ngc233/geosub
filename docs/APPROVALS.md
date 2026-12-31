@@ -214,3 +214,13 @@ PR 2B（#265）已合并，默认计费平台筛选已与活动锁解耦。产�
 - 记录实际部署生效时间，在 GSC 与 Bing 分别观察 14–21 天，逐条追踪新增 16 条 URL（套餐 14、墨西哥有条件放行 2）的收录与点击，分别核对 PDF 和 UUID 证据页抓取降幅。若 canonical 错误、内容薄弱或数据证据异常，暂停并撤回受影响组的名单或恢复先前版本。 [REQ]
 - 本次仅可修改 `docs/SEO_POLICY.md` 与 `docs/APPROVALS.md`。自测通过后可提交、推送 `policy/seo-batch3-crawl-and-promotion` 并创建 PR 3A，待 CI 通过后交 Gemini 独立终审，由产品负责人决定合并。仅在 PR 3A 合并后可启动 PR 3B 的本地实现准备。 [BND]
 - 不授权 PR 3B 提交、推送或建 PR，不授权合并任何 PR、生产部署、生产数据写入或 IndexNow 提交。 [BND]
+
+### 2026-12-31 Kimi 美区 Plus iOS 准入条件
+
+产品负责人批准阶段 C 登记[美区 Plus 准入条件](DATA_POLICY.md#2026-12-31-kimi-美区-plus-ios-准入条件)（`APR-2026-12-31-KIMI-US-PLUS-IOS`）。确认 App ID `6826112518`（`NOVASCENT PRIVATE LIMITED`，`com.moonshot.kimichat-oversea`）为 Kimi 官方海外 iOS 来源。原应用 `6474233312` 的 Moderato、Allegretto、Allegro、Vivace 四档历史身份、价格及核验日期保持不变。 [REQ]
+
+- 仅限 `US` 商店、`ios` 平台的两个独立新套餐。`ios-plus` 对应 `Plus`（`monthly`，USD 19.00），`ios-plus-yearly` 对应 `Plus Annual Plan`（`yearly`，USD 180.99）。金额仅作核验基线，不硬编码永久售价。其余 310 条候选严禁进入 `price_observations`。 [REQ]
+- 2026-12-28 美区原生商店记录仅作周期映射证据，不得直接写回正式报价。标价真实性与新购资格分别核验。阶段 B 并行补证，不阻塞阶段 C。正式发布前若仍缺对应套餐的 Apple 系统新购确认页证据，资格保持 `unknown`，须先另案批准、实施并验证参考标价隔离，严禁进入新购比价排名。 [BND]
+- 阶段 D 须在写库前按白名单分流。未获产品负责人单独批准发布前，必须阻止其他任务触发的全局自动审核发布新套餐报价。无法隔离时只保留候选。 [BND]
+- 不授权借新套餐自动扩大 Kimi Sitemap 路由，继续遵守编辑质量和多地区覆盖门禁。缺价门禁 `published App Store products missing published prices` 归零前暂缓重发 2.56.6，归零后仍须另批。 [BND]
+- 本次仅授权编写和自测 `docs/DATA_POLICY.md` 与 `docs/APPROVALS.md`。自测通过后可提交、推送 `policy/kimi-us-plus-ios-admission` 并创建阶段 C 政策 PR，待 CI 通过后交 Gemini 独立终审。未授权合并、启动阶段 D、操作生产数据库、发布报价、部署或执行 IndexNow。 [BND]
