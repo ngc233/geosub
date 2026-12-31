@@ -544,7 +544,7 @@ export function getProductHealth(row: ProductQualityRow): ProductHealth {
     return {
       level: "info",
       label: "自动复采已排队",
-      reason: `${row.stale_published_count} 条正式价格超过 14 天未确认，系统正在执行第 ${Math.max(1, row.stale_refresh_retry_count)} 轮定向复采。`,
+      reason: `${row.stale_published_count} 条价格已超期。系统已安排定向复采，按套餐和地区分别计数。`,
       nextAction: "等待自动复采",
     };
   }
@@ -553,7 +553,7 @@ export function getProductHealth(row: ProductQualityRow): ProductHealth {
     return {
       level: "warning",
       label: "自动复采观察中",
-      reason: `已完成 ${row.stale_refresh_success_count}/3 轮定向复采；仍未确认的价格会在下一轮继续核验，三轮后自动移出前台。`,
+      reason: `每条过期价格至少有 ${row.stale_refresh_success_count} 次有效复采。单条累计 3 次仍无法确认时转入审核。`,
       nextAction: "等待下一轮复采",
     };
   }
@@ -598,7 +598,7 @@ export function getProductHealth(row: ProductQualityRow): ProductHealth {
     return {
       level: "warning",
       label: "价格需复采",
-      reason: "部分正式价格超过 14 天没有刷新，调度器下一次运行会自动按产品和地区复采。",
+      reason: "部分价格超过 14 天未核实。系统按套餐和地区记录复查结果，未取得新证据的价格不累计次数。",
       nextAction: "等待自动排队",
     };
   }

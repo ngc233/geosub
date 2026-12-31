@@ -89,6 +89,33 @@ $ambiguous = Replay-Items $captions @(
   @{Name='Captions Basic - monthly';PriceText='$10.49'}
 )
 Expect ((Anomaly-For $ambiguous.basic).Flag) 'different explicit monthly prices remain isolated'
+# Replay the actual command in the collector, capturing only its generated INSERT.
+$insertCommand = $ast.Find({param($node)
+  $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Insert-Observation'
+}, $false)
+function Capture-Payload($Entry, $RunId) {
+  function Invoke-Psql([string]$Sql) { return $Sql }
+  $DryRun = $false; $Force = $true
+  $anomaly = Anomaly-For $Entry
+  $code = 'US'; $observedCurrency = 'USD'; $item = $Entry.Item
+  $rawPrice = $convertedUsd = $Entry.RawPrice
+  $rawSnapshot = @{priceSelection=$Entry.PriceSelection}
+  $collectorName = 'collect-app-store-prices.ps1'
+  $previous = $env:GEOSUB_FOCUSED_RUN_ID
+  try {
+    $env:GEOSUB_FOCUSED_RUN_ID = $RunId
+    $sql, $result = & ([scriptblock]::Create($insertCommand.Extent.Text))
+    if ($result -ne 'inserted' -or $sql -notmatch "'(\{.*\})'::jsonb") { throw 'Missing observation INSERT payload' }
+    return ($Matches[1] | ConvertFrom-Json -AsHashtable)
+  } finally { $env:GEOSUB_FOCUSED_RUN_ID = $previous }
+}
+$runId = 'e21ddcd7-690c-4525-a478-5d24d02c7cd4'
+$payload = Capture-Payload $ambiguous.basic $runId
+Expect ($payload.app_store_identity_signal -ceq 'same_page_price_ambiguity') 'same-page ambiguity has a stable payload signal'
+Expect ($payload.anomaly_reason -like 'Multiple App Store prices matched this plan without a clear consensus.*') 'older database still sees the original ambiguity reason'
+Expect ($payload.focused_run_id -ceq $runId) 'focused run is attributed to its exact UUID'
+$normal = Capture-Payload $unique.basic $runId.ToUpperInvariant()
+Expect (!$normal.ContainsKey('app_store_identity_signal') -and !$normal.ContainsKey('focused_run_id')) 'unique price and noncanonical run ID add no signals'
 $polloAmbiguous = Replay-Items $pollo @(
   @{Name='Pollo Lite - Monthly Plan';PriceText='$15.00'},
   @{Name='Monthly Subscription Lite';PriceText='$17.99'},
@@ -179,7 +206,7 @@ if ($DatabaseFixturePath) {
         ConvertedUsd=$entry.RawPrice;FxRateToUsd=1;FxRateDate=(Get-Date -Format 'yyyy-MM-dd')
         SourceUrl=('https://apps.apple.com/us/app/id' + $identity.app_store_id)
         ObservedPriceText=$entry.Item.PriceText;ItemName=$entry.Item.Name;RawSnapshot=$snapshot
-        AnomalyFlag=$anomaly.Flag;AnomalyReason=$anomaly.Reason;ParserVersion='identity-fixture-v1'
+        AnomalyFlag=$anomaly.Flag;AnomalyReason=$anomaly.Reason;IdentitySignal=$anomaly.IdentitySignal;ParserVersion='identity-fixture-v1'
         CollectorName='collect-app-store-prices.ps1/isolated-identity-fixture'
       }
       $result = Insert-Observation @observationArgs

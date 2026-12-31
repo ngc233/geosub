@@ -160,12 +160,14 @@ test("observations keep counts per distinct currency and amount and flag tied wi
   assert.equal(tie.variantCount, 2);
   assert.equal(tie.billingCycle, "monthly");
   assert.equal(tie.anomaly.flag, true);
+  assert.equal(tie.anomaly.identitySignal, "same_page_price_ambiguity");
   assert.match(tie.anomaly.reason, /ambiguous.*prices/i);
   const mode = choose(["$14.00", "$10", "$14"]);
   assert.equal(mode.selectedRawPrice, 14);
   assert.equal(mode.selectedCount, 2);
   assert.equal(mode.runnerUpCount, 1);
   assert.equal(mode.anomaly.flag, false);
+  assert.equal(mode.anomaly.identitySignal, undefined);
   assert.equal(choose(["US$10", "CA$10"]).anomaly.flag, true);
   const invalid = selectBestItemPerPlan([item("Unavailable")], { plans:[plan] }, "USD");
   assert.deepEqual(invalid.invalidPlanSlugs, ["pro"]);

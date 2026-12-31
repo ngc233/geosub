@@ -153,17 +153,19 @@ export function incidentChanges(coverage) {
   return [...latest.values()].filter(Boolean);
 }
 
-function staleReason(row) {
+function staleReason(row,now) {
   if (row.product === 'shadowrocket') return 'paid_app_manual_review';
   if (row.platform !== 'ios') return 'web_evidence_due';
   if (row.identity_due) return 'identity_isolation_due';
   if (row.has_usd===false) return 'missing_usd';
   if (row.queued==null) return 'unknown_focused_scope';
+  // A completed per-price history survives rotation into a different batch.
+  if (row.successes >= 3) return 'isolation_due';
   if (!row.queued) return 'missing_focused_scope';
   const since = valid(row.checked ?? row.created);
-  if (row.successes >= 3 ||
-    (['not_available','available_no_iap'].includes(row.app_state) && valid(row.app_at)>since) ||
-    (row.plan_state === 'confirmed_absent' && valid(row.plan_at)>since)) return 'isolation_due';
+  const newer = at => valid(at)>since && valid(at)<=+now;
+  if ((['not_available','available_no_iap'].includes(row.app_state) && newer(row.app_at)) ||
+    (row.plan_state === 'confirmed_absent' && newer(row.plan_at))) return 'isolation_due';
   return 'awaiting_focused_rechecks';
 }
 
@@ -218,7 +220,7 @@ export function summarizePrices(rows,now,limits) {
     else continue;
     attention.push({product,plan,platform,country,state,checked,deadline:Number.isFinite(deadline)?iso(deadline):null,
       fx_ok:fxOk,reason:paid ? 'paid_app_manual_review'
-        : state==='expired' && ageHours>14*24 ? staleReason(row) : state,
+        : state==='expired' && ageHours>14*24 ? staleReason(row,now) : state,
       ...(row.platform==='ios' && !paid ? {app_state:row.app_state, app_at:row.app_at,
         plan_state:row.plan_state, plan_at:row.plan_at,
         missing:row.missing, queued:row.queued, successes:row.successes, job_state:row.job_state} : {})});
@@ -266,12 +268,16 @@ const runSql = `
     CASE WHEN started_at>NOW()-interval '14 days' THEN payload->'unmatched_plan_candidates' END AS unmatched
   FROM history ORDER BY started_at DESC`;
 
-const priceSql = `
+// During an upgrade the retained database may still run the pre-069 lifecycle.
+// Never substitute a job-level total for a missing row in the new view.
+const priceSql = (focused) => `
   WITH stale_jobs AS (
     SELECT DISTINCT ON(product_id) product_id,status,job_config,
-      ARRAY(SELECT UPPER(jsonb_array_elements_text(job_config->'country_codes'))) AS countries
+      ARRAY(SELECT UPPER(jsonb_array_elements_text(CASE
+        WHEN jsonb_typeof(job_config->'country_codes')='array' THEN job_config->'country_codes'
+        ELSE '[]'::jsonb END))) AS countries
     FROM collector_jobs WHERE schedule='stale_refresh' AND status<>'archived'
-    ORDER BY product_id,updated_at DESC
+    ORDER BY product_id,updated_at DESC,id
   ), fx AS (
     SELECT quote_currency,max(fetched_at) AS fetched_at FROM latest_exchange_rates
     WHERE base_currency='USD' AND rate>0 GROUP BY quote_currency
@@ -287,13 +293,16 @@ const priceSql = `
     r.status,r.billing_platform AS platform,r.currency,r.last_checked_at AS checked,r.created_at AS created,
     r.data_quality AS quality,r.price_usd IS NOT NULL AS has_usd,fx.fetched_at AS fx_at,j.status AS job_state,
     COALESCE(UPPER(c.code)=ANY(j.countries),false) AS queued,
-    CASE WHEN UPPER(c.code)=ANY(j.countries) THEN j.job_config->'stale_success_count' END AS successes,
+    ${focused
+      ? "CASE WHEN r.billing_platform='ios' THEN COALESCE(fc.successful_rechecks,0) END"
+      : "CASE WHEN UPPER(c.code)=ANY(j.countries) THEN j.job_config->'stale_success_count' END"} AS successes,
     av.status AS app_state,av.checked_at AS app_at,pa.status AS plan_state,pa.checked_at AS plan_at,
     pa.consecutive_missing_count AS missing,d.region_price_id IS NOT NULL AS identity_due
   FROM region_prices r JOIN products p ON p.id=r.product_id
   JOIN plans pl ON pl.product_id=r.product_id AND pl.id=r.plan_id JOIN countries c ON c.id=r.country_id
   LEFT JOIN fx ON fx.quote_currency=r.currency
   LEFT JOIN stale_jobs j ON j.product_id=p.id AND r.billing_platform='ios'
+  ${focused ? 'LEFT JOIN app_store_focused_recheck_counts fc ON fc.region_price_id=r.id' : ''}
   LEFT JOIN identity_due d ON d.region_price_id=r.id
   LEFT JOIN app_store_availability_checks av ON av.product_id=p.id AND av.country_id=c.id AND av.billing_platform=r.billing_platform
   LEFT JOIN app_store_plan_availability_checks pa ON pa.product_id=p.id AND pa.plan_id=pl.id AND pa.country_id=c.id
@@ -318,10 +327,11 @@ export async function readSnapshot(db) {
   await db.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     await db.query("SET LOCAL statement_timeout='20s'; SET LOCAL lock_timeout='1s'");
-    const {rows:[{at}]} = await db.query('SELECT now() AS at');
+    const {rows:[{at,focused}]} = await db.query(`SELECT now() AS at,
+      to_regclass(format('%I.app_store_focused_recheck_counts',current_schema())) IS NOT NULL AS focused`);
     const runs=(await db.query(runSql)).rows;
     const jobs=(await db.query(jobsSql)).rows;
-    const prices=(await db.query(priceSql)).rows;
+    const prices=(await db.query(priceSql(focused))).rows;
     const plans=(await db.query(`SELECT p.slug AS product_slug,pl.slug AS plan_slug,pl.name AS plan_name,pl.status
       FROM products p JOIN plans pl ON pl.product_id=p.id WHERE p.status='published' AND pl.status<>'archived'`)).rows;
     return {at,runs,jobs,prices,plans};

@@ -5,6 +5,13 @@ import { latestObservationIdsSql } from "../../../lib/admin-current-observations
 
 const source = readFileSync(new URL("./queries.ts", import.meta.url), "utf8");
 
+test("a newly overdue price contributes zero, never the product's previous successes", () => {
+  assert.match(source, /LEFT JOIN app_store_focused_recheck_counts focused ON focused\.region_price_id = price\.id/);
+  assert.match(source, /MIN\(COALESCE\(focused\.successful_rechecks, 0\)\) FILTER \(\s*WHERE price\.billing_platform = 'ios'\s*AND \(price\.last_checked_at IS NULL OR price\.last_checked_at < NOW\(\) - INTERVAL '14 days'\)\s*\)::int AS stale_refresh_success_count/);
+  assert.match(source, /COALESCE\(price_state\.stale_refresh_success_count, 0\)/);
+  assert.doesNotMatch(source, /stale_success_count/);
+});
+
 test("quality overview checks pending candidates against all statuses in the detail's identity and tie order", () => {
   const detail = latestObservationIdsSql().sql;
   const identity = detail.match(/DISTINCT ON \(([^)]+)\)/)?.[1].split(/,\s*/);

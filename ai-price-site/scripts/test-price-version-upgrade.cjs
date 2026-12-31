@@ -282,6 +282,9 @@ async function main() {
         "sql/schema/064_price_review_platform_isolation.sql",
         "sql/schema/065_app_store_plan_order_guard.sql",
         "sql/schema/066_collector_queue_stage_timeouts.sql",
+        "sql/schema/067_app_store_approval_order.sql",
+        "sql/schema/068_app_store_identity_signals.sql",
+        "sql/schema/069_app_store_focused_rechecks.sql",
       ]);
     assert.deepEqual(after.prisma.filter(row => !beforeRegistry.prisma.some(oldRow => oldRow.id === row.id))
       .map(row => row.migration_name), [
@@ -289,6 +292,9 @@ async function main() {
         "20261211093000_price_review_platform_isolation",
         "20261211101500_app_store_plan_order_guard",
         "20261211110000_collector_queue_stage_timeouts",
+        "20261228100000_app_store_approval_order",
+        "20261228101000_app_store_identity_signals",
+        "20261228102000_app_store_focused_rechecks",
       ]);
     run("psql", psqlArgs(path.join(root, "geosub-backend/tests/price-review-platform-isolation.sql")));
     run(process.execPath, [path.join(root, "geosub-backend/tests/app-store-plan-order.mjs")]);

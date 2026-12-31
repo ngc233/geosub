@@ -21,7 +21,7 @@ const now = Date.now();
 const time = (n) => new Date(now - 60_000 + n * 1000).toISOString();
 
 const execute = promisify(execFile);
-async function run(pages, step, { dryRun = false, fx = {}, exitCode = 0, databaseFailure = false } = {}) {
+async function run(pages, step, { dryRun = false, fx = {}, exitCode = 0, databaseFailure = false, runId = "" } = {}) {
   const connection = new URL(url);
   const options = [`-c search_path=${schema},public`];
   if (dryRun) options.push("-c default_transaction_read_only=on");
@@ -34,6 +34,7 @@ async function run(pages, step, { dryRun = false, fx = {}, exitCode = 0, databas
     encoding: "utf8", timeout: 15000, env: {
       ...process.env, DATABASE_URL: connection.href, NODE_OPTIONS: "--import=" + preload.href,
       GEOSUB_FRONTEND_DIR: fileURLToPath(app), GEOSUB_APP_STORE_REQUEST_DELAY_MS: "250",
+      GEOSUB_FOCUSED_RUN_ID: runId,
       GEOSUB_NODE_APP_STORE_FIXTURE: JSON.stringify({ pages, fx, capturedAt: time(step) }),
     },
   }).then(output => ({ ...output, code: 0 }), error => error);
@@ -93,12 +94,15 @@ async function test() {
     assert.equal(Number(observations[0].converted_usd), 10);
     const cadDate = (await db.query("SELECT (CURRENT_DATE - 1)::text AS day")).rows[0].day;
     assert.equal(observations[0].raw_payload.fx_rate_date, cadDate);
+    assert.ok(!Object.hasOwn(observations[0].raw_payload, "app_store_identity_signal"));
+    assert.ok(!Object.hasOwn(observations[0].raw_payload, "focused_run_id"));
     const fx = { "open.er-api.com": { base_code: "USD", time_last_update_utc: time(1), rates: { TRY: 25 } } };
-    const recovered = await run({ TR: { items: [monthly("₺250")] } }, 1, { fx });
+    const recovered = await run({ TR: { items: [monthly("₺250")] } }, 1, { fx, runId: "invalid" });
     assert.equal(recovered.summary.inserted, 1);
     const tryPrice = (await rows("price_observations")).find(row => row.currency === "TRY");
     assert.equal(Number(tryPrice.converted_usd), 10);
     assert.equal(tryPrice.raw_payload.fx_rate_date, time(1).slice(0, 10));
+    assert.ok(!Object.hasOwn(tryPrice.raw_payload, "focused_run_id"));
 
     for (const step of [1, 2, 3, 3, 2]) await run(onlyMonthly, step);
     assert.equal((await year()).status, "pending_absence");
@@ -118,12 +122,17 @@ async function test() {
     assert.equal((await year()).consecutive_missing_count, 1);
     assert.equal((await year()).last_seen_at.toISOString(), time(3));
 
-    const tie = await run({ US: { items: [monthly(), monthly("$14")] } }, 8);
+    const runId = "e21ddcd7-690c-4525-a478-5d24d02c7cd4";
+    const tie = await run({ US: { items: [monthly(), monthly("$14")] } }, 8, { runId });
     assert.equal(tie.summary.inserted, 1);
     observations = await rows("price_observations");
     const ambiguous = observations.find(row => row.anomaly_flag && row.currency === "USD");
     assert.ok(ambiguous);
     assert.match(ambiguous.anomaly_reason, /multiple|ambigu|tie/i);
+    assert.equal(ambiguous.raw_payload.app_store_identity_signal, "same_page_price_ambiguity");
+    assert.equal(ambiguous.raw_payload.focused_run_id, runId);
+    assert.equal(ambiguous.raw_payload.review_note, ambiguous.anomaly_reason);
+    assert.equal((await run({ US: { items: [monthly(), monthly("$14")] } }, 8)).summary.inserted, 0);
     const snapshot = ambiguous.raw_payload.raw_snapshot;
     assert.equal(snapshot.billingCycle, "monthly");
     assert.equal(snapshot.originalObservedPriceText, "$10");
