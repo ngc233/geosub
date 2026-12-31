@@ -67,6 +67,37 @@ test('zero evidence alerts distinguish retries, capture failures, and evidence p
   assert.equal(partial.event,'partial_failure');
 });
 
+test('Kimi Plus admissions are held observations, never verified prices or extra candidate regions', () => {
+  const admission = { identity_ok:true, matched_items:312, matched_storefronts:39, admitted_items:2,
+    candidate_storefronts:39, candidate_items:310 };
+  const countries=JSON.parse(readFileSync(new URL('../data/product-plan-specs.json', import.meta.url),'utf8'))
+    .kimi.review_storefront.country_codes;
+  const sample = { ...run(0,0,countries), product:'kimi', kimi_admission:admission, observed:2, inserted:2, skipped:0 };
+  for (const inserted of [2,1,0]) {
+    const result=scoreRun({...sample, observed:inserted, inserted, skipped:2-inserted});
+    assert.equal(result.event,'pending_review');
+    assert.equal(result.effective,0);
+    assert.deepEqual([result.admitted_storefronts,result.admitted_items,result.candidate_storefronts,result.candidate_items],
+      [1,2,39,310]);
+    assert.equal(result.inserted_observation_count,inserted);
+    assert.equal(result.skipped_observation_count,2-inserted);
+  }
+  for (const changed of [{verified:['US']}, {skipped:1}, {observed:0}, {kimi_admission:{...admission,identity_ok:false}},
+    {kimi_admission:{...admission,candidate_items:312}}, {kimi_admission:{...admission,candidate_storefronts:38}}]) {
+    const result = scoreRun({...sample,...changed});
+    assert.equal(result.event,'unknown_evidence');
+    assert.equal(result.admitted_items,undefined);
+    assert.equal(result.effective,null);
+  }
+  const partial={...sample,status:'failed',requested:['US','CA'],transient:['CA'],
+    stores:[{country_code:'US',status:'available_with_prices'}],
+    kimi_admission:{...admission,matched_items:2,matched_storefronts:1,candidate_items:0,candidate_storefronts:0}};
+  const result=report({at:now,runs:[partial],jobs:[],prices:[],plans:[]});
+  assert.equal(result.coverage[0].event,'partial_failure');
+  assert.equal(result.coverage[0].inserted_observation_count,2);
+  assert.deepEqual(result.incidents.map(i=>i.key),['kimi/ios/CA']);
+});
+
 test('price clock is per row, with stricter paid-app and FX deadlines and independent evidence reasons',()=>{
   const limits=healthLimits({});
   const row=(code,hours)=>({product:'gemini',plan:'pro',platform:'ios',country:code,
@@ -146,6 +177,24 @@ test('read-only diagnostic matches the real 056 lifecycle and runner SQL exclude
     const ca=r=>r.attention.find(a=>a.country==='CA');
     assert.equal(ca(result).reason,'awaiting_focused_rechecks');
     assert.equal(ca(result).missing,52);
+    const mixed = {
+      app_store_id:'6826112518', developer_id:'6825736926', bundle_id:'com.moonshot.kimichat-oversea',
+      publication_eligible:false, published_price_count:0, review_only:false, review_state:'pending_review',
+      collection_outcome:'kimi_us_plus_pending', requested_country_codes:['US','CA'],
+      matched_items:10, matched_storefronts:2, admitted_items:2, admitted_storefronts:1,
+      candidate_items:8, candidate_storefronts:1, inserted:2, skipped:0, inserted_observation_count:2,
+      skipped_observation_count:0, collection_evidence:{ observed_count:2, verified_country_codes:[],
+        storefront_evidence:['US','CA'].map(country_code=>({country_code,status:'available_with_prices'})) },
+      review_storefronts:[{private:'MUST_NOT_LEAK'}],
+    };
+    await db.query(`INSERT INTO collector_job_runs(job_id,product_id,status,collector_kind,started_at,finished_at,raw_payload)
+      SELECT id,product_id,'succeeded','app_store',now()-interval '1 hour',now(),$1::jsonb
+        FROM collector_jobs WHERE schedule='daily'`,[mixed]);
+    const staged = await readSnapshot(db);
+    assert.ok(!JSON.stringify(staged).includes('MUST_NOT_LEAK'));
+    const held=report(staged).coverage[0];
+    assert.deepEqual([held.event,held.effective,held.admitted_items,held.candidate_items,held.candidate_storefronts],
+      ['pending_review',0,2,8,1]);
     await db.query(`
       INSERT INTO products(slug,name,status) VALUES ('spotify','Test Web','published');
       INSERT INTO collector_jobs(product_id,schedule,status,job_config)

@@ -424,6 +424,15 @@
       "membership_url": "https://www.kimi.ai/help/membership/membership-pricing",
       "checked_at": "2026-12-28",
       "bundle_id": "com.moonshot.kimichat-oversea",
+      "observation_admission": {
+        "country_code": "US",
+        "billing_platform": "ios",
+        "currency": "USD",
+        "plans": [
+          {"slug": "ios-plus", "item_name": "Plus", "billing_cycle": "monthly", "baseline_usd": 19.00, "expected_usd_min": 15.20, "expected_usd_max": 22.80},
+          {"slug": "ios-plus-yearly", "item_name": "Plus Annual Plan", "billing_cycle": "yearly", "baseline_usd": 180.99, "expected_usd_min": 144.80, "expected_usd_max": 217.18}
+        ]
+      },
       "plans": [
         {"slug": "ios-plus", "name": "Kimi Plus (iOS)", "billing_cycle": "unknown", "aliases": ["Plus"], "sort_order": 100, "review_only": true},
         {"slug": "ios-pro", "name": "Kimi Pro (iOS)", "billing_cycle": "unknown", "aliases": ["Pro"], "sort_order": 110, "review_only": true},

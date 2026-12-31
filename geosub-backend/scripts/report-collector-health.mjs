@@ -25,6 +25,25 @@ export function healthLimits(env) {
     fxHours:limit('GEOSUB_MAX_EXCHANGE_RATE_AGE_HOURS',18)};
 }
 
+// The admitted US storefront may also have other, candidate-only plans.
+// A duplicate capture still covers the same plans but adds no observations.
+function kimiAdmission(run, parsed, failed, us) {
+  const a = run.kimi_admission;
+  if (a.identity_ok !== true || !us || failed.includes('US') || a.matched_storefronts !== parsed ||
+      run.status !== (failed.length ? 'failed' : 'succeeded') || parsed + failed.length > 39 ||
+      !Array.isArray(run.verified) || run.verified.length || ![1,2].includes(a.admitted_items) ||
+      ![parsed,parsed-1].includes(a.candidate_storefronts) || !Number.isInteger(a.candidate_items) ||
+      a.candidate_items < a.candidate_storefronts || a.candidate_items > 8*a.candidate_storefronts ||
+      a.admitted_items + a.candidate_items !== a.matched_items || a.matched_items > 8*parsed ||
+      !Number.isInteger(run.inserted) || run.inserted < 0 || run.inserted > a.admitted_items ||
+      run.observed !== run.inserted || run.skipped !== a.admitted_items - run.inserted) return null;
+  return {
+    admitted_storefronts:1, admitted_items:a.admitted_items,
+    candidate_storefronts:a.candidate_storefronts, candidate_items:a.candidate_items,
+    inserted_observation_count:run.inserted, skipped_observation_count:run.skipped,
+  };
+}
+
 // A target is one requested storefront (no invented plan in an absent region).
 // It counts once when at least one verified price carries this run's evidence.
 // Never substitute writes, an earlier valid price or a completed HTTP response.
@@ -57,8 +76,13 @@ export function scoreRun(run) {
   if (allUnavailable || (!failed.length && !parsed)) known = true;
   if (!known || !count) effective = null;
   const isolated = run.anomalies || (web && targets.some(code=>evidence.get(code)?.decisions?.includes('isolated')));
-  const candidates = run.product === 'kimi' && run.platform === 'ios' && run.status === 'succeeded' &&
-    run.review_candidates === true && parsed > 0;
+  const kimi = run.product === 'kimi' && run.platform === 'ios';
+  const mixed = kimi && run.kimi_admission != null;
+  const admission = mixed && kimiAdmission(run, parsed, failed,
+    targets.includes('US') && evidence.get('US')?.status === 'available_with_prices');
+  const candidates = mixed ? Boolean(admission)
+    : kimi && run.status === 'succeeded' && parsed > 0 && run.review_candidates === true;
+  if (mixed && !admission) effective = null;
   const pending = run.waiting || candidates || (web && targets.some(code=>evidence.get(code)?.decisions?.includes('waiting')));
   const cooldown = !run.inserted && parsed > 0 && run.skipped >= parsed && !isolated && !pending;
   let event = 'ok';
@@ -78,6 +102,7 @@ export function scoreRun(run) {
     started_at:run.started_at, status:run.status, event, targets, completed, parsed, effective,
     rate:effective === null ? null : effective/count, failed, unavailable,
     affected: known ? unverified : failed,
+    ...admission,
     ...(candidates && {review_markets:targets.filter(code=>
       evidence.get(code)?.status==='available_with_prices' && !failed.includes(code))}),
   };
@@ -137,9 +162,10 @@ export function incidentChanges(coverage) {
       const previous=latest.get(key);
       // A new listing can resolve a storefront outage without verifying any
       // price. Preserve the incident for regions still returning 404.
-      if (item.event==='pending_review' && item.review_markets?.includes(country) &&
-          ['all_unavailable','failed','partial_failure','pending_review'].includes(previous?.event)) {
-        latest.set(key,{key,event:'pending_review',severity:'info',changed:previous.event!=='pending_review',checked_at:item.started_at});
+      if (item.review_markets?.includes(country) && ['pending_review','partial_failure'].includes(item.event)) {
+        if (['all_unavailable','failed','partial_failure','pending_review'].includes(previous?.event)) {
+          latest.set(key,{key,event:'pending_review',severity:'info',changed:previous.event!=='pending_review',checked_at:item.started_at});
+        }
       } else if (!affected.has(country) && item.effective!=null) {
         if (previous && previous.event!=='recovered') {
           latest.set(key,{key,event:'recovered',severity:'info',changed:true,checked_at:item.started_at});
@@ -254,6 +280,20 @@ const runSql = `
     payload @> '{"app_store_id":"6826112518","developer_id":"6825736926","review_only":true,
       "publication_eligible":false,"collection_outcome":"kimi_review_only","review_state":"pending_review"}'::jsonb
       AS review_candidates,
+    CASE WHEN product='kimi' AND platform='ios' AND
+      (payload->>'collection_outcome'='kimi_us_plus_pending' OR
+       payload @> '{"app_store_id":"6826112518","collection_outcome":"partial_success","review_only":false}'::jsonb)
+      THEN jsonb_build_object(
+        'identity_ok', payload @> '{"app_store_id":"6826112518","developer_id":"6825736926",
+          "bundle_id":"com.moonshot.kimichat-oversea","review_only":false,"publication_eligible":false,
+          "review_state":"pending_review","admitted_storefronts":1,"published_price_count":0}'::jsonb
+          AND (payload->>'collection_outcome'='partial_success')=(status='failed')
+          AND payload->'inserted'=payload->'inserted_observation_count'
+          AND payload->'skipped'=payload->'skipped_observation_count',
+        'matched_items',payload->'matched_items','matched_storefronts',payload->'matched_storefronts',
+        'candidate_items',payload->'candidate_items','candidate_storefronts',payload->'candidate_storefronts',
+        'admitted_items',payload->'admitted_items')
+    END AS kimi_admission,
     COALESCE(payload->'inserted',payload->'inserted_observation_count') AS inserted,
     COALESCE(payload->'skipped',payload->'skipped_observation_count') AS skipped,
     (SELECT json_agg(json_build_object('country_code',e->>'country_code','status',e->>'status','http_status',e->'http_status'))

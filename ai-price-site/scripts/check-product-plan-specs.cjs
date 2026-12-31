@@ -146,6 +146,8 @@ function validateSpecs(specs) {
 }
 
 async function validateDatabase(specs, paidSlug) {
+  const { assertIsolatedReviewHistory, assertReviewCatalog } =
+    await import("../../geosub-backend/scripts/review-storefront.mjs");
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is missing.");
   }
@@ -168,6 +170,7 @@ async function validateDatabase(specs, paidSlug) {
         `
           SELECT
             product.slug AS product_slug,
+            plan.id AS plan_id,
             plan.slug AS plan_slug,
             plan.name AS plan_name,
             plan.billing_cycle::text AS billing_cycle,
@@ -184,13 +187,17 @@ async function validateDatabase(specs, paidSlug) {
     const collectorResult = await client.query(`
         SELECT DISTINCT product.slug, job.job_config ->> 'app_store_id' AS app_id,
           job.job_config ->> 'collector_runtime' AS runtime, job.status AS job_status,
-          source.source_key, source.status AS source_status
+          job.job_config ->> 'collector_kind' AS collector_kind,
+          job.job_config ? 'developer_id' AS has_developer, job.job_config -> 'developer_id' AS developer_id,
+          job.job_config ? 'bundle_id' AS has_bundle, job.job_config -> 'bundle_id' AS bundle_id,
+          source.source_key, source.status AS source_status, source.type AS source_type
         FROM products product
         JOIN collector_jobs job ON job.product_id = product.id
         LEFT JOIN price_sources source ON source.id = job.source_id
         WHERE product.status <> 'archived'::publish_status
           AND job.status <> 'archived'
-          AND job.job_config ->> 'collector_kind' = 'app_store'
+          AND (job.job_config ->> 'collector_kind' = 'app_store'
+            OR (product.slug = 'kimi' AND job.job_config ? 'app_store_id'))
         ORDER BY product.slug
       `);
 
@@ -216,22 +223,34 @@ async function validateDatabase(specs, paidSlug) {
 
       const actualPlans = rowsByProduct.get(productSlug) || [];
       const actualBySlug = new Map(actualPlans.map((plan) => [plan.plan_slug, plan]));
-      // The replacement app is still under review. Its offers live in the run
-      // evidence, never in the active catalog used by automatic gap checks.
+      // An independently provisioned US plan may coexist with legacy plans.
+      // The other replacement offers must never enter the active catalog.
       const scope = product.review_storefront;
+      const admission = productSlug === "kimi" ? assertReviewCatalog(product) : [];
       const jobs = collectorResult.rows.filter(row => row.slug === productSlug);
       const useReview = scope && jobs.some(job => job.app_id === scope.app_store_id);
       // The collector checks every non-archived binding, including paused
       // recovery jobs. A null or discovery source fails the same check at run time.
       if (useReview && (!jobs.some(job => job.job_status === "active") || jobs.some(job =>
         job.app_id !== scope.app_store_id || job.runtime !== "mjs" ||
+        (job.has_developer && job.developer_id !== scope.developer_id) ||
+        (job.has_bundle && job.bundle_id !== scope.bundle_id) ||
+        job.collector_kind !== "app_store" || job.source_type !== "app_store" ||
         job.source_key !== "apple-app-store" || job.source_status !== "active"
       ))) {
         failures.push(`${productSlug} has conflicting App Store job identities.`);
       }
-      const expectedSlugs = new Set(product.plans.map((plan) => plan.slug));
+      const bound = admission.filter(plan => actualBySlug.has(plan.slug));
+      const expectedPlans = [...product.plans, ...bound];
+      const expectedSlugs = new Set(expectedPlans.map((plan) => plan.slug));
+      if (bound.length) {
+        if (!useReview || bound.some(plan => actualBySlug.get(plan.slug).plan_status !== "review")) {
+          failures.push("Kimi US Plus observations require the replacement job and review plans.");
+        }
+        await assertIsolatedReviewHistory(client, bound.map(plan => actualBySlug.get(plan.slug).plan_id));
+      }
 
-      for (const plan of product.plans) {
+      for (const plan of expectedPlans) {
         const actual = actualBySlug.get(plan.slug);
         if (!actual) {
           failures.push(`${productSlug}/${plan.slug} is missing from active database plans.`);

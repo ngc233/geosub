@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { assertReviewCatalog, isReviewStorePrice } from "./review-storefront.mjs";
+import { samples } from "../tests/fixtures/kimi-storefront-prices.mjs";
+import { admittedReviewItems, assertReviewCatalog, isReviewStorePrice } from "./review-storefront.mjs";
 import { selectBestItemPerPlan, storefrontSpec } from "./collect-app-store-prices.mjs";
 
 const kimi = JSON.parse(readFileSync(new URL("../data/product-plan-specs.json", import.meta.url))).kimi;
@@ -31,29 +32,66 @@ test("Kimi review rejects ambiguous aliases, wrong periods and cross-catalog ide
   }
 });
 
-// One price from each verified English Apple storefront, including markets
-// that use the same symbol but different currencies or digit grouping.
-const samples = [
-  ["US", "$1,999.00", "USD", 1999], ["CA", "$2,799.99", "CAD", 2799.99],
-  ["MX", "$39,999.00", "MXN", 39999], ["BR", "R$ 12.999,00", "BRL", 12999],
-  ["AR", "USD 1,999.00", "USD", 1999], ["CL", "$2.299.990", "CLP", 2299990],
-  ["CO", "$ 9.999.900,00", "COP", 9999900], ["GB", "£399.99", "GBP", 399.99],
-  ...["DE", "FR", "ES", "IT"].map(code => [code, "2.299,99 €", "EUR", 2299.99]),
-  ["NL", "€ 2.299,99", "EUR", 2299.99], ["SE", "24 995,00 kr", "SEK", 24995],
-  ["NO", "24.990,00 kr", "NOK", 24990], ["DK", "17.999,00 kr", "DKK", 17999],
-  ["CH", "CHF 1,800.00", "CHF", 1800], ["PL", "9 999,99 zł", "PLN", 9999.99],
-  ["TR", "₺1.999,99", "TRY", 1999.99], ["JP", "¥3,000", "JPY", 3000],
-  ["KR", "￦2,990,000", "KRW", 2990000], ["TW", "NT$1,290.00", "TWD", 1290],
-  ["SG", "S$ 2,999.00", "SGD", 2999], ["MY", "RM8,999.00", "MYR", 8999],
-  ["TH", "฿69,900.00", "THB", 69900], ["ID", "Rp 39,999juta", "IDR", 39999000],
-  ["PH", "₱ 129,900.00", "PHP", 129900], ["VN", "59.999.000đ", "VND", 59999000],
-  ["IN", "₹ 199,900", "INR", 199900], ["PK", "Rs 499,900.00", "PKR", 499900],
-  ["AU", "$1,499.99", "AUD", 1499.99], ["NZ", "$3,499.99", "NZD", 3499.99],
-  ["AE", "AED 7,999.99", "AED", 7999.99], ["SA", "SAR 8,999.99", "SAR", 8999.99],
-  ["IL", "₪5,999.90", "ILS", 5999.9], ["ZA", "R39,999.99", "ZAR", 39999.99],
-  ["EG", "EGP 999.99", "EGP", 999.99], ["NG", "₦ 3,299,000.00", "NGN", 3299000],
-  ["KE", "USD 2,299.99", "USD", 2299.99],
-];
+test("Kimi's admission policy fails closed on scope, identity, cycle, currency or guardrail drift", () => {
+  for (const corrupt of [
+    s => { s.app_store_id = kimi.app_store_id; },
+    s => { s.developer_id = "0"; },
+    s => { s.bundle_id = "com.moonshot.kimichat"; },
+    s => { s.seller = "Other"; },
+    s => { s.country_codes.pop(); },
+    s => { delete s.observation_admission; },
+    (_, a) => { a.country_code = "CA"; },
+    (_, a) => { a.billing_platform = "web"; },
+    (_, a) => { a.currency = "CAD"; },
+    (_, a) => { a.plans.push({ ...a.plans[0], slug: "ios-pro" }); },
+    (_, a) => { a.plans[0].slug = "ios-plus-yearly"; },
+    (_, a) => { a.plans[0].item_name = "Pro"; },
+    (_, a) => { a.plans[0].billing_cycle = "unknown"; },
+    (_, a) => { a.plans[1].billing_cycle = "monthly"; },
+    (_, a) => { a.plans[0].baseline_usd = 20; },
+    (_, a) => { a.plans[0].expected_usd_min = 0; },
+    (_, a) => { a.plans[1].expected_usd_max = 9999; },
+  ]) {
+    const catalog = structuredClone(kimi);
+    corrupt(catalog.review_storefront, catalog.review_storefront.observation_admission);
+    assert.throws(() => assertReviewCatalog(catalog), /review/);
+  }
+});
+
+const reviewPlans = new Map(assertReviewCatalog(kimi).map(plan => [plan.slug, { ...plan, status: "review" }]));
+
+test("only US Plus monthly and annual are admitted, even when other items have identical dollar prices", () => {
+  const items = scope.plans.map(plan => ({
+    name: plan.aliases[0], priceText: plan.billing_cycle === "yearly" ? "$180.99" : "$19.00",
+  }));
+  const { selected } = selectBestItemPerPlan(items, spec, "USD", "US");
+  assert.equal(selected.size, 8);
+  assert.deepEqual([...admittedReviewItems(kimi, "US", selected, reviewPlans)].map(([slug, entry]) =>
+    [slug, entry.item.name, entry.planSpec.billing_cycle, entry.priceSelection.billingCycle, entry.rawPrice]), [
+    ["ios-plus", "Plus", "monthly", "monthly", 19],
+    ["ios-plus-yearly", "Plus Annual Plan", "yearly", "yearly", 180.99],
+  ]);
+  assert.equal(selected.get("ios-plus").planSpec.billing_cycle, "unknown");
+  for (const code of scope.country_codes.filter(code => code !== "US")) {
+    assert.equal(admittedReviewItems(kimi, code, selected, reviewPlans).size, 0, code);
+  }
+  assert.equal(admittedReviewItems(kimi, "US", selected, new Map()).size, 0);
+  const monthlyOnly = new Map([["ios-plus", reviewPlans.get("ios-plus")]]);
+  assert.deepEqual([...admittedReviewItems(kimi, "US", selected, monthlyOnly).keys()], ["ios-plus"]);
+});
+
+test("the US guard checks the whole observed billing period and never substitutes the baseline", () => {
+  for (const [name, allowed, denied] of [
+    ["Plus", [15.20, 18.99, 22.80], [1, 15.19, 22.81, 180.99]],
+    ["Plus Annual Plan", [144.80, 199, 217.18], [15.08, 19, 144.79, 217.19, 228]],
+  ]) {
+    for (const amount of [...allowed, ...denied]) {
+      const { selected } = selectBestItemPerPlan([{ name, priceText: "$" + amount.toFixed(2) }], spec, "USD", "US");
+      const observed = admittedReviewItems(kimi, "US", selected, reviewPlans);
+      assert.deepEqual([...observed.values()].map(e => e.rawPrice), allowed.includes(amount) ? [amount] : []);
+    }
+  }
+});
 
 test("the shared price parser and the Kimi guard agree for each reviewed market", () => {
   assert.deepEqual(samples.map(([code]) => code).sort(), [...scope.country_codes].sort());

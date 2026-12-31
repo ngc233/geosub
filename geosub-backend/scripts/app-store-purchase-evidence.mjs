@@ -6,7 +6,7 @@ export function matchesStorefront(finalUrl, countryCode, appId) {
   return target.origin === "https://apps.apple.com" && !target.username && !target.password && appPath.test(target.pathname);
 }
 
-function readAnnotation(annotation) {
+function readAnnotation(annotation, includePeriods = false) {
   if (!Array.isArray(annotation.items)) return { invalid: true };
   if (annotation.items.length === 0) {
     return /^yes$/i.test(annotation.summary?.trim?.()) ? { invalid: true } : { items: [], confirmedNoIap: true };
@@ -19,7 +19,14 @@ function readAnnotation(annotation) {
     for (const pair of pairs) {
       if (!Array.isArray(pair) || typeof pair[0] !== "string" || !pair[0].trim()
         || typeof pair[1] !== "string" || !/\d/.test(pair[1])) return { invalid: true };
-      items.push({ name: pair[0].trim(), priceText: pair[1].trim() });
+      const item = { name: pair[0].trim(), priceText: pair[1].trim() };
+      if (includePeriods) {
+        // A period explicitly supplied by Apple takes precedence over a
+        // name-only mapping. Preserve conflicting fields for admission checks.
+        item.billingCycles = [entry.billingCycle, entry.billing_cycle, entry.subscriptionPeriod]
+          .filter(value => value !== undefined);
+      }
+      items.push(item);
     }
   }
   return items.length ? { items } : { invalid: true };
@@ -55,7 +62,7 @@ export function readEmbeddedPurchaseEvidence(html, countryCode, appId, expectedD
           result = { invalid: true };
           return;
         }
-        result = readAnnotation(iaps[0]);
+        result = readAnnotation(iaps[0], true);
         return;
       }
       if (node.isIncomplete === false && info?.id === "information" && info.itemCount?.type === "all"

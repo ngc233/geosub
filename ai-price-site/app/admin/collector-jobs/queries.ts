@@ -12,15 +12,29 @@ export const COLLECTOR_CHECK_PAGE_SIZE = 25;
 
 // Reuse the review page's identity checks without returning nested purchase
 // details or the full run payload on the collector dashboard.
-const kimiFields = JSON.stringify(["app_store_id", "developer_id", "review_only", "publication_eligible",
-  "collection_outcome", "matched_items", "matched_storefronts", "inserted_observation_count", "published_price_count"]);
+const kimiFields = JSON.stringify(["app_store_id", "developer_id", "bundle_id", "review_only", "publication_eligible",
+  "review_state", "admitted_items", "admitted_storefronts", "candidate_items", "candidate_storefronts", "inserted", "skipped",
+  "collection_outcome", "matched_items", "matched_storefronts", "inserted_observation_count", "skipped_observation_count", "published_price_count"]);
 
 function withKimiSummary<T extends JobRow | RunRow>(row: T & { kimi_evidence?: unknown }): T {
   const evidence = row.kimi_evidence;
   delete row.kimi_evidence;
   if (!evidence) return row;
   const status = "latest_run_status" in row ? row.latest_run_status : row.status;
-  return { ...row, collection_outcome: null, ...kimiRunSummary(row.product_slug, row.collector_kind, status ?? "", evidence) };
+  const summary = kimiRunSummary(row.product_slug, row.collector_kind, status ?? "", evidence);
+  const partial = row.collection_outcome === "partial_success";
+  if (partial && !summary) return row;
+  if (summary && (row.collection_outcome === "kimi_us_plus_pending" || partial)) {
+    const inserted = summary.observed_count ?? 0;
+    // No fallback to unrelated observations, approvals or price writes in the same time window.
+    const counts = "latest_run_status" in row
+      ? { latest_observed_count: inserted, latest_isolated_count: inserted, latest_published_price_count: 0,
+          latest_approved_count: 0, latest_pending_stability_count: 0 }
+      : { observed_count: inserted, ignored_observation_count: inserted, anomaly_observation_count: inserted,
+          pending_observation_count: 0, approved_observation_count: 0, rejected_observation_count: 0, published_price_count: 0 };
+    return { ...row, ...counts, collected_count: inserted, collection_outcome: partial ? "partial_success" : null, ...summary };
+  }
+  return { ...row, collection_outcome: null, ...summary };
 }
 
 export async function getCollectorJobsPageData(
@@ -179,7 +193,7 @@ export async function getCollectorJobsPageData(
         job.job_config ->> 'repair_state' AS repair_state,
         latest_runs.raw_payload ->> 'collection_outcome' AS collection_outcome,
         CASE WHEN job.product_slug = 'kimi' AND latest_runs.raw_payload ->> 'collection_outcome'
-          IN ('kimi_review_only','no_matching_prices','kimi_repair_skipped') THEN (
+          IN ('kimi_review_only','kimi_us_plus_pending','partial_success','no_matching_prices','kimi_repair_skipped') THEN (
             SELECT jsonb_object_agg(k, latest_runs.raw_payload -> k)
             FROM jsonb_array_elements_text(${kimiFields}::jsonb) AS fields(k)
           ) END AS kimi_evidence,
@@ -309,7 +323,7 @@ export async function getCollectorJobsPageData(
         run.raw_payload ->> 'auto_review_status' AS auto_review_status,
         run.raw_payload ->> 'collection_outcome' AS collection_outcome,
         CASE WHEN product.slug = 'kimi' AND run.raw_payload ->> 'collection_outcome'
-          IN ('kimi_review_only','no_matching_prices','kimi_repair_skipped') THEN (
+          IN ('kimi_review_only','kimi_us_plus_pending','partial_success','no_matching_prices','kimi_repair_skipped') THEN (
             SELECT jsonb_object_agg(k, run.raw_payload -> k)
             FROM jsonb_array_elements_text(${kimiFields}::jsonb) AS fields(k)
           ) END AS kimi_evidence,

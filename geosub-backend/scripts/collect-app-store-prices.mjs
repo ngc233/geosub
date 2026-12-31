@@ -2,7 +2,9 @@
 
 import { spawnSync } from "node:child_process";
 import { matchesStorefront, readEmbeddedPurchaseEvidence } from "./app-store-purchase-evidence.mjs";
-import { assertReviewCatalog, isReviewStorePrice } from "./review-storefront.mjs";
+import {
+  admittedReviewItems, assertIsolatedReviewHistory, assertReviewCatalog, isReviewStorePrice, matchesReviewPlan,
+} from "./review-storefront.mjs";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -149,23 +151,34 @@ export function storefrontSpec(catalog, appId, countryCodes) {
   return { ...scope, review_storefront: scope, exact_plan_aliases: true };
 }
 
-// Until review is complete, source discovery belongs to the existing run
-// record. Even draft plans create a gap for every region, and availability
-// rows are keyed by product/country rather than by app.
+// A replacement job must never enroll other review items or refresh the
+// predecessor's availability. Only separately provisioned US plans can bind.
 export function validateReviewBinding(catalog, jobs, plansBySlug) {
   const scope = catalog.review_storefront;
+  const admitted = assertReviewCatalog(catalog);
   if (!jobs.some(job => job.status === "active") || jobs.some(({ job_config: job }) =>
-    job.collector_kind !== "app_store" || job.app_store_id !== scope.app_store_id || job.collector_runtime !== "mjs")) {
+    job.collector_kind !== "app_store" || job.app_store_id !== scope.app_store_id || job.collector_runtime !== "mjs" ||
+    (Object.hasOwn(job, "developer_id") && job.developer_id !== scope.developer_id) ||
+    (Object.hasOwn(job, "bundle_id") && job.bundle_id !== scope.bundle_id))) {
     throw new Error("Collector identity mismatch: replacement storefront has no exclusive job binding.");
   }
-  if (scope.plans.some(plan => plansBySlug.has(plan.slug)) || catalog.plans.some(plan => !plansBySlug.has(plan.slug))) {
-    throw new Error("Replacement proposals must stay outside the legacy plan catalog.");
+  if (scope.plans.some(plan => plansBySlug.has(plan.slug) && !admitted.some(p => p.slug === plan.slug)) ||
+      catalog.plans.some(plan => !plansBySlug.has(plan.slug))) {
+    throw new Error("Unapproved replacement proposals must stay outside the legacy plan catalog.");
   }
+  for (const plan of admitted) {
+    const row = plansBySlug.get(plan.slug);
+    if (row && !matchesReviewPlan(row, plan)) {
+      throw new Error("Collector identity mismatch: Kimi plan requires its exact review binding.");
+    }
+  }
+  return admitted.filter(plan => plansBySlug.has(plan.slug)).map(plan => plansBySlug.get(plan.slug).id);
 }
 
-export function reviewStorefrontRow({code, page, selection}) {
+export function reviewStorefrontRow({code, page, selection, admitted = new Map()}) {
   const items = [...selection.selected.values()].map(({planSpec, item, rawPrice, currency}) => ({
-    plan_slug: planSpec.slug, item_name: item.name, billing_cycle: planSpec.billing_cycle,
+    plan_slug: planSpec.slug, item_name: item.name, admitted: admitted.has(planSpec.slug),
+    billing_cycle: admitted.get(planSpec.slug)?.planSpec.billing_cycle ?? planSpec.billing_cycle,
     raw_price: rawPrice, price_text: item.priceText, currency,
   }));
   return {
@@ -475,6 +488,10 @@ export function selectBestItemPerPlan(items, productSpec, countryCurrency, count
     const variants = buckets.get(planSpec.slug) || new Map();
     const key = `${currency}:${rawPrice}`;
     const variant = variants.get(key) || { item, planSpec, rawPrice, currency, count: 0 };
+    if (productSpec?.review_storefront) {
+      variant.billingCycles ??= [];
+      variant.billingCycles.push(...(item.billingCycles ?? []));
+    }
     variant.count += 1;
     variants.set(key, variant);
     buckets.set(planSpec.slug, variants);
@@ -530,6 +547,13 @@ async function main() {
       `Product '${productSlug}' requires a maintained exact-alias spec in data/product-plan-specs.json before .mjs App Store collection.`,
     );
   }
+  const appId = args.get("app-id") || String(catalog.app_store_id || "");
+  if ((catalog.review_storefront || appId === planSpecs.kimi?.review_storefront?.app_store_id) && productSlug !== "kimi") {
+    throw new Error("Collector identity mismatch: the replacement listing is reserved for Kimi.");
+  }
+  if (!/^\d+$/.test(appId)) {
+    throw new Error(`App Store app id is required for '${productSlug}'.`);
+  }
 
   const client = await openDbClientIfNeeded(dryRun);
   let contextData = null;
@@ -546,7 +570,7 @@ async function main() {
       }
       const product = prodRes.rows[0];
       const plansRes = await client.query(
-        "SELECT id, slug, name FROM plans WHERE product_id = $1",
+        "SELECT id, slug, name, status, billing_cycle, sort_order FROM plans WHERE product_id = $1",
         [product.id],
       );
       const countriesRes = await client.query(
@@ -569,7 +593,7 @@ async function main() {
         );
         sourceId = srcRes.rows[0].id;
       } else if (!dryRun) {
-        const { rows } = await client.query("SELECT id FROM price_sources WHERE source_key = 'apple-app-store' AND status = 'active'");
+        const { rows } = await client.query("SELECT id FROM price_sources WHERE source_key = 'apple-app-store' AND status = 'active' AND type = 'app_store'");
         if (!rows.length) throw new Error("Missing active Apple App Store source.");
         sourceId = rows[0].id;
       }
@@ -578,11 +602,6 @@ async function main() {
         plansBySlug: new Map(plansRes.rows.map((r) => [r.slug, r])),
         countriesByCode: new Map(countriesRes.rows.map((r) => [r.code.toUpperCase(), r])),
       };
-    }
-
-    const appId = args.get("app-id") || String(catalog.app_store_id || "");
-    if (!/^\d+$/.test(appId)) {
-      throw new Error(`App Store app id is required for '${productSlug}'.`);
     }
 
     const excluded = new Set(
@@ -617,9 +636,10 @@ async function main() {
          AND (job_config->>'collector_kind' = 'app_store' OR job_config ? 'app_store_id')`,
         [contextData.product.id],
       );
-      validateReviewBinding(catalog, jobs.rows, contextData.plansBySlug);
+      const boundPlanIds = validateReviewBinding(catalog, jobs.rows, contextData.plansBySlug);
       if (jobs.rows.some(job => job.source_id !== sourceId)) throw new Error("Collector identity mismatch: Apple source.");
       if (countryCodes.some(code => !contextData.countriesByCode.has(code))) throw new Error("Missing reviewed country.");
+      await assertIsolatedReviewHistory(client, boundPlanIds);
     }
     console.log(`Using App Store app id ${appId} for ${productSlug}.`);
     const summary = {
@@ -660,23 +680,42 @@ async function main() {
       storefronts.push({ code, countryRow, countryCurrency, page, selection });
     }
 
-    const fx = scope ? null : await loadFxRates(client, currencies);
-    async function recordStorefront({ code, countryRow, countryCurrency, page, selection }, writable) {
-      const { selected, matchedCount, ignoredCount, unmatchedItems } = selection;
+    // Only USD observations can be admitted from a replacement listing.
+    // Never request FX for review-only items, or touch the legacy availability rows.
+    const fx = await loadFxRates(client, scope ? ["USD"] : currencies);
+    async function recordStorefront(storefront, writable) {
+      const { code, countryRow, countryCurrency, page, selection } = storefront;
+      const { matchedCount, ignoredCount, unmatchedItems } = selection;
+      let selected = selection.selected;
       for (const item of unmatchedItems) {
         recordUnmatchedPlanCandidate(unmatchedCandidates, { name: item.name, country: code, priceText: item.priceText });
       }
-      if (scope) {
+      if (scope && (!writable || page.notAvailable)) {
         if (page.notAvailable) summary.missing += 1;
         else summary.confirmed_storefronts += 1;
         if (dryRun) summary.dry_run += selected.size;
         return;
       }
+      let observationPlans = contextData?.plansBySlug;
+      if (scope) {
+        if (countryRow.currency !== "USD") throw new Error("Kimi US currency mismatch.");
+        // The replacement app has no availability row lock. Serialize all US
+        // writers on the provisioned plan rows, then recheck the current state.
+        const { rows } = await client.query(
+          `SELECT id, slug, name, status, billing_cycle, sort_order FROM plans
+           WHERE product_id = $1 AND slug = ANY($2::text[]) ORDER BY id FOR UPDATE`,
+          [contextData.product.id, scope.observation_admission.plans.map(plan => plan.slug)],
+        );
+        observationPlans = new Map(rows.map(row => [row.slug, row]));
+        await assertIsolatedReviewHistory(client, rows.map(row => row.id));
+        selected = admittedReviewItems(catalog, code, selection.selected, observationPlans);
+        storefront.admitted = selected;
+      }
       const availabilityStatus = page.notAvailable ? "not_available"
         : page.items.length === 0 ? "available_no_iap"
         : matchedCount === 0 ? "available_unmatched_items"
         : "available_with_prices";
-      if (writable) {
+      if (writable && !scope) {
         const reason = page.notAvailable ? "App Store returned HTTP 404 for storefront."
           : selected.size ? "Matched exact software plan aliases." : `No matched plan (${availabilityStatus}).`;
         await client.query(
@@ -731,13 +770,15 @@ async function main() {
           continue;
         }
 
-        const planRow = contextData.plansBySlug.get(planSlug);
+        const planRow = observationPlans.get(planSlug);
         if (!planRow || !countryRow) {
           summary.skipped += 1;
           continue;
         }
 
-        if (!force) {
+        // An immediate retry must not manufacture another held sample, even
+        // with --force, a changed parser version, or an intervening price.
+        if (!force || scope) {
           const dupRes = await client.query(
             `WITH scoped AS NOT MATERIALIZED (
                SELECT id, raw_price, currency, parser_version, anomaly_flag, anomaly_reason, observed_at, created_at
@@ -749,17 +790,18 @@ async function main() {
                SELECT id FROM scoped ORDER BY observed_at DESC, created_at DESC, id DESC LIMIT 1
              )
              SELECT COUNT(*)::int AS cnt FROM scoped
-             WHERE raw_price = $5 AND currency = $6 AND COALESCE(anomaly_flag, FALSE) = $7
-               AND anomaly_reason IS NOT DISTINCT FROM $8 AND parser_version IS NOT DISTINCT FROM $9
+             WHERE raw_price = $5 AND currency = $6
+               AND ($11::boolean OR (COALESCE(anomaly_flag, FALSE) = $7
+                 AND anomaly_reason IS NOT DISTINCT FROM $8 AND parser_version IS NOT DISTINCT FROM $9))
                AND (observed_at = $10::timestamptz OR
-                 (id = (SELECT id FROM latest) AND observed_at > $10::timestamptz - CASE
+                 (($11::boolean OR id = (SELECT id FROM latest)) AND observed_at > $10::timestamptz - CASE
                    WHEN EXISTS (
                      SELECT 1 FROM region_prices rp
                      WHERE rp.plan_id = $2 AND rp.country_id = $3 AND rp.billing_platform = 'ios'
                        AND rp.price_type = 'list_price' AND rp.status = 'published'
                    ) THEN INTERVAL '12 hours' ELSE INTERVAL '3 hours' END))`,
             [contextData.product.id, planRow.id, countryRow.id, sourceId, entry.rawPrice, entry.currency,
-              anomaly.flag, anomaly.reason, page.parserVersion, page.capturedAt],
+              anomaly.flag, anomaly.reason, page.parserVersion, page.capturedAt, Boolean(scope)],
           );
           if (dupRes.rows[0].cnt > 0) {
             summary.skipped += 1;
@@ -768,6 +810,18 @@ async function main() {
         }
 
         const payload = {
+          ...(scope && {
+            app_store_id: appId,
+            developer_id: scope.developer_id,
+            bundle_id: scope.bundle_id,
+            billing_cycle_evidence: "2026-12-28 US native App Store period mapping",
+            publication_eligible: false,
+            purchase_eligibility: "unknown",
+            auto_review_decision: "ignored",
+            auto_review_reason_code: "kimi_publication_hold",
+            ignored_at: new Date().toISOString(),
+            ignore_reason: "Kimi US Plus requires separate publication approval.",
+          }),
           observed_price_text: entry.item.priceText,
           item_name: entry.item.name,
           app_store_country: code,
@@ -800,7 +854,7 @@ async function main() {
           ) VALUES (
             gen_random_uuid(), $1, $2, $3, $4, 'A'::source_level, 'ios'::billing_platform, 'list_price'::price_type,
             $5, $6, $7, $8, $9::jsonb,
-            88, 'pending'::observation_status, $10, $11, $12, $13::timestamptz, NOW()
+            88, $14::observation_status, $10, $11, $12, $13::timestamptz, NOW()
           )`,
           [
             contextData.product.id,
@@ -816,6 +870,7 @@ async function main() {
             anomaly.reason,
             page.parserVersion,
             page.capturedAt,
+            scope ? "ignored" : "pending",
           ],
         );
         summary.inserted += 1;
@@ -823,10 +878,11 @@ async function main() {
     }
 
     for (const storefront of storefronts) {
-      const writable = Boolean(!scope && client && storefront.countryRow && !dryRun);
+      const writable = Boolean(client && storefront.countryRow && !dryRun &&
+        (!scope || (storefront.code === scope.observation_admission.country_code && !storefront.page.notAvailable)));
       if (writable) await client.query("BEGIN");
       try {
-        // The storefront upsert holds the country row lock through observation deduplication.
+        // The availability upsert or the US plan locks cover deduplication and insertion.
         await recordStorefront(storefront, writable);
         if (writable) await client.query("COMMIT");
       } catch (error) {
@@ -844,16 +900,23 @@ async function main() {
 
     const matched = storefronts.filter(s => s.selection.selected.size > 0);
     const noMatches = scope && matched.length === 0;
+    const matchedItems = matched.reduce((total, s) => total + s.selection.selected.size, 0);
+    const admittedItems = matched.reduce((total, s) => total + (s.admitted?.size ?? 0), 0);
     const machineSummary = {
       collection_outcome: noMatches && !summary.transient_failures ? "no_matching_prices" : collectionOutcome,
       ...(scope && {
-        review_only: true,
+        review_only: admittedItems === 0,
         publication_eligible: false,
         app_store_id: appId,
         developer_id: scope.developer_id,
+        bundle_id: scope.bundle_id,
         review_storefronts: storefronts.map(reviewStorefrontRow),
         matched_storefronts: matched.length,
-        matched_items: matched.reduce((total, s) => total + s.selection.selected.size, 0),
+        matched_items: matchedItems,
+        admitted_items: admittedItems,
+        candidate_items: matchedItems - admittedItems,
+        admitted_storefronts: matched.filter(s => s.admitted?.size).length,
+        candidate_storefronts: matched.filter(s => s.selection.selected.size > (s.admitted?.size ?? 0)).length,
         review_state: noMatches ? "no_matching_prices" : "pending_review",
       }),
       requested_country_codes: countryCodes,
