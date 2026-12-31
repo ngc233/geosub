@@ -1,4 +1,5 @@
 import "./collector-scope.test.mjs";
+import "../tests/kimi-admission-database.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

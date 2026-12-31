@@ -16,6 +16,10 @@ export type CollectorExecutionFields = {
   collector_kind?: string | null;
   matched_storefronts?: number | null;
   matched_items?: number | null;
+  admitted_items?: number;
+  candidate_items?: number;
+  candidate_storefronts?: number;
+  observed_count?: number | null;
   failure_phase?: string | null;
   failure_stage?: string | null;
   collector_status?: string | null;
@@ -78,6 +82,12 @@ export function kimiCollectionAssessment(input: CollectorExecutionInput): Assess
   if (input.status === 'skipped' && input.collection_outcome === 'kimi_repair_skipped') {
     return { label: '已跳过旧档修复', variant: 'neutral', reason: '新应用的候选价无法核验旧套餐。',
       next: '旧档修复任务已暂停。' };
+  }
+  if (input.status === 'succeeded' && input.collection_outcome === 'kimi_us_plus_pending'
+      && input.admitted_items && input.candidate_items != null && input.candidate_storefronts != null && input.observed_count != null) {
+    return { label: '观测待批准', variant: 'review',
+      reason: `美区 Plus 匹配 ${input.admitted_items} 项，新增 ${input.observed_count} 条隔离观测，另有 ${input.candidate_storefronts} 个地区的 ${input.candidate_items} 条候选价。正式价格未更新。`,
+      next: '新购资格须单独核验，发布须另行批准。' };
   }
   if (input.status !== 'succeeded' || input.collection_outcome !== 'kimi_review_only') return null;
   const counts = input.matched_storefronts && input.matched_items

@@ -48,8 +48,11 @@ export function isReviewStorePrice(countryCode, itemPriceText, parsedCurrency, p
 
 export function assertReviewCatalog(catalog) {
   const { plans: legacy, review_web: web, review_storefront: scope } = catalog ?? {};
-  if (!Array.isArray(legacy) || !legacy.length || web?.review_only !== true || !Array.isArray(web.plans) ||
-      !Array.isArray(scope?.plans) || !Array.isArray(scope.country_codes) || !scope.country_codes.length ||
+  if (catalog?.app_store_id !== "6474233312" || scope?.app_store_id !== "6826112518" ||
+      scope.developer_id !== "6825736926" || scope.seller !== "NOVASCENT PRIVATE LIMITED" ||
+      scope.bundle_id !== "com.moonshot.kimichat-oversea" ||
+      !Array.isArray(legacy) || !legacy.length || web?.review_only !== true || !Array.isArray(web.plans) ||
+      !Array.isArray(scope.plans) || !Array.isArray(scope.country_codes) || scope.country_codes.length !== Object.keys(markets).length ||
       new Set(scope.country_codes).size !== scope.country_codes.length ||
       !scope.country_codes.every(code => typeof code === "string" && Object.hasOwn(markets, code))) {
     throw new Error("Invalid review catalog or storefront scope.");
@@ -83,4 +86,82 @@ export function assertReviewCatalog(catalog) {
     expected.delete(plan.slug);
   }
   if (expected.size) throw new Error("Incomplete storefront review catalog.");
+
+  // The 2026-12-28 US period evidence only applies to these exact IAPs.
+  // Keep their global review aliases (including Plus with unknown period) intact.
+  const admission = scope.observation_admission;
+  if (admission?.country_code !== "US" || admission.billing_platform !== "ios" || admission.currency !== "USD" ||
+      !Array.isArray(admission.plans) || admission.plans.length !== 2) {
+    throw new Error("Invalid Kimi review admission scope.");
+  }
+  return ["ios-plus", "ios-plus-yearly"].map(slug => {
+    const plan = scope.plans.find(p => p.slug === slug);
+    const rule = admission.plans.find(p => p?.slug === slug);
+    const monthly = slug === "ios-plus";
+    const baselineCents = monthly ? 1900 : 18099;
+    // Guard the baseline and the ±20% envelope, rounded inward to whole
+    // cents. The actual amount always comes from the fresh storefront.
+    if (!rule || rule.item_name !== plan.aliases[0] || rule.billing_cycle !== (monthly ? "monthly" : "yearly") ||
+        rule.baseline_usd !== baselineCents / 100 ||
+        rule.expected_usd_min !== Math.ceil(baselineCents * 4 / 5) / 100 ||
+        rule.expected_usd_max !== Math.floor(baselineCents * 6 / 5) / 100) {
+      throw new Error("Invalid Kimi review admission cycle, item or price range.");
+    }
+    return { ...plan, billing_cycle: rule.billing_cycle, rule };
+  });
+}
+
+export function matchesReviewPlan(row, plan) {
+  return row?.status === "review" && row.name === plan.name &&
+    row.billing_cycle === plan.billing_cycle && row.sort_order === plan.sort_order;
+}
+
+// Called only after the Apple page's app, bundle, publisher and storefront
+// have been verified. A missing DB plan never creates a plan or an observation.
+export function admittedReviewItems(catalog, code, selected, plansBySlug) {
+  const admitted = new Map();
+  const plans = assertReviewCatalog(catalog);
+  const scope = catalog.review_storefront.observation_admission;
+  if (code !== scope.country_code) return admitted;
+  for (const plan of plans) {
+    const entry = selected.get(plan.slug);
+    const row = plansBySlug.get(plan.slug);
+    const { rule } = plan;
+    if (!entry || !matchesReviewPlan(row, plan) || entry.planSpec.slug !== plan.slug ||
+        entry.item.name !== rule.item_name || entry.currency !== scope.currency ||
+        !Number.isFinite(entry.rawPrice) || entry.rawPrice < rule.expected_usd_min || entry.rawPrice > rule.expected_usd_max ||
+        entry.priceSelection.variantCount !== 1 ||
+        entry.priceSelection.billingCycle !== entry.planSpec.billing_cycle ||
+        (entry.planSpec.billing_cycle !== "unknown" && entry.planSpec.billing_cycle !== rule.billing_cycle) ||
+        entry.billingCycles?.some(period => period !== rule.billing_cycle)) continue;
+    admitted.set(plan.slug, {
+      ...entry,
+      planSpec: plan,
+      priceSelection: { ...entry.priceSelection, billingCycle: rule.billing_cycle },
+    });
+  }
+  return admitted;
+}
+
+// These new identities have no legacy prices. Refuse to mix previously
+// published or reviewable rows with the held samples, even from another job.
+export async function assertIsolatedReviewHistory(client, planIds) {
+  if (!planIds.length) return;
+  const { rows } = await client.query(`
+    SELECT EXISTS (SELECT 1 FROM region_prices WHERE plan_id = ANY($1::uuid[]))
+      OR EXISTS (
+        SELECT 1 FROM price_observations o
+        JOIN plans p ON p.id = o.plan_id
+        LEFT JOIN countries c ON c.id = o.country_id
+        LEFT JOIN price_sources s ON s.id = o.source_id
+        WHERE o.plan_id = ANY($1::uuid[]) AND (
+          o.product_id = p.product_id AND c.code = 'US' AND o.currency = 'USD' AND
+          s.source_key = 'apple-app-store' AND o.billing_platform = 'ios' AND
+          o.price_type = 'list_price' AND o.status = 'ignored' AND o.anomaly_flag AND
+          o.raw_payload @> '{"app_store_id":"6826112518","developer_id":"6825736926",
+            "bundle_id":"com.moonshot.kimichat-oversea","publication_eligible":false,
+            "auto_review_reason_code":"kimi_publication_hold","purchase_eligibility":"unknown"}'::jsonb
+        ) IS NOT TRUE
+      ) AS conflict`, [planIds]);
+  if (rows[0].conflict) throw new Error("Kimi review plans contain unisolated observations or prices.");
 }

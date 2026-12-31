@@ -730,17 +730,18 @@ function Invoke-GenericWebSnapshot {
 function ConvertTo-KimiReviewResult {
   param([object]$Job, [hashtable]$Payload, [int]$ExitCode, [string[]]$ExpectedCodes)
 
-  # The replacement listing writes only the evidence on this run. Never
-  # infer a price update from concurrent activity on the legacy product.
+  # Account only for this collector's held observations. A legacy price
+  # refreshed concurrently must never be attributed to this run.
   . (Join-Path $PSScriptRoot "app-store-plan-specs.ps1")
   $scope = (Read-AppStorePlanSpecs).kimi.review_storefront
   if (!$scope -or $Job.job_config.app_store_id -ne $scope.app_store_id -or
       $Payload.app_store_id -isnot [string] -or $Payload.app_store_id -ne $scope.app_store_id -or
       $Payload.developer_id -isnot [string] -or $Payload.developer_id -ne $scope.developer_id -or
-      $Payload.review_only -isnot [bool] -or !$Payload.review_only -or
+      $Payload.review_only -isnot [bool] -or
       $Payload.publication_eligible -isnot [bool] -or $Payload.publication_eligible -or
-      $Payload.inserted -ne 0 -or $Payload.ContainsKey("review_outcome")) {
-    throw "Collector identity mismatch. Kimi requires a review-only storefront result."
+      ($Payload.ContainsKey("bundle_id") -and $Payload.bundle_id -cne $scope.bundle_id) -or
+      $Payload.ContainsKey("review_outcome") -or $Payload.published_price_count) {
+    throw "Collector identity mismatch. Kimi requires a publication hold."
   }
 
   $stores = @($Payload.review_storefronts)
@@ -762,6 +763,42 @@ function ConvertTo-KimiReviewResult {
       $Payload.matched_storefronts -ne $matched.Count -or $Payload.matched_items -ne $itemCount) {
     throw "Kimi storefront evidence is incomplete or inconsistent."
   }
+
+  $admitted = @{}
+  $candidateStores = 0
+  foreach ($store in $matched) {
+    $held = @($store.items | Where-Object { $_.admitted -is [bool] -and $_.admitted })
+    if ($held.Count -lt $store.items.Count) { $candidateStores++ }
+    foreach ($item in $held) {
+      $rule = $scope.observation_admission.plans | Where-Object { $_.slug -ceq $item.plan_slug }
+      if (!$rule -or $admitted.ContainsKey($item.plan_slug) -or $store.country_code -cne "US" -or
+          $store.http_status -ne 200 -or $store.status -ne "available_with_prices" -or
+          $item.item_name -cne $rule.item_name -or $item.billing_cycle -cne $rule.billing_cycle -or
+          $item.currency -cne "USD" -or $item.raw_price -is [string] -or
+          $item.raw_price -lt $rule.expected_usd_min -or $item.raw_price -gt $rule.expected_usd_max) {
+        throw "Collector identity mismatch. Invalid Kimi US admission evidence."
+      }
+      $admitted[$item.plan_slug] = $true
+    }
+  }
+  # Old review-only receipts predate the split and contain no admission counters.
+  if ($admitted.Count -or $Payload.ContainsKey("admitted_items")) {
+    foreach ($key in @("admitted_items", "admitted_storefronts", "candidate_items", "candidate_storefronts", "inserted", "skipped")) {
+      if ($Payload[$key] -isnot [long] -and $Payload[$key] -isnot [int] -or $Payload[$key] -lt 0) {
+        throw "Invalid Kimi admission counter: $key."
+      }
+    }
+    if ($Payload.bundle_id -cne $scope.bundle_id -or $Payload.admitted_items -ne $admitted.Count -or
+        $Payload.admitted_storefronts -ne [int]($admitted.Count -gt 0) -or
+        $Payload.candidate_items -ne ($itemCount - $admitted.Count) -or
+        $Payload.candidate_storefronts -ne $candidateStores -or
+        ($Payload.inserted + $Payload.skipped) -ne $admitted.Count) {
+      throw "Kimi admission counters and storefront evidence disagree."
+    }
+  }
+  if ($Payload.review_only -ne ($admitted.Count -eq 0) -or (!$admitted.Count -and $Payload.inserted -ne 0)) {
+    throw "Collector identity mismatch. Kimi observation counts are inconsistent."
+  }
   $status = "failed"
   if ($transient.Count -gt 0 -and $Payload.collection_outcome -in @("partial_success", "transient_failure")) {
     $reason = "Temporary Kimi storefront failures: $($transient -join ',')."
@@ -769,17 +806,18 @@ function ConvertTo-KimiReviewResult {
     $reason = "No matching App Store prices for Kimi."
   } elseif ($ExitCode -eq 0 -and !$transient.Count -and $itemCount -gt 0 -and
       $Payload.review_state -eq "pending_review" -and $Payload.collection_outcome -eq "complete") {
-    $Payload.collection_outcome = "kimi_review_only"
+    $Payload.collection_outcome = if ($admitted.Count) { "kimi_us_plus_pending" } else { "kimi_review_only" }
     $status = "succeeded"
     $reason = $null
   } else {
     throw "Kimi review collector did not return a valid result."
   }
-  $Payload.inserted_observation_count = 0
+  $Payload.inserted_observation_count = $Payload.inserted
+  $Payload.skipped_observation_count = [int]$Payload.skipped
   $Payload.published_price_count = 0
   $Payload.collection_evidence = @{
     verified_country_codes = @()
-    observed_count = 0
+    observed_count = $Payload.inserted
     published_price_count = 0
     pending_stability_count = 0
     storefront_count = $stores.Count
@@ -790,7 +828,7 @@ function ConvertTo-KimiReviewResult {
   return [pscustomobject]@{
     Status = $status
     CollectorKind = "app_store"
-    Output = "Kimi review only. Matched storefronts: $($matched.Count). Candidate items: $itemCount. Verified prices: 0."
+    Output = "Kimi publication hold. Matched storefronts: $($matched.Count). Candidate items: $($itemCount - $admitted.Count). Admitted: $($admitted.Count). Inserted: $($Payload.inserted). Verified prices: 0."
     Error = $reason
     RawPayload = $Payload
   }
