@@ -182,7 +182,7 @@ test("方案 A 六段结构脱离 AuxiliaryArticle，保留双锚点、沙盒、
   assert.doesNotMatch(view, /AuxiliaryArticle/);
   assert.doesNotMatch(view + sandbox, /PublicHeader|Footer|<(?:nav|header|footer)\b/);
   assert.equal(view.match(/<section\b|<SponsorPlacementSandbox\b/g)?.length, 6);
-  assert.match(view, /gs-sponsor-hero.*gs-sponsor-ledger.*<SponsorPlacementSandbox.*id="audience".*id="placements".*id="safety".*id="sponsor-contact"/s);
+  assert.match(view, /gs-sponsor-hero[\s\S]*gs-sponsor-ledger[\s\S]*<SponsorPlacementSandbox[\s\S]*id="audience"[\s\S]*id="placements"[\s\S]*id="safety"[\s\S]*id="sponsor-contact"/);
   assert.equal(view.match(/<ContactTicketForm\b/g)?.length, 1);
   assert.match(read("../components/contact/ContactTicketForm.tsx"), /<form\s+id="contact-form"/);
   assert.match(view, /className="gs-public-unified gs-sponsor-scope"/);
@@ -208,11 +208,11 @@ test("方案 A 六段结构脱离 AuxiliaryArticle，保留双锚点、沙盒、
 });
 
 test("沙盒受控输入与复制反馈的生命周期", () => {
-  assert.match(sandbox, /copy\.presets\.map.*setBrand\(preset\).*pages\.map.*setPage\(target\)/s);
+  assert.match(sandbox, /copy\.presets\.map[\s\S]*setBrand\(preset\)[\s\S]*pages\.map[\s\S]*setPage\(target\)/);
   assert.equal(sandbox.match(/<input\b[^>]+value=\{brand\./g)?.length, 3);
   assert.match(sandbox, /key: "", name: event\.target\.value/);
-  assert.match(sandbox, /gs-sponsor-sim-plan.*gs-sponsor-sim-sponsor.*page.rows.map/s);
-  assert.match(copyButton, /navigator\.clipboard\.writeText\(email\).*catch.*1600/s);
+  assert.match(sandbox, /gs-sponsor-sim-plan[\s\S]*gs-sponsor-sim-sponsor[\s\S]*page.rows.map/);
+  assert.match(copyButton, /navigator\.clipboard\.writeText\(email\)[\s\S]*catch[\s\S]*1600/);
   assert.match(copyButton, /useEffect\(\(\) => \(\) => \{[^}]*clearTimeout/);
 });
 
