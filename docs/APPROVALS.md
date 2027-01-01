@@ -224,3 +224,13 @@ PR 2B（#265）已合并，默认计费平台筛选已与活动锁解耦。产�
 - 阶段 D 须在写库前按白名单分流。未获产品负责人单独批准发布前，必须阻止其他任务触发的全局自动审核发布新套餐报价。无法隔离时只保留候选。 [BND]
 - 不授权借新套餐自动扩大 Kimi Sitemap 路由，继续遵守编辑质量和多地区覆盖门禁。缺价门禁 `published App Store products missing published prices` 归零前暂缓重发 2.56.6，归零后仍须另批。 [BND]
 - 本次仅授权编写和自测 `docs/DATA_POLICY.md` 与 `docs/APPROVALS.md`。自测通过后可提交、推送 `policy/kimi-us-plus-ios-admission` 并创建阶段 C 政策 PR，待 CI 通过后交 Gemini 独立终审。未授权合并、启动阶段 D、操作生产数据库、发布报价、部署或执行 IndexNow。 [BND]
+
+### 2027-01-01 Kimi 美区 Plus iOS 新购补证与有条件放行
+
+产品负责人依据[美区 Plus 准入条件](DATA_POLICY.md#2026-12-31-kimi-美区-plus-ios-准入条件)，在阶段 F1 登记阶段 B 补证结论，并批准下述有条件放行（`APR-2027-01-01-KIMI-US-PLUS-IOS-RELEASE`）。范围仅限 Kimi 海外版（App ID `6826112518`）的 `US` 商店、`ios` 平台和以下两档。 [REQ]
+
+- **阶段 B 补证**。2027-01-01，产品负责人使用无 Kimi 历史订阅的美区 Apple ID，在真机 Apple 系统订阅确认页分别核实 `ios-plus`（Plus，USD 19.00/月）和 `ios-plus-yearly`（Plus Annual Plan，USD 180.99/年）。两次均在确认页取消，未付款。Gemini 已独立核验两张截图。 [REQ]
+- 确认页仅证明该账户可进入对应套餐的新购确认流程，不代表已成交或所有账户均可新购。不得记录个人 Apple ID 邮箱，不得从截图或历史候选生成或回填正式报价。 [BND]
+- **放行条件**。仅在另行获批的阶段 F2 代码合入且独立采集器升级至包含该代码的版本后，方可对上述两档解除 `kimi_publication_hold`。只有升级后自然采集的合格新样本可计入。每档须独立取得 3 条去重后的合格样本，按既有 App Store 常规稳定性审核规则通过后，方可发布该档正式报价。 [REQ]
+- 其余 310 条候选继续隔离，不得写入 `price_observations`。现有 4 条 `ignored` 隔离观测保持原状，不参与审核计数。旧应用 `6474233312` 的 Moderato、Allegretto、Allegro、Vivace 四档及 156 条历史价格记录保持原状，不跨应用更新核验日期。不自动扩大 Kimi Sitemap。 [BND]
+- **F1 执行边界**。本阶段仅授权修改 `docs/APPROVALS.md`、自测、提交、推送和创建 PR，待 CI 通过后交产品负责人与 Gemini 终审。不授权合并 PR、启动 F2 编码、操作生产数据库、解除隔离、发布报价、升级采集器、部署网站或执行 IndexNow。 [BND]
