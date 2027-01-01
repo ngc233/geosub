@@ -31,13 +31,18 @@ function kimiAdmission(run, parsed, failed, us) {
   const a = run.kimi_admission;
   if (a.identity_ok !== true || !us || failed.includes('US') || a.matched_storefronts !== parsed ||
       run.status !== (failed.length ? 'failed' : 'succeeded') || parsed + failed.length > 39 ||
-      !Array.isArray(run.verified) || run.verified.length || ![1,2].includes(a.admitted_items) ||
+      !Array.isArray(run.verified) || ![1,2].includes(a.admitted_items) ||
       ![parsed,parsed-1].includes(a.candidate_storefronts) || !Number.isInteger(a.candidate_items) ||
       a.candidate_items < a.candidate_storefronts || a.candidate_items > 8*a.candidate_storefronts ||
       a.admitted_items + a.candidate_items !== a.matched_items || a.matched_items > 8*parsed ||
       !Number.isInteger(run.inserted) || run.inserted < 0 || run.inserted > a.admitted_items ||
       run.observed !== run.inserted || run.skipped !== a.admitted_items - run.inserted) return null;
+  if (a.stability === true) {
+    if (failed.length || !Number.isInteger(a.published) || a.published < 0 || a.published > run.inserted ||
+        run.verified.length !== Number(a.published > 0) || (a.published && run.verified[0] !== 'US')) return null;
+  } else if (run.verified.length) return null;
   return {
+    ...(a.stability === true && {published_price_count:a.published}),
     admitted_storefronts:1, admitted_items:a.admitted_items,
     candidate_storefronts:a.candidate_storefronts, candidate_items:a.candidate_items,
     inserted_observation_count:run.inserted, skipped_observation_count:run.skipped,
@@ -104,7 +109,8 @@ export function scoreRun(run) {
     affected: known ? unverified : failed,
     ...admission,
     ...(candidates && {review_markets:targets.filter(code=>
-      evidence.get(code)?.status==='available_with_prices' && !failed.includes(code))}),
+      evidence.get(code)?.status==='available_with_prices' && !failed.includes(code) &&
+      !verified.has(code))}),
   };
 }
 
@@ -162,7 +168,8 @@ export function incidentChanges(coverage) {
       const previous=latest.get(key);
       // A new listing can resolve a storefront outage without verifying any
       // price. Preserve the incident for regions still returning 404.
-      if (item.review_markets?.includes(country) && ['pending_review','partial_failure'].includes(item.event)) {
+      if (item.review_markets?.includes(country) &&
+          (['pending_review','partial_failure'].includes(item.event) || item.published_price_count > 0)) {
         if (['all_unavailable','failed','partial_failure','pending_review'].includes(previous?.event)) {
           latest.set(key,{key,event:'pending_review',severity:'info',changed:previous.event!=='pending_review',checked_at:item.started_at});
         }
@@ -257,7 +264,7 @@ export function summarizePrices(rows,now,limits) {
 // pages, URLs, run logs, request context, account data and operator identities.
 const runSql = `
   WITH history AS (
-    SELECT p.slug AS product,j.schedule,r.status,r.started_at,
+    SELECT p.slug AS product,j.schedule,r.status,r.started_at,r.id AS run_id,
       CASE WHEN r.collector_kind='app_store' THEN 'ios' ELSE 'web' END AS platform,
       COALESCE(r.raw_payload->'collector_payload',r.raw_payload) AS payload
     FROM collector_job_runs r
@@ -281,15 +288,25 @@ const runSql = `
       "publication_eligible":false,"collection_outcome":"kimi_review_only","review_state":"pending_review"}'::jsonb
       AS review_candidates,
     CASE WHEN product='kimi' AND platform='ios' AND
-      (payload->>'collection_outcome'='kimi_us_plus_pending' OR
+      (payload->>'collection_outcome' IN ('kimi_us_plus_pending','kimi_us_plus_stability') OR
+       payload @> '{"publication_eligible":true}'::jsonb OR
        payload @> '{"app_store_id":"6826112518","collection_outcome":"partial_success","review_only":false}'::jsonb)
       THEN jsonb_build_object(
         'identity_ok', payload @> '{"app_store_id":"6826112518","developer_id":"6825736926",
-          "bundle_id":"com.moonshot.kimichat-oversea","review_only":false,"publication_eligible":false,
-          "review_state":"pending_review","admitted_storefronts":1,"published_price_count":0}'::jsonb
-          AND (payload->>'collection_outcome'='partial_success')=(status='failed')
+          "bundle_id":"com.moonshot.kimichat-oversea","review_only":false,
+          "review_state":"pending_review","admitted_storefronts":1}'::jsonb
+          AND CASE WHEN payload->>'collection_outcome'='kimi_us_plus_stability' THEN
+            status='succeeded' AND payload @> '{"publication_eligible":true,"auto_review_status":"succeeded",
+              "approval_id":"APR-2027-01-01-KIMI-US-PLUS-IOS-RELEASE","scheduled_sample":true}'::jsonb
+            AND payload->>'scheduled_run_id'=run_id::text
+            AND payload->'review_outcome'=payload->'collection_evidence'
+            AND payload->'published_price_count'=payload#>'{collection_evidence,published_price_count}'
+          ELSE payload @> '{"publication_eligible":false,"published_price_count":0}'::jsonb
+            AND (payload->>'collection_outcome'='partial_success')=(status='failed') END
           AND payload->'inserted'=payload->'inserted_observation_count'
           AND payload->'skipped'=payload->'skipped_observation_count',
+        'stability',payload->>'collection_outcome'='kimi_us_plus_stability',
+        'published',payload->'published_price_count',
         'matched_items',payload->'matched_items','matched_storefronts',payload->'matched_storefronts',
         'candidate_items',payload->'candidate_items','candidate_storefronts',payload->'candidate_storefronts',
         'admitted_items',payload->'admitted_items')
