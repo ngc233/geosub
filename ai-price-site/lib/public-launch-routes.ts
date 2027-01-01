@@ -68,7 +68,7 @@ export function isUnavailableInLocale(pathname: string, locale: string) {
   if (locale === "zh" || locale === "en") return false;
   const path = normalizePublicPath(pathname);
   return path === "/software-pricing" || path.startsWith("/software-pricing/") ||
-    ["/ip-check", "/tools/ai-plan-radar", "/tools/codex-reset", "/tools/antigravity-reset"].includes(path);
+    ["/ip-check", "/sponsor", "/tools/ai-plan-radar", "/tools/codex-reset", "/tools/antigravity-reset"].includes(path);
 }
 
 export function shouldHideFromPublicNavigation(pathname: string, locale?: string) {
