@@ -31,6 +31,7 @@ export type ContactPageCopy = {
     desc: string;
     action: string;
     icon: ContactItemIconKey;
+    href?: string;
   }[];
   ticketSectionKicker: string;
   ticketSectionHeading: string;
@@ -38,16 +39,9 @@ export type ContactPageCopy = {
   partnershipKicker: string;
   partnershipHeading: string;
   partnershipDesc: string;
-  sponsorLinkLabel?: string;
-  sponsorLinkDesc?: string;
-  advertisingOptions: readonly {
-    number: string;
-    title: string;
-    desc: string;
-  }[];
-  principlesKicker: string;
-  principlesHeading: string;
-  principlesList: readonly [string, string, string, string];
+  sponsorLinkLabel: string;
+  sponsorLinkDesc: string;
+  sponsorHref: "/zh/sponsor" | "/en/sponsor";
   privacyKicker: string;
   privacyHeading: string;
   privacyDesc: string;
@@ -87,7 +81,14 @@ export type ContactPageCopy = {
   };
 };
 
-export const contactEmail = "yoshirinra@gmail.com";
+export const DEFAULT_CONTACT_EMAIL = "geosub.business@gmail.com";
+
+export function getContactEmail(): string {
+  const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
+  return email && /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(email) ? email : DEFAULT_CONTACT_EMAIL;
+}
+
+export const contactEmail = getContactEmail();
 
 export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
   zh: {
@@ -129,8 +130,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       {
         title: "广告与品牌合作",
         desc: "面向与数字订阅、支付、出海和效率工具相关的品牌，提供清晰标注、独立审核的合作机会。",
-        action: "咨询品牌合作",
+        action: "查看赞助方案与排期",
         icon: "Megaphone",
+        href: "/zh/sponsor",
       },
     ],
     ticketSectionKicker: "私密联系工单",
@@ -142,31 +144,7 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     sponsorLinkDesc: "了解中英文站的读者、可选版位和合作条件。",
     partnershipDesc:
       "可以，但只接受与读者需求相关、合作关系清晰、不会干预价格数据和编辑结论的项目。",
-    advertisingOptions: [
-      {
-        number: "01",
-        title: "品牌展示",
-        desc: "在相关内容或工具页面展示明确标注的品牌信息，绝不伪装成编辑推荐。",
-      },
-      {
-        number: "02",
-        title: "赞助内容",
-        desc: "围绕订阅趋势、跨区定价或支付场景策划内容，并清楚披露合作关系。",
-      },
-      {
-        number: "03",
-        title: "联合数据项目",
-        desc: "基于可验证的方法制作行业观察、数据报告或专题页面，结论保持独立。",
-      },
-    ],
-    principlesKicker: "商业合作原则",
-    principlesHeading: "合作可以发生，数据立场不能出售",
-    principlesList: [
-      "广告与赞助内容明确标注",
-      "付费不改变价格排名",
-      "不出售个人浏览数据",
-      "保留事实核验与编辑独立性",
-    ],
+    sponsorHref: "/zh/sponsor",
     privacyKicker: "隐私相关请求",
     privacyHeading: "查询、更正或删除浏览器标识相关记录",
     privacyDesc:
@@ -253,8 +231,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       {
         title: "廣告與品牌合作",
         desc: "面向與數位訂閱、支付、跨境服務與生產力工具相關的品牌，提供清楚標示、獨立審核的合作機會。",
-        action: "洽詢品牌合作",
+        action: "查看贊助方案與檔期（簡體中文）",
         icon: "Megaphone",
+        href: "/zh/sponsor",
       },
     ],
     ticketSectionKicker: "私密聯絡工單",
@@ -264,31 +243,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     partnershipHeading: "GeoSub 可以承接商業合作嗎？",
     partnershipDesc:
       "可以，但僅接受與讀者需求相關、合作關係清楚、不會干預價格資料與編輯結論的專案。",
-    advertisingOptions: [
-      {
-        number: "01",
-        title: "品牌展示",
-        desc: "在相關內容或工具頁面展示明確標示的品牌資訊，絕不偽裝成編輯推薦。",
-      },
-      {
-        number: "02",
-        title: "贊助內容",
-        desc: "圍繞訂閱趨勢、跨區定價或付款情境企劃內容，並清楚揭露合作關係。",
-      },
-      {
-        number: "03",
-        title: "聯合資料專案",
-        desc: "基於可驗證的方法製作產業觀察、資料報告或專題頁面，結論保持獨立。",
-      },
-    ],
-    principlesKicker: "商業合作原則",
-    principlesHeading: "合作可以進行，資料立場絕不出售",
-    principlesList: [
-      "廣告與贊助內容明確標示",
-      "付費不改變價格排名",
-      "不出售個人瀏覽資料",
-      "保留事實核驗與編輯獨立性",
-    ],
+    sponsorLinkLabel: "查看贊助方案與檔期（簡體中文）",
+    sponsorLinkDesc: "瞭解中英文站的讀者、可選版位與合作條件。",
+    sponsorHref: "/zh/sponsor",
     privacyKicker: "隱私相關請求",
     privacyHeading: "查詢、更正或刪除瀏覽器識別相關紀錄",
     privacyDesc:
@@ -376,8 +333,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       {
         title: "Advertising & brand partnerships",
         desc: "Clearly labeled sponsorship opportunities for relevant subscription, payment, and productivity brands.",
-        action: "Inquire about partnerships",
+        action: "View sponsorship options and availability",
         icon: "Megaphone",
+        href: "/en/sponsor",
       },
     ],
     ticketSectionKicker: "Private support ticket",
@@ -390,31 +348,7 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     sponsorLinkDesc: "Explore our audiences, placements and eligibility criteria for each language edition.",
     partnershipDesc:
       "Yes—when relevant to readers, clearly disclosed, and strictly separated from our regional price rankings and verification standards.",
-    advertisingOptions: [
-      {
-        number: "01",
-        title: "Brand placements",
-        desc: "Clearly labeled placements on relevant pages—never disguised as editorial picks.",
-      },
-      {
-        number: "02",
-        title: "Sponsored features",
-        desc: "Co-created guides on subscription trends or cross-border payments with prominent sponsorship disclosure.",
-      },
-      {
-        number: "03",
-        title: "Joint data reports",
-        desc: "Research briefs and market snapshots built on reproducible methods with independent conclusions.",
-      },
-    ],
-    principlesKicker: "Partnership principles",
-    principlesHeading: "Partnerships welcome; data integrity is never for sale",
-    principlesList: [
-      "All ads and sponsorships are clearly labeled",
-      "Paid partnerships never alter price rankings",
-      "Personal browsing records are never sold",
-      "Verification rules and editorial conclusions stay independent",
-    ],
+    sponsorHref: "/en/sponsor",
     privacyKicker: "Privacy inquiries",
     privacyHeading: "Access, correct, or delete browser-identifier records",
     privacyDesc:
@@ -504,8 +438,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       {
         title: "広告・ブランド提携",
         desc: "デジタルサービス・決済・生産性ツール関連ブランド向けに、明示的な広告表記を前提とした提携枠をご案内します。",
-        action: "提携を相談する",
+        action: "掲載プランと日程を見る（英語）",
         icon: "Megaphone",
+        href: "/en/sponsor",
       },
     ],
     ticketSectionKicker: "非公開お問い合わせフォーム",
@@ -515,31 +450,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     partnershipHeading: "商用パートナーシップは可能ですか？",
     partnershipDesc:
       "読者にとって有益であり、提携関係が明示され、価格ランキングや検証結果に一切影響しない案件に限り受け付けています。",
-    advertisingOptions: [
-      {
-        number: "01",
-        title: "ブランド掲載",
-        desc: "関連ページに「広告」「PR」を明確に表記して掲載し、編集部の推薦と混同させません。",
-      },
-      {
-        number: "02",
-        title: "タイアップ記事",
-        desc: "サブスク動向や海外決済をテーマに企画し、提供元を明瞭に開示します。",
-      },
-      {
-        number: "03",
-        title: "共同データレポート",
-        desc: "検証可能な手法に基づく市場レポートや特集を制作し、分析結論の独立性を保ちます。",
-      },
-    ],
-    principlesKicker: "提携の基本原則",
-    principlesHeading: "提携は行っても、データの独立性は売り渡さない",
-    principlesList: [
-      "広告・提供コンテンツは明確にラベル表示",
-      "広告出稿によって価格順位を変更しない",
-      "個人の閲覧データを第三者へ販売しない",
-      "価格検証基準と編集の独立性を維持",
-    ],
+    sponsorLinkLabel: "掲載プランと日程を見る（英語）",
+    sponsorLinkDesc: "中国語版と英語版の読者層、広告枠、掲載条件をご案内します。",
+    sponsorHref: "/en/sponsor",
     privacyKicker: "プライバシー関連の請求",
     privacyHeading: "ブラウザ識別子に関する記録の照会・訂正・削除",
     privacyDesc:
@@ -628,8 +541,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       {
         title: "광고 및 브랜드 제휴",
         desc: "디지털 구독, 결제, 글로벌 생산성 도구 관련 브랜드를 대상으로 명확히 표기되는 제휴 기회를 제공합니다.",
-        action: "브랜드 제휴 문의",
+        action: "후원 상품과 일정 보기(영어)",
         icon: "Megaphone",
+        href: "/en/sponsor",
       },
     ],
     ticketSectionKicker: "비공개 문의 티켓",
@@ -639,31 +553,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     partnershipHeading: "GeoSub은 상업적 제휴를 진행하나요?",
     partnershipDesc:
       "독자에게 유용하고 제휴 관계가 명확히 고지되며, 가격 순위와 검증 결과에 영향을 주지 않는 프로젝트에 한해 진행합니다.",
-    advertisingOptions: [
-      {
-        number: "01",
-        title: "브랜드 노출",
-        desc: "관련 페이지에 광고임을 명확히 표시하여 노출하며 에디터 추천으로 위장하지 않습니다.",
-      },
-      {
-        number: "02",
-        title: "스폰서 콘텐츠",
-        desc: "구독 트렌드나 해외 결제 주제를 다루되 후원 및 제휴 관계를 투명하게 밝힙니다.",
-      },
-      {
-        number: "03",
-        title: "공동 데이터 리포트",
-        desc: "검증 가능한 방법론으로 시장 분석 리포트를 제작하며 결론의 독립성을 유지합니다.",
-      },
-    ],
-    principlesKicker: "상업 제휴 기준",
-    principlesHeading: "제휴는 가능해도 데이터의 중립성은 거래하지 않습니다",
-    principlesList: [
-      "광고 및 스폰서 콘텐츠 명확히 표기",
-      "유료 제휴로 가격 순위를 변경하지 않음",
-      "개인 브라우징 데이터를 판매하지 않음",
-      "데이터 검증 및 편집 독립성 유지",
-    ],
+    sponsorLinkLabel: "후원 상품과 일정 보기(영어)",
+    sponsorLinkDesc: "중문판과 영문판의 주요 독자층, 광고 위치, 제휴 조건을 확인하세요.",
+    sponsorHref: "/en/sponsor",
     privacyKicker: "개인정보 관련 요청",
     privacyHeading: "브라우저 식별자 관련 기록 조회·정정·삭제",
     privacyDesc:
@@ -752,8 +644,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       {
         title: "Publicidad y alianzas de marca",
         desc: "Oportunidades claramente identificadas para marcas de suscripciones digitales, pagos y productividad.",
-        action: "Consultar alianza de marca",
+        action: "Consultar opciones y fechas (en inglés)",
         icon: "Megaphone",
+        href: "/en/sponsor",
       },
     ],
     ticketSectionKicker: "Ticket de contacto privado",
@@ -764,31 +657,9 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     partnershipHeading: "¿Acepta GeoSub colaboraciones comerciales?",
     partnershipDesc:
       "Sí, siempre que aporten valor al lector, se identifiquen con claridad y no interfieran en los rankings de precios ni en las conclusiones editoriales.",
-    advertisingOptions: [
-      {
-        number: "01",
-        title: "Presencia de marca",
-        desc: "Espacios claramente etiquetados en páginas relevantes, nunca disfrazados de recomendación editorial.",
-      },
-      {
-        number: "02",
-        title: "Contenido patrocinado",
-        desc: "Artículos sobre tendencias de suscripción o pagos internacionales con aviso visible de patrocinio.",
-      },
-      {
-        number: "03",
-        title: "Informes de datos conjuntos",
-        desc: "Análisis sectoriales basados en metodologías verificables manteniendo conclusiones independientes.",
-      },
-    ],
-    principlesKicker: "Principios comerciales",
-    principlesHeading: "Abiertos a colaborar; nuestros datos no están en venta",
-    principlesList: [
-      "Publicidad y patrocinios claramente señalizados",
-      "Los acuerdos comerciales no alteran rankings de precios",
-      "Nunca vendemos datos personales de navegación",
-      "Verificación factual e independencia editorial intactas",
-    ],
+    sponsorLinkLabel: "Consultar opciones y fechas (en inglés)",
+    sponsorLinkDesc: "Conoce la audiencia, los espacios publicitarios y los requisitos de cada edición.",
+    sponsorHref: "/en/sponsor",
     privacyKicker: "Solicitudes de privacidad",
     privacyHeading: "Consultar, rectificar o eliminar registros de identificadores del navegador",
     privacyDesc:

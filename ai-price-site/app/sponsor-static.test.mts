@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { getContactCopy } from "../lib/contact-copy.ts";
+import { DEFAULT_CONTACT_EMAIL, getContactCopy, getContactEmail } from "../lib/contact-copy.ts";
 import { getLanguageSwitchHref } from "../lib/language-switch-route.ts";
+import { activeSeoExperimentLocks } from "../lib/seo-experiment-locks.ts";
+import { supportedSiteLocales } from "../lib/site-locale.ts";
 import {
   DEFAULT_SPONSOR_EMAIL,
+  getFooterSponsorLabel,
   getSponsorCopy,
   getSponsorEmail,
+  shouldShowFooterSponsorLink,
 } from "../lib/sponsor-copy.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -14,6 +18,8 @@ const locales = ["zh", "en"] as const;
 const otherLocales = ["ja", "ko", "es", "zh-tw"] as const;
 const view = read("../components/sponsor/SponsorPageView.tsx");
 const copySource = read("../lib/sponsor-copy.ts");
+const contactCopySource = read("../lib/contact-copy.ts");
+const contactView = read("../components/contact/ContactPageView.tsx");
 const sandbox = read("../components/sponsor/SponsorPlacementSandbox.tsx");
 const copyButton = read("../components/sponsor/SponsorCopyEmailButton.tsx");
 const robots = /robots:\s*\{\s*index:\s*false,\s*follow:\s*true,?\s*\}/;
@@ -216,18 +222,78 @@ test("沙盒受控输入与复制反馈的生命周期", () => {
   assert.match(copyButton, /useEffect\(\(\) => \(\) => \{[^}]*clearTimeout/);
 });
 
-test("仅中英联系页的合作区块提供本语言招商入口", () => {
-  for (const locale of locales) {
-    assert.ok(getContactCopy(locale).sponsorLinkLabel);
-    assert.ok(getContactCopy(locale).sponsorLinkDesc);
+test("联系邮箱支持有效配置，空白或非法地址回退到商务邮箱", () => {
+  for (const source of [contactCopySource, contactView]) {
+    assert.doesNotMatch(source, /yoshirinra|_chatGPTX|基础版本|后续可以|basic English trust page|expanded later|placeholder/i);
   }
-  for (const locale of otherLocales) {
-    assert.equal(getContactCopy(locale).sponsorLinkLabel, undefined);
-    assert.equal(getContactCopy(locale).sponsorLinkDesc, undefined);
+  assert.match(contactView, /const contactEmail = getContactEmail\(\)/);
+  assert.match(contactView, /mailto:\$\{contactEmail\}\?subject=\$\{encodeURIComponent\(copy\.mailtoSubject\)\}/);
+  assert.match(contactView, /<a href=\{mailto\}[^>]*>[\s\S]*?<span>\{contactEmail\}<\/span>/);
+
+  const previous = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+  try {
+    delete process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+    assert.equal(DEFAULT_CONTACT_EMAIL, "geosub.business@gmail.com");
+    assert.equal(getContactEmail(), DEFAULT_CONTACT_EMAIL);
+    process.env.NEXT_PUBLIC_CONTACT_EMAIL = "  team+contact@example.org  ";
+    assert.equal(getContactEmail(), "team+contact@example.org");
+    for (const value of ["", "  ", "bad", "a@b", "a@@b.io", "a b@c.io", "a@b.io?cc=x", "a@b.io#x"]) {
+      process.env.NEXT_PUBLIC_CONTACT_EMAIL = value;
+      assert.equal(getContactEmail(), DEFAULT_CONTACT_EMAIL);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+    else process.env.NEXT_PUBLIC_CONTACT_EMAIL = previous;
   }
-  const contact = read("../components/contact/ContactPageView.tsx");
-  const section = contact.split("copy.partnershipHeading")[1].split("</section>")[0];
-  assert.match(section, /\(resolvedLocale === "zh" \|\| resolvedLocale === "en"\)\s*&&\s*copy\.sponsorLinkLabel\s*&&[\s\S]*?<Link\b[^>]*href=\{`\/\$\{resolvedLocale\}\/sponsor`\}/);
+});
+
+test("六语种联系页仅第四张联系卡和精简合作卡直达对应招商页", () => {
+  for (const source of [contactCopySource, contactView]) {
+    assert.doesNotMatch(source, /advertisingOptions|principlesKicker|principlesHeading|principlesList/);
+  }
+  for (const locale of [...locales, ...otherLocales]) {
+    const copy = getContactCopy(locale);
+    const href = locale === "zh" || locale === "zh-tw" ? "/zh/sponsor" : "/en/sponsor";
+    assert.deepEqual(copy.contactItems.map((item) => item.href), [undefined, undefined, undefined, href], locale);
+    assert.equal(copy.contactItems[3].icon, "Megaphone", locale);
+    assert.equal(copy.sponsorHref, href, locale);
+    assert.ok(copy.sponsorLinkLabel.trim() && copy.sponsorLinkDesc.trim(), locale);
+  }
+  assert.match(contactView, /item\.href\s*\?\s*\(\s*<Link href=\{item\.href\}[\s\S]*?:\s*\(\s*<a href="#contact-form"/);
+  const section = contactView.split("<section>").find((part) => part.includes("copy.partnershipHeading"));
+  assert.ok(section);
+  assert.equal(section.match(/className="gs-aux-block"/g)?.length, 1);
+  assert.match(section, /<Link href=\{copy\.sponsorHref\}[^>]*data-gs-ui="button">[\s\S]*?\{copy\.sponsorLinkLabel\}/);
+  assert.match(section, /\{copy\.sponsorLinkDesc\}/);
+});
+
+test("页脚招商入口只在未锁定的中英文页面显示", () => {
+  assert.equal(getFooterSponsorLabel("zh"), "商务合作");
+  assert.equal(getFooterSponsorLabel("en"), "Sponsor");
+  assert.equal(activeSeoExperimentLocks.length, 4);
+  for (const { canonicalPath } of activeSeoExperimentLocks) {
+    const locale = canonicalPath.split("/")[1];
+    for (const suffix of ["", "/", "?query", "#details", "/?query#details"]) {
+      const path = canonicalPath + suffix;
+      assert.equal(shouldShowFooterSponsorLink(locale, path), false, path);
+    }
+  }
+  for (const locale of supportedSiteLocales) {
+    if (locale === "zh" || locale === "en") continue;
+    assert.equal(shouldShowFooterSponsorLink(locale, "/" + locale + "/contact"), false, locale);
+  }
+  for (const path of ["/zh", "/en", "/zh/ai-pricing", "/en/ai-pricing/chatgpt", "/zh/contact", "/zh/ip-check", "/zh/ai-pricing/chatgpt/plus"]) {
+    assert.equal(shouldShowFooterSponsorLink(path.split("/")[1], path), true, path);
+  }
+});
+
+test("页脚按实验锁判定，在站点分组末尾去重追加招商链接", () => {
+  const footer = read("../components/Footer.tsx");
+  assert.match(footer, /shouldShowFooterSponsorLink\(currentLocale, pathname\)\s*&&\s*\(currentLocale === "zh" \|\| currentLocale === "en"\)/);
+  assert.ok(footer.includes('if (stripSiteLocale(group.href).replace(/\\/+$/, "") !== "/about") return group'));
+  assert.ok(footer.includes('const hasSponsor = existingChildren.some('));
+  assert.ok(footer.includes('stripSiteLocale(child.href).replace(/\\/+$/, "") === "/sponsor"'));
+  assert.match(footer, /return hasSponsor\s*\? group\s*:\s*\{[\s\S]*?children: \[\.\.\.existingChildren, \{ name: getFooterSponsorLabel\(currentLocale\), href: "\/sponsor" \}\]/);
 });
 
 test("招商页样式严格符合 public-design-tokens.cjs 门禁与双端布局契约", () => {
