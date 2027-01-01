@@ -38,6 +38,8 @@ export type ContactPageCopy = {
   partnershipKicker: string;
   partnershipHeading: string;
   partnershipDesc: string;
+  sponsorLinkLabel?: string;
+  sponsorLinkDesc?: string;
   advertisingOptions: readonly {
     number: string;
     title: string;
@@ -136,6 +138,8 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
     ticketSectionDesc: "工单不会公开展示。提交后会生成回执编号，并进入私密审核处理队列。",
     partnershipKicker: "合作边界",
     partnershipHeading: "GeoSub 可以接商业合作吗？",
+    sponsorLinkLabel: "查看赞助方案与排期",
+    sponsorLinkDesc: "了解中英文站的读者、可选版位和合作条件。",
     partnershipDesc:
       "可以，但只接受与读者需求相关、合作关系清晰、不会干预价格数据和编辑结论的项目。",
     advertisingOptions: [
@@ -382,6 +386,8 @@ export const contactCopyByLocale: Record<CanvasLocale, ContactPageCopy> = {
       "Tickets are never displayed publicly. You will receive a reference ID right away while our team reviews your message.",
     partnershipKicker: "Commercial boundaries",
     partnershipHeading: "Does GeoSub accept commercial partnerships?",
+    sponsorLinkLabel: "View sponsorship options and availability",
+    sponsorLinkDesc: "Explore our audiences, placements and eligibility criteria for each language edition.",
     partnershipDesc:
       "Yes—when relevant to readers, clearly disclosed, and strictly separated from our regional price rankings and verification standards.",
     advertisingOptions: [

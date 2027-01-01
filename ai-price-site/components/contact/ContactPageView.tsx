@@ -128,6 +128,15 @@ export default function ContactPageView({ locale = "zh" }: { locale?: CanvasLoca
           <p className="gs-aux-kicker">{copy.partnershipKicker}</p>
           <h2>{copy.partnershipHeading}</h2>
           <p>{copy.partnershipDesc}</p>
+          {(resolvedLocale === "zh" || resolvedLocale === "en") && copy.sponsorLinkLabel && (
+            <div>
+              <Link href={`/${resolvedLocale}/sponsor`} className="gs-aux-link">
+                <span>{copy.sponsorLinkLabel}</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              {copy.sponsorLinkDesc && <p>{copy.sponsorLinkDesc}</p>}
+            </div>
+          )}
         </div>
         <div className="gs-aux-stack">
           {copy.advertisingOptions.map((option) => (
