@@ -108,8 +108,12 @@ test("Kimi reference-only iOS plans explain both web lineups and legacy renewals
       date: "2026-12-16", platform: "ios", reason: "unavailable" }],
   }));
   assert.match(fact.zh, /国际.*Plus、Pro、Max.*Ultra.*中国大陆官网.*Go.*iOS.*待核/);
+  assert.match(fact.zh, /除美区 Plus 月付和年付外，其他地区及其他套餐的 iOS 新购价格仍待核实/);
+  assert.doesNotMatch(fact.zh, /各地区 iOS 新购价格仍待核实/);
   assert.match(fact.zh, /国际.*Moderato.*Allegretto.*Allegro.*Vivace.*旧档.*续订.*原账户/);
   assert.match(fact.en, /international.*Plus, Pro, Max.*Ultra.*mainland China.*Go.*iOS.*unverified/i);
+  assert.match(fact.en, /New iOS prices for all plans and regions except U\.S\. Plus \(monthly and annual\) are unverified/i);
+  assert.doesNotMatch(fact.en, /New iOS prices remain unverified/i);
   assert.match(fact.en, /international.*Moderato.*Allegretto.*Allegro.*Vivace.*legacy.*renew.*original account/i);
   for (const locale of locales) {
     assert.doesNotMatch(fact[locale], /[$¥]|USD|CNY|\d/);
@@ -122,6 +126,10 @@ test("Kimi reference-only iOS plans explain both web lineups and legacy renewals
     assert.equal(referencePlanGuidance(locale, "other", plans), null);
     assert.equal(referencePlanGuidance(locale, "kimi", []), null);
     assert.equal(referencePlanGuidance(locale, "kimi", [...plans, monthlyPlan("plus")]), null);
+    for (const billing of ["monthly", "yearly"] as const) {
+      const slug = billing === "monthly" ? "ios-plus" : "ios-plus-yearly";
+      assert.equal(referencePlanGuidance(locale, "kimi", [...plans, { ...plans[0], slug, billing }]), null);
+    }
     assert.equal(referencePlanGuidance(locale, "kimi", [{ ...plans[0], slug: "plus" }]), null);
     assert.equal(referencePlanGuidance(locale, "kimi", [{ ...plans[0], billing: "yearly" }]), null);
     assert.equal(referencePlanGuidance(locale, "kimi", [{ ...plans[0], referencePrices: [
