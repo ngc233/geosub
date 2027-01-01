@@ -87,7 +87,7 @@ export function assertReviewCatalog(catalog) {
   }
   if (expected.size) throw new Error("Incomplete storefront review catalog.");
 
-  // The 2026-12-28 US period evidence only applies to these exact IAPs.
+  // US period and purchase-flow evidence only applies to these exact IAPs.
   // Keep their global review aliases (including Plus with unknown period) intact.
   const admission = scope.observation_admission;
   if (admission?.country_code !== "US" || admission.billing_platform !== "ios" || admission.currency !== "USD" ||
@@ -107,12 +107,12 @@ export function assertReviewCatalog(catalog) {
         rule.expected_usd_max !== Math.floor(baselineCents * 6 / 5) / 100) {
       throw new Error("Invalid Kimi review admission cycle, item or price range.");
     }
-    return { ...plan, billing_cycle: rule.billing_cycle, rule };
+    return { ...plan, review_only: false, billing_cycle: rule.billing_cycle, rule };
   });
 }
 
 export function matchesReviewPlan(row, plan) {
-  return row?.status === "review" && row.name === plan.name &&
+  return ["review", "published"].includes(row?.status) && row.name === plan.name &&
     row.billing_cycle === plan.billing_cycle && row.sort_order === plan.sort_order;
 }
 
@@ -143,25 +143,66 @@ export function admittedReviewItems(catalog, code, selected, plansBySlug) {
   return admitted;
 }
 
-// These new identities have no legacy prices. Refuse to mix previously
-// published or reviewable rows with the held samples, even from another job.
-export async function assertIsolatedReviewHistory(client, planIds) {
+export const kimiApproval = "APR-2027-01-01-KIMI-US-PLUS-IOS-RELEASE";
+
+// A CLI argument alone cannot designate a sample as scheduled. Check the
+// dispatcher receipt inside the same transaction that writes US observations.
+export async function assertScheduledReviewRun(client, runId, productId, sourceId) {
+  const { rowCount } = await client.query(`
+    SELECT r.id FROM collector_job_runs r JOIN collector_jobs j ON j.id = r.job_id
+    WHERE r.id = $1::uuid AND r.status = 'running' AND r.collector_kind = 'app_store'
+      AND r.raw_payload @> '{"state":"started","scheduled_sample":true}'::jsonb
+      AND j.product_id = r.product_id AND r.product_id = $2
+      AND j.source_id = r.source_id AND r.source_id = $3
+      AND j.status = 'active' AND j.schedule IN ('daily_light', 'daily', 'weekly_full')
+      AND (j.next_run_at IS NULL OR j.next_run_at <= r.started_at)
+      AND j.job_config @> '{"collector_kind":"app_store","app_store_id":"6826112518","collector_runtime":"mjs"}'::jsonb
+    FOR SHARE OF r, j`, [runId, productId, sourceId]);
+  if (!rowCount) throw new Error("Missing active Kimi scheduled run.");
+}
+
+// The old hold is immutable. Only new scheduled evidence for the same US
+// identities can coexist with it, including after the normal review publishes.
+export async function assertIsolatedReviewHistory(client, planIds, catalog) {
   if (!planIds.length) return;
+  const rules = assertReviewCatalog(catalog).map(plan => plan.rule);
   const { rows } = await client.query(`
-    SELECT EXISTS (SELECT 1 FROM region_prices WHERE plan_id = ANY($1::uuid[]))
-      OR EXISTS (
-        SELECT 1 FROM price_observations o
-        JOIN plans p ON p.id = o.plan_id
-        LEFT JOIN countries c ON c.id = o.country_id
-        LEFT JOIN price_sources s ON s.id = o.source_id
-        WHERE o.plan_id = ANY($1::uuid[]) AND (
-          o.product_id = p.product_id AND c.code = 'US' AND o.currency = 'USD' AND
-          s.source_key = 'apple-app-store' AND o.billing_platform = 'ios' AND
-          o.price_type = 'list_price' AND o.status = 'ignored' AND o.anomaly_flag AND
-          o.raw_payload @> '{"app_store_id":"6826112518","developer_id":"6825736926",
-            "bundle_id":"com.moonshot.kimichat-oversea","publication_eligible":false,
-            "auto_review_reason_code":"kimi_publication_hold","purchase_eligibility":"unknown"}'::jsonb
-        ) IS NOT TRUE
-      ) AS conflict`, [planIds]);
+    WITH bound AS (
+      SELECT p.id, p.product_id, p.status, rule.*
+      FROM plans p JOIN jsonb_to_recordset($2::jsonb) AS rule(
+        slug text, item_name text, billing_cycle text, expected_usd_min numeric, expected_usd_max numeric
+      ) ON rule.slug = p.slug
+      WHERE p.id = ANY($1::uuid[])
+    )
+    SELECT EXISTS (
+      SELECT 1 FROM bound p JOIN price_observations o ON o.plan_id = p.id
+      LEFT JOIN countries c ON c.id = o.country_id
+      LEFT JOIN price_sources s ON s.id = o.source_id
+      WHERE (
+        o.product_id = p.product_id AND c.code = 'US' AND o.currency = 'USD' AND
+        s.source_key = 'apple-app-store' AND o.billing_platform = 'ios' AND o.price_type = 'list_price' AND
+        o.raw_payload @> '{"app_store_id":"6826112518","developer_id":"6825736926",
+          "bundle_id":"com.moonshot.kimichat-oversea"}'::jsonb AND
+        o.raw_price BETWEEN p.expected_usd_min AND p.expected_usd_max AND o.converted_usd = o.raw_price AND
+        o.raw_payload->>'item_name' = p.item_name AND o.raw_payload #>> '{raw_snapshot,billingCycle}' = p.billing_cycle AND
+        ((o.status = 'ignored' AND o.anomaly_flag AND
+          o.raw_payload @> '{"publication_eligible":false,"auto_review_reason_code":"kimi_publication_hold",
+            "purchase_eligibility":"unknown"}'::jsonb)
+         OR (NOT o.anomaly_flag AND o.source_level = 'A' AND o.confidence_score >= 80 AND
+          o.raw_payload @> '{"publication_eligible":true,"purchase_eligibility":"confirmation_page_verified"}'::jsonb AND
+          o.raw_payload->>'approval_id' = $3 AND o.raw_payload->>'scheduled_run_id' IS NOT NULL AND
+          o.raw_payload->>'auto_review_reason_code' IS DISTINCT FROM 'kimi_publication_hold'))
+      ) IS NOT TRUE
+    ) OR EXISTS (
+      SELECT 1 FROM bound p LEFT JOIN region_prices rp ON rp.plan_id = p.id
+      WHERE (CASE WHEN rp.id IS NULL THEN p.status = 'review'
+        ELSE p.status = 'published' AND rp.status = 'published' AND rp.data_quality = 'verified' AND
+          rp.product_id = p.product_id AND rp.price_usd = rp.local_price AND EXISTS (
+            SELECT 1 FROM price_observations o WHERE o.plan_id = rp.plan_id AND o.status = 'approved'
+              AND o.country_id = rp.country_id AND o.source_id = rp.primary_source_id
+              AND o.billing_platform = rp.billing_platform AND o.price_type = rp.price_type
+              AND o.raw_price = rp.local_price AND o.currency = rp.currency
+          ) END) IS NOT TRUE
+    ) AS conflict`, [planIds, JSON.stringify(rules), kimiApproval]);
   if (rows[0].conflict) throw new Error("Kimi review plans contain unisolated observations or prices.");
 }

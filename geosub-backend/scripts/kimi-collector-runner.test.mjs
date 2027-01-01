@@ -21,7 +21,7 @@ test('Kimi daily report distinguishes review candidates, outages and verified sa
   assert.equal(scoreRun({ ...input, stores: [{ country_code: 'US', status: 'not_available' }] }).event, 'all_unavailable');
 });
 
-test('PowerShell persists all Kimi evidence, bypasses publication and continues after 404s', t => {
+test('PowerShell persists all Kimi evidence and reviews only eligible scheduled US Plus samples', t => {
   const root = mkdtempSync(path.join(tmpdir(), 'kimi-runner-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = path.join(root, 'scripts');
@@ -39,10 +39,27 @@ test('PowerShell persists all Kimi evidence, bypasses publication and continues 
   assert.ok(marker > 0 && dispatch > marker);
   write('run.ps1', runner.slice(0, marker) + `
 function Get-DueJobs { Get-Content "$PSScriptRoot/jobs.json" -Raw | ConvertFrom-Json }
-function Start-JobRun { param($Job) return $Job.id }
-function Invoke-PsqlJson { throw "Unexpected SQL query." }
+function Invoke-PsqlJson {
+  param($Sql)
+  if ($Sql.Contains("INSERT INTO collector_job_runs")) {
+    if ($job.job_config.release_test -and ($Sql.Contains("'scheduled_sample', TRUE") -eq $Force.IsPresent)) {
+      throw "Unexpected scheduled marker."
+    }
+    return @{id=$job.id}
+  }
+  if ($Sql.Contains("run_app_store_stability_auto_review(FALSE, 3, 80, 14)")) {
+    return @{product_slug="kimi"; country_code="US"; plan_slug="moderato"; reason_code="app_store_review_failed"}
+  }
+  if ($Sql.Contains("WITH samples AS") -and $Sql.Contains($Payload.scheduled_run_id) -and
+      $Sql.Contains("rp.last_checked_at=o.observed_at")) {
+    return [pscustomobject]@{observed_count=2; published_price_count=2; verified_country_codes=@("US")}
+  }
+  throw "Unexpected SQL query."
+}
 function Invoke-Psql {
   param($Sql)
+  if ($job.job_config.release_test -and !$Force -and ($Sql.Contains("collected_waiting_review") -or
+      $Sql.Contains("refresh_matching_app_store_prices") -or $Sql.Contains("reconcile_app_store_identity_ambiguities"))) { return }
   if (!$Sql.StartsWith("BEGIN;") -or (Test-Path "$PSScriptRoot/$($job.id).sql")) { throw "Unexpected SQL write." }
   [IO.File]::WriteAllText("$PSScriptRoot/$($job.id).sql", $Sql)
 }
@@ -74,6 +91,7 @@ foreach ($code in $CountryCodes) { $countriesByCode[$code] = @{ currency="USD" }
 import fs from 'node:fs';
 const arg = key => process.argv[process.argv.indexOf('--' + key) + 1];
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures.json', import.meta.url)))[arg('country-codes')];
+if (fixture.approval_id && process.argv.includes('--scheduled-run-id')) fixture.scheduled_run_id ??= arg('scheduled-run-id');
 console.log('Using App Store app id ' + arg('app-id') + ' for ' + arg('product-slug') + '.');
 console.log('GEOSUB_COLLECTION_RESULT=' + JSON.stringify(fixture));
 if (fixture.collection_outcome !== 'complete') process.exitCode = 1;
@@ -171,4 +189,45 @@ if (fixture.collection_outcome !== 'complete') process.exitCode = 1;
     assert.doesNotMatch(sql(j), /_success_count|success_count \+ 1/);
   }
   assert.match(sql(other), /status = 'succeeded'/);
+
+  function release(codes, corrupt = () => {}) {
+    const j = sample(codes, 'complete');
+    j.job_config.release_test = true;
+    const receipt = fixtures[codes.join(',')];
+    Object.assign(receipt, {review_only:false,publication_eligible:true,bundle_id:scope.bundle_id,
+      approval_id:'APR-2027-01-01-KIMI-US-PLUS-IOS-RELEASE',admitted_storefronts:1,admitted_items:2,
+      candidate_storefronts:codes.length,candidate_items:receipt.matched_items-2,inserted:2,skipped:0});
+    for (const rule of scope.observation_admission.plans) {
+      const item = receipt.review_storefronts[0].items.find(p => p.plan_slug === rule.slug);
+      Object.assign(item,{admitted:true,item_name:rule.item_name,billing_cycle:rule.billing_cycle,raw_price:rule.baseline_usd});
+    }
+    corrupt(receipt, receipt.review_storefronts[0].items.find(p => p.admitted));
+    return j;
+  }
+  const good = release(['US']);
+  const bad = [
+    release(['US','CA'], (_,item) => { item.raw_price = 22.81; }),
+    release(['US','JP'], (_,item) => { item.billing_cycle = 'yearly'; }),
+    release(['US','GB'], r => { r.scheduled_run_id = randomUUID(); }),
+    release(['US','FR'], r => { r.approval_id = 'unapproved'; }),
+  ];
+  function runRelease(jobs, extra = []) {
+    write('jobs.json', JSON.stringify(jobs));
+    write('fixtures.json', JSON.stringify(fixtures));
+    return spawnSync('pwsh',['-NoProfile','-NonInteractive','-File','run.ps1',...extra],
+      {cwd:dir,encoding:'utf8',env:{...process.env,GEOSUB_CONTENT_DISTRIBUTION:''}});
+  }
+  const batch = runRelease([good,...bad]);
+  assert.match(batch.stdout,/Checked: 5\. Succeeded: 1\. Skipped: 0\. Failed: 4\./,batch.stderr+batch.stdout);
+  for (const j of bad) assert.match(sql(j),/identity mismatch/);
+  const accepted = payload(good);
+  assert.equal(accepted.collection_outcome,'kimi_us_plus_stability');
+  assert.equal(accepted.auto_review_status,'succeeded');
+  assert.deepEqual(accepted.collection_evidence,accepted.review_outcome);
+  assert.deepEqual(accepted.review_outcome.verified_country_codes,['US']);
+  assert.equal(accepted.review_outcome.storefront_evidence.length,1);
+  assert.equal(accepted.published_price_count,2);
+  const forced = release(['US']);
+  runRelease([forced],['-Force']);
+  assert.match(sql(forced),/Invalid Kimi scheduled admission/);
 });

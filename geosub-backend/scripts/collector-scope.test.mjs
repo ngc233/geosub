@@ -67,7 +67,7 @@ test('zero evidence alerts distinguish retries, capture failures, and evidence p
   assert.equal(partial.event,'partial_failure');
 });
 
-test('Kimi Plus admissions are held observations, never verified prices or extra candidate regions', () => {
+test('Historical Kimi Plus holds never become verified prices or extra candidate regions', () => {
   const admission = { identity_ok:true, matched_items:312, matched_storefronts:39, admitted_items:2,
     candidate_storefronts:39, candidate_items:310 };
   const countries=JSON.parse(readFileSync(new URL('../data/product-plan-specs.json', import.meta.url),'utf8'))
@@ -96,6 +96,22 @@ test('Kimi Plus admissions are held observations, never verified prices or extra
   assert.equal(result.coverage[0].event,'partial_failure');
   assert.equal(result.coverage[0].inserted_observation_count,2);
   assert.deepEqual(result.incidents.map(i=>i.key),['kimi/ios/CA']);
+});
+
+test('Kimi stability receipts verify US once and leave other candidates pending', () => {
+  const admission = {identity_ok:true, stability:true, matched_items:16, matched_storefronts:2, admitted_items:2,
+    candidate_storefronts:2, candidate_items:14, published:2};
+  const sample = {...run(0,1,['US','CA']), product:'kimi', kimi_admission:admission, observed:2, inserted:2, skipped:0};
+  const scored = scoreRun(sample);
+  assert.deepEqual([scored.event,scored.effective,scored.published_price_count,scored.review_markets],
+    ['ok',1,2,['CA']]);
+  const pending = {...sample, verified:[], kimi_admission:{...admission,published:0}};
+  assert.equal(scoreRun(pending).event,'pending_review');
+  assert.equal(scoreRun({...pending,inserted:0,observed:0,skipped:2}).effective,0);
+  for (const changed of [{verified:[]}, {verified:['CA']}, {verified:['US','CA']}, {inserted:1,observed:1,skipped:1},
+    {kimi_admission:{...admission,identity_ok:false}}, {kimi_admission:{...admission,published:0}}]) {
+    assert.equal(scoreRun({...sample,...changed}).event,'unknown_evidence');
+  }
 });
 
 test('price clock is per row, with stricter paid-app and FX deadlines and independent evidence reasons',()=>{
@@ -195,6 +211,17 @@ test('read-only diagnostic matches the real 056 lifecycle and runner SQL exclude
     const held=report(staged).coverage[0];
     assert.deepEqual([held.event,held.effective,held.admitted_items,held.candidate_items,held.candidate_storefronts],
       ['pending_review',0,2,8,1]);
+    const evidence={...mixed.collection_evidence,published_price_count:2,verified_country_codes:['US']};
+    const stability={...mixed, publication_eligible:true, published_price_count:2, scheduled_sample:true,
+      approval_id:'APR-2027-01-01-KIMI-US-PLUS-IOS-RELEASE', auto_review_status:'succeeded',
+      collection_outcome:'kimi_us_plus_stability',collection_evidence:evidence,review_outcome:evidence};
+    await db.query(`INSERT INTO collector_job_runs(id,job_id,product_id,status,collector_kind,started_at,finished_at,raw_payload)
+      SELECT r.id,j.id,j.product_id,'succeeded','app_store',now()-interval '30 minutes',now(),
+        $1::jsonb || jsonb_build_object('scheduled_run_id',r.id)
+        FROM collector_jobs j CROSS JOIN (SELECT gen_random_uuid() AS id) r WHERE j.schedule='daily'`,[stability]);
+    const published=report(await readSnapshot(db)).coverage[0];
+    assert.deepEqual([published.event,published.effective,published.published_price_count,published.review_markets],
+      ['ok',1,2,['CA']]);
     await db.query(`
       INSERT INTO products(slug,name,status) VALUES ('spotify','Test Web','published');
       INSERT INTO collector_jobs(product_id,schedule,status,job_config)
