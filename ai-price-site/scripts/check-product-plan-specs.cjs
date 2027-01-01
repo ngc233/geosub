@@ -244,10 +244,10 @@ async function validateDatabase(specs, paidSlug) {
       const expectedPlans = [...product.plans, ...bound];
       const expectedSlugs = new Set(expectedPlans.map((plan) => plan.slug));
       if (bound.length) {
-        if (!useReview || bound.some(plan => actualBySlug.get(plan.slug).plan_status !== "review")) {
-          failures.push("Kimi US Plus observations require the replacement job and review plans.");
+        if (!useReview || bound.some(plan => !["review", "published"].includes(actualBySlug.get(plan.slug).plan_status))) {
+          failures.push("Kimi US Plus observations require the replacement job and review or published plans.");
         }
-        await assertIsolatedReviewHistory(client, bound.map(plan => actualBySlug.get(plan.slug).plan_id));
+        await assertIsolatedReviewHistory(client, bound.map(plan => actualBySlug.get(plan.slug).plan_id), product);
       }
 
       for (const plan of expectedPlans) {

@@ -125,7 +125,9 @@ test("replacement probes retain source evidence without enrolling any catalog or
     const bound = { ...plan, status: "review" };
     const plans = new Map(oldPlans).set(plan.slug, bound);
     assert.doesNotThrow(() => collector.validateReviewBinding(kimi, [job], plans));
-    for (const bad of [{ status: "published" }, { status: "draft" }, { billing_cycle: "unknown" },
+    plans.set(plan.slug, { ...bound, status: "published" });
+    assert.doesNotThrow(() => collector.validateReviewBinding(kimi, [job], plans));
+    for (const bad of [{ status: "draft" }, { billing_cycle: "unknown" },
       { name: "Other Plan" }, { sort_order: 1 }]) {
       plans.set(plan.slug, { ...bound, ...bad });
       assert.throws(() => collector.validateReviewBinding(kimi, [job], plans), /identity/);

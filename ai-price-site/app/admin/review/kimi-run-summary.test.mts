@@ -18,6 +18,44 @@ const mixed = {
   inserted_observation_count: 2, skipped_observation_count: 0,
 };
 
+const stability = {
+  ...mixed, collection_outcome: "kimi_us_plus_stability", approval_id: "APR-2027-01-01-KIMI-US-PLUS-IOS-RELEASE",
+  publication_eligible: true, auto_review_status: "succeeded", scheduled_run_id: "f1695ca4-fb29-4219-96df-41dd507047a4",
+  review_outcome: { observed_count: 2, pending_stability_count: 2, approved_count: 0, rejected_count: 0,
+    ignored_count: 0, anomaly_count: 0, published_price_count: 0, verified_country_codes: [] },
+};
+
+test("US Plus review uses scoped counts for pending, published and duplicate samples", () => {
+  for (const [inserted, published] of [[2, 0], [2, 1], [2, 2], [0, 0]]) {
+    const skipped = 2 - inserted;
+    const summary = run({ ...stability, inserted, skipped, inserted_observation_count: inserted,
+      skipped_observation_count: skipped, published_price_count: published,
+      review_outcome: { ...stability.review_outcome, observed_count: inserted, approved_count: published,
+        pending_stability_count: inserted - published, published_price_count: published,
+        verified_country_codes: published ? ["US"] : [] } });
+    assert.deepEqual(summary, {
+      collection_outcome: "kimi_us_plus_stability", matched_items: 312, matched_storefronts: 39,
+      admitted_items: 2, admitted_storefronts: 1, candidate_items: 310, candidate_storefronts: 39,
+      observed_count: inserted, pending_observation_count: inserted - published, approved_observation_count: published,
+      rejected_observation_count: 0, ignored_observation_count: 0, anomaly_observation_count: 0,
+      published_price_count: published,
+    });
+  }
+});
+
+test("invalid US Plus receipts never claim nearby legacy activity or infer publication", () => {
+  for (const changed of [
+    { app_store_id: "6474233312" }, { approval_id: "wrong" }, { publication_eligible: false },
+    { auto_review_status: "failed" }, { published_price_count: 2 }, { review_outcome: null }, { scheduled_run_id: null },
+    { published_price_count: 1, review_outcome: { ...stability.review_outcome,
+      published_price_count: 1, verified_country_codes: ["CA"] } },
+    { review_outcome: { ...stability.review_outcome, observed_count: 3 } },
+    { review_outcome: { ...stability.review_outcome, approved_count: 1 } },
+    { review_outcome: { ...stability.review_outcome, ignored_count: "0" } },
+  ]) assert.deepEqual(run({ ...stability, ...changed }), {});
+  assert.deepEqual(run(stability, "failed"), {});
+});
+
 test("US admission reports only this run's held observations, including duplicate samples", () => {
   for (const inserted of [2, 1, 0]) {
     const skipped = 2 - inserted;

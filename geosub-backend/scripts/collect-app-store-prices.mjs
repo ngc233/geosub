@@ -3,7 +3,8 @@
 import { spawnSync } from "node:child_process";
 import { matchesStorefront, readEmbeddedPurchaseEvidence } from "./app-store-purchase-evidence.mjs";
 import {
-  admittedReviewItems, assertIsolatedReviewHistory, assertReviewCatalog, isReviewStorePrice, matchesReviewPlan,
+  admittedReviewItems, assertIsolatedReviewHistory, assertReviewCatalog, assertScheduledReviewRun,
+  isReviewStorePrice, kimiApproval, matchesReviewPlan,
 } from "./review-storefront.mjs";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -629,6 +630,7 @@ async function main() {
 
     const productSpec = storefrontSpec(catalog, appId, countryCodes);
     const scope = productSpec.review_storefront;
+    const scheduledRunId = scope && !force ? args.get("scheduled-run-id") : null;
     const configuredUrl = args.get("app-store-url") || scope?.evidence_url || productSpec.evidence_url || `https://apps.apple.com/us/app/id${appId}`;
     if (scope && contextData && !dryRun) {
       const jobs = await client.query(
@@ -639,7 +641,7 @@ async function main() {
       const boundPlanIds = validateReviewBinding(catalog, jobs.rows, contextData.plansBySlug);
       if (jobs.rows.some(job => job.source_id !== sourceId)) throw new Error("Collector identity mismatch: Apple source.");
       if (countryCodes.some(code => !contextData.countriesByCode.has(code))) throw new Error("Missing reviewed country.");
-      await assertIsolatedReviewHistory(client, boundPlanIds);
+      await assertIsolatedReviewHistory(client, boundPlanIds, catalog);
     }
     console.log(`Using App Store app id ${appId} for ${productSlug}.`);
     const summary = {
@@ -699,6 +701,7 @@ async function main() {
       let observationPlans = contextData?.plansBySlug;
       if (scope) {
         if (countryRow.currency !== "USD") throw new Error("Kimi US currency mismatch.");
+        await assertScheduledReviewRun(client, scheduledRunId, contextData.product.id, sourceId);
         // The replacement app has no availability row lock. Serialize all US
         // writers on the provisioned plan rows, then recheck the current state.
         const { rows } = await client.query(
@@ -707,7 +710,7 @@ async function main() {
           [contextData.product.id, scope.observation_admission.plans.map(plan => plan.slug)],
         );
         observationPlans = new Map(rows.map(row => [row.slug, row]));
-        await assertIsolatedReviewHistory(client, rows.map(row => row.id));
+        await assertIsolatedReviewHistory(client, rows.map(row => row.id), catalog);
         selected = admittedReviewItems(catalog, code, selection.selected, observationPlans);
         storefront.admitted = selected;
       }
@@ -776,21 +779,24 @@ async function main() {
           continue;
         }
 
-        // An immediate retry must not manufacture another held sample, even
-        // with --force, a changed parser version, or an intervening price.
+        if (scope && anomaly.flag) throw new Error("Unexpected Kimi admission anomaly.");
+        // Ignore the old hold for deduplication. A scheduled run can supply
+        // at most one fresh observation per plan, even if its price changes.
         if (!force || scope) {
           const dupRes = await client.query(
             `WITH scoped AS NOT MATERIALIZED (
-               SELECT id, raw_price, currency, parser_version, anomaly_flag, anomaly_reason, observed_at, created_at
+               SELECT id, raw_price, currency, parser_version, anomaly_flag, anomaly_reason, observed_at, created_at,
+                 CASE WHEN $11::boolean THEN raw_payload->>'scheduled_run_id' END AS run_id
                FROM price_observations
                WHERE product_id = $1 AND plan_id = $2 AND country_id = $3 AND source_id = $4
                  AND billing_platform = 'ios' AND price_type = 'list_price'
                  AND status IN ('pending', 'approved', 'ignored')
+                 AND (NOT $11::boolean OR raw_payload->>'approval_id' = $12)
              ), latest AS (
                SELECT id FROM scoped ORDER BY observed_at DESC, created_at DESC, id DESC LIMIT 1
              )
              SELECT COUNT(*)::int AS cnt FROM scoped
-             WHERE raw_price = $5 AND currency = $6
+             WHERE run_id = $13 OR (raw_price = $5 AND currency = $6
                AND ($11::boolean OR (COALESCE(anomaly_flag, FALSE) = $7
                  AND anomaly_reason IS NOT DISTINCT FROM $8 AND parser_version IS NOT DISTINCT FROM $9))
                AND (observed_at = $10::timestamptz OR
@@ -799,9 +805,9 @@ async function main() {
                      SELECT 1 FROM region_prices rp
                      WHERE rp.plan_id = $2 AND rp.country_id = $3 AND rp.billing_platform = 'ios'
                        AND rp.price_type = 'list_price' AND rp.status = 'published'
-                   ) THEN INTERVAL '12 hours' ELSE INTERVAL '3 hours' END))`,
+                   ) THEN INTERVAL '12 hours' ELSE INTERVAL '3 hours' END)))`,
             [contextData.product.id, planRow.id, countryRow.id, sourceId, entry.rawPrice, entry.currency,
-              anomaly.flag, anomaly.reason, page.parserVersion, page.capturedAt, Boolean(scope)],
+              anomaly.flag, anomaly.reason, page.parserVersion, page.capturedAt, Boolean(scope), kimiApproval, scheduledRunId],
           );
           if (dupRes.rows[0].cnt > 0) {
             summary.skipped += 1;
@@ -814,13 +820,11 @@ async function main() {
             app_store_id: appId,
             developer_id: scope.developer_id,
             bundle_id: scope.bundle_id,
-            billing_cycle_evidence: "2026-12-28 US native App Store period mapping",
-            publication_eligible: false,
-            purchase_eligibility: "unknown",
-            auto_review_decision: "ignored",
-            auto_review_reason_code: "kimi_publication_hold",
-            ignored_at: new Date().toISOString(),
-            ignore_reason: "Kimi US Plus requires separate publication approval.",
+            billing_cycle_evidence: "2027-01-01 US Apple subscription confirmation",
+            purchase_eligibility: "confirmation_page_verified",
+            publication_eligible: true,
+            approval_id: kimiApproval,
+            scheduled_run_id: scheduledRunId,
           }),
           observed_price_text: entry.item.priceText,
           item_name: entry.item.name,
@@ -854,7 +858,7 @@ async function main() {
           ) VALUES (
             gen_random_uuid(), $1, $2, $3, $4, 'A'::source_level, 'ios'::billing_platform, 'list_price'::price_type,
             $5, $6, $7, $8, $9::jsonb,
-            88, $14::observation_status, $10, $11, $12, $13::timestamptz, NOW()
+            88, 'pending', $10, $11, $12, $13::timestamptz, NOW()
           )`,
           [
             contextData.product.id,
@@ -870,7 +874,6 @@ async function main() {
             anomaly.reason,
             page.parserVersion,
             page.capturedAt,
-            scope ? "ignored" : "pending",
           ],
         );
         summary.inserted += 1;
@@ -879,7 +882,8 @@ async function main() {
 
     for (const storefront of storefronts) {
       const writable = Boolean(client && storefront.countryRow && !dryRun &&
-        (!scope || (storefront.code === scope.observation_admission.country_code && !storefront.page.notAvailable)));
+        (!scope || (scheduledRunId && !summary.transient_failures && !storefront.page.notAvailable &&
+          storefront.code === scope.observation_admission.country_code)));
       if (writable) await client.query("BEGIN");
       try {
         // The availability upsert or the US plan locks cover deduplication and insertion.
@@ -906,7 +910,8 @@ async function main() {
       collection_outcome: noMatches && !summary.transient_failures ? "no_matching_prices" : collectionOutcome,
       ...(scope && {
         review_only: admittedItems === 0,
-        publication_eligible: false,
+        publication_eligible: admittedItems > 0,
+        ...(admittedItems > 0 && { approval_id: kimiApproval, scheduled_run_id: scheduledRunId }),
         app_store_id: appId,
         developer_id: scope.developer_id,
         bundle_id: scope.bundle_id,
