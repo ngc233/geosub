@@ -4,6 +4,15 @@ import {
   normalizeAsn,
   type IpIntelligenceRecord,
 } from "./ip-risk-evaluator";
+import { parseIpApiIsResponse, type IpApiIsResponse } from "./ip-lookup-parsers";
+import {
+  canonicalizeIp,
+  cleanCandidateIp,
+  isPrivateOrLoopbackIp,
+  isValidPublicIpInput,
+} from "./ip-validation";
+
+export { canonicalizeIp, cleanCandidateIp, isPrivateOrLoopbackIp, isValidPublicIpInput };
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
@@ -15,6 +24,7 @@ interface CacheEntry {
 }
 
 const ipIntelCache = new Map<string, CacheEntry>();
+const inFlightLookups = new Map<string, Promise<IpIntelligenceRecord>>();
 
 function pruneCache(now: number) {
   for (const [key, entry] of ipIntelCache.entries()) {
@@ -27,43 +37,6 @@ function pruneCache(now: number) {
     if (!oldestKey) break;
     ipIntelCache.delete(oldestKey);
   }
-}
-
-export function isPrivateOrLoopbackIp(ip: string): boolean {
-  const normalized = ip.trim().toLowerCase().replace(/^::ffff:/, "");
-  if (!normalized) return true;
-  if (
-    normalized === "::1" ||
-    normalized === "localhost" ||
-    normalized.startsWith("fe80:") ||
-    normalized.startsWith("fc") ||
-    normalized.startsWith("fd")
-  ) {
-    return true;
-  }
-
-  const ipv4Match = normalized.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4Match) {
-    const a = Number(ipv4Match[1]);
-    const b = Number(ipv4Match[2]);
-    if (a === 127 || a === 10 || a === 0) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-  }
-
-  return false;
-}
-
-function cleanCandidateIp(raw: string | null): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim().replace(/^\[|\]$/g, "").replace(/^::ffff:/i, "");
-  if (!trimmed || trimmed.length > 64) return null;
-  if (/^[0-9a-fA-F:.]+$/.test(trimmed)) {
-    return trimmed;
-  }
-  return null;
 }
 
 export function extractClientIpFromHeaders(headers: Headers): {
@@ -86,15 +59,16 @@ export function extractClientIpFromHeaders(headers: Headers): {
 
   const forwardedFor = headers.get("x-forwarded-for");
   if (forwardedFor) {
-    for (const part of forwardedFor.split(",")) {
-      const cleaned = cleanCandidateIp(part);
-      if (cleaned) candidates.push(cleaned);
+    // Prefer the right-most public entry when behind trusted proxies to reduce client spoofing exposure.
+    const parts = forwardedFor.split(",").map((part) => cleanCandidateIp(part)).filter(Boolean) as string[];
+    for (let i = parts.length - 1; i >= 0; i--) {
+      candidates.push(parts[i]);
     }
   }
 
   const publicIp = candidates.find((candidate) => !isPrivateOrLoopbackIp(candidate));
   return {
-    ip: publicIp ?? null,
+    ip: publicIp ? canonicalizeIp(publicIp) : null,
     headerCountryCode:
       headerCountryCode && /^[A-Za-z]{2}$/.test(headerCountryCode.trim())
         ? headerCountryCode.trim().toUpperCase()
@@ -123,50 +97,22 @@ async function fetchJsonWithTimeout<T>(url: string): Promise<T> {
   }
 }
 
-async function lookupViaIpApi(targetIp: string | null): Promise<IpIntelligenceRecord | null> {
-  const path = targetIp ? encodeURIComponent(targetIp) : "";
-  const url = `http://ip-api.com/json/${path}?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,mobile,query`;
-  const data = await fetchJsonWithTimeout<{
-    status?: string;
-    country?: string;
-    countryCode?: string;
-    city?: string;
-    timezone?: string;
-    isp?: string;
-    org?: string;
-    as?: string;
-    hosting?: boolean;
-    proxy?: boolean;
-    mobile?: boolean;
-    query?: string;
-  }>(url);
-
-  if (data.status !== "success" || !data.query) {
-    return null;
+async function lookupViaIpApiIs(
+  targetIp: string,
+  headerCountryCode: string | null,
+): Promise<IpIntelligenceRecord | null> {
+  const apiKey = process.env.IPAPI_IS_API_KEY?.trim() || null;
+  const params = new URLSearchParams({ q: targetIp });
+  if (apiKey) {
+    params.set("key", apiKey);
   }
-
-  return {
-    ip: data.query,
-    ipVersion: detectIpVersion(data.query),
-    country: data.country || null,
-    countryCode: data.countryCode || null,
-    city: data.city || null,
-    timezone: data.timezone || null,
-    asn: normalizeAsn(data.as),
-    org: data.org || data.isp || null,
-    isp: data.isp || data.org || null,
-    isHosting: typeof data.hosting === "boolean" ? data.hosting : null,
-    isProxy: typeof data.proxy === "boolean" ? data.proxy : null,
-    isMobile: typeof data.mobile === "boolean" ? data.mobile : null,
-    source: "ip-api",
-    intelligenceAvailable: true,
-    isLocalFallback: !targetIp,
-  };
+  const url = `https://api.ipapi.is/?${params.toString()}`;
+  const data = await fetchJsonWithTimeout<IpApiIsResponse>(url);
+  return parseIpApiIsResponse(data, headerCountryCode);
 }
 
-async function lookupViaIpWhoIs(targetIp: string | null): Promise<IpIntelligenceRecord | null> {
-  const path = targetIp ? encodeURIComponent(targetIp) : "";
-  const url = `https://ipwho.is/${path}`;
+async function lookupViaIpWhoIs(targetIp: string): Promise<IpIntelligenceRecord | null> {
+  const url = `https://ipwho.is/${encodeURIComponent(targetIp)}`;
   const data = await fetchJsonWithTimeout<{
     success?: boolean;
     ip?: string;
@@ -182,7 +128,7 @@ async function lookupViaIpWhoIs(targetIp: string | null): Promise<IpIntelligence
   }
 
   return {
-    ip: data.ip,
+    ip: canonicalizeIp(data.ip) ?? data.ip,
     ipVersion: detectIpVersion(data.ip),
     country: data.country || null,
     countryCode: data.country_code || null,
@@ -196,14 +142,12 @@ async function lookupViaIpWhoIs(targetIp: string | null): Promise<IpIntelligence
     isMobile: null,
     source: "ipwho.is",
     intelligenceAvailable: true,
-    isLocalFallback: !targetIp,
+    isLocalFallback: false,
   };
 }
 
-async function lookupViaIpApiCo(targetIp: string | null): Promise<IpIntelligenceRecord | null> {
-  const url = targetIp
-    ? `https://ipapi.co/${encodeURIComponent(targetIp)}/json/`
-    : "https://ipapi.co/json/";
+async function lookupViaIpApiCo(targetIp: string): Promise<IpIntelligenceRecord | null> {
+  const url = `https://ipapi.co/${encodeURIComponent(targetIp)}/json/`;
   const data = await fetchJsonWithTimeout<{
     error?: boolean;
     ip?: string;
@@ -220,7 +164,7 @@ async function lookupViaIpApiCo(targetIp: string | null): Promise<IpIntelligence
   }
 
   return {
-    ip: data.ip,
+    ip: canonicalizeIp(data.ip) ?? data.ip,
     ipVersion: detectIpVersion(data.ip),
     country: data.country_name || null,
     countryCode: data.country_code || null,
@@ -234,64 +178,43 @@ async function lookupViaIpApiCo(targetIp: string | null): Promise<IpIntelligence
     isMobile: null,
     source: "ipapi.co",
     intelligenceAvailable: true,
-    isLocalFallback: !targetIp,
+    isLocalFallback: false,
   };
 }
 
-export function isValidPublicIpInput(raw: string): string | null {
-  const cleaned = cleanCandidateIp(raw);
-  if (!cleaned) return null;
-
-  // Validate IPv4 octets 0-255
-  if (cleaned.includes(".")) {
-    const parts = cleaned.split(".");
-    if (parts.length !== 4) return null;
-    for (const part of parts) {
-      if (!/^\d{1,3}$/.test(part)) return null;
-      const num = Number(part);
-      if (num < 0 || num > 255) return null;
-    }
-  } else if (cleaned.includes(":")) {
-    // Basic IPv6 structural validation
-    if (!/^[0-9a-fA-F:]+$/.test(cleaned) || cleaned.split("::").length > 2) {
-      return null;
-    }
-  } else {
-    return null;
-  }
-
-  if (isPrivateOrLoopbackIp(cleaned)) return null;
-  return cleaned;
-}
-
-export async function lookupIpIntelligence(
-  headers: Headers,
-  customIp?: string | null,
+async function resolveUpstream(
+  cacheKey: string,
+  headerCountryCode: string | null,
 ): Promise<IpIntelligenceRecord> {
-  const extracted = customIp
-    ? { ip: customIp, headerCountryCode: null }
-    : extractClientIpFromHeaders(headers);
-  const { ip: extractedIp, headerCountryCode } = extracted;
+  const hasIpApiIsKey = Boolean(process.env.IPAPI_IS_API_KEY?.trim());
+  const providers: Array<(targetIp: string) => Promise<IpIntelligenceRecord | null>> =
+    hasIpApiIsKey
+      ? [
+          (ip) => lookupViaIpApiIs(ip, headerCountryCode),
+          lookupViaIpWhoIs,
+          lookupViaIpApiCo,
+        ]
+      : [
+          lookupViaIpWhoIs,
+          (ip) => lookupViaIpApiIs(ip, headerCountryCode),
+          lookupViaIpApiCo,
+        ];
   const now = Date.now();
-
-  if (extractedIp) {
-    const cached = ipIntelCache.get(extractedIp);
-    if (cached && cached.expiresAt > now) {
-      return cached.record;
-    }
-  }
-
-  const providers = [lookupViaIpApi, lookupViaIpWhoIs, lookupViaIpApiCo];
 
   for (const provider of providers) {
     try {
-      const record = await provider(extractedIp);
+      const record = await provider(cacheKey);
       if (record) {
         pruneCache(now);
-        ipIntelCache.set(record.ip, {
+        const normalizedRecordKey = canonicalizeIp(record.ip) ?? cacheKey;
+        const entry = {
           expiresAt: now + CACHE_TTL_MS,
           record,
-        });
+        };
+        ipIntelCache.set(cacheKey, entry);
+        if (normalizedRecordKey !== cacheKey) {
+          ipIntelCache.set(normalizedRecordKey, entry);
+        }
         return record;
       }
     } catch {
@@ -300,8 +223,8 @@ export async function lookupIpIntelligence(
   }
 
   return {
-    ip: extractedIp ?? "Unavailable",
-    ipVersion: detectIpVersion(extractedIp),
+    ip: cacheKey,
+    ipVersion: detectIpVersion(cacheKey),
     country: headerCountryCode,
     countryCode: headerCountryCode,
     city: null,
@@ -314,6 +237,53 @@ export async function lookupIpIntelligence(
     isMobile: null,
     source: "headers-fallback",
     intelligenceAvailable: false,
-    isLocalFallback: !extractedIp,
+    isLocalFallback: false,
   };
+}
+
+export async function lookupIpIntelligence(
+  headers: Headers,
+  customIp?: string | null,
+): Promise<IpIntelligenceRecord> {
+  const extracted = customIp
+    ? { ip: canonicalizeIp(customIp), headerCountryCode: null }
+    : extractClientIpFromHeaders(headers);
+  const { ip: cacheKey, headerCountryCode } = extracted;
+
+  if (!cacheKey) {
+    return {
+      ip: "",
+      ipVersion: "unknown",
+      country: headerCountryCode,
+      countryCode: headerCountryCode,
+      city: null,
+      timezone: null,
+      asn: null,
+      org: null,
+      isp: null,
+      isHosting: null,
+      isProxy: null,
+      isMobile: null,
+      source: "headers-fallback",
+      intelligenceAvailable: false,
+      isLocalFallback: true,
+    };
+  }
+
+  const now = Date.now();
+  const cached = ipIntelCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.record;
+  }
+
+  const pending = inFlightLookups.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const lookupPromise = resolveUpstream(cacheKey, headerCountryCode).finally(() => {
+    inFlightLookups.delete(cacheKey);
+  });
+  inFlightLookups.set(cacheKey, lookupPromise);
+  return lookupPromise;
 }

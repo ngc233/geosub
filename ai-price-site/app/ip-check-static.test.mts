@@ -10,6 +10,13 @@ import {
   type IpIntelligenceRecord,
 } from "../lib/ip-risk-evaluator.ts";
 import {
+  canonicalizeIp,
+  isPrivateOrLoopbackIp,
+  isValidPublicIpInput,
+  normalizeIanaTimezone,
+} from "../lib/ip-validation.ts";
+import { parseIpApiIsResponse } from "../lib/ip-lookup-parsers.ts";
+import {
   appendPartnerUtmParams,
   DEFAULT_IP_PARTNER_URL,
   getIpPartnerRecommendation,
@@ -328,4 +335,258 @@ test("IP verdict bars retain a visible localized risk label and promotions use C
     assert.doesNotMatch(source, /gs-ip-(?:legacy-)?accent-btn/);
     assert.match(source, /rel="sponsored noopener noreferrer"\s+data-gs-ui="button"\s+data-gs-variant="primary"/);
   }
+});
+
+test("ip-validation strictly rejects non-canonical IPv4-mapped IPv6 and RFC 6890 reserved ranges", () => {
+  assert.equal(isValidPublicIpInput("8.8.8.8"), "8.8.8.8");
+  assert.equal(isValidPublicIpInput("[2001:4860:4860::8888]"), "2001:4860:4860::8888");
+  assert.equal(isValidPublicIpInput("::ffff:0808:0808"), "8.8.8.8");
+  assert.equal(isValidPublicIpInput("fc1::1"), "fc1::1"); // 0fc1:: is not in fc00::/7
+  assert.equal(canonicalizeIp("2001:4860:4860:0000:0000:0000:0000:888A"), "2001:4860:4860::888a");
+
+  for (const blocked of [
+    "127.0.0.1",
+    "0:0:0:0:0:ffff:127.0.0.1",
+    "0:0:0:0:0:ffff:7f00:1",
+    "0000::ffff:127.0.0.1",
+    "0000:0000:0000:0000:0000:ffff:10.0.0.1",
+    "::127.0.0.1",
+    "64:ff9b::127.0.0.1",
+    "64:ff9b:1::1",
+    "2002:7f00:0001::1",
+    "100::1",
+    "2001::1",
+    "2001:2::1",
+    "2001:10::1",
+    "2001:db8::1",
+    "fc00::1",
+    "fd12:3456::1",
+    "fe90::1",
+    "fec0::1",
+    "ff02::1",
+    "::",
+    "::1",
+    "192.88.99.1",
+    "224.0.0.1",
+    "240.0.0.1",
+    "1:2:3:4:5:6:7:8:9",
+    "::ffff:0:127.0.0.1",
+    "3fff::1",
+    "5f00::1",
+    "[8.8.8.8",
+  ]) {
+    assert.equal(isValidPublicIpInput(blocked), null, `Expected blocked IP: ${blocked}`);
+    assert.equal(isPrivateOrLoopbackIp(blocked), true, `Expected private/reserved: ${blocked}`);
+  }
+});
+
+test("evaluateIpRisk applies word boundaries, datacenter precedence, and timezone alias normalization", () => {
+  const base: IpIntelligenceRecord = {
+    ip: "1.2.3.4",
+    ipVersion: "IPv4",
+    country: "United States",
+    countryCode: "US",
+    city: "Los Angeles",
+    timezone: "America/Los_Angeles",
+    asn: "AS99999",
+    org: null,
+    isp: null,
+    isHosting: null,
+    isProxy: null,
+    isMobile: null,
+    source: "ipwho.is",
+    intelligenceAvailable: true,
+  };
+
+  assert.equal(
+    evaluateIpRisk({ ...base, org: "Alibaba Cloud Telecom", isp: "Alibaba Cloud Telecom" }, "America/Los_Angeles").networkType,
+    "datacenter",
+  );
+  assert.notEqual(
+    evaluateIpRisk({ ...base, org: "Cloud Mobile VPS", isp: "Cloud Mobile VPS" }, "America/Los_Angeles").networkType,
+    "residential",
+  );
+  assert.notEqual(
+    evaluateIpRisk({ ...base, org: "No Doubt Hosting", isp: "Doubt Inc" }, "America/Los_Angeles").networkType,
+    "residential",
+  );
+  assert.notEqual(
+    evaluateIpRisk({ ...base, org: "Dawson Corp", isp: "Dawson Corp" }, "America/Los_Angeles").networkType,
+    "datacenter",
+  );
+  assert.notEqual(
+    evaluateIpRisk({ ...base, org: "Novhost ISP", isp: "Novhost" }, "America/Los_Angeles").networkType,
+    "datacenter",
+  );
+  assert.equal(
+    evaluateIpRisk({ ...base, org: "NTT East Communications", isp: "NTT East", isHosting: false }, "America/Los_Angeles").networkType,
+    "residential",
+  );
+  assert.equal(
+    evaluateIpRisk({ ...base, org: "PCCW-HKT DataCom", isp: "PCCW-HKT", isHosting: false }, "America/Los_Angeles").networkType,
+    "residential",
+  );
+  assert.equal(
+    evaluateIpRisk({ ...base, asn: null, org: null, isp: null, isHosting: false, isProxy: false }, "America/Los_Angeles").riskLevel,
+    "unknown",
+  );
+  assert.equal(
+    evaluateIpRisk({ ...base, asn: "AS99999", org: null, isp: null, isHosting: null, isProxy: null }, "America/Los_Angeles").riskLevel,
+    "unknown",
+  );
+  assert.equal(
+    evaluateIpRisk({ ...base, asn: "AS99999", org: null, isp: null, isHosting: null, isProxy: null }, "America/Los_Angeles").score,
+    null,
+  );
+  assert.notEqual(
+    evaluateIpRisk({ ...base, org: "Example BT Transit", isp: "BT Transit" }, "America/Los_Angeles").networkType,
+    "residential",
+  );
+
+  // Timezone alias normalization & invalid tz rejection
+  assert.equal(normalizeIanaTimezone("Asia/Calcutta"), "Asia/Kolkata");
+  assert.equal(normalizeIanaTimezone("Europe/Kiev"), "Europe/Kyiv");
+  assert.equal(normalizeIanaTimezone("hello"), null);
+  assert.equal(normalizeIanaTimezone("+08:00"), null);
+  assert.equal(normalizeIanaTimezone("-05:00"), null);
+  assert.equal(
+    evaluateIpRisk({ ...base, timezone: "Asia/Kolkata", org: "Example Telecom", isHosting: false }, "Asia/Calcutta").timezoneConsistent,
+    true,
+  );
+  assert.equal(
+    evaluateIpRisk({ ...base, timezone: "Asia/Kolkata", org: "Example Telecom", isHosting: false }, "hello").timezoneConsistent,
+    null,
+  );
+
+  // Residential IP timezone mismatch must not claim hosting signals in payment detail
+  const resMismatch = evaluateIpRisk(
+    { ...base, org: "Comcast Cable", isp: "Comcast Cable", isHosting: false, isProxy: false },
+    "Asia/Shanghai",
+  );
+  assert.doesNotMatch(resMismatch.scenarios[1].detailEn, /hosting signals/i);
+  assert.doesNotMatch(resMismatch.scenarios[1].detailZh, /机房特征/);
+});
+
+test("evaluateIpRisk reports undetected public exit honestly for local fallback", () => {
+  const result = evaluateIpRisk(
+    {
+      ip: "",
+      ipVersion: "unknown",
+      country: null,
+      countryCode: null,
+      city: null,
+      timezone: null,
+      asn: null,
+      org: null,
+      isp: null,
+      isHosting: null,
+      isProxy: null,
+      isMobile: null,
+      source: "headers-fallback",
+      intelligenceAvailable: false,
+      isLocalFallback: true,
+    },
+    "Asia/Shanghai",
+  );
+  assert.equal(result.riskLevel, "unknown");
+  assert.equal(result.score, null);
+  assert.match(result.riskLabelZh, /未检测到公网出口/);
+  assert.match(result.riskLabelEn, /Not Detected/);
+});
+
+test("IP check UI localizes English guides, restores evidence bullets, and handles error states cleanly", () => {
+  const pageSrc = readFileSync(resolve(siteDir, "components", "IpCheckPage.tsx"), "utf8");
+  const clientSrc = readFileSync(resolve(siteDir, "components", "IpCheckClient.tsx"), "utf8");
+  const cssSrc = readFileSync(resolve(siteDir, "app", "public-ip-check.css"), "utf8");
+
+  const guidesBlock = pageSrc.match(/const RELATED_GUIDES[\s\S]*?en:\s*\[([\s\S]*?)\],\s*\};/);
+  assert.ok(guidesBlock, "Expected localized English RELATED_GUIDES");
+  assert.doesNotMatch(guidesBlock[1], /\/zh\/guides\//);
+  assert.match(guidesBlock[1], /\/en\/guides\//);
+  assert.match(pageSrc, /og-image\.png/);
+  assert.match(pageSrc, /"x-default": `\$\{siteUrl\}\/en\/ip-check`/);
+
+  assert.match(clientSrc, /setData\(null\)/);
+  assert.match(clientSrc, /role="alert"/);
+  assert.match(clientSrc, /aria-invalid=/);
+  assert.match(clientSrc, /aria-describedby=/);
+  assert.match(clientSrc, /Risk score/);
+  assert.match(clientSrc, /风险分/);
+  assert.match(clientSrc, /SOURCE_LABELS\[intelligence\.source\]\?\./);
+  assert.match(cssSrc, /list-style:\s*disc/);
+});
+
+test("parseIpApiIsResponse handles authenticated nested payloads, flat free-tier payloads, and errors over HTTPS", () => {
+  const authenticated = parseIpApiIsResponse({
+    ip: "143.198.10.20",
+    location: {
+      country: "United States",
+      country_code: "us",
+      city: "Clifton",
+      timezone: "America/New_York",
+    },
+    asn: {
+      asn: 14061,
+      org: "DigitalOcean, LLC",
+      type: "hosting",
+    },
+    company: {
+      name: "DigitalOcean, LLC",
+      type: "hosting",
+    },
+    is_datacenter: true,
+    is_proxy: false,
+    is_vpn: true,
+    is_tor: false,
+    is_abuser: false,
+    is_mobile: false,
+  });
+  assert.ok(authenticated);
+  assert.equal(authenticated.source, "ipapi.is");
+  assert.equal(authenticated.countryCode, "US");
+  assert.equal(authenticated.asn, "AS14061");
+  assert.equal(authenticated.org, "DigitalOcean, LLC");
+  assert.equal(authenticated.isp, "DigitalOcean, LLC");
+  assert.equal(authenticated.isHosting, true);
+  assert.equal(authenticated.isProxy, true);
+  assert.equal(authenticated.isMobile, false);
+  assert.equal(authenticated.intelligenceAvailable, true);
+  assert.equal(authenticated.isLocalFallback, false);
+
+  const flat = parseIpApiIsResponse(
+    {
+      ip: "143.198.10.20",
+      company: "DigitalOcean, LLC",
+      asn: "AS14061 DigitalOcean, LLC",
+      city: "Clifton",
+      country: "United States",
+      timezone: "America/New_York",
+    },
+    "US",
+  );
+  assert.ok(flat);
+  assert.equal(flat.source, "ipapi.is");
+  assert.equal(flat.country, "United States");
+  assert.equal(flat.countryCode, "US");
+  assert.equal(flat.city, "Clifton");
+  assert.equal(flat.timezone, "America/New_York");
+  assert.equal(flat.asn, "AS14061");
+  assert.equal(flat.org, "DigitalOcean, LLC");
+  assert.equal(flat.isHosting, null);
+  assert.equal(flat.isProxy, null);
+  assert.equal(flat.isMobile, null);
+
+  assert.equal(
+    parseIpApiIsResponse({ error: "Rate limit exceeded", ip: "143.198.10.20" }),
+    null,
+  );
+  assert.equal(parseIpApiIsResponse({ country: "United States" }), null);
+
+  const lookupSrc = readFileSync(resolve(siteDir, "lib", "ip-lookup.ts"), "utf8");
+  assert.doesNotMatch(lookupSrc, /http:\/\//);
+  assert.match(lookupSrc, /https:\/\/api\.ipapi\.is\//);
+  assert.match(lookupSrc, /IPAPI_IS_API_KEY/);
+
+  const routeSrc = readFileSync(resolve(siteDir, "app", "api", "ip-check", "route.ts"), "utf8");
+  assert.match(routeSrc, /GLOBAL_MAX_PER_WINDOW = 60;/);
 });
