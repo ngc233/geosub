@@ -1,4 +1,5 @@
-/* Minimal layout-only styles for IP Purity Check; all buttons, cards, tags, disclosures & tutorial cards reuse GeoSub's shared data-gs-ui / PublicControls primitives. */
+/* GeoSub IP Purity Check & related guide/banner styles.
+ * Scoped strictly to .gs-public-unified; colors, font sizes, and motion tokens come from public-tokens.css / public-motion.css. */
 
 .gs-public-unified.gs-ip-scope {
   background: var(--gs-page);
@@ -7,56 +8,70 @@
 }
 
 .gs-public-unified .gs-ip-container {
-  width: calc(100% - 32px);
-  max-width: 680px;
+  width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: var(--gs-space-40) 0 var(--gs-space-72);
+  padding: var(--gs-space-32) var(--gs-desktop-page-padding) var(--gs-space-72);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-24);
+}
+
+.gs-public-unified .gs-ip-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gs-space-8);
+}
+
+.gs-public-unified .gs-ip-hero h1 {
+  margin: 0;
+  font-size: var(--gs-h1-desktop);
+  line-height: var(--gs-h1-line-height);
+  font-weight: var(--gs-h1-weight);
+  letter-spacing: var(--gs-numeric-spacing);
+  color: var(--gs-text);
+  text-wrap: balance;
+}
+
+.gs-public-unified .gs-ip-hero p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--gs-body-compact-size);
+  line-height: 1.6;
+  color: var(--gs-text-secondary);
+}
+
+.gs-public-unified .gs-ip-workspace {
   display: flex;
   flex-direction: column;
   gap: var(--gs-space-20);
 }
 
-.gs-public-unified .gs-ip-hero {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--gs-space-8);
-  padding-bottom: var(--gs-space-4);
-}
-
-.gs-public-unified .gs-ip-hero h1 {
-  margin: 0;
-  font-size: var(--gs-h1-mobile);
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--gs-text);
-}
-
-.gs-public-unified .gs-ip-hero p {
-  margin: 0;
-  font-size: var(--gs-home-meta-size);
-  line-height: 1.6;
-  color: var(--gs-text-muted);
-}
-
-.gs-public-unified .gs-ip-main-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gs-space-18);
-}
-
-.gs-public-unified .gs-ip-query-form {
+/* Query bar */
+.gs-public-unified .gs-ip-query-bar {
   display: flex;
   align-items: center;
-  gap: var(--gs-space-10);
+  gap: var(--gs-space-12);
+}
+
+.gs-public-unified .gs-ip-input-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
 }
 
 .gs-public-unified .gs-ip-query-input {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--gs-font-price);
+  font-variant-numeric: var(--gs-numeric-variant);
+}
+
+.gs-public-unified .gs-ip-query-input[data-has-clear="true"] {
+  padding-inline-end: var(--gs-space-48);
 }
 
 .gs-public-unified .gs-ip-query-input::placeholder {
@@ -64,7 +79,57 @@
   opacity: 1;
 }
 
-.gs-public-unified .gs-ip-top-row {
+.gs-public-unified .gs-ip-query-input[aria-invalid="true"] {
+  border-color: var(--gs-bar-high);
+}
+
+.gs-public-unified .gs-ip-clear-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--gs-touch-target);
+  height: var(--gs-touch-target);
+  border: 0;
+  background: transparent;
+  color: var(--gs-text-muted);
+  cursor: pointer;
+  border-radius: var(--gs-radius-control);
+}
+
+.gs-public-unified .gs-ip-clear-btn:hover {
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-query-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gs-space-8);
+  flex-shrink: 0;
+}
+
+.gs-public-unified .gs-ip-submit-btn {
+  white-space: nowrap;
+}
+
+/* 2-column Swiss diagnostic workbench */
+.gs-public-unified .gs-ip-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  gap: var(--gs-space-20);
+  align-items: stretch;
+}
+
+.gs-public-unified .gs-ip-verdict-card,
+.gs-public-unified .gs-ip-facts-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-20);
+}
+
+.gs-public-unified .gs-ip-address-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -74,9 +139,9 @@
 
 .gs-public-unified .gs-ip-address-group {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: var(--gs-space-10);
+  gap: var(--gs-space-8);
   min-width: 0;
 }
 
@@ -84,32 +149,62 @@
   margin: 0;
   font-family: var(--gs-font-price);
   font-size: var(--gs-price-hero-mobile);
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
+  line-height: var(--gs-price-hero-line-height);
+  font-weight: var(--gs-weight-strong);
+  letter-spacing: var(--gs-numeric-spacing);
+  font-variant-numeric: var(--gs-numeric-variant);
   color: var(--gs-text);
   overflow-wrap: anywhere;
 }
 
-/* Signature GeoSub 3px left-accent verdict callout (matches Currency Converter result box) */
+.gs-public-unified .gs-ip-address[data-empty="true"] {
+  font-family: var(--gs-font-body);
+  font-size: var(--gs-home-rank-title-size);
+  color: var(--gs-text-muted);
+}
+
+.gs-public-unified [data-gs-ui="icon-button"].gs-ip-copy-btn {
+  flex-shrink: 0;
+  border-color: var(--gs-border);
+  background: var(--gs-subtle);
+  color: var(--gs-text-secondary);
+}
+
+.gs-public-unified [data-gs-ui="icon-button"].gs-ip-copy-btn:hover {
+  border-color: var(--gs-border-strong);
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-copy-fallback {
+  font-size: var(--gs-noncritical-caption-size);
+  color: var(--gs-high);
+}
+
+.gs-public-unified .gs-ip-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gs-space-8);
+}
+
+/* Signature GeoSub 3px left-accent verdict callout on var(--gs-page) for strict AA contrast */
 .gs-public-unified .gs-ip-verdict {
   position: relative;
-  background: var(--gs-page);
-  border: var(--gs-border-width) solid var(--gs-border);
-  border-radius: var(--gs-radius-small);
-  padding: var(--gs-space-16) var(--gs-space-20) var(--gs-space-16) var(--gs-space-24);
   display: flex;
   flex-direction: column;
-  gap: var(--gs-space-6);
+  gap: var(--gs-space-12);
+  padding: var(--gs-space-16) var(--gs-space-20) var(--gs-space-16) var(--gs-space-24);
+  border-radius: var(--gs-radius-small);
+  background: var(--gs-page);
+  border: var(--gs-border-width) solid var(--gs-border);
 }
 
 .gs-public-unified .gs-ip-verdict::before {
   content: "";
   position: absolute;
-  left: 10px;
-  top: 14px;
-  bottom: 14px;
+  left: var(--gs-space-10);
+  top: var(--gs-space-14);
+  bottom: var(--gs-space-14);
   width: var(--gs-rule);
   border-radius: var(--gs-radius-tag);
   background: var(--gs-border-strong);
@@ -134,124 +229,405 @@
 .gs-public-unified .gs-ip-verdict-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gs-space-8) var(--gs-space-12);
+}
+
+.gs-public-unified .gs-ip-verdict-badge {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--gs-space-8);
+  min-width: 0;
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-verdict-icon {
+  flex-shrink: 0;
+  margin-top: var(--gs-space-4);
+}
+
+.gs-public-unified .gs-ip-verdict-title {
+  font-size: var(--gs-card-title-size);
+  line-height: var(--gs-card-title-line-height);
+  font-weight: var(--gs-weight-strong);
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-verdict-badge[data-level="low"] {
+  color: var(--gs-low);
+}
+
+.gs-public-unified .gs-ip-verdict-badge[data-level="moderate_low"] {
+  color: var(--gs-info);
+}
+
+.gs-public-unified .gs-ip-verdict-badge[data-level="medium"] {
+  color: var(--gs-warn);
+}
+
+.gs-public-unified .gs-ip-verdict-badge[data-level="high"] {
+  color: var(--gs-high);
+}
+
+.gs-public-unified .gs-ip-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--gs-space-4);
+  font-family: var(--gs-font-price);
+  font-variant-numeric: var(--gs-numeric-variant);
+  color: var(--gs-text-secondary);
+  font-size: var(--gs-metadata-size);
+  flex-shrink: 0;
+}
+
+.gs-public-unified .gs-ip-score-label {
+  font-family: var(--gs-font-body);
+  font-size: var(--gs-noncritical-caption-size);
+  color: var(--gs-text-muted);
+  margin-inline-end: var(--gs-space-4);
+}
+
+.gs-public-unified .gs-ip-score strong {
+  font-size: var(--gs-h2-desktop);
+  line-height: 1;
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-meter {
+  height: var(--gs-space-8);
+  width: 100%;
+  border-radius: var(--gs-radius-tag);
+  background: var(--gs-surface);
+  overflow: hidden;
+  border: var(--gs-border-width) solid var(--gs-border);
+}
+
+.gs-public-unified .gs-ip-meter-fill {
+  display: block;
+  width: calc(var(--gs-fraction) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gs-border-strong);
+}
+
+.gs-public-unified .gs-ip-meter-fill[data-level="low"] {
+  background: var(--gs-bar-low);
+}
+
+.gs-public-unified .gs-ip-meter-fill[data-level="moderate_low"] {
+  background: var(--gs-bar-info);
+}
+
+.gs-public-unified .gs-ip-meter-fill[data-level="medium"] {
+  background: var(--gs-bar-warn);
+}
+
+.gs-public-unified .gs-ip-meter-fill[data-level="high"] {
+  background: var(--gs-bar-high);
+}
+
+.gs-public-unified .gs-ip-verdict-summary {
+  margin: 0;
+  font-size: var(--gs-home-meta-size);
+  line-height: 1.6;
+  color: var(--gs-text-secondary);
+}
+
+/* Evidence list with explicit disc bullets (overrides Tailwind preflight reset) */
+.gs-public-unified .gs-ip-signals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-8);
+}
+
+.gs-public-unified .gs-ip-block-title {
+  margin: 0;
+  font-size: var(--gs-metadata-size);
+  font-weight: var(--gs-weight-strong);
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-signals-list {
+  list-style: disc;
+  margin: 0;
+  padding-inline-start: var(--gs-space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-6);
+  font-size: var(--gs-metadata-size);
+  line-height: 1.55;
+  color: var(--gs-text-secondary);
+}
+
+/* Right network facts sheet */
+.gs-public-unified .gs-ip-facts-head {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--gs-space-8);
 }
 
-.gs-public-unified .gs-ip-verdict-title {
-  font-size: var(--gs-card-title-size);
-  font-weight: 700;
+.gs-public-unified .gs-ip-checked-at {
+  font-size: var(--gs-noncritical-caption-size);
+  color: var(--gs-text-muted);
+  font-variant-numeric: var(--gs-numeric-variant);
+}
+
+.gs-public-unified .gs-ip-facts-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gs-public-unified .gs-ip-fact-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.38fr) minmax(0, 0.62fr);
+  gap: var(--gs-space-12);
+  padding-block: var(--gs-space-12);
+  border-top: var(--gs-border-width) solid var(--gs-border);
+  align-items: start;
+}
+
+.gs-public-unified .gs-ip-fact-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.gs-public-unified .gs-ip-fact-row:last-child {
+  padding-bottom: 0;
+}
+
+.gs-public-unified .gs-ip-fact-row dt {
+  font-size: var(--gs-metadata-size);
+  color: var(--gs-text-muted);
+  line-height: 1.5;
+}
+
+.gs-public-unified .gs-ip-fact-row dd {
+  margin: 0;
+  font-size: var(--gs-metadata-size);
+  font-weight: var(--gs-weight-emphasis);
+  color: var(--gs-text);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.gs-public-unified .gs-ip-mono {
+  font-family: var(--gs-font-price);
+  font-variant-numeric: var(--gs-numeric-variant);
+}
+
+.gs-public-unified .gs-ip-tz-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--gs-space-4);
+  font-weight: var(--gs-body-weight);
+  color: var(--gs-text-secondary);
+}
+
+.gs-public-unified .gs-ip-tz-cell strong {
+  font-weight: var(--gs-weight-emphasis);
   color: var(--gs-text);
 }
 
-.gs-public-unified .gs-ip-verdict-type {
+/* Status pills sit on var(--gs-page) with border so AA contrast passes on all semantic tokens */
+.gs-public-unified .gs-ip-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--gs-tag-height);
+  padding-inline: var(--gs-space-8);
+  border-radius: var(--gs-radius-tag);
+  border: var(--gs-border-width) solid var(--gs-border);
   font-size: var(--gs-noncritical-caption-size);
-  color: var(--gs-text-muted);
+  font-weight: var(--gs-weight-emphasis);
+  white-space: nowrap;
+  background: var(--gs-page);
+  color: var(--gs-text-secondary);
 }
 
-.gs-public-unified .gs-ip-verdict p {
+.gs-public-unified .gs-ip-status-pill[data-status="good"] {
+  border-color: var(--gs-bar-low);
+  color: var(--gs-low);
+}
+
+.gs-public-unified .gs-ip-status-pill[data-status="info"] {
+  border-color: var(--gs-bar-info);
+  color: var(--gs-info);
+}
+
+.gs-public-unified .gs-ip-status-pill[data-status="caution"] {
+  border-color: var(--gs-bar-warn);
+  color: var(--gs-warn);
+}
+
+.gs-public-unified .gs-ip-status-pill[data-status="warning"] {
+  border-color: var(--gs-bar-high);
+  color: var(--gs-high);
+}
+
+/* 3-column scenario cards */
+.gs-public-unified .gs-ip-scenarios-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.gs-public-unified .gs-ip-scenarios {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gs-space-16);
+}
+
+.gs-public-unified .gs-ip-scenario-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-10);
+  padding: var(--gs-space-20);
+  border-radius: var(--gs-radius-card);
+  background: var(--gs-surface);
+  border: var(--gs-border-width) solid var(--gs-border);
+}
+
+.gs-public-unified .gs-ip-scenario-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gs-space-8);
+}
+
+.gs-public-unified .gs-ip-scenario-head h3 {
+  margin: 0;
+  font-size: var(--gs-home-meta-size);
+  line-height: 1.4;
+  font-weight: var(--gs-weight-strong);
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-scenario-card p {
   margin: 0;
   font-size: var(--gs-metadata-size);
   line-height: 1.6;
   color: var(--gs-text-secondary);
 }
 
-.gs-public-unified .gs-ip-verdict-action {
-  padding-top: var(--gs-space-4);
-}
-
-.gs-public-unified .gs-ip-verdict-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--gs-metadata-size);
-  font-weight: 600;
-  color: var(--gs-low);
-  text-decoration: none;
-}
-
-.gs-public-unified .gs-ip-verdict-link:hover {
-  text-decoration: underline;
-}
-
-.gs-public-unified .gs-ip-verdict-link:focus-visible {
-  outline: var(--gs-focus-width) solid var(--gs-focus);
-  outline-offset: var(--gs-focus-offset);
-  border-radius: 4px;
-}
-
-/* 4-column typographic facts (no nested boxes) */
-.gs-public-unified .gs-ip-meta-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--gs-space-14);
-}
-
-.gs-public-unified .gs-ip-meta-item {
+/* Error state card */
+.gs-public-unified .gs-ip-error-card {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  gap: var(--gs-space-16);
+  border-color: var(--gs-bar-high);
+  background: var(--gs-high-soft);
 }
 
-.gs-public-unified .gs-ip-meta-label {
-  font-size: var(--gs-noncritical-caption-size);
-  color: var(--gs-text-muted);
-}
-
-.gs-public-unified .gs-ip-meta-value {
-  font-size: var(--gs-metadata-size);
-  font-weight: 600;
-  color: var(--gs-text);
-  overflow-wrap: anywhere;
-  line-height: 1.4;
-}
-
-.gs-public-unified .gs-ip-meta-value[data-tone="low"] { color: var(--gs-low); }
-.gs-public-unified .gs-ip-meta-value[data-tone="info"] { color: var(--gs-info); }
-.gs-public-unified .gs-ip-meta-value[data-tone="medium"] { color: var(--gs-warn); }
-.gs-public-unified .gs-ip-meta-value[data-tone="high"] { color: var(--gs-high); }
-
-/* 3 compact scenario pills */
-.gs-public-unified .gs-ip-scenarios {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gs-space-10);
-  padding-top: var(--gs-space-16);
-  border-top: var(--gs-border-width) solid var(--gs-border);
-}
-
-.gs-public-unified .gs-ip-scenario {
+.gs-public-unified .gs-ip-error-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gs-space-8);
-  padding: 10px 12px;
-  border-radius: var(--gs-radius-control);
-  background: var(--gs-page);
-  font-size: var(--gs-noncritical-caption-size);
+  align-items: flex-start;
+  gap: var(--gs-space-12);
 }
 
-.gs-public-unified .gs-ip-scenario-name {
+.gs-public-unified .gs-ip-error-icon {
+  color: var(--gs-high-on-soft);
+  flex-shrink: 0;
+  margin-top: var(--gs-space-4);
+}
+
+.gs-public-unified .gs-ip-error-head h2 {
+  margin: 0;
+  font-size: var(--gs-card-title-size);
+  line-height: 1.35;
+  color: var(--gs-high-on-soft);
+}
+
+.gs-public-unified .gs-ip-error-target {
+  margin: var(--gs-space-4) 0 0;
+  font-size: var(--gs-metadata-size);
   color: var(--gs-text-secondary);
-  font-weight: 500;
 }
 
-.gs-public-unified .gs-ip-scenario-status {
-  font-weight: 600;
-  white-space: nowrap;
+.gs-public-unified .gs-ip-error-target code {
+  font-family: var(--gs-font-price);
+  overflow-wrap: anywhere;
 }
 
-.gs-public-unified .gs-ip-scenario-status[data-status="good"] { color: var(--gs-low); }
-.gs-public-unified .gs-ip-scenario-status[data-status="info"] { color: var(--gs-info); }
-.gs-public-unified .gs-ip-scenario-status[data-status="caution"] { color: var(--gs-warn); }
-.gs-public-unified .gs-ip-scenario-status[data-status="warning"] { color: var(--gs-high); }
-.gs-public-unified .gs-ip-scenario-status[data-status="unknown"] { color: var(--gs-text-muted); }
+.gs-public-unified .gs-ip-error-message {
+  margin: 0;
+  font-size: var(--gs-home-meta-size);
+  line-height: 1.6;
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gs-space-8);
+}
+
+/* Loading skeleton sized close to live cards to minimize CLS */
+.gs-public-unified .gs-ip-skeleton-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gs-space-20);
+}
+
+.gs-public-unified .gs-ip-skeleton-card {
+  min-height: 360px;
+}
+
+.gs-public-unified .gs-ip-skeleton-scenario {
+  min-height: 132px;
+}
+
+.gs-public-unified .gs-ip-skeleton-share {
+  min-height: 184px;
+}
+
+.gs-public-unified .gs-ip-skeleton-line,
+.gs-public-unified .gs-ip-skeleton-box,
+.gs-public-unified .gs-ip-skeleton-row {
+  border-radius: var(--gs-radius-control-small);
+  background: var(--gs-subtle);
+}
+
+.gs-public-unified .gs-ip-skeleton-line[data-size="lg"] {
+  height: var(--gs-space-36);
+  width: 62%;
+}
+
+.gs-public-unified .gs-ip-skeleton-line[data-size="md"] {
+  height: var(--gs-space-16);
+  width: 85%;
+}
+
+.gs-public-unified .gs-ip-skeleton-line[data-size="sm"] {
+  height: var(--gs-space-14);
+  width: 45%;
+}
+
+.gs-public-unified .gs-ip-skeleton-box {
+  height: 136px;
+  width: 100%;
+}
+
+.gs-public-unified .gs-ip-skeleton-row {
+  height: var(--gs-space-28);
+  width: 100%;
+}
 
 /* Store checks and clipboard feedback are scoped to a successful diagnostic result. */
 .gs-public-unified .gs-ip-share-card {
   display: grid;
+  gap: var(--gs-space-14);
+}
+
+.gs-public-unified .gs-ip-share-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--gs-space-12);
 }
 
@@ -278,6 +654,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--gs-space-12);
   margin: 0;
+  padding-top: var(--gs-space-12);
+  border-top: var(--gs-border-width) solid var(--gs-border);
 }
 
 .gs-public-unified .gs-ip-share-facts dt,
@@ -289,8 +667,9 @@
 }
 
 .gs-public-unified .gs-ip-share-facts dd {
-  margin: 0;
+  margin: var(--gs-space-4) 0 0;
   overflow-wrap: anywhere;
+  font-size: var(--gs-metadata-size);
   font-weight: var(--gs-weight-emphasis);
 }
 
@@ -304,14 +683,7 @@
 }
 
 .gs-public-unified [data-ip-copy-status]:empty {
-  margin-block-start: calc(-1 * var(--gs-space-12));
-}
-
-@media (max-width: 640px) {
-  .gs-public-unified .gs-ip-share-facts {
-    grid-template-columns: 1fr;
-    gap: var(--gs-space-8);
-  }
+  margin-block-start: calc(-1 * var(--gs-space-14));
 }
 
 /* Slim 1-row partner bar reusing data-gs-ui="card" & data-gs-ui="button" */
@@ -320,50 +692,53 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gs-space-12) var(--gs-space-16);
+  gap: var(--gs-space-12) var(--gs-space-20);
   padding: var(--gs-space-16) var(--gs-space-20);
 }
 
 .gs-public-unified .gs-ip-partner-copy {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--gs-space-4);
   min-width: 0;
-  flex: 1 1 260px;
+  flex: 1 1 280px;
 }
 
 .gs-public-unified .gs-ip-partner-copy strong {
-  font-size: var(--gs-metadata-size);
-  font-weight: 600;
+  font-size: var(--gs-home-meta-size);
+  font-weight: var(--gs-weight-emphasis);
   color: var(--gs-text);
 }
 
 .gs-public-unified .gs-ip-partner-copy span {
   font-size: var(--gs-noncritical-caption-size);
-  color: var(--gs-text-muted);
+  line-height: 1.5;
+  color: var(--gs-text-secondary);
 }
 
-/* Below-the-fold quiet sections */
+/* Below-the-fold reference sections */
 .gs-public-unified .gs-ip-section {
   display: flex;
   flex-direction: column;
-  gap: var(--gs-space-10);
-  padding-top: var(--gs-space-8);
+  gap: var(--gs-space-12);
+  padding-top: var(--gs-space-16);
+  border-top: var(--gs-border-width) solid var(--gs-border);
 }
 
 .gs-public-unified .gs-ip-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--gs-space-12);
-  padding-inline: 2px;
+  gap: var(--gs-space-4) var(--gs-space-12);
 }
 
 .gs-public-unified .gs-ip-section-head h2 {
   margin: 0;
-  font-size: var(--gs-home-meta-size);
-  font-weight: 700;
+  font-size: var(--gs-card-title-size);
+  font-weight: var(--gs-weight-strong);
   color: var(--gs-text);
+  text-wrap: balance;
 }
 
 .gs-public-unified .gs-ip-section-head span {
@@ -376,52 +751,82 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gs-space-10);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gs-space-16);
 }
 
 .gs-public-unified .gs-ip-checklist li {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: var(--gs-space-12) var(--gs-space-14);
-  border-radius: var(--gs-radius-control);
-  background: var(--gs-surface);
-  border: var(--gs-border-width) solid var(--gs-border);
+  gap: var(--gs-space-6);
+  padding-top: var(--gs-space-12);
+  border-top: var(--gs-border-width) solid var(--gs-border-strong);
 }
 
-.gs-public-unified .gs-ip-checklist strong {
-  font-size: var(--gs-metadata-size);
-  font-weight: 600;
-  color: var(--gs-text);
-}
-
-.gs-public-unified .gs-ip-checklist span {
+.gs-public-unified .gs-ip-checklist-index {
+  font-family: var(--gs-font-price);
   font-size: var(--gs-noncritical-caption-size);
-  line-height: 1.5;
+  font-weight: var(--gs-weight-strong);
+  font-variant-numeric: var(--gs-numeric-variant);
   color: var(--gs-text-muted);
 }
 
-.gs-public-unified .gs-ip-guides-stack {
+.gs-public-unified .gs-ip-checklist-body {
   display: flex;
   flex-direction: column;
-  gap: var(--gs-space-10);
+  gap: var(--gs-space-4);
+}
+
+.gs-public-unified .gs-ip-checklist-body strong {
+  font-size: var(--gs-home-meta-size);
+  font-weight: var(--gs-weight-emphasis);
+  color: var(--gs-text);
+}
+
+.gs-public-unified .gs-ip-checklist-body span {
+  font-size: var(--gs-metadata-size);
+  line-height: 1.55;
+  color: var(--gs-text-secondary);
+}
+
+.gs-public-unified .gs-ip-guides-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gs-space-12);
+}
+
+.gs-public-unified .gs-ip-guides-grid .gs-tutorial svg {
+  flex-shrink: 0;
+}
+
+.gs-public-unified .gs-ip-guides-grid .gs-tutorial strong {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .gs-public-unified .gs-ip-faq-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--gs-space-8);
+  gap: var(--gs-space-4);
+}
+
+.gs-public-unified .gs-ip-faq-stack [data-gs-disclosure] {
+  border-bottom: var(--gs-border-width) solid var(--gs-border);
+}
+
+.gs-public-unified .gs-ip-faq-stack .gs-disclosure-chevron {
+  flex-shrink: 0;
 }
 
 .gs-public-unified .gs-ip-faq-answer {
   margin: 0;
-  font-size: var(--gs-metadata-size);
+  padding-bottom: var(--gs-space-16);
+  font-size: var(--gs-home-meta-size);
   line-height: 1.65;
   color: var(--gs-text-secondary);
 }
 
-/* Guide page partner box & responsive table */
+/* Guide page partner box & responsive table (shared with IpGuidePage.tsx) */
 .gs-public-unified .gs-ip-partner-card {
   background: var(--gs-surface);
   border: var(--gs-border-width) solid var(--gs-border);
@@ -434,14 +839,14 @@
 
 .gs-public-unified .gs-ip-partner-badge {
   font-size: var(--gs-noncritical-caption-size);
-  font-weight: 600;
+  font-weight: var(--gs-weight-emphasis);
   color: var(--gs-text-secondary);
 }
 
 .gs-public-unified .gs-ip-partner-card h3 {
   margin: 0;
   font-size: var(--gs-body-size);
-  font-weight: 700;
+  font-weight: var(--gs-weight-strong);
   color: var(--gs-text);
 }
 
@@ -462,9 +867,13 @@
   background: var(--gs-surface);
 }
 
+/* 指南正文的表格默认自带滚动和边框，这里统一交给外层容器。 */
 .gs-public-unified .gs-ip-table-wrap table {
+  display: table;
   width: 100%;
   min-width: 600px;
+  overflow: visible;
+  border: 0;
   border-collapse: collapse;
   margin: 0;
   font-size: var(--gs-metadata-size);
@@ -473,7 +882,7 @@
 
 .gs-public-unified .gs-ip-table-wrap th,
 .gs-public-unified .gs-ip-table-wrap td {
-  padding: 10px 12px;
+  padding: var(--gs-space-10) var(--gs-space-12);
   text-align: left;
   vertical-align: top;
   border-bottom: var(--gs-border-width) solid var(--gs-border);
@@ -483,7 +892,7 @@
 .gs-public-unified .gs-ip-table-wrap th {
   background: var(--gs-subtle);
   color: var(--gs-text);
-  font-weight: 600;
+  font-weight: var(--gs-weight-emphasis);
   white-space: nowrap;
 }
 
@@ -508,7 +917,7 @@
 .gs-public-unified .gs-ip-pricing-strip-copy {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--gs-space-4);
   min-width: 0;
   flex: 1 1 260px;
 }
@@ -516,7 +925,7 @@
 .gs-public-unified .gs-ip-pricing-strip-copy strong {
   line-height: var(--gs-metadata-line-height);
   font-size: var(--gs-metadata-size);
-  font-weight: 600;
+  font-weight: var(--gs-weight-emphasis);
   color: var(--gs-text);
 }
 
@@ -539,16 +948,17 @@
 .gs-public-unified .gs-ip-partner-card [data-gs-ui="button"] {
   text-decoration: none;
   text-align: center;
+  min-height: var(--gs-touch-target);
 }
 
-/* Inline prompt banner inside guides */
+/* Inline prompt banner inside guides (retained for stylesheet contract) */
 .gs-public-unified .gs-ip-pricing-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 12px 16px;
+  gap: var(--gs-space-10) var(--gs-space-16);
+  padding: var(--gs-space-12) var(--gs-space-16);
   border-radius: var(--gs-radius-control);
   border: var(--gs-border-width) solid var(--gs-border);
   background: var(--gs-surface);
@@ -560,15 +970,15 @@
 .gs-public-unified .gs-ip-pricing-banner-text {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gs-space-8);
   min-width: 0;
 }
 
 .gs-public-unified .gs-ip-pricing-banner-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 600;
+  gap: var(--gs-space-4);
+  font-weight: var(--gs-weight-emphasis);
   color: var(--gs-low);
   text-decoration: none;
   white-space: nowrap;
@@ -576,6 +986,22 @@
 
 .gs-public-unified .gs-ip-pricing-banner-link:hover {
   text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .gs-public-unified .gs-ip-workbench {
+    grid-template-columns: 1fr;
+  }
+  .gs-public-unified .gs-ip-checklist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gs-public-unified .gs-ip-guides-grid {
+    grid-template-columns: 1fr;
+  }
+  .gs-public-unified .gs-ip-share-facts {
+    grid-template-columns: 1fr;
+    gap: var(--gs-space-8);
+  }
 }
 
 @media (max-width: 640px) {
@@ -606,25 +1032,38 @@
     line-height: 1.35;
     padding-block: var(--gs-space-8);
   }
-
   .gs-public-unified .gs-ip-container {
-    padding: var(--gs-space-24) 0 var(--gs-space-48);
+    padding: var(--gs-space-24) var(--gs-mobile-page-padding) var(--gs-space-48);
+    gap: var(--gs-space-20);
   }
   .gs-public-unified .gs-ip-hero h1 {
-    font-size: var(--gs-plan-title-mobile);
+    font-size: var(--gs-h1-mobile);
+  }
+  .gs-public-unified .gs-ip-query-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .gs-public-unified .gs-ip-query-actions {
+    width: 100%;
+  }
+  .gs-public-unified .gs-ip-query-actions > * {
+    flex: 1 1 0;
   }
   .gs-public-unified .gs-ip-address {
     font-size: var(--gs-plan-title-mobile);
   }
-  .gs-public-unified .gs-ip-meta-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .gs-public-unified .gs-ip-fact-row {
+    grid-template-columns: 1fr;
+    gap: var(--gs-space-4);
+  }
+  .gs-public-unified .gs-ip-fact-row dd {
+    text-align: start;
+  }
+  .gs-public-unified .gs-ip-tz-cell {
+    align-items: flex-start;
   }
   .gs-public-unified .gs-ip-scenarios,
   .gs-public-unified .gs-ip-checklist {
     grid-template-columns: 1fr;
-  }
-  .gs-public-unified .gs-ip-query-form {
-    flex-direction: column;
-    align-items: stretch;
   }
 }

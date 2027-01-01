@@ -1,8 +1,10 @@
 import { Search, Globe, Banknote, Share2, ExternalLink, ChevronDown, ArrowLeft, ArrowRight,
-  ChevronRight, ArrowUp, ArrowDown, TrendingUp, TrendingDown, BookOpen, Check, Menu, X } from "lucide-react";
+  ChevronRight, ArrowUp, ArrowDown, TrendingUp, TrendingDown, BookOpen, Check, Menu, X,
+  RefreshCw, Copy, ShieldCheck, ShieldAlert, AlertTriangle, Info } from "lucide-react";
 
 const icons = { Search, Globe, Banknote, Share2, ExternalLink, ChevronDown, ArrowLeft, ArrowRight,
-  ChevronRight, ArrowUp, ArrowDown, TrendingUp, TrendingDown, BookOpen, Check, Menu, X };
+  ChevronRight, ArrowUp, ArrowDown, TrendingUp, TrendingDown, BookOpen, Check, Menu, X,
+  RefreshCw, Copy, ShieldCheck, ShieldAlert, AlertTriangle, Info };
 
 export type PublicIconName = keyof typeof icons;
 export default function PublicIcon({ name, size = 20, label, className }: {
