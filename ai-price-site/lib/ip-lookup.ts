@@ -97,10 +97,7 @@ async function fetchJsonWithTimeout<T>(url: string): Promise<T> {
   }
 }
 
-async function lookupViaIpApiIs(
-  targetIp: string,
-  headerCountryCode: string | null,
-): Promise<IpIntelligenceRecord | null> {
+async function lookupViaIpApiIs(targetIp: string): Promise<IpIntelligenceRecord | null> {
   const apiKey = process.env.IPAPI_IS_API_KEY?.trim() || null;
   const params = new URLSearchParams({ q: targetIp });
   if (apiKey) {
@@ -108,7 +105,7 @@ async function lookupViaIpApiIs(
   }
   const url = `https://api.ipapi.is/?${params.toString()}`;
   const data = await fetchJsonWithTimeout<IpApiIsResponse>(url);
-  return parseIpApiIsResponse(data, headerCountryCode);
+  return parseIpApiIsResponse(data);
 }
 
 async function lookupViaIpWhoIs(targetIp: string): Promise<IpIntelligenceRecord | null> {
@@ -182,23 +179,11 @@ async function lookupViaIpApiCo(targetIp: string): Promise<IpIntelligenceRecord 
   };
 }
 
-async function resolveUpstream(
-  cacheKey: string,
-  headerCountryCode: string | null,
-): Promise<IpIntelligenceRecord> {
+async function resolveUpstream(cacheKey: string): Promise<IpIntelligenceRecord> {
   const hasIpApiIsKey = Boolean(process.env.IPAPI_IS_API_KEY?.trim());
-  const providers: Array<(targetIp: string) => Promise<IpIntelligenceRecord | null>> =
-    hasIpApiIsKey
-      ? [
-          (ip) => lookupViaIpApiIs(ip, headerCountryCode),
-          lookupViaIpWhoIs,
-          lookupViaIpApiCo,
-        ]
-      : [
-          lookupViaIpWhoIs,
-          (ip) => lookupViaIpApiIs(ip, headerCountryCode),
-          lookupViaIpApiCo,
-        ];
+  const providers = hasIpApiIsKey
+    ? [lookupViaIpApiIs, lookupViaIpWhoIs, lookupViaIpApiCo]
+    : [lookupViaIpWhoIs, lookupViaIpApiIs, lookupViaIpApiCo];
   const now = Date.now();
 
   for (const provider of providers) {
@@ -225,8 +210,8 @@ async function resolveUpstream(
   return {
     ip: cacheKey,
     ipVersion: detectIpVersion(cacheKey),
-    country: headerCountryCode,
-    countryCode: headerCountryCode,
+    country: null,
+    countryCode: null,
     city: null,
     timezone: null,
     asn: null,
@@ -239,6 +224,25 @@ async function resolveUpstream(
     intelligenceAvailable: false,
     isLocalFallback: false,
   };
+}
+
+async function getSharedRecord(cacheKey: string): Promise<IpIntelligenceRecord> {
+  const now = Date.now();
+  const cached = ipIntelCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.record;
+  }
+
+  const pending = inFlightLookups.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const lookupPromise = resolveUpstream(cacheKey).finally(() => {
+    inFlightLookups.delete(cacheKey);
+  });
+  inFlightLookups.set(cacheKey, lookupPromise);
+  return lookupPromise;
 }
 
 export async function lookupIpIntelligence(
@@ -270,20 +274,11 @@ export async function lookupIpIntelligence(
     };
   }
 
-  const now = Date.now();
-  const cached = ipIntelCache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return cached.record;
-  }
-
-  const pending = inFlightLookups.get(cacheKey);
-  if (pending) {
-    return pending;
-  }
-
-  const lookupPromise = resolveUpstream(cacheKey, headerCountryCode).finally(() => {
-    inFlightLookups.delete(cacheKey);
-  });
-  inFlightLookups.set(cacheKey, lookupPromise);
-  return lookupPromise;
+  // 只在返回给本次调用的副本上补充请求头信息，缓存和并发查询共享原始结果。
+  const record = await getSharedRecord(cacheKey);
+  return {
+    ...record,
+    country: record.source === "headers-fallback" ? headerCountryCode : record.country,
+    countryCode: record.countryCode ?? headerCountryCode,
+  };
 }

@@ -18,47 +18,38 @@ const MAX_RATE_LIMIT_KEYS = 1000;
 const clientBuckets = new Map<string, number[]>();
 let globalTimestamps: number[] = [];
 
-function checkSlidingWindow(
-  buckets: Map<string, number[]>,
-  key: string,
-  limit: number,
+function tryConsumeQuota(
+  bucketKey: string,
+  perClientLimit: number,
   now: number,
 ): boolean {
   const cutoff = now - WINDOW_MS;
-  for (const [bucketKey, timestamps] of buckets.entries()) {
+  for (const [key, timestamps] of clientBuckets) {
     const fresh = timestamps.filter((ts) => ts > cutoff);
     if (fresh.length === 0) {
-      buckets.delete(bucketKey);
+      clientBuckets.delete(key);
     } else if (fresh.length !== timestamps.length) {
-      buckets.set(bucketKey, fresh);
+      clientBuckets.set(key, fresh);
     }
   }
-
-  while (buckets.size >= MAX_RATE_LIMIT_KEYS && !buckets.has(key)) {
-    const oldestKey = buckets.keys().next().value;
-    if (!oldestKey) break;
-    buckets.delete(oldestKey);
-  }
-
-  const recent = (buckets.get(key) ?? []).filter((ts) => ts > cutoff);
-  if (recent.length >= limit) {
-    buckets.set(key, recent);
-    return true;
-  }
-
-  recent.push(now);
-  buckets.set(key, recent);
-  return false;
-}
-
-function isGlobalRateLimited(now: number): boolean {
-  const cutoff = now - WINDOW_MS;
   globalTimestamps = globalTimestamps.filter((ts) => ts > cutoff);
-  if (globalTimestamps.length >= GLOBAL_MAX_PER_WINDOW) {
-    return true;
+
+  const recent = clientBuckets.get(bucketKey) ?? [];
+  if (recent.length >= perClientLimit || globalTimestamps.length >= GLOBAL_MAX_PER_WINDOW) {
+    return false;
   }
+
+  while (clientBuckets.size >= MAX_RATE_LIMIT_KEYS && !clientBuckets.has(bucketKey)) {
+    const oldestKey = clientBuckets.keys().next().value;
+    if (!oldestKey) break;
+    clientBuckets.delete(oldestKey);
+  }
+
+  // 两个窗口都允许时才同步记账，避免被拒绝的请求扣减另一方的配额。
+  recent.push(now);
+  clientBuckets.set(bucketKey, recent);
   globalTimestamps.push(now);
-  return false;
+  return true;
 }
 
 export async function GET(request: NextRequest) {
@@ -92,10 +83,7 @@ export async function GET(request: NextRequest) {
     : SELF_QUERY_MAX_PER_WINDOW;
   const bucketKey = `${validatedCustomIp ? "custom" : "self"}:${clientKey}`;
 
-  if (
-    checkSlidingWindow(clientBuckets, bucketKey, perClientLimit, now) ||
-    isGlobalRateLimited(now)
-  ) {
+  if (!tryConsumeQuota(bucketKey, perClientLimit, now)) {
     return NextResponse.json(
       {
         error: "rate_limited",

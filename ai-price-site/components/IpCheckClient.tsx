@@ -247,12 +247,20 @@ export default function IpCheckClient({
     };
   }, []);
 
+  const resetCopyIpFeedback = useCallback(() => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    setCopyIpStatus("idle");
+  }, []);
+
   const handleSubmit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (loading) return;
       const trimmed = inputIp.trim();
-      setCopyIpStatus("idle");
+      resetCopyIpFeedback();
       setInvalidInput(false);
       setLoading(true);
       setError(null);
@@ -262,23 +270,25 @@ export default function IpCheckClient({
         nonce: prev.nonce + 1,
       }));
     },
-    [inputIp, loading],
+    [inputIp, loading, resetCopyIpFeedback],
   );
 
   const handleCheckSelf = useCallback(() => {
+    if (loading) return;
     setInputIp("");
     setInvalidInput(false);
-    setCopyIpStatus("idle");
+    resetCopyIpFeedback();
     setLoading(true);
     setError(null);
     setQueryTarget((prev) => ({
       ip: null,
       nonce: prev.nonce + 1,
     }));
-  }, []);
+  }, [loading, resetCopyIpFeedback]);
 
   const handleRetry = useCallback(() => {
-    setCopyIpStatus("idle");
+    if (loading) return;
+    resetCopyIpFeedback();
     setInvalidInput(false);
     setLoading(true);
     setError(null);
@@ -286,7 +296,7 @@ export default function IpCheckClient({
       ip: prev.ip,
       nonce: prev.nonce + 1,
     }));
-  }, []);
+  }, [loading, resetCopyIpFeedback]);
 
   const handleCopyIp = useCallback(
     async (ipValue: string) => {
@@ -302,6 +312,7 @@ export default function IpCheckClient({
           window.clearTimeout(copyTimerRef.current);
         }
         copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
           setCopyIpStatus("idle");
         }, 2000);
       } catch {
@@ -480,7 +491,10 @@ export default function IpCheckClient({
               type="button"
               className="gs-ip-clear-btn"
               aria-label={isEn ? "Clear IP input" : "清空输入"}
-              onClick={() => setInputIp("")}
+              onClick={() => {
+                setInputIp("");
+                setInvalidInput(false);
+              }}
             >
               <PublicIcon name="X" size={16} />
             </button>

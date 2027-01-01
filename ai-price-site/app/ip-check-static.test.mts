@@ -516,6 +516,62 @@ test("IP check UI localizes English guides, restores evidence bullets, and handl
   assert.match(cssSrc, /list-style:\s*disc/);
 });
 
+test("IP 指南宽表在容器内横向滚动并保留滚动条", () => {
+  const css = readFileSync(resolve(appDir, "public-ip-check.css"), "utf8");
+  assert.match(css, /\.gs-public-unified\s+\.gs-ip-table-wrap\s*\{[^}]*\boverflow-x:\s*auto\b/);
+  assert.match(css, /\.gs-public-unified\s+\.gs-ip-table-wrap\s+table\s*\{[^}]*\bmin-width:\s*600px\b/);
+  assert.doesNotMatch(css, /scrollbar-width\s*:\s*none\b/i);
+  assert.doesNotMatch(css, /::-webkit-scrollbar\b[^{}]*\{[^}]*(?:display\s*:\s*none|(?:width|height)\s*:\s*0(?:px)?)\b/i);
+});
+
+test("清空 IP 输入时同步取消无效输入标记", () => {
+  const client = readFileSync(resolve(siteDir, "components", "IpCheckClient.tsx"), "utf8");
+  const clearButton = client.match(/className="gs-ip-clear-btn"[\s\S]*?<\/button>/)?.[0] ?? "";
+  assert.match(clearButton, /aria-label=\{isEn \? "Clear IP input" : "清空输入"\}/);
+  assert.match(clearButton, /onClick=\{\(\) => \{\s*setInputIp\(""\);\s*setInvalidInput\(false\);/);
+});
+
+test("提交、测本机和重试均拦截重复查询，并先清理复制反馈定时器", () => {
+  const client = readFileSync(resolve(siteDir, "components", "IpCheckClient.tsx"), "utf8");
+  const callbacks = client.split(/\bconst\s+(?=\w+ = useCallback\()/);
+  const reset = callbacks.find((block) => block.startsWith("resetCopyIpFeedback = useCallback(")) ?? "";
+  assert.match(reset, /window\.clearTimeout\(copyTimerRef\.current\);\s*copyTimerRef\.current = null;/);
+  assert.match(reset, /copyTimerRef\.current = null;\s*\}\s*setCopyIpStatus\("idle"\);/);
+  for (const name of ["handleSubmit", "handleCheckSelf", "handleRetry"]) {
+    const handler = callbacks.find((block) => block.startsWith(name + " = useCallback(")) ?? "";
+    assert.match(handler, /if \(loading\) return;[\s\S]*resetCopyIpFeedback\(\);[\s\S]*setQueryTarget\(/, name);
+    assert.match(handler, /\[[^\]]*\bloading\b[^\]]*\]/, name);
+  }
+});
+
+test("IP 检测先检查客户端和全局额度，拒绝请求时不扣减任一额度", () => {
+  const route = readFileSync(resolve(appDir, "api", "ip-check", "route.ts"), "utf8");
+  const quota = route.match(/function tryConsumeQuota\([\s\S]*?\n\}/)?.[0] ?? "";
+  const [check, record] = quota.split("return false;");
+  assert.match(check, /recent\.length >= perClientLimit\s*\|\|\s*globalTimestamps\.length >= GLOBAL_MAX_PER_WINDOW/);
+  assert.doesNotMatch(check, /\.push\(\s*now\s*\)/);
+  assert.match(record, /recent\.push\(now\);\s*clientBuckets\.set\(bucketKey, recent\);/);
+  assert.match(record, /globalTimestamps\.push\(now\);\s*return true;/);
+  assert.match(route, /if \(!tryConsumeQuota\(bucketKey, perClientLimit, now\)\)\s*\{[\s\S]*?status: 429/);
+});
+
+test("同一 IP 共享上游查询和缓存，各调用方仅在返回副本中补充请求头国家码", () => {
+  const lookup = readFileSync(resolve(siteDir, "lib", "ip-lookup.ts"), "utf8");
+  const [upstream, caller] = lookup.split("export async function lookupIpIntelligence(");
+  const shared = upstream.split("async function lookupViaIpApiIs(")[1] ?? "";
+  assert.doesNotMatch(shared, /\bheaderCountryCode\b/);
+  assert.match(shared, /country: null,\s*countryCode: null,/);
+  assert.match(shared, /ipIntelCache\.get\(cacheKey\)/);
+  assert.match(shared, /inFlightLookups\.get\(cacheKey\)/);
+  assert.match(shared, /resolveUpstream\(cacheKey\)\.finally\(/);
+  assert.match(shared, /inFlightLookups\.set\(cacheKey, lookupPromise\)/);
+  assert.match(caller, /customIp\s*\?\s*\{[^}]*headerCountryCode: null/);
+  assert.match(caller, /const record = await getSharedRecord\(cacheKey\);\s*return \{\s*\.\.\.record,/);
+  assert.match(caller, /country: record\.source === "headers-fallback"\s*\?\s*headerCountryCode\s*:\s*record\.country/);
+  assert.match(caller, /countryCode: record\.countryCode \?\? headerCountryCode/);
+  assert.doesNotMatch(caller, /record\.country(?:Code)?\s*=(?!=)|ipIntelCache\.set\(/);
+});
+
 test("parseIpApiIsResponse handles authenticated nested payloads, flat free-tier payloads, and errors over HTTPS", () => {
   const authenticated = parseIpApiIsResponse({
     ip: "143.198.10.20",
