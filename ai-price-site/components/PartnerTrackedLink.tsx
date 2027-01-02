@@ -66,6 +66,7 @@ type PartnerTrackedLinkProps = Omit<
 > & {
   href: string;
   placement: PartnerClickPlacement;
+  source?: string;
   buttonKey: string;
   eventName: string;
   children: ReactNode;
@@ -74,6 +75,7 @@ type PartnerTrackedLinkProps = Omit<
 export default function PartnerTrackedLink({
   href,
   placement,
+  source = "ip_partner",
   buttonKey,
   eventName,
   children,
@@ -186,7 +188,7 @@ export default function PartnerTrackedLink({
       eventName={eventName}
       buttonKey={buttonKey}
       placement={placement}
-      source="ip_partner"
+      source={source}
       onClick={handleClick}
       onAuxClick={handleAuxClick}
       {...props}

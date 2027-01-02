@@ -2,6 +2,7 @@ import Link from "next/link";
 import { overviewOfficialLinks } from "../lib/reference-price-copy";
 import type { ReactNode } from "react";
 import type { SubscriptionProduct } from "../lib/public-pricing-model";
+import type { ResolvedPricingSponsorSlot } from "../lib/pricing-sponsor-slots";
 import { productCanvasModel } from "../lib/product-canvas";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import type { ExchangeRateSnapshot } from "../lib/exchange-rates";
@@ -12,6 +13,7 @@ import ProductCanvasPricing from "./ProductCanvasPricing";
 import TrackedLink from "./analytics/TrackedLink";
 import PublicIcon from "./PublicIcon";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
+import PricingSponsorSlot from "./PricingSponsorSlot";
 
 /** The legacy renderer owns content resolution and passes its unchanged facts,
  * schema and editorial slots. Shared across unified locales (zh / en).
@@ -29,6 +31,7 @@ export default function ProductCanvasOverview({
   eligibility,
   officialLabel,
   navigation,
+  sponsorSlot = null,
   locale = "zh",
   children,
 }: {
@@ -44,6 +47,7 @@ export default function ProductCanvasOverview({
   eligibility: ReactNode;
   officialLabel: string;
   navigation: ReactNode;
+  sponsorSlot?: ResolvedPricingSponsorSlot | null;
   locale?: CanvasLocale;
   children: ReactNode;
 }) {
@@ -149,7 +153,11 @@ export default function ProductCanvasOverview({
           />
           {locale === "zh" || locale === "en" ? (
             <div style={{ marginTop: "var(--gs-space-16)" }}>
-              <IpCheckPromoBanner locale={locale} placement="product_overview_banner" />
+              {sponsorSlot ? (
+                <PricingSponsorSlot slot={sponsorSlot} />
+              ) : (
+                <IpCheckPromoBanner locale={locale} placement="product_overview_banner" />
+              )}
             </div>
           ) : null}
           <div className="gs-product-related">{children}</div>
