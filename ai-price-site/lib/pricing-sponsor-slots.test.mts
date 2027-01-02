@@ -167,7 +167,7 @@ test("全站通配活动跳过四个 SEO 锁定页及其尾斜杠变体", () => 
   const guarded = {
     ...config,
     get enabled(): boolean {
-      assert.fail("SEO 锁检查必须先于配置读取");
+      throw new assert.AssertionError({ message: "SEO 锁检查必须先于配置读取" });
     },
   };
   assert.equal(resolvePricingSponsorSlot(guarded, { ...input, canonicalPath: "/zh/ai-pricing/chatgpt/pro" }), null);
