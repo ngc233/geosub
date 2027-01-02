@@ -14,6 +14,7 @@ import {
 import { getDefaultNavigationItems } from "../lib/navigation-defaults";
 import { shouldHideFromPublicNavigation } from "../lib/public-launch-routes";
 import type { SiteNavigationItem } from "../lib/site-navigation";
+import { getFooterSponsorLabel, shouldShowFooterSponsorLink } from "../lib/sponsor-copy";
 import {
   getSiteLocaleFromPath,
   stripSiteLocale,
@@ -194,7 +195,7 @@ export default function Footer({
     ko: "게임 가격 비교",
     es: "Precios de juegos",
   };
-  const footerItems =
+  const footerItemsWithGames =
     showGameNavigation && isUnifiedPublicLocale(currentLocale) && unified
       ? baseFooterItems.map((group) => {
           const cleanGroupHref = stripSiteLocale(group.href).replace(/\/+$/, "");
@@ -211,6 +212,22 @@ export default function Footer({
               };
         })
       : baseFooterItems;
+  const footerItems =
+    shouldShowFooterSponsorLink(currentLocale, pathname) && (currentLocale === "zh" || currentLocale === "en")
+      ? footerItemsWithGames.map((group) => {
+          if (stripSiteLocale(group.href).replace(/\/+$/, "") !== "/about") return group;
+          const existingChildren = group.children ?? [];
+          const hasSponsor = existingChildren.some(
+            (child) => stripSiteLocale(child.href).replace(/\/+$/, "") === "/sponsor",
+          );
+          return hasSponsor
+            ? group
+            : {
+                ...group,
+                children: [...existingChildren, { name: getFooterSponsorLabel(currentLocale), href: "/sponsor" }],
+              };
+        })
+      : footerItemsWithGames;
   const currentYear = new Date().getFullYear();
   const copy = footerCopy[currentLocale];
   const consentCopy = getAnalyticsConsentCopy(currentLocale);

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
-  BadgeCheck,
   BarChart3,
   Building2,
   CheckCircle2,
@@ -10,15 +9,14 @@ import {
   Lightbulb,
   Mail,
   Megaphone,
-  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import AuxiliaryArticle from "../AuxiliaryArticle";
 import ContactTicketForm from "./ContactTicketForm";
 import { resolveCanvasLocale, type CanvasLocale } from "../../lib/canvas-ui-copy";
 import {
-  contactEmail,
   getContactCopy,
+  getContactEmail,
   type ContactItemIconKey,
 } from "../../lib/contact-copy";
 import { getLocaleRobotsPolicy } from "../../lib/seo-indexing-policy";
@@ -29,10 +27,6 @@ const iconByKey: Record<ContactItemIconKey, LucideIcon> = {
   BarChart3,
   Megaphone,
 };
-
-function mailto(subject: string) {
-  return `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}`;
-}
 
 export function getContactPageMetadata(locale: CanvasLocale): Metadata {
   const resolvedLocale = resolveCanvasLocale(locale);
@@ -47,6 +41,8 @@ export function getContactPageMetadata(locale: CanvasLocale): Metadata {
 export default function ContactPageView({ locale = "zh" }: { locale?: CanvasLocale }) {
   const resolvedLocale = resolveCanvasLocale(locale);
   const copy = getContactCopy(resolvedLocale);
+  const contactEmail = getContactEmail();
+  const mailto = `mailto:${contactEmail}?subject=${encodeURIComponent(copy.mailtoSubject)}`;
 
   return (
     <AuxiliaryArticle
@@ -68,7 +64,7 @@ export default function ContactPageView({ locale = "zh" }: { locale?: CanvasLoca
         <div className="gs-aux-note" data-guide-summary>
           <p className="gs-aux-eyebrow">{copy.directEmailEyebrow}</p>
           <p>
-            <a href={mailto(copy.mailtoSubject)} className="gs-aux-link">
+            <a href={mailto} className="gs-aux-link">
               <Mail size={16} aria-hidden="true" />
               <span>{contactEmail}</span>
             </a>
@@ -93,6 +89,12 @@ export default function ContactPageView({ locale = "zh" }: { locale?: CanvasLoca
         <div className="gs-aux-grid-2">
           {copy.contactItems.map((item) => {
             const Icon = iconByKey[item.icon];
+            const action = (
+              <>
+                <span>{item.action}</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </>
+            );
             return (
               <article key={item.title} className="gs-aux-block flex flex-col">
                 <div className="gs-aux-card-top">
@@ -104,10 +106,15 @@ export default function ContactPageView({ locale = "zh" }: { locale?: CanvasLoca
                   </div>
                 </div>
                 <p>{item.desc}</p>
-                <a href="#contact-form" className="gs-aux-link mt-auto pt-2">
-                  <span>{item.action}</span>
-                  <ArrowRight size={15} aria-hidden="true" />
-                </a>
+                {item.href ? (
+                  <Link href={item.href} className="gs-aux-link mt-auto pt-2">
+                    {action}
+                  </Link>
+                ) : (
+                  <a href="#contact-form" className="gs-aux-link mt-auto pt-2">
+                    {action}
+                  </a>
+                )}
               </article>
             );
           })}
@@ -124,58 +131,25 @@ export default function ContactPageView({ locale = "zh" }: { locale?: CanvasLoca
       </section>
 
       <section>
-        <div className="gs-aux-section-head">
-          <p className="gs-aux-kicker">{copy.partnershipKicker}</p>
-          <h2>{copy.partnershipHeading}</h2>
-          <p>{copy.partnershipDesc}</p>
-          {(resolvedLocale === "zh" || resolvedLocale === "en") && copy.sponsorLinkLabel && (
+        <article className="gs-aux-block">
+          <div className="gs-aux-card-top">
             <div>
-              <Link href={`/${resolvedLocale}/sponsor`} className="gs-aux-link">
-                <span>{copy.sponsorLinkLabel}</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-              {copy.sponsorLinkDesc && <p>{copy.sponsorLinkDesc}</p>}
+              <p className="gs-aux-kicker">{copy.partnershipKicker}</p>
+              <h2 className="!m-0">{copy.partnershipHeading}</h2>
             </div>
-          )}
-        </div>
-        <div className="gs-aux-stack">
-          {copy.advertisingOptions.map((option) => (
-            <article key={option.number} className="gs-aux-block">
-              <div className="gs-aux-card-top">
-                <div className="gs-aux-card-title-group">
-                  <span data-gs-ui="tag" className="gs-aux-step-num" aria-hidden="true">
-                    {option.number}
-                  </span>
-                  <h3>{option.title}</h3>
-                </div>
-                <span className="gs-aux-icon-chip">
-                  <Building2 size={18} aria-hidden="true" />
-                </span>
-              </div>
-              <p>{option.desc}</p>
-            </article>
-          ))}
-
-          <article className="gs-aux-block">
-            <div className="gs-aux-card-top">
-              <div>
-                <p className="gs-aux-kicker">{copy.principlesKicker}</p>
-                <h2 className="!m-0">{copy.principlesHeading}</h2>
-              </div>
-              <span className="gs-aux-icon-chip">
-                <ShieldCheck size={18} aria-hidden="true" />
-              </span>
-            </div>
-            <ul className="gs-aux-checklist">
-              {copy.principlesList.map((rule) => (
-                <li key={rule}>
-                  <BadgeCheck aria-hidden="true" />
-                  <span>{rule}</span>
-                </li>
-              ))}
-            </ul>
-          </article>
-        </div>
+            <span className="gs-aux-icon-chip">
+              <Building2 size={18} aria-hidden="true" />
+            </span>
+          </div>
+          <p>{copy.partnershipDesc}</p>
+          <p>{copy.sponsorLinkDesc}</p>
+          <div className="gs-aux-actions">
+            <Link href={copy.sponsorHref} className="gs-aux-primary-btn" data-gs-ui="button">
+              <span>{copy.sponsorLinkLabel}</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        </article>
       </section>
 
       <section>

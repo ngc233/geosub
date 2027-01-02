@@ -1,3 +1,5 @@
+import { getActiveSeoExperimentLock } from "./seo-experiment-locks.ts";
+
 export type SponsorLocale = "zh" | "en";
 
 export const DEFAULT_SPONSOR_EMAIL = "geosub.business@gmail.com";
@@ -5,6 +7,14 @@ export const DEFAULT_SPONSOR_EMAIL = "geosub.business@gmail.com";
 export function getSponsorEmail(): string {
   const email = process.env.NEXT_PUBLIC_SPONSOR_EMAIL?.trim();
   return email && /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(email) ? email : DEFAULT_SPONSOR_EMAIL;
+}
+
+export function shouldShowFooterSponsorLink(locale: string, pathname: string): boolean {
+  return (locale === "zh" || locale === "en") && getActiveSeoExperimentLock(pathname.split(/[?#]/)[0]) === null;
+}
+
+export function getFooterSponsorLabel(locale: SponsorLocale): string {
+  return locale === "zh" ? "商务合作" : "Sponsor";
 }
 
 const sponsorCopy = {
