@@ -33,6 +33,9 @@ import ProductPlanOverview from "./ProductPlanOverview";
 import ProductCanvasOverview from "./ProductCanvasOverview";
 import PlanCanvasPage from "./PlanCanvasPage";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
+import { getActiveSeoExperimentLock } from "../lib/seo-experiment-locks";
+import { resolvePricingSponsorSlot } from "../lib/pricing-sponsor-slots";
+import { getPricingSponsorConfig } from "../lib/pricing-sponsor-store";
 import { optionalAffordability } from "../lib/optional-affordability";
 import { usesPlanCanvas } from "../lib/plan-canvas";
 import { comparableOverview } from "../lib/product-canvas";
@@ -1301,7 +1304,17 @@ export default async function PricingDetailPage({
     });
 
     if (locale === "zh" || locale === "en") {
+      const sponsorSlot = getActiveSeoExperimentLock(productCanonicalPath) === null
+        ? resolvePricingSponsorSlot(await getPricingSponsorConfig(), {
+            canonicalPath: productCanonicalPath,
+            locale,
+            placement: "product_overview_banner",
+            category: product.category,
+            productSlug: product.slug,
+          })
+        : null;
       return <ProductCanvasOverview locale={locale} product={overview} title={pageTitle} description={pageDescription}
+        sponsorSlot={sponsorSlot}
         basePath={detailBasePath} backLabel={pageCopy.backToPricing} rates={rates} fxNow={fxNow}
         contentAttributes={{ "data-content-facts-hash": rendered?.factsHash, "data-content-kind": managed ? "managed" : "fallback",
           "data-content-mode-generation": revision?.modeGeneration, "data-content-version": contentPreview !== undefined ? "preview" : revision?.version || "baseline" }}
@@ -1549,6 +1562,15 @@ export default async function PricingDetailPage({
   const englishCanvas = canonicalDetailPath === englishPlanCanvasPath;
 
   if (canvas) {
+    const sponsorSlot = (locale === "zh" || locale === "en") && getActiveSeoExperimentLock(canonicalDetailPath) === null
+      ? resolvePricingSponsorSlot(await getPricingSponsorConfig(), {
+          canonicalPath: canonicalDetailPath,
+          locale,
+          placement: "pricing_card_banner",
+          category: product.category,
+          productSlug: product.slug,
+        })
+      : null;
     const canvasLocale =
       locale === "en" ||
       locale === "zh-tw" ||
@@ -1558,6 +1580,7 @@ export default async function PricingDetailPage({
         ? locale
         : "zh";
     return <PlanCanvasPage locale={canvasLocale} product={product} plan={contentPlan} title={pageTitle} description={heroDescription}
+      sponsorSlot={sponsorSlot}
       availability={planAvailability}
       rates={rates} fxNow={fxNow} incomes={result?.rows.filter(row => contentPlan.regions.some(region => region.code === row.countryCode)) ?? []} basePath={detailBasePath} backLabel={pageCopy.backToPricing}
       schema={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}/>}

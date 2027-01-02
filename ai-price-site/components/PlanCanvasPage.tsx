@@ -8,6 +8,7 @@ import type { ExchangeRateSnapshot } from "../lib/exchange-rates";
 import type { getProductEditorialContent } from "../lib/product-editorial-content";
 import type { PlanBillingContent } from "../lib/plan-billing-content";
 import type { PlanAvailabilityResolution } from "../lib/plan-availability-state";
+import type { ResolvedPricingSponsorSlot } from "../lib/pricing-sponsor-slots";
 import { comparablePlan, planFxRows, planWorkHours, planIncomeSources, planDistribution, planKeycapPrice } from "../lib/plan-canvas";
 import { homepageDisplayRates } from "../lib/homepage-summary";
 import { getCoreGuideDefinition } from "../lib/core-guide-content";
@@ -22,6 +23,7 @@ import { canvasIntlLocale, canvasUiCopy, isDatePrefixLocale, type CanvasLocale }
 import PlanPriceChangeLog from "./PlanPriceChangeLog";
 import PublicIcon from "./PublicIcon";
 import IpCheckPromoBanner from "./IpCheckPromoBanner";
+import PricingSponsorSlot from "./PricingSponsorSlot";
 import TrackedLink from "./analytics/TrackedLink";
 import PlanCanvasPricing, { PlanKeycapSwitcher, PlanWorkRows } from "./PlanCanvasPricing";
 
@@ -48,6 +50,7 @@ export default function PlanCanvasPage({
   faq,
   navigation,
   reference,
+  sponsorSlot = null,
   locale = "zh",
 }: {
   product: SubscriptionProduct;
@@ -67,6 +70,7 @@ export default function PlanCanvasPage({
   faq: ReactNode;
   navigation: ReactNode;
   reference: ReactNode;
+  sponsorSlot?: ResolvedPricingSponsorSlot | null;
   locale?: CanvasLocale;
 }) {
   const copy = canvasUiCopy[locale];
@@ -222,7 +226,11 @@ export default function PlanCanvasPage({
               )}
               afterSummary={
                 locale === "zh" || locale === "en" ? (
-                  <IpCheckPromoBanner locale={locale} />
+                  sponsorSlot ? (
+                    <PricingSponsorSlot slot={sponsorSlot} />
+                  ) : (
+                    <IpCheckPromoBanner locale={locale} />
+                  )
                 ) : null
               }
             />

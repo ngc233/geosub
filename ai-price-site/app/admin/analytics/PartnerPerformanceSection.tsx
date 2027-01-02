@@ -21,6 +21,13 @@ const SHORT_PLACEMENT_LABELS: Record<PartnerClickPlacement, string> = {
   ip_guide_card: "防封指南推荐卡",
 };
 
+const SPONSOR_REPORT_LINKS = [
+  ["近 7 天中文 MD", "/admin/analytics/sponsor-report?days=7&locale=zh&format=md"],
+  ["近 7 天英文 MD", "/admin/analytics/sponsor-report?days=7&locale=en&format=md"],
+  ["近 7 天 CSV", "/admin/analytics/sponsor-report?days=7&locale=all&format=csv"],
+  ["近 30 天 CSV", "/admin/analytics/sponsor-report?days=30&locale=all&format=csv"],
+] as const;
+
 type PartnerProps = { data: PartnerAnalyticsSnapshot | null; range: number };
 
 export default function PartnerPerformanceSection({ data, range }: PartnerProps) {
@@ -94,6 +101,18 @@ export default function PartnerPerformanceSection({ data, range }: PartnerProps)
             <AdminAlert variant="warning" title="推广统计暂时无法读取">请重新读取统计数据。</AdminAlert>
           </div>
         )}
+        <div className="mt-4 border-t border-admin-border pt-4">
+          <h3 className="text-xs font-semibold text-admin-text">赞助商周报导出</h3>
+          <p className="mt-1 text-xs text-admin-text-muted">按完整 UTC 自然日统计，价格页与版位分别汇总。中文和英文指页面语言。</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {SPONSOR_REPORT_LINKS.map(([label, href]) => (
+              <a key={href} href={href} download
+                className="rounded-md border border-admin-border px-2.5 py-1 text-xs font-medium text-admin-text hover:bg-admin-row-hover">
+                {label}
+              </a>
+            ))}
+          </div>
+        </div>
       </AdminCard>
     </section>
   );

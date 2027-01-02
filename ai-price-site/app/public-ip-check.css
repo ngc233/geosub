@@ -1067,3 +1067,30 @@
     grid-template-columns: 1fr;
   }
 }
+
+.gs-public-unified .gs-pricing-sponsor-slot {
+  overflow-wrap: anywhere;
+}
+
+.gs-public-unified .gs-pricing-sponsor-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gs-space-4) var(--gs-space-8);
+}
+
+.gs-public-unified .gs-pricing-sponsor-meta .gs-pricing-sponsor-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--gs-tag-height);
+  padding-inline: var(--gs-space-8);
+  border: var(--gs-border-width) solid var(--gs-border);
+  border-radius: var(--gs-radius-tag);
+  background: var(--gs-page);
+  color: var(--gs-text);
+  font-weight: var(--gs-weight-emphasis);
+}
+
+.gs-public-unified .gs-pricing-sponsor-meta .gs-pricing-sponsor-brand {
+  color: var(--gs-text-secondary);
+}
